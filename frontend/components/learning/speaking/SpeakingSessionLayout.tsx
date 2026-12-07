@@ -1,382 +1,187 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import { speakingApi, SpeakingSessionData, SpeakingPromptData } from '@/lib/speakingApi';
-import { speakText } from '../speechHelper';
-import { IconSpeaker, IconMic, IconSparkles } from '../icons';
-import { Loader2, ArrowLeft, RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, Loader2, RotateCcw } from 'lucide-react';
+import { speakingApi, SpeakingHistoryData, SpeakingPromptData, SpeakingSessionData } from '@/lib/speakingApi';
 import { errorMessage } from '@/lib/errors';
+import { scoreTone, summarize } from '@/lib/speaking/practice';
+import { SentenceStage } from './SentenceStage';
 
-interface SpeechRecognitionResultEventLike {
-  results: ArrayLike<ArrayLike<{ transcript: string }>>;
-}
-
-interface SpeechRecognitionErrorEventLike {
-  error: string;
-}
-
-interface SpeechRecognitionInstance {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
-
-interface WindowWithSpeechRecognition extends Window {
-  SpeechRecognition?: SpeechRecognitionConstructor;
-  webkitSpeechRecognition?: SpeechRecognitionConstructor;
-}
+const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] shadow-sm';
+const screen = 'min-h-screen bg-[var(--bg-base)]';
+const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-bold text-white hover:bg-indigo-700 disabled:opacity-50';
 
 export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const [session, setSession] = useState<SpeakingSessionData | null>(null);
   const [prompts, setPrompts] = useState<SpeakingPromptData[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const [index, setIndex] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
-
-  const [isRecording, setIsRecording] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [result, setResult] = useState<{ score: number; fluency: number; pronunciation: number; feedback: string } | null>(null);
-  const [evalError, setEvalError] = useState<string | null>(null);
-  const [hasEvaluated, setHasEvaluated] = useState(false);
-  
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const [syncError, setSyncError] = useState(false);
 
   useEffect(() => {
-    const fetchSession = async () => {
-      try {
-        const data = await speakingApi.getSession(sessionId);
+    let alive = true;
+    speakingApi
+      .getSession(sessionId)
+      .then((data) => {
+        if (!alive) return;
         setSession(data.session);
         setPrompts(data.prompts);
-        setCurrentIndex(data.session.currentIndex);
-      } catch (err) {
-        setError(errorMessage(err, 'Lỗi khi tải phiên luyện.'));
-      } finally {
-        setIsLoading(false);
-      }
+        setIndex(data.session.currentIndex);
+      })
+      .catch((err) => alive && setError(errorMessage(err, 'Không tải được lượt luyện này.')));
+    return () => {
+      alive = false;
     };
-    fetchSession();
   }, [sessionId]);
 
-  const activePrompt = prompts[currentIndex];
-  const isReadMode = session?.mode === 'read';
+  const exit = () => router.push('/speaking');
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && activePrompt) {
-      const w = window as WindowWithSpeechRecognition;
-      const SpeechRecognition = w.SpeechRecognition || w.webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        recognitionRef.current = new SpeechRecognition();
-        recognitionRef.current.continuous = true;
-        recognitionRef.current.interimResults = true;
-        
-        let langCode = 'en-US';
-        if (activePrompt.language === 'ko') langCode = 'ko-KR';
-        if (activePrompt.language === 'ja') langCode = 'ja-JP';
-        if (activePrompt.language === 'zh') langCode = 'zh-CN';
-        if (activePrompt.language === 'th') langCode = 'th-TH';
-        recognitionRef.current.lang = langCode;
-
-        recognitionRef.current.onresult = (event: SpeechRecognitionResultEventLike) => {
-          let finalTranscript = '';
-          for (let i = 0; i < event.results.length; ++i) {
-            finalTranscript += event.results[i][0].transcript;
-          }
-          setTranscript(finalTranscript);
-        };
-
-        recognitionRef.current.onerror = (event: SpeechRecognitionErrorEventLike) => {
-          console.error("Speech recognition error", event.error);
-          setIsRecording(false);
-        };
-      }
-    }
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-    };
-  }, [activePrompt?.language]);
-
-  const toggleRecording = () => {
-    if (isRecording) {
-      setIsRecording(false);
-      recognitionRef.current?.stop();
-    } else {
-      setTranscript('');
-      setResult(null);
-      setEvalError(null);
-      setIsRecording(true);
-      recognitionRef.current?.start();
-    }
-  };
-
-  const handleEvaluate = async () => {
-    if (!transcript.trim() || !session || !activePrompt) return;
-    setIsProcessing(true);
-    setEvalError(null);
-    try {
-      const evalData = await speakingApi.evaluateTranscript({
-        transcript,
-        targetSentence: activePrompt.sentence,
-        targetLanguage: activePrompt.language,
-        meaningVi: activePrompt.meaningVi,
-        mode: session.mode,
-      });
-      
-      setResult(evalData);
-
-      if (!hasEvaluated) {
-        await speakingApi.recordHistory({
-          sessionId: session.id,
-          promptId: activePrompt.id,
-          sentence: transcript,
-          score: evalData.score,
-          fluency: evalData.fluency,
-          pronunciation: evalData.pronunciation,
-          feedback: evalData.feedback,
-          language: activePrompt.language,
-        });
-        setHasEvaluated(true);
-      }
-
-    } catch (err) {
-      console.error(err);
-      setEvalError(errorMessage(err, 'Có lỗi xảy ra khi chấm điểm!'));
-      setResult(null);
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleNext = async () => {
+  const next = () => {
     if (!session) return;
-    setResult(null);
-    setEvalError(null);
-    setTranscript('');
-    setHasEvaluated(false);
-    const newIndex = currentIndex + 1;
-    setCurrentIndex(newIndex);
-    await speakingApi.updateSessionProgress(session.id, newIndex);
+    const nextIndex = index + 1;
+    setIndex(nextIndex);
+    setAttempt(0);
+    speakingApi
+      .updateSessionProgress(session.id, nextIndex)
+      .then(() => setSyncError(false))
+      .catch(() => setSyncError(true));
   };
 
-  const handleExit = () => {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-    }
-    // Return to main dashboard/speaking tab
-    router.push('/dashboard'); 
-  };
-
-  if (isLoading) {
+  if (error) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <Loader2 className="w-10 h-10 animate-spin text-indigo-600" />
+      <div className={`${screen} flex flex-col items-center justify-center gap-4 p-8 text-center`}>
+        <h1 className="text-2xl font-bold text-[var(--text-primary)]">Không tải được lượt luyện</h1>
+        <p role="alert" className="text-[var(--text-secondary)]">{error}</p>
+        <button onClick={exit} className={primary}>Về Luyện nói</button>
+      </div>
+    );
+  }
+  if (!session) {
+    return (
+      <div className={`${screen} flex items-center justify-center`} role="status" aria-label="Đang tải">
+        <Loader2 className="h-10 w-10 animate-spin text-indigo-600" />
       </div>
     );
   }
 
-  if (error || !session) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-8 text-center space-y-6">
-        <div className="w-16 h-16 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center text-3xl">!</div>
-        <h1 className="text-2xl font-bold text-slate-800">Không thể tải phiên học</h1>
-        <p className="text-slate-500">{error}</p>
-        <button onClick={handleExit} className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700">Quay lại</button>
-      </div>
-    );
-  }
-
-  if (!activePrompt) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-8 text-center space-y-6">
-        <div className="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-5xl">🎉</div>
-        <h1 className="text-3xl font-extrabold text-slate-800">Hoàn thành buổi luyện!</h1>
-        <p className="text-slate-500 max-w-md mx-auto text-lg">Bạn đã xuất sắc hoàn thành {session.totalSentences} câu thuộc chủ đề &quot;{session.topic}&quot;.</p>
-        <button onClick={handleExit} className="px-8 py-4 bg-indigo-600 text-white font-bold rounded-2xl text-lg hover:bg-indigo-700 shadow-xl shadow-indigo-200 hover:-translate-y-1 transition-all">Trở về trang chủ</button>
-      </div>
-    );
-  }
+  const total = prompts.length;
+  const prompt = prompts[index];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col">
-      {/* HEADER */}
-      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 md:px-8 py-4 flex items-center justify-between sticky top-0 z-10 shadow-sm">
-        <button onClick={handleExit} className="flex items-center gap-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-semibold px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-          <ArrowLeft className="w-5 h-5" />
-          <span className="hidden sm:inline">Lưu & Thoát</span>
-        </button>
-        <div className="flex flex-col items-center">
-          <div className="text-sm font-bold text-slate-400 uppercase tracking-wider">{session.topic}</div>
-          <div className="text-xs font-semibold text-indigo-500">{session.level} • {isReadMode ? 'Đọc' : 'Dịch'}</div>
+    <div className={screen}>
+      <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg-card)]">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+          <button onClick={exit} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Lưu & thoát</span>
+            <span className="sr-only sm:hidden">Lưu và thoát</span>
+          </button>
+          <p className="truncate text-sm font-bold text-[var(--text-primary)]">
+            {session.topic}
+            <span className="ml-2 rounded-lg bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{session.level}</span>
+          </p>
+          <p className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-extrabold text-[var(--text-primary)]">
+            {Math.min(index + 1, total)} / {total}
+          </p>
         </div>
-        <div className="font-extrabold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-700 px-4 py-2 rounded-xl">
-          {currentIndex + 1} / {session.totalSentences}
+        <div role="progressbar" aria-label="Tiến độ lượt luyện" aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(index, total)} className="h-1 bg-[var(--bg-subtle)]">
+          <div className="h-full bg-indigo-600 transition-all" style={{ width: `${total ? (Math.min(index, total) / total) * 100 : 0}%` }} />
         </div>
       </header>
 
-      {/* MAIN CONTENT AREA */}
-      <main className="flex-1 w-full max-w-6xl mx-auto p-4 md:p-8 flex flex-col justify-center gap-8 md:gap-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        
-        {/* PROMPT AREA */}
-        <div className="text-center space-y-6">
-          <div className="text-sm md:text-base font-bold text-slate-400 uppercase tracking-[0.2em]">
-            {isReadMode ? 'Hãy đọc to câu sau' : 'Hãy dịch câu sau sang Tiếng ' + activePrompt.language.toUpperCase()}
-          </div>
-          
-          {isReadMode ? (
-            <div className="space-y-6">
-              <h1 className="text-3xl md:text-5xl lg:text-6xl font-extrabold text-slate-800 dark:text-white leading-tight md:leading-tight">
-                {activePrompt.sentence}
-              </h1>
-              <p className="text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">{activePrompt.meaningVi}</p>
-              <div className="pt-2">
-                <button 
-                  onClick={() => speakText(activePrompt.sentence, activePrompt.language, 0.95)}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-full font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors shadow-sm"
-                >
-                  <IconSpeaker className="w-5 h-5" /> Nghe người bản xứ
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              <h1 className="text-3xl md:text-5xl lg:text-6xl font-extrabold text-slate-800 dark:text-white leading-tight md:leading-tight">
-                {activePrompt.meaningVi}
-              </h1>
-            </div>
-          )}
-        </div>
-
-        {/* TRANSCRIPT & RECORDING UI */}
-        <div className="flex flex-col items-center justify-center space-y-8 min-h-[160px]">
-          {isProcessing ? (
-             <div className="flex flex-col items-center text-indigo-600 gap-4 animate-in zoom-in duration-300">
-               <IconSparkles className="w-12 h-12 animate-pulse" />
-               <span className="font-bold text-lg">AI đang phân tích giọng đọc...</span>
-             </div>
-          ) : (
-             <>
-                {/* Transcript Display */}
-                {transcript && (
-                  <div className="w-full max-w-2xl bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 text-center animate-in fade-in slide-in-from-bottom-2">
-                    <p className="text-xl md:text-2xl font-medium text-slate-700 dark:text-slate-200">
-                      &quot;{transcript}&quot;
-                    </p>
-                  </div>
-                )}
-                
-                {/* Controls */}
-                {!result && !evalError && (
-                  <div className="flex flex-col items-center gap-4">
-                    <div className="flex items-center gap-6">
-                      {transcript && !isRecording && (
-                        <button 
-                          onClick={toggleRecording}
-                          className="w-14 h-14 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-full flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-600 transition-all shadow-sm"
-                          title="Ghi âm lại"
-                        >
-                          <RotateCcw className="w-6 h-6" />
-                        </button>
-                      )}
-                      
-                      <button
-                        onClick={toggleRecording}
-                        className={`w-20 h-20 md:w-24 md:h-24 rounded-full flex items-center justify-center text-white transition-all shadow-xl hover:scale-105 active:scale-95 ${isRecording ? 'bg-rose-500 animate-pulse shadow-rose-200/50' : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200/50'}`}
-                      >
-                        <IconMic className="w-10 h-10 md:w-12 md:h-12" />
-                      </button>
-
-                      {transcript && !isRecording && (
-                        <button 
-                          onClick={handleEvaluate}
-                          className="w-14 h-14 bg-emerald-500 text-white rounded-full flex items-center justify-center hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-200/50"
-                          title="Gửi đánh giá"
-                        >
-                          <IconSparkles className="w-6 h-6" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="text-sm font-semibold text-slate-400">
-                      {isRecording ? 'Đang ghi âm... Chạm để dừng' : (transcript ? 'Ghi âm lại hoặc gửi AI đánh giá' : 'Chạm để bắt đầu nói')}
-                    </div>
-                  </div>
-                )}
-             </>
-          )}
-        </div>
-
-        {/* FEEDBACK AREA */}
-        {(result || evalError) && (
-          <div className="w-full bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-500 mb-12">
-            {evalError ? (
-              <div className="p-8 text-center space-y-4">
-                <div className="w-16 h-16 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center mx-auto text-3xl font-bold">!</div>
-                <h3 className="text-xl font-bold text-rose-800">Đánh giá thất bại</h3>
-                <p className="text-rose-600">{evalError}</p>
-                <div className="pt-4 flex justify-center gap-4">
-                  <button onClick={toggleRecording} className="px-6 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition-colors">Nói lại</button>
-                  <button onClick={handleEvaluate} className="px-6 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 transition-colors">Thử chấm lại</button>
-                </div>
-              </div>
-            ) : result ? (
-              <div className="p-6 md:p-10 space-y-8">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-6">
-                  <h3 className="text-2xl font-extrabold text-indigo-900 dark:text-indigo-100 flex items-center gap-3">
-                    <IconSparkles className="w-8 h-8 text-indigo-500" /> 
-                    Phân tích từ AI
-                  </h3>
-                  <div className={`px-6 py-2 bg-slate-50 dark:bg-slate-900 rounded-2xl shadow-inner border border-slate-100 dark:border-slate-700 font-black text-3xl ${result.score >= 80 ? 'text-emerald-500' : result.score >= 50 ? 'text-amber-500' : 'text-rose-500'}`}>
-                    {result.score} <span className="text-lg text-slate-400">/ 100</span>
-                  </div>
-                </div>
-                
-                <div className="text-lg text-slate-700 dark:text-slate-300 leading-relaxed font-medium whitespace-pre-wrap">
-                  {result.feedback}
-                </div>
-
-                {!isReadMode && (
-                  <div className="bg-indigo-50 dark:bg-indigo-900/20 p-6 rounded-2xl border border-indigo-100 dark:border-indigo-800/50 space-y-4">
-                    <div className="text-sm font-bold text-indigo-500 uppercase tracking-wider">Câu tham khảo chuẩn</div>
-                    <div className="flex items-start justify-between gap-4">
-                      <h4 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{activePrompt.sentence}</h4>
-                      <button 
-                        onClick={() => speakText(activePrompt.sentence, activePrompt.language, 0.95)}
-                        className="p-3 bg-white dark:bg-slate-800 text-indigo-600 rounded-xl hover:bg-indigo-100 transition-colors shadow-sm shrink-0"
-                      >
-                        <IconSpeaker className="w-6 h-6" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-                
-                <div className="flex flex-col sm:flex-row justify-end gap-4 pt-6 border-t border-slate-100 dark:border-slate-700">
-                  <button 
-                    onClick={toggleRecording} 
-                    className="px-8 py-4 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl font-bold text-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors flex justify-center items-center gap-2"
-                  >
-                    <RotateCcw className="w-5 h-5" /> Thử lại
-                  </button>
-                  <button 
-                    onClick={handleNext} 
-                    className="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold text-lg shadow-lg shadow-indigo-200 dark:shadow-none hover:-translate-y-1 transition-all flex justify-center items-center gap-2"
-                  >
-                    Câu tiếp theo <ArrowLeft className="w-5 h-5 rotate-180" />
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </div>
+      <main className="mx-auto w-full max-w-3xl px-4 py-6 md:py-10">
+        {syncError && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Chưa lưu được tiến độ. Kiểm tra mạng; tiến độ sẽ được lưu ở câu tiếp theo.</p>}
+        {prompt ? (
+          <SentenceStage
+            key={`${prompt.id}:${attempt}`}
+            session={session}
+            prompt={prompt}
+            isLast={index === total - 1}
+            onRetry={() => setAttempt((a) => a + 1)}
+            onNext={next}
+          />
+        ) : (
+          <Summary session={session} onExit={exit} />
         )}
       </main>
+    </div>
+  );
+}
+
+function Summary({ session, onExit }: { session: SpeakingSessionData; onExit: () => void }) {
+  const router = useRouter();
+  const [history, setHistory] = useState<SpeakingHistoryData[] | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    speakingApi
+      .getHistory(undefined, session.id)
+      .then((h) => alive && setHistory(h))
+      .catch(() => alive && setHistory([]));
+    return () => {
+      alive = false;
+    };
+  }, [session.id]);
+
+  const again = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      const created = await speakingApi.createSession({
+        language: session.language || 'en',
+        topic: session.topic,
+        level: session.level,
+        mode: session.mode,
+        requestedCount: session.totalSentences,
+      });
+      router.push(`/speaking/session/${created.id}`);
+    } catch (err) {
+      setError(errorMessage(err, 'Không tạo được lượt mới.'));
+      setStarting(false);
+    }
+  };
+
+  const { items, average } = summarize(history ?? []);
+
+  return (
+    <div className={`${card} space-y-6 p-6 text-center md:p-10`}>
+      <div>
+        <h1 className="text-2xl font-extrabold text-[var(--text-primary)] md:text-3xl">Xong lượt luyện</h1>
+        <p className="mt-2 text-[var(--text-secondary)]">{session.topic} · {session.level} · {session.mode === 'read' ? 'Đọc câu mẫu' : 'Dịch nói'}</p>
+      </div>
+
+      {history === null ? (
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-600" aria-label="Đang tính điểm" />
+      ) : average === null ? (
+        <p className="text-[var(--text-secondary)]">Lượt này chưa có câu nào được chấm điểm.</p>
+      ) : (
+        <>
+          <div>
+            <p className={`text-6xl font-black ${scoreTone(average).text}`}>{average}</p>
+            <p className="text-sm font-semibold text-[var(--text-secondary)]">điểm trung bình · {items.length}/{session.totalSentences} câu được chấm</p>
+          </div>
+          <ul className="space-y-2 text-left">
+            {items.map((h) => (
+              <li key={h.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] px-4 py-3">
+                <span className="text-sm text-[var(--text-primary)]">{h.sentence}</span>
+                <span className={`shrink-0 rounded-lg px-2 py-0.5 text-sm font-bold ${scoreTone(h.score).soft} ${scoreTone(h.score).text}`}>{h.score}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {error && <p role="alert" className="text-sm font-semibold text-rose-600">{error}</p>}
+      <div className="flex flex-col justify-center gap-3 sm:flex-row">
+        <button onClick={again} disabled={starting} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-6 py-3 font-bold text-[var(--text-primary)] hover:border-indigo-400 disabled:opacity-50">
+          <RotateCcw className="h-4 w-4" aria-hidden /> Luyện bộ câu khác
+        </button>
+        <button onClick={onExit} className={primary}>Về Luyện nói</button>
+      </div>
     </div>
   );
 }

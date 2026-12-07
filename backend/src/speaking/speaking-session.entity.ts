@@ -13,6 +13,9 @@ export class SpeakingSession {
   @JoinColumn({ name: 'userId' })
   user: User;
 
+  @Column({ type: 'varchar', length: 10, default: 'en' })
+  language: string;
+
   @Column({ type: 'varchar', length: 100 })
   topic: string;
 
