@@ -31,6 +31,7 @@ export function describeTranscriptError(error: unknown): { message: string; code
   };
 }
 
+const MAX_TRANSCRIPT_CHARS = 1_000_000;
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const FALLBACK_RETRY_MS = 10 * 60 * 1000;
 
@@ -53,33 +54,45 @@ export class MediaService {
   }
 
   async getVideo(userId: number, id: number) {
-    const video = await this.mediaRepo.findOne({ where: { id, userId } });
+    const video = Number.isInteger(id) ? await this.mediaRepo.findOne({ where: { id, userId } }) : null;
     if (!video) throw new NotFoundException('Video lesson not found');
     return video;
   }
 
   async saveVideoLesson(userId: number, data: { youtubeVideoId: string; title: string; transcriptData: string; scoreCorrect?: number; scoreTotal?: number }) {
-    let video = await this.mediaRepo.findOne({ where: { userId, youtubeVideoId: data.youtubeVideoId } });
-    
+    // Not validated upstream, and TypeORM drops an undefined condition: without this check a request with no video id
+    // would overwrite whichever lesson of this user came first.
+    const youtubeVideoId = data?.youtubeVideoId;
+    if (typeof youtubeVideoId !== 'string' || !/^[\w-]{11}$/.test(youtubeVideoId)) throw new BadRequestException('Mã video không hợp lệ.');
+    const transcriptData = typeof data.transcriptData === 'string' ? data.transcriptData : '';
+    if (transcriptData.length > MAX_TRANSCRIPT_CHARS) throw new BadRequestException('Phụ đề quá dài để lưu.');
+    const title = typeof data.title === 'string' ? data.title.trim().slice(0, 200) : '';
+    const count = (v: unknown) => (Number.isFinite(v) ? Math.min(Math.max(Math.round(v as number), 0), 100000) : undefined);
+    const scoreTotal = count(data.scoreTotal);
+    const sentCorrect = count(data.scoreCorrect);
+    const scoreCorrect = sentCorrect === undefined || scoreTotal === undefined ? sentCorrect : Math.min(sentCorrect, scoreTotal);
+
+    let video = await this.mediaRepo.findOne({ where: { userId, youtubeVideoId } });
     if (video) {
-      video.title = data.title || video.title;
-      video.transcriptData = data.transcriptData || video.transcriptData;
-      if (data.scoreCorrect !== undefined) video.scoreCorrect = data.scoreCorrect;
-      if (data.scoreTotal !== undefined) video.scoreTotal = data.scoreTotal;
+      video.title = title || video.title;
+      video.transcriptData = transcriptData || video.transcriptData;
+      if (scoreCorrect !== undefined) video.scoreCorrect = scoreCorrect;
+      if (scoreTotal !== undefined) video.scoreTotal = scoreTotal;
     } else {
       video = this.mediaRepo.create({
         userId,
-        youtubeVideoId: data.youtubeVideoId,
-        title: data.title,
-        transcriptData: data.transcriptData,
-        scoreCorrect: data.scoreCorrect || 0,
-        scoreTotal: data.scoreTotal || 0,
+        youtubeVideoId,
+        title: title || 'YouTube Practice',
+        transcriptData,
+        scoreCorrect: scoreCorrect ?? 0,
+        scoreTotal: scoreTotal ?? 0,
       });
     }
     return this.mediaRepo.save(video);
   }
 
   async deleteVideoLesson(userId: number, id: number) {
+    if (!Number.isInteger(id)) throw new NotFoundException('Video lesson not found');
     await this.mediaRepo.delete({ id, userId });
     return { success: true };
   }
