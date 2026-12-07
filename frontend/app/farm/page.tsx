@@ -1,18 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogoutButton } from "@/components/LogoutButton";
 import {
   FARM_CROPS,
-  FarmCrop,
-  FarmPlot,
   FarmState,
   getFarmState,
-  saveFarmState,
   getFarmStars,
-  addFarmStars,
   plantSeedOnPlot,
   waterPlot,
   waterAllPlots,
@@ -143,7 +139,6 @@ export default function HappyFarmPage() {
   const [farmState, setFarmState] = useState<FarmState>(getFarmState());
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [activeTab, setActiveTab] = useState<"farm" | "shop" | "barn" | "earn">("farm");
-  const [selectedSeedForPlant, setSelectedSeedForPlant] = useState<string>("wheat");
   const [activePlotForPlanting, setActivePlotForPlanting] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [levelUpModal, setLevelUpModal] = useState<number | null>(null);
@@ -154,13 +149,15 @@ export default function HappyFarmPage() {
     setStars(getFarmStars());
     setFarmState(getFarmState());
 
-    const handleStarsUpdate = (e: any) => {
-      if (typeof e.detail === "number") setStars(e.detail);
+    const handleStarsUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<number>).detail;
+      if (typeof detail === "number") setStars(detail);
       else setStars(getFarmStars());
     };
 
-    const handleFarmUpdate = (e: any) => {
-      if (e.detail) setFarmState(e.detail);
+    const handleFarmUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<FarmState>).detail;
+      if (detail) setFarmState(detail);
       else setFarmState(getFarmState());
     };
 

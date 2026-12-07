@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { learningPathsApi, LearningPath, LearningPathSection, LearningPathItem } from '@/lib/learningPathsApi';
+import { learningPathsApi, LearningPath, LearningPathItem } from '@/lib/learningPathsApi';
 import { EmptyState, Skeleton } from '../hub/primitives';
 import { IconPlus, IconClose, IconBook, IconCheck, IconPlay, IconLock } from '../icons';
 
@@ -24,10 +24,6 @@ export function LearningPathsView() {
   const [newItemRef, setNewItemRef] = useState('');
   const [activeSectionId, setActiveSectionId] = useState<number | null>(null);
 
-  useEffect(() => {
-    loadPaths();
-  }, []);
-
   const loadPaths = async () => {
     setLoading(true);
     try {
@@ -40,13 +36,17 @@ export function LearningPathsView() {
     }
   };
 
+  useEffect(() => {
+    loadPaths();
+  }, []);
+
   const loadPathDetails = async (id: number) => {
     setLoading(true);
     try {
       const data = await learningPathsApi.getPath(id);
       setSelectedPath(data);
       setMode('detail');
-    } catch (e) {
+    } catch {
       alert("Không thể tải lộ trình. Có thể nó đã bị xóa hoặc không có quyền truy cập.");
     } finally {
       setLoading(false);
@@ -63,7 +63,7 @@ export function LearningPathsView() {
       setExpectedLevel('');
       setMode('list');
       loadPaths();
-    } catch (e) {
+    } catch {
       alert("Lỗi khi tạo lộ trình.");
     }
   };
@@ -74,7 +74,7 @@ export function LearningPathsView() {
     try {
       await learningPathsApi.createSection(pathId, sTitle);
       loadPathDetails(pathId);
-    } catch (e) {
+    } catch {
       alert("Lỗi khi tạo phần học");
     }
   };
@@ -91,7 +91,7 @@ export function LearningPathsView() {
       setNewItemRef('');
       setActiveSectionId(null);
       if (selectedPath) loadPathDetails(selectedPath.id);
-    } catch (e) {
+    } catch {
       alert("Lỗi khi thêm bài học");
     }
   };
@@ -101,7 +101,7 @@ export function LearningPathsView() {
     try {
       await learningPathsApi.deleteItem(itemId);
       if (selectedPath) loadPathDetails(selectedPath.id);
-    } catch (e) {
+    } catch {
       alert("Lỗi khi xóa bài học");
     }
   };
@@ -111,7 +111,7 @@ export function LearningPathsView() {
     try {
       await learningPathsApi.deleteSection(sectionId);
       if (selectedPath) loadPathDetails(selectedPath.id);
-    } catch (e) {
+    } catch {
       alert("Lỗi khi xóa phần học");
     }
   };
@@ -122,7 +122,7 @@ export function LearningPathsView() {
       await learningPathsApi.deletePath(id);
       setMode('list');
       loadPaths();
-    } catch (e) {
+    } catch {
       alert("Lỗi khi xóa lộ trình");
     }
   };
@@ -276,7 +276,7 @@ export function LearningPathsView() {
                   <div className="p-4 bg-[var(--bg-subtle)] space-y-3">
                     <input type="text" value={newItemTitle} onChange={e => setNewItemTitle(e.target.value)} placeholder="Tên bài học (VD: Luyện nghe Unit 1)..." className="input w-full text-sm py-2" />
                     <div className="flex gap-2">
-                      <select value={newItemType} onChange={(e: any) => setNewItemType(e.target.value)} className="input text-sm py-2 w-1/3">
+                      <select value={newItemType} onChange={(e) => setNewItemType(e.target.value as LearningPathItem['type'])} className="input text-sm py-2 w-1/3">
                         <option value="youtube">Video YouTube</option>
                         <option value="vocab">Từ vựng</option>
                         <option value="dictation">Chép chính tả</option>

@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { todosApi, TodoItem } from '@/lib/todosApi';
 import { IconPlus, IconClose, IconCheck, IconBook } from '../icons';
+import { ActiveTab } from '../types';
 
-export function TodoListView({ onNavigate }: { onNavigate?: (tab: string, params?: any) => void }) {
+export function TodoListView({ onNavigate }: { onNavigate?: (tab: ActiveTab, params?: Record<string, unknown>) => void }) {
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -15,10 +16,6 @@ export function TodoListView({ onNavigate }: { onNavigate?: (tab: string, params
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
 
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('active');
-
-  useEffect(() => {
-    loadTodos();
-  }, []);
 
   const loadTodos = async () => {
     setLoading(true);
@@ -31,6 +28,10 @@ export function TodoListView({ onNavigate }: { onNavigate?: (tab: string, params
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadTodos();
+  }, []);
 
   const handleCreateTodo = async () => {
     if (!title.trim()) return;
@@ -47,7 +48,7 @@ export function TodoListView({ onNavigate }: { onNavigate?: (tab: string, params
       setPriority('medium');
       setIsCreating(false);
       loadTodos();
-    } catch (e) {
+    } catch {
       alert('Lỗi khi tạo công việc');
     }
   };
@@ -57,7 +58,7 @@ export function TodoListView({ onNavigate }: { onNavigate?: (tab: string, params
       // Optimistic update
       setTodos(prev => prev.map(t => t.id === todo.id ? { ...t, isCompleted: !t.isCompleted } : t));
       await todosApi.updateTodo(todo.id, { isCompleted: !todo.isCompleted });
-    } catch (e) {
+    } catch {
       loadTodos(); // revert on fail
     }
   };
@@ -67,7 +68,7 @@ export function TodoListView({ onNavigate }: { onNavigate?: (tab: string, params
     try {
       await todosApi.deleteTodo(id);
       setTodos(prev => prev.filter(t => t.id !== id));
-    } catch (e) {
+    } catch {
       alert('Lỗi khi xóa');
     }
   };
@@ -130,7 +131,7 @@ export function TodoListView({ onNavigate }: { onNavigate?: (tab: string, params
             </div>
             <div>
               <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">Mức ưu tiên</label>
-              <select value={priority} onChange={(e: any) => setPriority(e.target.value)} className="input w-full text-sm">
+              <select value={priority} onChange={(e) => setPriority(e.target.value as TodoItem['priority'])} className="input w-full text-sm">
                 <option value="low">Thấp</option>
                 <option value="medium">Trung bình</option>
                 <option value="high">Cao</option>

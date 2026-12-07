@@ -102,9 +102,16 @@ export function isDueForReview(item: {
   return true;
 }
 
+export interface SavedWordStage {
+  stage?: number;
+  intervalDays?: number;
+  lastReviewedAt?: string;
+  nextReviewAt?: string;
+}
+
 export function buildSpacedWordPool(
   customWords: { id: number; word: string; meaning?: string; example?: string; stage?: number; intervalDays?: number; lastReviewedAt?: string; nextReviewAt?: string; listName?: string }[],
-  savedStages: Record<string, any> = {},
+  savedStages: Record<string, SavedWordStage> = {},
   source: "all" | "custom" | "preset" = "all",
   selectedFolder: string = "all"
 ): SpacedWordItem[] {

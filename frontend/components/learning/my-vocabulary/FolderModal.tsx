@@ -7,6 +7,7 @@ import { VocabularyFolder, myVocabApi } from '@/lib/myVocabApi';
 import { useAuth } from '@/lib/authContext';
 import { SupportedLanguage, LANGUAGE_LIST, getLanguageInfo } from '@/lib/languages';
 import { AlertDialog } from '@/components/ui/AlertDialog';
+import { errorMessage } from '@/lib/errors';
 
 interface FolderModalProps {
   isOpen: boolean;
@@ -99,8 +100,8 @@ function FolderModalContent({ isOpen, onClose, folderToEdit, initialMode = 'edit
         onSuccess(created);
       }
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Không thể lưu thư mục. Vui lòng thử lại.');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể lưu thư mục. Vui lòng thử lại.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -115,8 +116,8 @@ function FolderModalContent({ isOpen, onClose, folderToEdit, initialMode = 'edit
       await myVocabApi.deleteFolder(folderToEdit.id);
       onSuccess(undefined, folderToEdit.id);
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Không thể xóa thư mục');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể xóa thư mục'));
     } finally {
       setIsDeleting(false);
     }
@@ -142,7 +143,7 @@ function FolderModalContent({ isOpen, onClose, folderToEdit, initialMode = 'edit
           title="Xóa thư mục?"
           description={
             <div className="space-y-2">
-              <p>Bạn có chắc chắn muốn xóa thư mục <strong className="text-[var(--text-primary)] font-bold">"{folderToEdit.name}"</strong>?</p>
+              <p>Bạn có chắc chắn muốn xóa thư mục <strong className="text-[var(--text-primary)] font-bold">&quot;{folderToEdit.name}&quot;</strong>?</p>
               <p className="text-rose-600 dark:text-rose-400 font-semibold">
                 Toàn bộ <span className="underline">{folderToEdit.wordCount || 0} từ vựng</span> bên trong thư mục này cũng sẽ bị xóa vĩnh viễn và không thể khôi phục!
               </p>

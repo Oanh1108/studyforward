@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { MyVocabularyWord, MeaningSuggestion, myVocabApi } from '@/lib/myVocabApi';
 import { SupportedLanguage, getLanguageInfo } from '@/lib/languages';
+import { errorMessage } from '@/lib/errors';
 
 interface AiSuggestMeaningModalProps {
   isOpen: boolean;
@@ -29,18 +30,6 @@ export function AiSuggestMeaningModal({
 
   const langInfo = getLanguageInfo(currentLanguage);
 
-  useEffect(() => {
-    if (isOpen && word) {
-      loadSuggestions(word.word);
-    } else {
-      setSuggestions([]);
-      setSelectedMeaning('');
-      setSelectedPos('');
-      setCustomMeaning('');
-      setError(null);
-    }
-  }, [isOpen, word]);
-
   const loadSuggestions = async (wordText: string) => {
     setIsLoading(true);
     setError(null);
@@ -52,12 +41,24 @@ export function AiSuggestMeaningModal({
         setSelectedMeaning(list[0].meaning);
         setSelectedPos(list[0].partOfSpeech || '');
       }
-    } catch (err: any) {
-      setError(err.message || 'Không thể tra cứu gợi ý AI cho từ này.');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể tra cứu gợi ý AI cho từ này.'));
     } finally {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (isOpen && word) {
+      loadSuggestions(word.word);
+    } else {
+      setSuggestions([]);
+      setSelectedMeaning('');
+      setSelectedPos('');
+      setCustomMeaning('');
+      setError(null);
+    }
+  }, [isOpen, word]);
 
   const handleApply = async () => {
     if (!word) return;
@@ -77,8 +78,8 @@ export function AiSuggestMeaningModal({
       });
       onMeaningApplied(updated);
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi cập nhật nghĩa vào cơ sở dữ liệu.');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi khi cập nhật nghĩa vào cơ sở dữ liệu.'));
     } finally {
       setIsSaving(false);
     }
@@ -201,7 +202,7 @@ export function AiSuggestMeaningModal({
                         </div>
                         {sug.example && (
                           <p className="text-[11px] text-[var(--text-muted)] italic mt-1">
-                            "{sug.example}"
+                            &quot;{sug.example}&quot;
                             {sug.exampleTranslation && ` — ${sug.exampleTranslation}`}
                           </p>
                         )}

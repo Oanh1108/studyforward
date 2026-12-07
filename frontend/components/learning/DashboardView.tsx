@@ -7,7 +7,7 @@ import { Clock, AlertCircle, ChevronRight, Play, CheckCircle2, Calendar, BrainCi
 import { useAuth } from "@/lib/authContext";
 import { getLanguageInfo } from "@/lib/languages";
 import { learningPathsApi, LearningPath, LearningPathItem } from "@/lib/learningPathsApi";
-import { myVocabApi, MyVocabularyWord } from "@/lib/myVocabApi";
+import { myVocabApi, MyVocabularyWord, StudySessionRecord } from "@/lib/myVocabApi";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
 
@@ -37,7 +37,7 @@ export function DashboardView({
   const [overdueWords, setOverdueWords] = useState<MyVocabularyWord[]>([]);
   const [futureWords, setFutureWords] = useState<MyVocabularyWord[]>([]);
   const [allWordsCount, setAllWordsCount] = useState(0);
-  const [incompleteSessions, setIncompleteSessions] = useState<any[]>([]);
+  const [incompleteSessions, setIncompleteSessions] = useState<StudySessionRecord[]>([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -266,7 +266,7 @@ export function DashboardView({
                             )}
                           </div>
                           <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate max-w-[200px]">
-                            {(word as any).translation || word.meaning || (word as any).vietnameseMeaning || "Từ vựng"}
+                            {(word as MyVocabularyWord & { translation?: string; vietnameseMeaning?: string }).translation || word.meaning || (word as MyVocabularyWord & { translation?: string; vietnameseMeaning?: string }).vietnameseMeaning || "Từ vựng"}
                           </p>
                         </div>
                         <div className="text-right flex flex-col items-end">

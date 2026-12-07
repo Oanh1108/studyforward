@@ -7,6 +7,7 @@ import { IconSparkles } from './icons';
 import { Select, SelectOption } from '../ui/Select';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { errorMessage } from '@/lib/errors';
 
 export function SpeakingView() {
   const { currentLanguage } = useAuth();
@@ -29,8 +30,8 @@ export function SpeakingView() {
       setTopics(topicsData);
       setStats(statsData.stats);
       setActiveSessionsList(sessionsData);
-    } catch (err: any) {
-      setError(err.message || 'Lỗi tải chủ đề');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi tải chủ đề'));
     } finally {
       setIsLoading(false);
     }
@@ -69,7 +70,6 @@ export function SpeakingView() {
 }
 
 function SpeakingSetupView({ 
-  topics, 
   stats,
   activeSessions,
   language,
@@ -126,8 +126,8 @@ function SpeakingSetupView({
         requestedCount: selectedCount
       });
       router.push(`/speaking/session/${session.id}`);
-    } catch (err: any) {
-      setStartError(err.message || 'Lỗi khi tạo phiên luyện.');
+    } catch (err) {
+      setStartError(errorMessage(err, 'Lỗi khi tạo phiên luyện.'));
       setIsStarting(false);
     }
   };
@@ -143,8 +143,8 @@ function SpeakingSetupView({
       const res = await speakingApi.seedAiPrompts(selectedTopic, selectedLevel, language);
       alert(res.message);
       onRefresh(); 
-    } catch (err: any) {
-      setStartError(err.message || 'Lỗi khi yêu cầu AI tạo câu.');
+    } catch (err) {
+      setStartError(errorMessage(err, 'Lỗi khi yêu cầu AI tạo câu.'));
     } finally {
       setIsSeeding(false);
     }

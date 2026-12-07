@@ -15,6 +15,15 @@ export interface WeeklyDayData {
   active: boolean;
 }
 
+export interface ActivityHistoryItem {
+  id?: number | string;
+  date: string;
+  minutes: number;
+  wordsLearned: number;
+  xpEarned: number;
+  createdAt?: string;
+}
+
 export interface BackendUserStats extends UserStats {
   email: string;
   role: string;
@@ -84,7 +93,7 @@ export const userStatsApi = {
     });
   },
 
-  async getActivityHistory(): Promise<any[]> {
+  async getActivityHistory(): Promise<ActivityHistoryItem[]> {
     const res = await fetch(`${API_BASE}/api/users/me/activity-history`, {
       headers: { ...getAuthHeader() },
       credentials: 'include',

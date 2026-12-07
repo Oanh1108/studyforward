@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, FolderOpen, RefreshCw, X } from 'lucide-react';
 import { ReanalyzeCandidate, myVocabApi } from '@/lib/myVocabApi';
 import { SupportedLanguage, getLanguageInfo } from '@/lib/languages';
+import { errorMessage } from '@/lib/errors';
 
 interface ReanalyzeModalProps {
   isOpen: boolean;
@@ -42,17 +43,6 @@ export function ReanalyzeModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [isOpen, isApplying, onClose]);
 
-  useEffect(() => {
-    if (isOpen) {
-      loadPreview();
-    } else {
-      setCandidates([]);
-      setSelectedIds(new Set());
-      setAppliedCount(null);
-      setError(null);
-    }
-  }, [isOpen, currentLanguage]);
-
   const loadPreview = async () => {
     setIsLoading(true);
     setError(null);
@@ -64,12 +54,23 @@ export function ReanalyzeModal({
       // Select all by default
       const allIds = new Set((res.candidates || []).map((c) => c.id));
       setSelectedIds(allIds);
-    } catch (err: any) {
-      setError(err.message || 'Không thể tải bản xem trước phân tích lại.');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể tải bản xem trước phân tích lại.'));
     } finally {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (isOpen) {
+      loadPreview();
+    } else {
+      setCandidates([]);
+      setSelectedIds(new Set());
+      setAppliedCount(null);
+      setError(null);
+    }
+  }, [isOpen, currentLanguage]);
 
   const handleToggleSelect = (id: number) => {
     setSelectedIds((prev) => {
@@ -103,8 +104,8 @@ export function ReanalyzeModal({
       const res = await myVocabApi.reanalyzeApply(Array.from(selectedIds));
       setAppliedCount(res.updatedCount);
       onSuccess(res.updatedCount);
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi cập nhật dữ liệu vào database.');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi khi cập nhật dữ liệu vào database.'));
     } finally {
       setIsApplying(false);
     }

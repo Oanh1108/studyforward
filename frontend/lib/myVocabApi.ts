@@ -110,6 +110,22 @@ export interface ReanalyzeCandidate {
 }
 
 
+export interface StudySessionRecord {
+  id: string;
+  mode: string;
+  language?: string;
+  folderIds?: string | number[] | null;
+  totalWords?: number;
+  correctCount?: number;
+  durationSeconds?: number;
+  currentIndex: number;
+  isCompleted?: boolean;
+  deck?: MyVocabularyWord[];
+  updatedAt: string;
+  createdAt?: string;
+  [key: string]: unknown;
+}
+
 export interface BulkImportResponse {
   success: boolean;
   added: number;
@@ -297,9 +313,9 @@ export const myVocabApi = {
   }): Promise<{
     success: boolean;
     alreadyProcessed: boolean;
-    session: any;
+    session: StudySessionRecord;
     xpEarned: number;
-    stats?: any;
+    stats?: Record<string, unknown>;
   }> {
     return requestApi('/api/vocabulary/study/session-complete', {
       method: 'POST',
@@ -308,17 +324,17 @@ export const myVocabApi = {
   },
 
   
-    async getStudySession(id: string): Promise<any> {
-    return requestApi<any>(`/api/vocabulary/study/sessions/${id}`);
+  async getStudySession(id: string): Promise<StudySessionRecord> {
+    return requestApi<StudySessionRecord>(`/api/vocabulary/study/sessions/${id}`);
   },
 
-  async getIncompleteStudySessions(language?: string): Promise<any[]> {
+  async getIncompleteStudySessions(language?: string): Promise<StudySessionRecord[]> {
     const q = language ? `?language=${encodeURIComponent(language)}` : "";
-    return requestApi<any[]>(`/api/vocabulary/study/incomplete-sessions${q}`);
+    return requestApi<StudySessionRecord[]>(`/api/vocabulary/study/incomplete-sessions${q}`);
   },
 
-  async getRecentStudySession(): Promise<any> {
-    return requestApi('/api/vocabulary/study/recent-session');
+  async getRecentStudySession(): Promise<StudySessionRecord | null> {
+    return requestApi<StudySessionRecord | null>('/api/vocabulary/study/recent-session');
   },
 
   async bulkImport(data: BulkImportPayload): Promise<BulkImportResponse> {
@@ -330,7 +346,7 @@ export const myVocabApi = {
 
   // AI & Dictionary suggestions
   async suggestMeanings(word: string, language?: string, context?: string): Promise<SuggestResponse> {
-    const raw = await requestApi<any>('/api/vocabulary/ai/suggest', {
+    const raw = await requestApi<SuggestResponse | MeaningSuggestion[]>('/api/vocabulary/ai/suggest', {
       method: 'POST',
       body: JSON.stringify({ word, language, context }),
     });

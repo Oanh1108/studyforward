@@ -5,7 +5,6 @@ import { VocabularyFolder, MyVocabularyWord, myVocabApi } from '@/lib/myVocabApi
 import { speakText, isAudioSupported } from '../speechHelper';
 import { useAuth } from '@/lib/authContext';
 import {
-  SupportedLanguage,
   getLanguageInfo,
   getPrimaryReading,
 } from '@/lib/languages';
@@ -22,7 +21,7 @@ interface StudySessionModalProps {
   folders: VocabularyFolder[];
   initialFolderId?: number | null;
   allWords: MyVocabularyWord[];
-  onProgressSaved?: (newStats?: any) => void;
+  onProgressSaved?: (newStats?: Record<string, unknown>) => void;
   onResumeRequested?: boolean;
 }
 
@@ -52,7 +51,12 @@ interface SavedSessionState {
 // Helper: Normalize Vietnamese & foreign meanings
 function getWordMeaning(item?: MyVocabularyWord | null): string {
   if (!item) return '';
-  const val = (item as any).meaning || (item as any).vietnameseMeaning || (item as any).definition || (item as any).translation;
+  const w = item as MyVocabularyWord & {
+    vietnameseMeaning?: string;
+    definition?: string;
+    translation?: string;
+  };
+  const val = w.meaning || w.vietnameseMeaning || w.definition || w.translation;
   return typeof val === 'string' ? val.trim() : '';
 }
 
@@ -111,7 +115,7 @@ export function StudySessionModal({
 
   // Active study time tracking (only when tab is visible)
   const [activeSeconds, setActiveSeconds] = useState(0);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
 
   // Quiz sub-type selection
@@ -122,7 +126,7 @@ export function StudySessionModal({
   const [quizChoices, setQuizChoices] = useState<string[]>([]);
   // Support for multi-answer (checkbox) questions
   const [quizCorrectAnswers, setQuizCorrectAnswers] = useState<string[]>([]);
-  const [selectedQuizIndices, setSelectedQuizIndices] = useState<number[]>([]);
+  const [, setSelectedQuizIndices] = useState<number[]>([]);
   const [selectedQuizIndex, setSelectedQuizIndex] = useState<number | null>(null);
   const [isQuizSubmitted, setIsQuizSubmitted] = useState(false);
   const [isQuizCorrect, setIsQuizCorrect] = useState(false);
@@ -139,7 +143,7 @@ export function StudySessionModal({
 
   // Pool fetching
   const [sessionWordPool, setSessionWordPool] = useState<MyVocabularyWord[]>([]);
-  const [isFetchingWords, setIsFetchingWords] = useState(false);
+  const [, setIsFetchingWords] = useState(false);
   const [savedSessionToResume, setSavedSessionToResume] = useState<SavedSessionState | null>(null);
 
   // Compatible folders for current language
@@ -164,6 +168,30 @@ export function StudySessionModal({
         });
     }
   }, [isOpen, currentLanguage, allWords]);
+
+  // Resume saved session
+  const resumeSavedSession = (saved: SavedSessionState) => {
+    setSessionId(saved.sessionId);
+    setStudyMode(saved.mode);
+    setSelectedFolderIds(saved.folderIds || []);
+    setIncludeUnassigned(saved.includeUnassigned ?? true);
+    setScope(saved.scope || 'all');
+    setWordCountSetting(saved.wordCountSetting || 'all');
+    setIsReversed(saved.isReversed ?? false);
+    setIsShuffled(saved.isShuffled ?? false);
+    setShowPhonetics(saved.showPhonetics ?? true);
+    setDeck(saved.deck);
+    setCurrentIndex(saved.currentIndex || 0);
+    setStudyHistory(saved.studyHistory || []);
+    setActiveSeconds(saved.activeSeconds || 0);
+    setIsFlipped(false);
+    setTypingInput('');
+    setTypingSubmitted(false);
+    setSelectedQuizIndex(null);
+    setIsQuizSubmitted(false);
+    setSavedSessionToResume(null);
+    setPhase('studying');
+  };
 
   // Check saved session in localStorage
   useEffect(() => {
@@ -285,7 +313,7 @@ export function StudySessionModal({
         return w.status === 'learning' || ((w.stage || 1) < 4 && w.status !== 'mastered');
       }
       if (scope === 'due') {
-        return isDueForReview(w as any);
+        return isDueForReview(w);
       }
       return true;
     });
@@ -316,30 +344,6 @@ export function StudySessionModal({
     }
     return { validWords: valid, invalidWordsWithoutMeaning: invalid };
   }, [scopedWords]);
-
-  // Resume saved session
-  const resumeSavedSession = (saved: SavedSessionState) => {
-    setSessionId(saved.sessionId);
-    setStudyMode(saved.mode);
-    setSelectedFolderIds(saved.folderIds || []);
-    setIncludeUnassigned(saved.includeUnassigned ?? true);
-    setScope(saved.scope || 'all');
-    setWordCountSetting(saved.wordCountSetting || 'all');
-    setIsReversed(saved.isReversed ?? false);
-    setIsShuffled(saved.isShuffled ?? false);
-    setShowPhonetics(saved.showPhonetics ?? true);
-    setDeck(saved.deck);
-    setCurrentIndex(saved.currentIndex || 0);
-    setStudyHistory(saved.studyHistory || []);
-    setActiveSeconds(saved.activeSeconds || 0);
-    setIsFlipped(false);
-    setTypingInput('');
-    setTypingSubmitted(false);
-    setSelectedQuizIndex(null);
-    setIsQuizSubmitted(false);
-    setSavedSessionToResume(null);
-    setPhase('studying');
-  };
 
   // Discard saved session
   const discardSavedSession = () => {
@@ -522,6 +526,43 @@ export function StudySessionModal({
     }
   }, [phase, studyMode, currentIndex, currentWord, handlePronounce]);
 
+  // Finalize session and send completion record to DB
+  const finishSession = async () => {
+    setPhase('summary');
+
+    // Remove active in-progress session key
+    try {
+      localStorage.removeItem(sessionStorageKey);
+    } catch {}
+
+    const correctCount = studyHistory.filter((h) => h.isCorrect).length;
+    const totalWords = deck.length;
+
+    try {
+      const res = await myVocabApi.completeStudySession({
+        sessionId: sessionId || `session_${Date.now()}`,
+        mode: studyMode,
+        language: currentLanguage,
+        folderIds: selectedFolderIds,
+        totalWords,
+        correctCount,
+        durationSeconds: activeSeconds,
+        details: studyHistory.map((h) => ({
+          wordId: h.word.id,
+          rating: h.rating,
+          isCorrect: h.isCorrect,
+          userAnswer: h.userAnswer,
+        })),
+      });
+
+      if (onProgressSaved) {
+        onProgressSaved(res.stats);
+      }
+    } catch (err) {
+      console.warn('Could not record study session completion to backend:', err);
+    }
+  };
+
   // Flashcard SRS rating handler (1: Again, 2: Hard, 3: Good, 4: Easy)
   const handleFlashcardRating = useCallback(
     async (rating: 1 | 2 | 3 | 4) => {
@@ -633,43 +674,6 @@ export function StudySessionModal({
       setCurrentIndex((prev) => prev + 1);
     } else {
       finishSession();
-    }
-  };
-
-  // Finalize session and send completion record to DB
-  const finishSession = async () => {
-    setPhase('summary');
-
-    // Remove active in-progress session key
-    try {
-      localStorage.removeItem(sessionStorageKey);
-    } catch {}
-
-    const correctCount = studyHistory.filter((h) => h.isCorrect).length;
-    const totalWords = deck.length;
-
-    try {
-      const res = await myVocabApi.completeStudySession({
-        sessionId: sessionId || `session_${Date.now()}`,
-        mode: studyMode,
-        language: currentLanguage,
-        folderIds: selectedFolderIds,
-        totalWords,
-        correctCount,
-        durationSeconds: activeSeconds,
-        details: studyHistory.map((h) => ({
-          wordId: h.word.id,
-          rating: h.rating,
-          isCorrect: h.isCorrect,
-          userAnswer: h.userAnswer,
-        })),
-      });
-
-      if (onProgressSaved) {
-        onProgressSaved(res.stats);
-      }
-    } catch (err) {
-      console.warn('Could not record study session completion to backend:', err);
     }
   };
 
@@ -1266,7 +1270,7 @@ export function StudySessionModal({
 
                         {!isReversed && showPhonetics && (
                           <div className="text-xs sm:text-sm font-mono text-indigo-600 dark:text-indigo-400">
-                            {getPrimaryReading(currentWord as any) || ''}
+                            {getPrimaryReading(currentWord) || ''}
                           </div>
                         )}
 
@@ -1283,7 +1287,7 @@ export function StudySessionModal({
 
                         {showPhonetics && (
                           <div className="text-xs font-mono text-[var(--text-secondary)]">
-                            {getPrimaryReading(currentWord as any) || ''}
+                            {getPrimaryReading(currentWord) || ''}
                           </div>
                         )}
 
@@ -1296,7 +1300,7 @@ export function StudySessionModal({
                         {currentWord.example && (
                           <div className="p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] text-xs text-left space-y-1">
                             <p className="italic text-[var(--text-primary)]">
-                              "{currentWord.example}"
+                              &quot;{currentWord.example}&quot;
                             </p>
                             {currentWord.exampleTranslation && (
                               <p className="text-[var(--text-muted)]">
@@ -1409,7 +1413,7 @@ export function StudySessionModal({
 
                     {!isReversed && showPhonetics && quizQuestionType === 'meaning' && (
                       <div className="text-xs font-mono text-indigo-600 dark:text-indigo-400 mt-1">
-                        {getPrimaryReading(currentWord as any) || ''}
+                        {getPrimaryReading(currentWord) || ''}
                       </div>
                     )}
 
@@ -1504,7 +1508,7 @@ export function StudySessionModal({
 
                       {currentWord.example && (
                         <p className="text-xs text-[var(--text-secondary)] italic border-t border-[var(--border)] pt-2">
-                          "{currentWord.example}"
+                          &quot;{currentWord.example}&quot;
                         </p>
                       )}
 
@@ -1616,11 +1620,11 @@ export function StudySessionModal({
                               {getWordMeaning(currentWord)}
                             </span>
                           </div>
-                          {showPhonetics && getPrimaryReading(currentWord as any) && (
+                          {showPhonetics && getPrimaryReading(currentWord) && (
                             <div>
                               <span className="text-[var(--text-muted)]">Cách đọc: </span>
                               <span className="font-mono text-[var(--text-secondary)]">
-                                {getPrimaryReading(currentWord as any)}
+                                {getPrimaryReading(currentWord)}
                               </span>
                             </div>
                           )}

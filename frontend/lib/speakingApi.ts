@@ -1,4 +1,5 @@
 import { SpeakingHistory } from '@/components/learning/types';
+import { errorMessage } from '@/lib/errors';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
 
@@ -63,7 +64,7 @@ export const speakingApi = {
     return res.json();
   },
 
-  async getStats(language: string = 'en'): Promise<{ stats: SpeakingStatData[], missing: any[], totalMissing: number }> {
+  async getStats(language: string = 'en'): Promise<{ stats: SpeakingStatData[], missing: unknown[], totalMissing: number }> {
     const res = await fetch(`${API_BASE}/api/speaking/stats?language=${encodeURIComponent(language)}`, {
       headers: { ...getAuthHeader() },
       credentials: 'include',
@@ -182,8 +183,8 @@ export const speakingApi = {
       try {
         const errorData = await res.json();
         throw new Error(errorData.message || 'Lỗi khi phân tích giọng nói với AI');
-      } catch (e: any) {
-        throw new Error(e.message || 'Lỗi khi phân tích giọng nói với AI');
+      } catch (e) {
+        throw new Error(errorMessage(e, 'Lỗi khi phân tích giọng nói với AI'));
       }
     }
     return res.json();

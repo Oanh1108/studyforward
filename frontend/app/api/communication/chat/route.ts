@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { errorMessage } from '@/lib/errors';
 
 const MODELS = [
   'gemini-3.1-flash-lite-preview',
@@ -136,7 +137,7 @@ You must respond ONLY with a valid JSON object matching this schema:
       });
     }
 
-    let lastError: any = null;
+    let lastError: string | null = null;
 
     for (const model of MODELS) {
       try {
@@ -171,8 +172,8 @@ You must respond ONLY with a valid JSON object matching this schema:
         } else {
           lastError = await res.text();
         }
-      } catch (err: any) {
-        lastError = err.message;
+      } catch (err) {
+        lastError = errorMessage(err);
       }
     }
 
@@ -180,8 +181,8 @@ You must respond ONLY with a valid JSON object matching this schema:
       { error: 'Could not connect to Gemini service. ' + (lastError || '') },
       { status: 500 }
     );
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json({ error: errorMessage(err, 'Internal error') }, { status: 500 });
   }
 }
 

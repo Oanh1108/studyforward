@@ -4,8 +4,34 @@ import React, { useState, useEffect, useRef } from 'react';
 import { speakingApi, SpeakingSessionData, SpeakingPromptData } from '@/lib/speakingApi';
 import { speakText } from '../speechHelper';
 import { IconSpeaker, IconMic, IconSparkles } from '../icons';
-import { Loader2, ArrowLeft, CheckCircle2, RotateCcw } from 'lucide-react';
+import { Loader2, ArrowLeft, RotateCcw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { errorMessage } from '@/lib/errors';
+
+interface SpeechRecognitionResultEventLike {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+interface WindowWithSpeechRecognition extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+}
 
 export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
   const router = useRouter();
@@ -18,11 +44,11 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<{ score: number; fluency: number; pronunciation: number; feedback: string } | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
   const [hasEvaluated, setHasEvaluated] = useState(false);
   
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   useEffect(() => {
     const fetchSession = async () => {
@@ -31,8 +57,8 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
         setSession(data.session);
         setPrompts(data.prompts);
         setCurrentIndex(data.session.currentIndex);
-      } catch (err: any) {
-        setError(err.message || 'Lỗi khi tải phiên luyện.');
+      } catch (err) {
+        setError(errorMessage(err, 'Lỗi khi tải phiên luyện.'));
       } finally {
         setIsLoading(false);
       }
@@ -45,7 +71,8 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && activePrompt) {
-      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const w = window as WindowWithSpeechRecognition;
+      const SpeechRecognition = w.SpeechRecognition || w.webkitSpeechRecognition;
       if (SpeechRecognition) {
         recognitionRef.current = new SpeechRecognition();
         recognitionRef.current.continuous = true;
@@ -58,7 +85,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
         if (activePrompt.language === 'th') langCode = 'th-TH';
         recognitionRef.current.lang = langCode;
 
-        recognitionRef.current.onresult = (event: any) => {
+        recognitionRef.current.onresult = (event: SpeechRecognitionResultEventLike) => {
           let finalTranscript = '';
           for (let i = 0; i < event.results.length; ++i) {
             finalTranscript += event.results[i][0].transcript;
@@ -66,7 +93,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
           setTranscript(finalTranscript);
         };
 
-        recognitionRef.current.onerror = (event: any) => {
+        recognitionRef.current.onerror = (event: SpeechRecognitionErrorEventLike) => {
           console.error("Speech recognition error", event.error);
           setIsRecording(false);
         };
@@ -121,9 +148,9 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
         setHasEvaluated(true);
       }
 
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setEvalError(err.message || 'Có lỗi xảy ra khi chấm điểm!');
+      setEvalError(errorMessage(err, 'Có lỗi xảy ra khi chấm điểm!'));
       setResult(null);
     } finally {
       setIsProcessing(false);
@@ -173,7 +200,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-8 text-center space-y-6">
         <div className="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-5xl">🎉</div>
         <h1 className="text-3xl font-extrabold text-slate-800">Hoàn thành buổi luyện!</h1>
-        <p className="text-slate-500 max-w-md mx-auto text-lg">Bạn đã xuất sắc hoàn thành {session.totalSentences} câu thuộc chủ đề "{session.topic}".</p>
+        <p className="text-slate-500 max-w-md mx-auto text-lg">Bạn đã xuất sắc hoàn thành {session.totalSentences} câu thuộc chủ đề &quot;{session.topic}&quot;.</p>
         <button onClick={handleExit} className="px-8 py-4 bg-indigo-600 text-white font-bold rounded-2xl text-lg hover:bg-indigo-700 shadow-xl shadow-indigo-200 hover:-translate-y-1 transition-all">Trở về trang chủ</button>
       </div>
     );
@@ -242,7 +269,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
                 {transcript && (
                   <div className="w-full max-w-2xl bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 text-center animate-in fade-in slide-in-from-bottom-2">
                     <p className="text-xl md:text-2xl font-medium text-slate-700 dark:text-slate-200">
-                      "{transcript}"
+                      &quot;{transcript}&quot;
                     </p>
                   </div>
                 )}
@@ -300,7 +327,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
                   <button onClick={handleEvaluate} className="px-6 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 transition-colors">Thử chấm lại</button>
                 </div>
               </div>
-            ) : (
+            ) : result ? (
               <div className="p-6 md:p-10 space-y-8">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-6">
                   <h3 className="text-2xl font-extrabold text-indigo-900 dark:text-indigo-100 flex items-center gap-3">
@@ -346,7 +373,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
                   </button>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
         )}
       </main>

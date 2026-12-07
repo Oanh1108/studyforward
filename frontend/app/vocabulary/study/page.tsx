@@ -3,7 +3,6 @@
 import React, { Suspense } from 'react';
 import { StudySessionView } from '@/components/learning/my-vocabulary/StudySessionView';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { TopHeader } from '@/components/learning/TopHeader';
 
 function StudySessionContent() {
   const router = useRouter();

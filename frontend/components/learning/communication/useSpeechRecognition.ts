@@ -1,18 +1,48 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { errorMessage } from '@/lib/errors';
+
+interface SpeechRecognitionResultEventLike {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+interface WindowWithSpeechRecognition extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+}
 
 export function useSpeechRecognition(lang = 'en-US') {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [supported, setSupported] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const w = window as WindowWithSpeechRecognition;
+      const SpeechRecognition = w.SpeechRecognition || w.webkitSpeechRecognition;
       setSupported(!!SpeechRecognition);
     }
   }, []);
@@ -21,7 +51,7 @@ export function useSpeechRecognition(lang = 'en-US') {
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch (e) {}
+      } catch {}
     }
     setIsListening(false);
   }, []);
@@ -31,8 +61,8 @@ export function useSpeechRecognition(lang = 'en-US') {
       setError(null);
       if (typeof window === 'undefined') return;
 
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const w = window as WindowWithSpeechRecognition;
+      const SpeechRecognition = w.SpeechRecognition || w.webkitSpeechRecognition;
 
       if (!SpeechRecognition) {
         setError('Trình duyệt chưa hỗ trợ nhận diện giọng nói trực tiếp.');
@@ -43,7 +73,7 @@ export function useSpeechRecognition(lang = 'en-US') {
         if (recognitionRef.current) {
           try {
             recognitionRef.current.abort();
-          } catch (e) {}
+          } catch {}
         }
 
         const recognition = new SpeechRecognition();
@@ -57,7 +87,7 @@ export function useSpeechRecognition(lang = 'en-US') {
           setTranscript('');
         };
 
-        recognition.onresult = (event: any) => {
+        recognition.onresult = (event: SpeechRecognitionResultEventLike) => {
           let current = '';
           for (let i = 0; i < event.results.length; i++) {
             current += event.results[i][0].transcript;
@@ -68,7 +98,7 @@ export function useSpeechRecognition(lang = 'en-US') {
           }
         };
 
-        recognition.onerror = (event: any) => {
+        recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
           setIsListening(false);
           if (event.error === 'not-allowed') {
             setError('Vui lòng cấp quyền micro để luyện nói tiếng Anh.');
@@ -83,9 +113,9 @@ export function useSpeechRecognition(lang = 'en-US') {
 
         recognitionRef.current = recognition;
         recognition.start();
-      } catch (err: any) {
+      } catch (err) {
         setIsListening(false);
-        setError(err.message || 'Không thể mở microphone.');
+        setError(errorMessage(err, 'Không thể mở microphone.'));
       }
     },
     [lang]

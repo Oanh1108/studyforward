@@ -3,12 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { systemVocabApi, SystemWord } from '@/lib/systemVocabApi';
 import { speakText } from '@/components/learning/speechHelper';
-import { IconVolume, IconPlus, IconCheck, IconSearch, IconFilter, IconPlay } from '@/components/learning/icons';
+import { IconVolume, IconPlus, IconCheck, IconSearch } from '@/components/learning/icons';
+import { errorMessage } from '@/lib/errors';
 
 type PracticeMode = 'idle' | 'meaning' | 'fill' | 'recall';
+type TopicItem = string | { topic: string; count?: number };
 
 export function DiscoverVocabularyView() {
-  const [topics, setTopics] = useState<any[]>([]);
+  const [topics, setTopics] = useState<TopicItem[]>([]);
   const [selectedTopic, setSelectedTopic] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -24,26 +26,16 @@ export function DiscoverVocabularyView() {
   const [userAnswer, setUserAnswer] = useState('');
   const [showAnswer, setShowAnswer] = useState(false);
 
-  useEffect(() => {
-    loadTopics();
-  }, []);
-
-  useEffect(() => {
-    if (selectedTopic) {
-      loadWords(selectedTopic);
-    }
-  }, [selectedTopic]);
-
   const loadTopics = async () => {
     try {
-      const data = await systemVocabApi.getTopics('toeic'); // Default to TOEIC English for now
+      const data: TopicItem[] = await systemVocabApi.getTopics('toeic'); // Default to TOEIC English for now
       setTopics(data);
       if (data.length > 0) {
-        const firstTopic = typeof data[0] === 'string' ? data[0] : (data[0] as any).topic;
+        const firstTopic = typeof data[0] === 'string' ? data[0] : data[0].topic;
         setSelectedTopic(firstTopic);
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     }
   };
 
@@ -53,12 +45,22 @@ export function DiscoverVocabularyView() {
     try {
       const data = await systemVocabApi.getWords(topic, 'toeic');
       setWords(data);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadTopics();
+  }, []);
+
+  useEffect(() => {
+    if (selectedTopic) {
+      loadWords(selectedTopic);
+    }
+  }, [selectedTopic]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,8 +73,8 @@ export function DiscoverVocabularyView() {
     try {
       const data = await systemVocabApi.searchWords(searchQuery.trim(), 'toeic');
       setWords(data);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -90,7 +92,7 @@ export function DiscoverVocabularyView() {
     try {
       await systemVocabApi.addToMyNotebook(word);
       setSavedIds((prev) => new Set(prev).add(word.id));
-    } catch (err) {
+    } catch {
       alert('Không thể lưu từ này vào sổ tay. Có thể từ đã tồn tại.');
     } finally {
       setSavingIds((prev) => {
@@ -294,8 +296,8 @@ export function DiscoverVocabularyView() {
             <div className="flex items-center gap-2 overflow-x-auto py-2 no-scrollbar">
               <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap mr-2">Chủ đề:</div>
               {topics.map((t, idx) => {
-                const topicName = typeof t === 'string' ? t : (t as any).topic;
-                const label = typeof t === 'object' && (t as any).count ? `${topicName} (${(t as any).count})` : topicName;
+                const topicName = typeof t === 'string' ? t : t.topic;
+                const label = typeof t === 'object' && t.count ? `${topicName} (${t.count})` : topicName;
                 return (
                   <button
                     key={topicName || idx}

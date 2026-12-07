@@ -112,7 +112,7 @@ export default function ListeningPracticePage() {
   const [showHint, setShowHint] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isWordCorrect, setIsWordCorrect] = useState<boolean | null>(null);
-  const [completedCount, setCompletedCount] = useState(0);
+  const [, setCompletedCount] = useState(0);
   const [resultsMap, setResultsMap] = useState<Record<number, boolean>>({});
 
   const correctCount = useMemo(

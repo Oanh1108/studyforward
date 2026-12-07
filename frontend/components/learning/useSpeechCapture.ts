@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { speakingApi } from '@/lib/speakingApi';
 import { SilentRecordingError, getWhisperState, preloadWhisper, subscribeWhisper, transcribeLocally } from '@/lib/localWhisper';
 import { pickMicrophone } from '@/lib/microphone';
+import { errorMessage } from '@/lib/errors';
 
 const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
 // Only skip recordings that are practically empty; quiet audio is still worth transcribing.
@@ -49,15 +50,6 @@ export function useSpeechCapture(language: string, preload = false) {
 
   useEffect(() => subscribeWhisper(() => setWhisperState(getWhisperState())), []);
 
-  useEffect(() => {
-    setSupported(!!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined');
-    return () => {
-      attemptRef.current++;
-      releaseMedia();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const releaseMedia = () => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = 0;
@@ -67,6 +59,14 @@ export function useSpeechCapture(language: string, preload = false) {
     audioCtxRef.current = null;
     setLevel(0);
   };
+
+  useEffect(() => {
+    setSupported(!!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined');
+    return () => {
+      attemptRef.current++;
+      releaseMedia();
+    };
+  }, []);
 
   const openStream = async (): Promise<MediaStream> => {
     const processing = { autoGainControl: true, noiseSuppression: true, echoCancellation: false };
@@ -164,12 +164,12 @@ export function useSpeechCapture(language: string, preload = false) {
       if (attempt !== attemptRef.current) return;
       if (text.trim()) setFinalTranscript(text.trim());
       else setError('Chưa nghe rõ giọng nói trong bản ghi. Hãy bấm nghe lại bản ghi bên dưới: nếu chỉ thấy tiếng ồn hoặc im lặng thì micro chưa thu được giọng bạn.');
-    } catch (err: any) {
+    } catch (err) {
       if (attempt !== attemptRef.current) return;
       setError(
         err instanceof SilentRecordingError
           ? `Micro gần như không thu được tiếng (mức ${(err.levels.peak * 100).toFixed(1)}%). Hãy kiểm tra micro đang chọn, tăng âm lượng micro trong Windows rồi thử lại.`
-          : err?.message || 'Không thể nhận diện giọng nói lúc này. Hãy thử lại.',
+          : errorMessage(err, 'Không thể nhận diện giọng nói lúc này. Hãy thử lại.'),
       );
     } finally {
       setIsTranscribing(false);

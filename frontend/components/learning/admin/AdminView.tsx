@@ -11,6 +11,7 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { LANGUAGE_LIST, SupportedLanguage, getLanguageInfo } from '@/lib/languages';
 import { Select } from '@/components/ui/Select';
+import { errorMessage } from '@/lib/errors';
 
 export function AdminView() {
   const { user } = useAuth();
@@ -121,8 +122,8 @@ export function AdminView() {
     try {
       const data = await adminApi.getStats();
       setStats(data);
-    } catch (err: any) {
-      showToast(err.message || 'Không thể tải thống kê', 'error');
+    } catch (err) {
+      showToast(errorMessage(err, 'Không thể tải thống kê'), 'error');
     } finally {
       setStatsLoading(false);
     }
@@ -142,8 +143,8 @@ export function AdminView() {
       setUsers(data.users);
       setUsersTotal(data.total);
       setUsersTotalPages(data.totalPages);
-    } catch (err: any) {
-      showToast(err.message || 'Không thể tải danh sách tài khoản', 'error');
+    } catch (err) {
+      showToast(errorMessage(err, 'Không thể tải danh sách tài khoản'), 'error');
     } finally {
       setUsersLoading(false);
     }
@@ -163,8 +164,8 @@ export function AdminView() {
       setCurriculumWords(data.words);
       setVocabTotal(data.total);
       setVocabTotalPages(data.totalPages);
-    } catch (err: any) {
-      showToast(err.message || 'Không thể tải từ vựng dùng chung', 'error');
+    } catch (err) {
+      showToast(errorMessage(err, 'Không thể tải từ vựng dùng chung'), 'error');
     } finally {
       setVocabLoading(false);
     }
@@ -181,8 +182,8 @@ export function AdminView() {
       setLogs(data.logs);
       setLogsTotal(data.total);
       setLogsTotalPages(data.totalPages);
-    } catch (err: any) {
-      showToast(err.message || 'Không thể tải nhật ký thao tác', 'error');
+    } catch (err) {
+      showToast(errorMessage(err, 'Không thể tải nhật ký thao tác'), 'error');
     } finally {
       setLogsLoading(false);
     }
@@ -214,8 +215,8 @@ export function AdminView() {
           showToast(isLocking ? `Đã khóa tài khoản ${targetUser.email}` : `Đã mở khóa tài khoản ${targetUser.email}`);
           fetchUsers();
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-        } catch (err: any) {
-          showToast(err.message || 'Thao tác thất bại', 'error');
+        } catch (err) {
+          showToast(errorMessage(err, 'Thao tác thất bại'), 'error');
         } finally {
           setIsSubmittingAction(false);
         }
@@ -239,8 +240,8 @@ export function AdminView() {
           showToast(`Đã đổi vai trò của ${targetUser.email} thành ${newRole.toUpperCase()}`);
           fetchUsers();
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-        } catch (err: any) {
-          showToast(err.message || 'Thao tác thất bại', 'error');
+        } catch (err) {
+          showToast(errorMessage(err, 'Thao tác thất bại'), 'error');
         } finally {
           setIsSubmittingAction(false);
         }
@@ -299,8 +300,8 @@ export function AdminView() {
       }
       setVocabModal({ isOpen: false, wordToEdit: null });
       fetchCurriculum();
-    } catch (err: any) {
-      showToast(err.message || 'Không thể lưu từ vựng', 'error');
+    } catch (err) {
+      showToast(errorMessage(err, 'Không thể lưu từ vựng'), 'error');
     } finally {
       setIsSubmittingAction(false);
     }
@@ -321,8 +322,8 @@ export function AdminView() {
           showToast(`Đã xóa từ "${item.word}"`);
           fetchCurriculum();
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-        } catch (err: any) {
-          showToast(err.message || 'Không thể xóa từ vựng', 'error');
+        } catch (err) {
+          showToast(errorMessage(err, 'Không thể xóa từ vựng'), 'error');
         } finally {
           setIsSubmittingAction(false);
         }
@@ -377,15 +378,15 @@ export function AdminView() {
 
       {/* Navigation Sub-Tabs */}
       <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-subtle)] border border-[var(--border)] rounded-2xl w-full sm:w-fit overflow-x-auto no-scrollbar">
-        {[
+        {([
           { id: 'overview', label: 'Tổng quan', icon: '📊' },
           { id: 'users', label: 'Tài khoản', icon: '👥' },
           { id: 'curriculum', label: 'Nội dung dùng chung', icon: '📚' },
           { id: 'logs', label: 'Nhật ký thao tác', icon: '📝' },
-        ].map((tab) => (
+        ] as const).map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
+            onClick={() => setActiveTab(tab.id)}
             className={`px-3.5 py-2 rounded-xl text-xs md:text-sm font-bold whitespace-nowrap transition-all flex items-center gap-2 ${
               activeTab === tab.id
                 ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'

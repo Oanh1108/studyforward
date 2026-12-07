@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { VocabularyFolder, myVocabApi } from '@/lib/myVocabApi';
+import { BulkImportResponse, VocabularyFolder, myVocabApi } from '@/lib/myVocabApi';
+import { errorMessage } from '@/lib/errors';
 import { useAuth } from '@/lib/authContext';
 import {
   SupportedLanguage,
-  SUPPORTED_LANGUAGES,
   LANGUAGE_LIST,
   getLanguageInfo,
   getPrimaryReading,
@@ -97,7 +97,7 @@ export function ExcelImportModal({
   const [parsedRows, setParsedRows] = useState<ParsedExcelRow[]>([]);
   const [duplicateStrategy, setDuplicateStrategy] = useState<'skip' | 'update' | 'keep_both'>('skip');
 
-  const handleUpdateRow = (idx: number, field: keyof ParsedExcelRow, value: any) => {
+  const handleUpdateRow = <K extends keyof ParsedExcelRow>(idx: number, field: K, value: ParsedExcelRow[K]) => {
     setParsedRows((prev) => {
       const next = [...prev];
       if (next[idx]) {
@@ -121,12 +121,7 @@ export function ExcelImportModal({
 
   // Import Execution
   const [isImporting, setIsImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{
-    added: number;
-    updated: number;
-    skipped: number;
-    errors: Array<{ row: number; word: string; error: string }>;
-  } | null>(null);
+  const [importResult, setImportResult] = useState<BulkImportResponse | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -178,8 +173,8 @@ export function ExcelImportModal({
       setActiveSheet(firstSheet);
       processSheetData(data.sheets[firstSheet]);
       setStep('configure');
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi đọc file Excel');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi khi đọc file Excel'));
     }
   };
 
@@ -200,8 +195,8 @@ export function ExcelImportModal({
       setActiveSheet('Văn bản dán');
       processSheetData(rows);
       setStep('configure');
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi xử lý văn bản dán.');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi khi xử lý văn bản dán.'));
     }
   };
 
@@ -347,7 +342,7 @@ export function ExcelImportModal({
             }
           }
         });
-      } catch (e) {
+      } catch {
         // Continue even if one batch fails
       }
 
@@ -405,8 +400,8 @@ export function ExcelImportModal({
       const result = await myVocabApi.bulkImport(payload);
       setImportResult(result);
       setStep('done');
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi nhập dữ liệu vào database.');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi khi nhập dữ liệu vào database.'));
     } finally {
       setIsImporting(false);
     }
@@ -1055,15 +1050,15 @@ Ví dụ 2 (Bảng Markdown):
                     Xử lý khi từ đã tồn tại trong thư mục:
                   </label>
                   <div className="flex flex-wrap gap-2 text-xs">
-                    {[
+                    {([
                       { id: 'skip', label: 'Bỏ qua từ trùng (Giữ nguyên từ cũ)' },
                       { id: 'update', label: 'Cập nhật nội dung mới từ Excel' },
                       { id: 'keep_both', label: 'Giữ cả hai (Lưu thêm bản ghi mới)' },
-                    ].map((opt) => (
+                    ] as const).map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setDuplicateStrategy(opt.id as any)}
+                        onClick={() => setDuplicateStrategy(opt.id)}
                         className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
                           duplicateStrategy === opt.id
                             ? 'bg-blue-600 text-white shadow-sm'
@@ -1299,7 +1294,7 @@ Ví dụ 2 (Bảng Markdown):
                           <td className="p-2 text-[var(--text-secondary)]">
                             {row.example ? (
                               <div className="space-y-0.5">
-                                <p className="italic font-sans text-[11px]">"{row.example}"</p>
+                                <p className="italic font-sans text-[11px]">&quot;{row.example}&quot;</p>
                                 {row.exampleTranslation && (
                                   <p className="text-[10px] text-[var(--text-muted)]">↳ {row.exampleTranslation}</p>
                                 )}
@@ -1400,7 +1395,7 @@ Ví dụ 2 (Bảng Markdown):
                     onClose();
                     if (importResult) {
                       onSuccess({
-                        folderId: (importResult as any)?.folderId ?? targetFolderId ?? null,
+                        folderId: importResult?.folderId ?? targetFolderId ?? null,
                         count: importResult.added + importResult.updated,
                       });
                     }

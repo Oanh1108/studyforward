@@ -61,7 +61,7 @@ export const communicationApi = {
       if (res.ok) {
         return await res.json();
       }
-    } catch (e) {
+    } catch {
       // Backend might be offline or cross-origin blocked, fall through to Next.js route
     }
 

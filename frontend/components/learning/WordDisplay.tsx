@@ -25,12 +25,17 @@ export function WordDisplay({
 }: WordDisplayProps) {
   // Define helper to get meaning
   const getWordMeaning = (w: MyVocabularyWord) => {
-    const val = (w as any).meaning || (w as any).vietnameseMeaning || (w as any).definition || (w as any).translation;
+    const legacy = w as MyVocabularyWord & {
+      vietnameseMeaning?: string;
+      definition?: string;
+      translation?: string;
+    };
+    const val = legacy.meaning || legacy.vietnameseMeaning || legacy.definition || legacy.translation;
     return typeof val === 'string' ? val.trim() : '';
   };
 
   const displayText = isReversed ? getWordMeaning(word) : word.word;
-  const phonetic = getPrimaryReading(word as any);
+  const phonetic = getPrimaryReading(word);
   const showPhoneticText = !isReversed && showPhonetics && phonetic && !hidePhoneticsForTest;
 
   return (

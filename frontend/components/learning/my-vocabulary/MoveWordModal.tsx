@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { VocabularyFolder, MyVocabularyWord, myVocabApi } from '@/lib/myVocabApi';
 import { Select } from '@/components/ui/Select';
+import { errorMessage } from '@/lib/errors';
 
 interface MoveWordModalProps {
   isOpen: boolean;
@@ -34,8 +35,8 @@ export function MoveWordModal({
       const updated = await myVocabApi.moveMyWord(word.id, targetFolderId);
       onSuccess(updated);
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Không thể chuyển từ');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể chuyển từ'));
     } finally {
       setIsSubmitting(false);
     }

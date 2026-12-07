@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BulkImportResponse, myVocabApi } from '@/lib/myVocabApi';
 import { SupportedLanguage } from '@/lib/languages';
+import { errorMessage } from '@/lib/errors';
 
 interface BulkWordPanelProps {
   folderId: number | null;
@@ -12,12 +13,14 @@ interface BulkWordPanelProps {
   onSuccess: (result: { added: number; skipped: number; folderId: number | null }) => void;
 }
 
+type RowExtra = Partial<Omit<Awaited<ReturnType<typeof myVocabApi.enrichBatch>>[number], 'index' | 'meaning'>>;
+
 interface Row {
   id: number;
   word: string;
   meaning: string;
   /** Reading, part of speech, example... returned by AI for this word. */
-  extra: Record<string, any>;
+  extra: RowExtra;
   loading: boolean;
   /** True once the user typed the meaning themselves; AI must not overwrite it. */
   meaningEdited: boolean;
@@ -84,7 +87,8 @@ export function BulkWordPanel({ folderId, language, languageName, onClose, onSuc
       setRows((rs) =>
         rs.map((r) => {
           if (r.id !== row.id || r.word.trim().toLowerCase() !== word.toLowerCase()) return { ...r, loading: r.id === row.id ? false : r.loading };
-          const { index: _i, meaning, ...extra } = res || ({} as any);
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { index: _i, meaning, ...extra } = res ?? ({} as Partial<NonNullable<typeof res>>);
           return {
             ...r,
             loading: false,
@@ -144,7 +148,7 @@ export function BulkWordPanel({ folderId, language, languageName, onClose, onSuc
       const res = await myVocabApi.bulkImport({
         folderId,
         language,
-        items: ready.map((r) => ({ ...r.extra, word: r.word.trim(), meaning: r.meaning.trim() })) as any,
+        items: ready.map((r) => ({ ...r.extra, word: r.word.trim(), meaning: r.meaning.trim() })),
         duplicateStrategy: 'skip',
       });
 
@@ -162,8 +166,8 @@ export function BulkWordPanel({ folderId, language, languageName, onClose, onSuc
         return;
       }
       setRows(rest.length > 0 ? rest : Array.from({ length: START_ROWS }, () => newRow()));
-    } catch (err: any) {
-      setError(err.message || 'Không thể lưu danh sách từ vựng.');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể lưu danh sách từ vựng.'));
     } finally {
       setIsRunning(false);
       setProgress(null);

@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { SupportedLanguage, SUPPORTED_LANGUAGES } from './languages';
+import { SupportedLanguage } from './languages';
 import { parseWordCellContent, normalizePartOfSpeech } from './wordParser';
 
 export interface ColumnMapping {
@@ -78,7 +78,7 @@ export async function readExcelFile(file: File): Promise<ExcelWorkbookData> {
 
         for (const name of sheetNames) {
           const sheet = workbook.Sheets[name];
-          const rawRows: any[][] = XLSX.utils.sheet_to_json(sheet, {
+          const rawRows: unknown[][] = XLSX.utils.sheet_to_json(sheet, {
             header: 1,
             defval: '',
             blankrows: false,
@@ -96,7 +96,7 @@ export async function readExcelFile(file: File): Promise<ExcelWorkbookData> {
         }
 
         resolve({ sheetNames, sheets });
-      } catch (err) {
+      } catch {
         reject(new Error('Không thể đọc file Excel. Vui lòng đảm bảo định dạng file là .xlsx hoặc .xls hợp lệ.'));
       }
     };

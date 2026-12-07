@@ -353,6 +353,7 @@ export default function RegisterPage() {
                 setIsGoogleSubmitting(true);
                 const fallbackUrl = process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002';
                 const baseUrl = (process.env.NEXT_PUBLIC_API_URL || fallbackUrl).replace(/\/+$/, '');
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- cross-origin API URL, not an internal route
                 window.location.href = `${baseUrl}/api/auth/google`;
               }}
               disabled={isGoogleSubmitting || isSubmitting}

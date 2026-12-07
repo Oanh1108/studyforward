@@ -6,12 +6,11 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogoutButton } from "@/components/LogoutButton";
 import {
-  TOEIC_YEARS_CONFIG,
   TOEIC_PARTS_INFO,
   TOEIC_DATA_BY_YEAR,
   type ToeicYear,
 } from "@/lib/toeicListeningData";
-import { getPart2StudyDetails, getPart2AudioTimestamp } from "@/lib/toeicPart2StudyData";
+import { getPart2StudyDetails } from "@/lib/toeicPart2StudyData";
 
 interface WordDiffItem {
   expectedWord: string;
@@ -157,10 +156,10 @@ export default function ToeicPartPage() {
 
   const initialYear = (searchParams.get("year") as ToeicYear) || "2024";
   const initialTest = Number(searchParams.get("test")) || 1;
-  const [selectedYear, setSelectedYear] = useState<ToeicYear>(
+  const [selectedYear] = useState<ToeicYear>(
     ["2023", "2024", "2026"].includes(initialYear) ? initialYear : "2024"
   );
-  const [selectedTest, setSelectedTest] = useState<number>(
+  const [selectedTest] = useState<number>(
     initialTest >= 1 && initialTest <= 10 ? initialTest : 1
   );
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -508,60 +507,6 @@ export default function ToeicPartPage() {
     setPart2StageInputs({ 0: "", 1: "", 2: "", 3: "" });
     setPart2StageChecked({ 0: false, 1: false, 2: false, 3: false });
     setPart2StageHint(false);
-    playEffectSound("click");
-  };
-
-
-  const handleSelectYear = (year: ToeicYear) => {
-    setSelectedYear(year);
-    setPart1Index(0);
-    setPart1Selected(null);
-    setPart1Revealed(false);
-    setPart1DictationInput("");
-    setPart1DictationChecked(false);
-    setPart1ShowHint(false);
-
-    setPart2Index(0);
-    setPart2Selected(null);
-    setPart2Revealed(false);
-    setPart2ShowExplanation(false);
-    setPart2InDictation(false);
-    setPart2Stage(0);
-    setPart2StageInputs({ 0: "", 1: "", 2: "", 3: "" });
-    setPart2StageChecked({ 0: false, 1: false, 2: false, 3: false });
-    setPart2StageHint(false);
-
-    setPart3Answers({});
-    setPart3Revealed(false);
-    setPart4Index(0);
-    setPart4Answers({});
-    setPart4Revealed(false);
-    playEffectSound("click");
-  };
-
-  const handleSelectTest = (tNum: number) => {
-    setSelectedTest(tNum);
-    setPart1Index(0);
-    setPart1Selected(null);
-    setPart1Revealed(false);
-    setPart1DictationInput("");
-    setPart1DictationChecked(false);
-    setPart1ShowHint(false);
-
-    setPart2Index(0);
-    setPart2Selected(null);
-    setPart2Revealed(false);
-    setPart2InDictation(false);
-    setPart2Stage(0);
-    setPart2StageInputs({ 0: "", 1: "", 2: "", 3: "" });
-    setPart2StageChecked({ 0: false, 1: false, 2: false, 3: false });
-    setPart2StageHint(false);
-
-    setPart3Answers({});
-    setPart3Revealed(false);
-    setPart4Index(0);
-    setPart4Answers({});
-    setPart4Revealed(false);
     playEffectSound("click");
   };
 
