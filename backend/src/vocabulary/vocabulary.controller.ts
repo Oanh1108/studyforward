@@ -9,13 +9,22 @@ import {
   Body,
   UseGuards,
   Request,
+  BadRequestException,
 } from '@nestjs/common';
 import { VocabularyService } from './vocabulary.service.js';
 import { CourseType } from './vocabulary.entity.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { RateLimit } from '../common/rate-limit.js';
+
+/** An Excel import asks in batches of 20, so this covers a file of a couple of thousand rows. */
+const AI_CALLS_PER_WINDOW = 150;
+const AI_WINDOW_MS = 10 * 60 * 1000;
+const short = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
 
 @Controller('vocabulary')
 export class VocabularyController {
+  private readonly aiLimit = new RateLimit(AI_CALLS_PER_WINDOW, AI_WINDOW_MS);
+
   constructor(private service: VocabularyService) {}
 
   // ==========================================
@@ -302,24 +311,39 @@ export class VocabularyController {
   // AI MEANING SUGGESTIONS & AUTO-ENRICHMENT
   // ==========================================
 
-  // POST /api/vocabulary/ai/suggest
+  // These spend the shared Gemini quota: signed-in users only, with bounded input and a limit per account.
+
+  // POST /api/vocabulary/ai/suggest (auth required)
+  @UseGuards(JwtAuthGuard)
   @Post('ai/suggest')
   suggestMeanings(
+    @Request() req: any,
     @Body() body: { word: string; context?: string; language?: string },
   ) {
-    return this.service.suggestMeanings(body.word, body.context, body.language || 'en');
+    const word = short(body?.word, 100)?.trim();
+    if (!word) throw new BadRequestException('Từ không được để trống');
+    this.aiLimit.take(req.user?.id ?? req.user?.sub);
+    return this.service.suggestMeanings(word, short(body.context, 500), short(body.language, 10) || 'en');
   }
 
-  // POST /api/vocabulary/ai/enrich-batch
+  // POST /api/vocabulary/ai/enrich-batch (auth required)
+  @UseGuards(JwtAuthGuard)
   @Post('ai/enrich-batch')
   enrichBatch(
+    @Request() req: any,
     @Body()
     body: {
       items: Array<{ word: string; meaning?: string; example?: string }>;
       language?: string;
     },
   ) {
-    return this.service.enrichBatch(body.items || [], body.language || 'en');
+    if (!Array.isArray(body?.items) || body.items.length > 50) {
+      throw new BadRequestException('Mỗi lần chỉ bổ sung tối đa 50 từ');
+    }
+    this.aiLimit.take(req.user?.id ?? req.user?.sub);
+    // Positions are kept: the page matches each answer to its row by index.
+    const items = body.items.map((i) => ({ word: short(i?.word, 100) ?? '', meaning: short(i?.meaning, 300), example: short(i?.example, 500) }));
+    return this.service.enrichBatch(items, short(body.language, 10) || 'en');
   }
 
   // ==========================================

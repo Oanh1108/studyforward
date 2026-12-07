@@ -1,43 +1,18 @@
-export interface ChatMessage {
-  role: 'user' | 'model';
-  text: string;
-}
-
-export interface ChatRequest {
-  scenarioId: string;
-  scenarioTag: string;
-  scenarioTitle?: string;
-  messages?: ChatMessage[];
-  userMessage?: string;
-  userLevel?: string;
-}
-
-export interface ChatSuggestion {
-  en: string;
-  vi: string;
-}
-
-export interface ChatVocabulary {
-  word: string;
-  ipa: string;
-  meaning: string;
-}
-
-export interface ChatFeedback {
-  correction?: string;
-  tip?: string;
-}
+import type { Feedback, Suggestion, Word } from './communication/conversation';
 
 export interface ChatResponse {
   reply: string;
   replyVi: string;
-  suggestions: ChatSuggestion[];
-  vocabulary: ChatVocabulary[];
-  feedback?: ChatFeedback;
-  modelUsed?: string;
+  suggestions: Suggestion[];
+  vocabulary: Word[];
+  feedback?: Feedback;
+  goalsDone?: number[];
+  xpEarned?: number;
 }
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+/** Long enough for a sleeping server to wake and try a second model. */
+const TIMEOUT_MS = 90_000;
 
 function getAuthHeader(): Record<string, string> {
   if (typeof window === 'undefined') return {};
@@ -46,40 +21,23 @@ function getAuthHeader(): Record<string, string> {
 }
 
 export const communicationApi = {
-  async chat(req: ChatRequest): Promise<ChatResponse> {
-    // 1. Try local/configured API backend first
+  /** The AI's answer to the conversation so far. Throws an Error whose message can be shown to the learner. */
+  async chat(scenarioId: string, messages: { role: 'user' | 'model'; text: string }[]): Promise<ChatResponse> {
+    let res: Response;
     try {
-      const res = await fetch(`${API_BASE}/api/communication/chat`, {
+      res = await fetch(`${API_BASE}/api/communication/chat`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeader(),
-        },
-        body: JSON.stringify(req),
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({ scenarioId, messages }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-
-      if (res.ok) {
-        return await res.json();
-      }
     } catch {
-      // Backend might be offline or cross-origin blocked, fall through to Next.js route
+      throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
     }
-
-    // 2. Fallback to Next.js serverless route
-    const fallbackRes = await fetch('/api/communication/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(req),
-    });
-
-    if (!fallbackRes.ok) {
-      const errText = await fallbackRes.text();
-      throw new Error(`Hội thoại AI thất bại: ${fallbackRes.statusText || errText}`);
-    }
-
-    return await fallbackRes.json();
+    if (res.ok) return res.json();
+    if (res.status === 401) throw new Error('Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+    const body = await res.json().catch(() => null);
+    const message = res.status === 429 || res.status === 503 ? body?.message : null;
+    throw new Error(typeof message === 'string' ? message : 'Trợ lý AI chưa trả lời được. Bạn thử lại nhé.');
   },
 };
-

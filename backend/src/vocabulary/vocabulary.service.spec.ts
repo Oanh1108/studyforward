@@ -16,6 +16,11 @@ describe('VocabularyService - Custom Vocabulary Bulk', () => {
       save: vi.fn((entity) => Promise.resolve({ id: 1, ...entity })),
       create: vi.fn((data) => data as any),
       remove: vi.fn(() => Promise.resolve()),
+      // existing words are looked up with a query builder; by default there are none
+      createQueryBuilder: vi.fn(() => {
+        const qb: any = { where: () => qb, andWhere: () => qb, getOne: () => (customVocabRepo.findOne as any)(), getMany: async () => [] };
+        return qb;
+      }),
     };
 
     service = new VocabularyService(
@@ -66,6 +71,23 @@ describe('VocabularyService - Custom Vocabulary Bulk', () => {
     expect(result.added).toBe(0);
     expect(result.updated).toBe(1);
     expect(result.success).toBe(true);
+  });
+
+  const reviewing = (rows: any[]) => {
+    (customVocabRepo.createQueryBuilder as any).mockImplementation(() => {
+      const qb: any = { where: () => qb, andWhere: () => qb, getOne: async () => null, getMany: async () => rows };
+      return qb;
+    });
+  };
+
+  it('a review updates the word already saved instead of adding a copy', async () => {
+    const row = { id: 3, word: 'success', stage: 1 };
+    reviewing([row]);
+
+    await service.recordWordLearning(1, { word: 'Success', stage: 3, intervalDays: 7, isCorrect: true });
+
+    expect(customVocabRepo.create).not.toHaveBeenCalled();
+    expect(row).toMatchObject({ stage: 3, intervalDays: 7, status: 'learning' });
   });
 
   it('should delete custom word if owned by user', async () => {
