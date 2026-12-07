@@ -18,6 +18,10 @@ import { parseWordCellContent, normalizePartOfSpeech, parseMeaningCellContent } 
 import { fsrs, createEmptyCard, Card, Rating } from 'ts-fsrs';
 
 
+const MAX_IMPORT_ROWS = 1000;
+const MAX_SESSION_WORDS = 2000;
+const MAX_SESSION_SECONDS = 4 * 60 * 60;
+
 const PRESET_TOPIC_NAMES = new Set([
   'thoát cảnh thất nghiệp',
   'quy định về trang phục',
@@ -551,7 +555,12 @@ export class VocabularyService implements OnModuleInit {
     if (dto.example !== undefined) word.example = dto.example?.trim() || null;
     if (dto.exampleTranslation !== undefined) word.exampleTranslation = dto.exampleTranslation?.trim() || null;
     if (dto.notes !== undefined) word.notes = dto.notes?.trim() || null;
-    if (dto.status !== undefined) word.status = dto.status;
+    if (dto.status !== undefined) {
+      if (!Object.values(CustomWordStatus).includes(dto.status as CustomWordStatus)) {
+        throw new BadRequestException('Trạng thái không hợp lệ');
+      }
+      word.status = dto.status;
+    }
 
     return this.customVocabRepo.save(word);
   }
@@ -563,12 +572,19 @@ export class VocabularyService implements OnModuleInit {
     }
 
     let folderName = 'Danh sách của tôi';
-    if (targetFolderId !== null && targetFolderId !== undefined) {
+    // null means "no folder"; a request without the field is a mistake, not a move.
+    if (targetFolderId === undefined) {
+      throw new BadRequestException('Chưa chọn thư mục đích');
+    }
+    if (targetFolderId !== null) {
       const folder = await this.folderRepo.findOne({
         where: { id: targetFolderId, userId },
       });
       if (!folder) {
         throw new NotFoundException('Thư mục đích không tồn tại');
+      }
+      if (folder.language !== word.language) {
+        throw new BadRequestException('Thư mục đích thuộc ngôn ngữ khác với từ này');
       }
       folderName = folder.name;
     }
@@ -736,24 +752,6 @@ export class VocabularyService implements OnModuleInit {
 
     const isPerfect = meaningRes.isCorrect && synonymRes.isCorrect && antonymRes.isCorrect;
     
-    // DEBUG: log for tracing grading issues
-    console.log('[evaluateQuiz DEBUG]', {
-      wordId: data.wordId,
-      wordName: word.word,
-      synonyms: word.synonyms,
-      antonyms: word.antonyms,
-      userMeaning,
-      userSynonym,
-      userAntonym,
-      trueMeaning,
-      trueSynonym,
-      trueAntonym,
-      meaningRes,
-      synonymRes,
-      antonymRes,
-      isPerfect,
-    });
-
     if (data.recordSrs !== false) {
       await this.recordCustomWordStudy(userId, data.wordId, isPerfect ? 3 : 1);
     }
@@ -776,7 +774,7 @@ export class VocabularyService implements OnModuleInit {
     }
 
     const normalizeInputString = (input: string) => {
-      return (input || "").toLowerCase().trim().replace(/[.,!?()]/g, "").replace(/s+/g, " ");
+      return (input || "").toLowerCase().trim().replace(/[.,!?()]/g, "").replace(/\s+/g, " ").trim();
     };
 
     const targetCorrect = word.word;
@@ -885,46 +883,46 @@ export class VocabularyService implements OnModuleInit {
       ? String(data.folderIds)
       : null;
 
-    const totalWords = Math.max(0, data.totalWords || 0);
-    const correctCount = Math.max(0, data.correctCount || 0);
-    const durationSeconds = Math.max(0, data.durationSeconds || 0);
-    const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
+    // The page reports its own numbers, so keep them within what a real session can be.
+    const within = (v: unknown, max: number) => Math.min(Math.max(Math.round(Number(v) || 0), 0), max);
+    const totalWords = within(data.totalWords, MAX_SESSION_WORDS);
+    const correctCount = within(data.correctCount, totalWords);
+    const durationSeconds = within(data.durationSeconds, MAX_SESSION_SECONDS);
+    const finished = data.isCompleted !== false;
 
-    // Award XP: 2 XP per correct word + completion bonus + accuracy bonus
+    // Award XP: 2 XP per correct word + completion bonus + accuracy bonus, once the session is finished
     const baseBonus = totalWords >= 5 ? 5 : 2;
     const accuracyBonus = totalWords > 0 && correctCount / totalWords >= 0.8 ? 10 : 0;
-    const earnedXp = data.isCompleted === false ? 0 : (correctCount * 2 + baseBonus + accuracyBonus);
+    const earnedXp = finished ? correctCount * 2 + baseBonus + accuracyBonus : 0;
 
+    // A session saved half way has already counted part of its time and words: only the rest is new.
+    const newMinutes = Math.max(0, Math.round(durationSeconds / 60) - Math.round((session?.durationSeconds ?? 0) / 60));
+    const newWords = Math.max(0, correctCount - (session?.correctCount ?? 0));
+
+    const values = {
+      mode: data.mode || session?.mode || 'flashcard',
+      language: data.language || session?.language || 'en',
+      folderIds: folderIdsStr,
+      totalWords,
+      correctCount,
+      durationSeconds,
+      xpEarned: earnedXp,
+      isCompleted: finished,
+      details: data.details ? JSON.stringify(data.details) : null,
+    };
     if (!session) {
-      session = this.studySessionRepo.create({
-        userId,
-        sessionId,
-        mode: data.mode || 'flashcard',
-        language: data.language || 'en',
-        folderIds: folderIdsStr,
-        totalWords,
-        correctCount,
-        durationSeconds,
-        xpEarned: earnedXp,
-        isCompleted: true,
-        details: data.details ? JSON.stringify(data.details) : null,
-      });
+      session = this.studySessionRepo.create({ userId, sessionId, ...values });
     } else {
-      session.isCompleted = data.isCompleted !== false;
-      session.mode = data.mode || session.mode;
-      session.language = data.language || session.language;
-      session.folderIds = folderIdsStr;
-      session.totalWords = totalWords;
-      session.correctCount = correctCount;
-      session.durationSeconds = durationSeconds;
-      session.xpEarned = earnedXp;
-      session.details = data.details ? JSON.stringify(data.details) : null;
+      Object.assign(session, values);
     }
 
     const savedSession = await this.studySessionRepo.save(session);
 
     // Update user stats in DB (minutes, XP, words learned, streak)
-    await this.usersService.logActivity(userId, durationMinutes, earnedXp, correctCount);
+    const minutes = finished ? Math.max(1, newMinutes) : newMinutes;
+    if (minutes || earnedXp || newWords) {
+      await this.usersService.logActivity(userId, minutes, earnedXp, newWords);
+    }
 
     const stats = await this.usersService.getUserStats(userId, data.language || 'en');
 
@@ -937,10 +935,10 @@ export class VocabularyService implements OnModuleInit {
     };
   }
 
-      async getStudySession(userId: number, sessionId: string) {
-    return this.studySessionRepo.findOne({
-      where: { userId, id: Number(sessionId) },
-    });
+  async getStudySession(userId: number, sessionId: string) {
+    const id = Number(sessionId);
+    if (!Number.isInteger(id)) throw new NotFoundException('Không tìm thấy buổi học');
+    return this.studySessionRepo.findOne({ where: { userId, id } });
   }
 
   async getIncompleteStudySessions(userId: number, language?: string) {
@@ -1011,13 +1009,24 @@ export class VocabularyService implements OnModuleInit {
     let skipped = 0;
     const errors: Array<{ row: number; word: string; error: string }> = [];
 
+    if (dto.items !== undefined && !Array.isArray(dto.items)) {
+      throw new BadRequestException('Danh sách từ không hợp lệ');
+    }
     const items = dto.items || [];
-    // Max 1000 items per import for safety
-    const boundedItems = items.slice(0, 1000);
+    // Max 1000 items per import for safety, and the learner is told when rows were left out
+    const boundedItems = items.slice(0, MAX_IMPORT_ROWS);
+    if (items.length > MAX_IMPORT_ROWS) {
+      errors.push({
+        row: MAX_IMPORT_ROWS + 1,
+        word: '',
+        error: `Mỗi lần nhập tối đa ${MAX_IMPORT_ROWS} dòng; ${items.length - MAX_IMPORT_ROWS} dòng cuối chưa được nhập.`,
+      });
+    }
 
     for (let index = 0; index < boundedItems.length; index++) {
       const rowNumber = index + 1;
       const raw = boundedItems[index];
+      if (!raw) continue;
 
       // Smart parse mixed content in the word cell
       const token = parseWordCellContent(raw.word || '');
@@ -1571,13 +1580,37 @@ export class VocabularyService implements OnModuleInit {
     return this.customVocabRepo.save(item);
   }
 
+  /**
+   * The result of reviewing a word. It updates the word the learner already has (every copy of it), and only adds it
+   * when they do not have it yet. Adding a new row per review filled word lists with duplicates and lost the progress.
+   */
   async recordWordLearning(userId: number, dto: any) {
-    return this.addMyWord(userId, {
-      word: dto.word,
-      meaning: dto.meaning || '',
-      example: dto.example,
-      allowDuplicate: true,
-    });
+    const word = typeof dto?.word === 'string' ? dto.word.trim() : '';
+    if (!word) throw new BadRequestException('Từ hoặc cụm từ không được để trống');
+
+    const intervalDays = Math.min(Math.max(Math.round(Number(dto.intervalDays) || (dto.isCorrect ? 3 : 1)), 1), 3650);
+    const stage = Math.min(Math.max(Math.round(Number(dto.stage) || (dto.isCorrect ? 2 : 1)), 1), 6);
+    const progress = {
+      stage,
+      intervalDays,
+      status: stage >= 6 || intervalDays >= 21 ? CustomWordStatus.MASTERED : CustomWordStatus.LEARNING,
+      lastReviewedAt: new Date(),
+      nextReviewAt: new Date(Date.now() + intervalDays * 86400000),
+    };
+
+    const existing = await this.customVocabRepo
+      .createQueryBuilder('cv')
+      .where('cv.userId = :userId', { userId })
+      .andWhere('LOWER(TRIM(cv.word)) = LOWER(:word)', { word })
+      .getMany();
+    if (existing.length > 0) {
+      await this.customVocabRepo.save(existing.map((row) => Object.assign(row, progress)));
+      return { isDuplicate: true, item: existing[0], message: 'Đã cập nhật tiến độ' };
+    }
+
+    const added = await this.addMyWord(userId, { word, meaning: dto.meaning || '', example: dto.example });
+    await this.customVocabRepo.save(Object.assign(added.item, progress));
+    return added;
   }
 
   async recordWordsLearningBatch(userId: number, items: any[]) {
