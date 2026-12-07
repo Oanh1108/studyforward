@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { shuffle } from "@/lib/shuffle";
-import { SpacedWordItem, analyzeWordStructure, recordWordProgressToDb } from "@/lib/spacedRepetition";
+import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
 
 // ==========================================
@@ -30,6 +30,8 @@ export function WordScrambleGame({
   onGameComplete?: () => void;
 }) {
   const [index, setIndex] = useState(0);
+  /** A word spelled with the help of a hint was not remembered. */
+  const hinted = useRef(false);
   const [scrambledLetters, setScrambledLetters] = useState<{ id: string; char: string }[]>([]);
   const [userLetters, setUserLetters] = useState<{ id: string; char: string }[]>([]);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -54,7 +56,9 @@ export function WordScrambleGame({
     if (!targetWord) return;
     const chars = targetWord.split("").map((c, i) => ({ id: `${c}-${i}-${Date.now()}`, char: c }));
     // Shuffle
-    const shuffled = [...chars].sort(() => Math.random() - 0.5);
+    let shuffled = shuffle(chars);
+    // a "scramble" that still reads as the word gives the answer away
+    for (let i = 0; i < 10 && shuffled.map((l) => l.char).join("") === targetWord; i++) shuffled = shuffle(chars);
     setScrambledLetters(shuffled);
     setUserLetters([]);
     setIsSuccess(false);
@@ -85,17 +89,7 @@ export function WordScrambleGame({
         if (currentItem) {
           onSpeech(currentItem.word);
           // Save correct scramble to DB & Leitner
-          if (onWordAnswered) {
-            onWordAnswered(currentItem, true);
-          } else {
-            recordWordProgressToDb({
-              word: currentItem.word,
-              meaning: currentItem.meaning,
-              example: currentItem.example,
-              listName: currentItem.topic,
-              isCorrect: true,
-            });
-          }
+          onWordAnswered?.(currentItem, !hinted.current);
         }
         const nextStreak = streak + 1;
         setStreak(nextStreak);
@@ -106,17 +100,7 @@ export function WordScrambleGame({
         if (currentItem) {
           onSpeech(currentItem.word);
           // Save wrong scramble to DB & Leitner
-          if (onWordAnswered) {
-            onWordAnswered(currentItem, false);
-          } else {
-            recordWordProgressToDb({
-              word: currentItem.word,
-              meaning: currentItem.meaning,
-              example: currentItem.example,
-              listName: currentItem.topic,
-              isCorrect: false,
-            });
-          }
+          onWordAnswered?.(currentItem, false);
         }
         setStreak(0);
       }
@@ -141,6 +125,7 @@ export function WordScrambleGame({
     const availableIndex = scrambledLetters.findIndex((l) => l.char === expectedChar);
     if (availableIndex !== -1) {
       const item = scrambledLetters[availableIndex];
+      hinted.current = true;
       handleSelectLetter(item);
     }
   };
@@ -154,17 +139,7 @@ export function WordScrambleGame({
     if (currentItem) {
       onSpeech(currentItem.word);
       // Save revealed answer (marked needs review) to DB & Leitner
-      if (onWordAnswered) {
-        onWordAnswered(currentItem, false);
-      } else {
-        recordWordProgressToDb({
-          word: currentItem.word,
-          meaning: currentItem.meaning,
-          example: currentItem.example,
-          listName: currentItem.topic,
-          isCorrect: false,
-        });
-      }
+      onWordAnswered?.(currentItem, false);
     }
   };
 
@@ -176,6 +151,7 @@ export function WordScrambleGame({
   };
 
   const nextWord = () => {
+    hinted.current = false;
     setIsAnswerRevealed(false);
     setIsWrong(false);
     if (index + 1 < validWords.length) {

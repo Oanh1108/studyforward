@@ -6,6 +6,7 @@ import { UsersModule } from './users/users.module.js';
 import { VocabularyModule } from './vocabulary/vocabulary.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { CoursesModule } from './courses/courses.module.js';
+import { CourseVideo, CourseVideoWatch } from './courses/course-video.entity.js';
 import { SpeakingModule } from './speaking/speaking.module.js';
 import { User } from './users/user.entity.js';
 import { UserActivityLog } from './users/user-activity-log.entity.js';
@@ -71,6 +72,8 @@ import { CommunicationModule } from './communication/communication.module.js';
             AdminLog,
             Lesson,
             UserLessonProgress,
+            CourseVideo,
+            CourseVideoWatch,
             SpeakingPrompt,
             SpeakingHistory,
             SpeakingSession,

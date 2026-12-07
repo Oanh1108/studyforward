@@ -186,15 +186,20 @@ export function SentenceStage({
           : 'Bấm micro (hoặc phím cách) rồi nói';
 
   return (
-    <div className={`${card} p-5 text-center md:p-10`}>
-      <p className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
-        {isRead ? 'Đọc to câu sau' : `Nói câu này bằng tiếng ${LANGUAGE_LABEL[prompt.language] ?? 'nước ngoài'}`}
-      </p>
-      <h1 className="mt-5 text-2xl font-extrabold leading-snug text-[var(--text-primary)] md:text-4xl">{isRead ? prompt.sentence : `“${prompt.meaningVi}”`}</h1>
+    <div className={`${card} p-6 text-center md:p-10`}>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span className="inline-flex items-center rounded-full bg-indigo-50 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+          {isRead ? 'Đọc to câu sau' : `Nói câu này bằng tiếng ${LANGUAGE_LABEL[prompt.language] ?? 'nước ngoài'}`}
+        </span>
+      </div>
+
+      <h1 className="mx-auto mt-6 max-w-2xl text-2xl font-black leading-snug tracking-tight text-[var(--text-primary)] md:text-4xl">
+        {isRead ? prompt.sentence : `“${prompt.meaningVi}”`}
+      </h1>
       {isRead && (
         <>
-          {prompt.ipa && <p className="mt-2 text-sm text-[var(--text-secondary)]">{prompt.ipa}</p>}
-          <p className="mt-2 text-[var(--text-secondary)]">{prompt.meaningVi}</p>
+          {prompt.ipa && <p className="mt-2.5 text-sm font-medium text-[var(--text-secondary)]">{prompt.ipa}</p>}
+          <p className="mt-2 text-base text-[var(--text-secondary)]">{prompt.meaningVi}</p>
         </>
       )}
 
@@ -205,10 +210,17 @@ export function SentenceStage({
             <button type="button" onClick={() => listen(0.7)} className={ghost}><Turtle className="h-4 w-4" aria-hidden /> Nghe chậm</button>
           </>
         )}
-        <button type="button" aria-expanded={showHint} onClick={() => setShowHint((v) => !v)} className={ghost}><Lightbulb className="h-4 w-4" aria-hidden /> Gợi ý</button>
+        <button
+          type="button"
+          aria-expanded={showHint}
+          onClick={() => setShowHint((v) => !v)}
+          className={`${ghost} ${showHint ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200' : ''}`}
+        >
+          <Lightbulb className="h-4 w-4" aria-hidden /> {showHint ? 'Ẩn gợi ý' : 'Gợi ý'}
+        </button>
       </div>
       {showHint && (
-        <p className="mx-auto mt-3 max-w-xl rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <p className="mx-auto mt-3 max-w-xl rounded-2xl border border-amber-500/30 bg-amber-50/90 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {isRead ? prompt.hint || 'Nghe mẫu rồi đọc theo từng cụm.' : <>Câu bắt đầu bằng: <strong>{opening(prompt.sentence)}</strong></>}
         </p>
       )}
@@ -221,22 +233,28 @@ export function SentenceStage({
         </div>
       ) : (
         <div className="mt-8 flex flex-col items-center">
-          <button
-            type="button"
-            onClick={() => speech.toggle()}
-            disabled={!speech.supported || busy}
-            aria-label={speech.isRecording ? 'Dừng ghi âm' : answer ? 'Ghi âm lại' : 'Bắt đầu ghi âm'}
-            className={`flex h-24 w-24 items-center justify-center rounded-full text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50 ${speech.isRecording ? 'bg-rose-600' : 'bg-indigo-600 hover:bg-indigo-700'}`}
-            style={speech.isRecording ? { boxShadow: `0 0 0 ${6 + speech.level * 22}px rgba(225,29,72,0.18)` } : undefined}
-          >
-            {speech.isTranscribing ? <Loader2 className="h-9 w-9 animate-spin" aria-hidden /> : speech.isRecording ? <Square className="h-8 w-8 fill-current" aria-hidden /> : <Mic className="h-10 w-10" aria-hidden />}
-          </button>
+          <div className={`rounded-full p-2 transition-all ${speech.isRecording ? 'bg-rose-500/15' : 'bg-indigo-500/10'}`}>
+            <button
+              type="button"
+              onClick={() => speech.toggle()}
+              disabled={!speech.supported || busy}
+              aria-label={speech.isRecording ? 'Dừng ghi âm' : answer ? 'Ghi âm lại' : 'Bắt đầu ghi âm'}
+              className={`flex h-24 w-24 items-center justify-center rounded-full text-white shadow-lg transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-50 ${speech.isRecording ? 'bg-rose-600' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+              style={speech.isRecording ? { boxShadow: `0 0 0 ${6 + speech.level * 22}px rgba(225,29,72,0.18)` } : undefined}
+            >
+              {speech.isTranscribing ? <Loader2 className="h-9 w-9 animate-spin" aria-hidden /> : speech.isRecording ? <Square className="h-8 w-8 fill-current" aria-hidden /> : <Mic className="h-10 w-10" aria-hidden />}
+            </button>
+          </div>
         </div>
       )}
       <p className="mt-4 text-sm font-semibold text-[var(--text-secondary)]" aria-live="polite">{typing ? 'Gõ câu rồi bấm Chấm điểm' : status}</p>
 
       {!speech.supported && !typing && <p className="mt-2 text-sm text-rose-600">Trình duyệt này không ghi âm được. Hãy gõ câu trả lời.</p>}
-      {speech.error && !typing && <p role="alert" className="mx-auto mt-3 max-w-xl text-sm text-rose-600 dark:text-rose-400">{speech.error}</p>}
+      {speech.error && !typing && (
+        <p role="alert" className="mx-auto mt-3 max-w-xl rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-sm font-medium text-rose-700 dark:text-rose-300">
+          {speech.error}
+        </p>
+      )}
       {speech.recordingUrl && !typing && !speech.isRecording && <audio controls src={speech.recordingUrl} className="mx-auto mt-3 w-full max-w-md" aria-label="Nghe lại giọng của bạn" />}
 
       {answer && !typing && !speech.isRecording && (

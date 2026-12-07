@@ -106,10 +106,78 @@ export function ToeicBrowser({
   // ---------- Page 1: choose a test ----------
   if (!test) {
     if (tests.length === 0) return <p className="text-sm text-[var(--text-secondary)]">Chưa có đề TOEIC nào.</p>;
+
+    const testSummaries = tests.map((t) => {
+      const items = shownItemsOf(t);
+      const s = summarize(progress, items.map((i) => progressKey(t, i)));
+      const sentences = items.reduce((n, i) => n + i.segments.length, 0);
+      return { t, items, s, sentences };
+    });
+
+    const overall = summarize(
+      progress,
+      testSummaries.flatMap(({ t, items }) => items.map((i) => progressKey(t, i))),
+    );
+    const overallPct = Math.round((overall.practised / Math.max(1, overall.total)) * 100);
+    const completedTests = testSummaries.filter(({ s }) => s.total > 0 && s.practised === s.total).length;
+    const totalSentences = testSummaries.reduce((n, x) => n + x.sentences, 0);
+    const inProgress = testSummaries.find(({ s }) => s.practised > 0 && s.practised < s.total);
+    const nextUnfinished = testSummaries.find(({ s }) => s.practised < s.total);
+    const targetTest = inProgress ?? nextUnfinished ?? testSummaries[0];
+
     return (
       <div className="space-y-5">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-xs">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-2.5 lg:max-w-xl lg:flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-[var(--brand-light)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-text)]">
+                  TOEIC Listening {year ? `· ${year}` : ''}
+                </span>
+                <span className="text-xs font-medium text-[var(--text-secondary)]">
+                  {tests.length} đề · {totalSentences.toLocaleString('vi-VN')} câu luyện nghe
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <p className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
+                  Đã luyện {overall.practised}/{overall.total} mục
+                </p>
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  {completedTests}/{tests.length} đề hoàn thành
+                </span>
+                {overall.practised > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    Độ chính xác TB {overall.averageBest}%
+                  </span>
+                )}
+              </div>
+
+              <Meter value={overallPct} label="Tiến độ tổng thể" />
+            </div>
+
+            {targetTest && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => open(targetTest.t.id)}
+                  className={`inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-[var(--text-inverse)] shadow-xs transition-colors hover:bg-[var(--brand-hover)] ${focusRing}`}
+                >
+                  {inProgress ? `Tiếp tục Test ${targetTest.t.test}` : `Bắt đầu Test ${targetTest.t.test}`}
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Chọn một đề</h2>
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Chọn một đề</h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Hoàn thành từng phần để nâng dần độ chính xác và phản xạ nghe thực chiến.
+            </p>
+          </div>
           {years.length > 1 && (
             <Select
               value={year ?? ''}
@@ -123,31 +191,73 @@ export function ToeicBrowser({
         </div>
 
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {tests.map((t) => {
-            const items = shownItemsOf(t);
-            const s = summarize(progress, items.map((i) => progressKey(t, i)));
+          {testSummaries.map(({ t, items, s, sentences }) => {
             const pct = Math.round((s.practised / Math.max(1, s.total)) * 100);
+            const isDone = s.total > 0 && s.practised === s.total;
+            const isActive = s.practised > 0 && !isDone;
+            const numLabel = String(t.test).padStart(2, '0');
+
             return (
               <li key={t.id}>
                 <button
                   type="button"
                   onClick={() => open(t.id)}
-                  className={`group flex h-full w-full flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 text-left transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] ${focusRing}`}
+                  className={`group flex h-full w-full flex-col gap-4 rounded-2xl border p-5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:bg-[var(--brand-light)]/50 ${
+                    isActive
+                      ? 'border-[var(--brand)]/50 bg-[var(--brand-light)]/25 shadow-xs'
+                      : isDone
+                        ? 'border-emerald-500/40 bg-emerald-500/[0.04]'
+                        : 'border-[var(--border)] bg-[var(--bg-card)]'
+                  } ${focusRing}`}
                 >
                   <span className="flex items-start justify-between gap-2">
-                    <span>
-                      <span className="block text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Test {t.test}</span>
-                      <span className="block text-sm text-[var(--text-secondary)]">
-                        {items.length} mục · {items.reduce((n, i) => n + i.segments.length, 0)} câu
+                    <span className="flex items-center gap-3">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold ${
+                          isActive
+                            ? 'bg-[var(--brand)] text-[var(--text-inverse)]'
+                            : isDone
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] group-hover:bg-[var(--brand)] group-hover:text-[var(--text-inverse)]'
+                        } transition-colors`}
+                      >
+                        {numLabel}
+                      </span>
+                      <span>
+                        <span className="block text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
+                          Test {t.test}
+                        </span>
+                        <span className="block text-xs text-[var(--text-secondary)]">
+                          {items.length} mục · {sentences} câu
+                        </span>
                       </span>
                     </span>
                     <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-text)]" />
                   </span>
-                  <span className="mt-auto block space-y-1.5">
+
+                  <span className="mt-auto block space-y-2">
+                    <span className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          isActive
+                            ? 'bg-[var(--brand-light)] text-[var(--brand-text)]'
+                            : isDone
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {isDone ? 'Hoàn thành' : isActive ? 'Đang luyện' : 'Sẵn sàng'}
+                      </span>
+                      {s.practised > 0 && (
+                        <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          TB {s.averageBest}%
+                        </span>
+                      )}
+                    </span>
                     <Meter value={pct} label={`Tiến độ Test ${t.test}`} />
                     <span className="flex justify-between text-xs text-[var(--text-secondary)]">
                       <span>Đã luyện {s.practised}/{s.total}</span>
-                      {s.practised > 0 && <span className="font-semibold">TB {s.averageBest}%</span>}
+                      <span className="font-semibold text-[var(--text-muted)]">{pct}%</span>
                     </span>
                   </span>
                 </button>

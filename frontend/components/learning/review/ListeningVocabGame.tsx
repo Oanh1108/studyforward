@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { getFarmStars, addFarmStars } from "@/lib/farmSystem";
-import { SpacedWordItem, analyzeWordStructure, recordWordProgressToDb } from "@/lib/spacedRepetition";
+import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
 
 // ==========================================
@@ -105,17 +105,7 @@ export function ListeningVocabGame({
     }
 
     // Persist to Database & Leitner
-    if (onWordAnswered) {
-      onWordAnswered(currentItem, correct);
-    } else {
-      recordWordProgressToDb({
-        word: currentItem.word,
-        meaning: currentItem.meaning,
-        example: currentItem.example,
-        listName: currentItem.topic,
-        isCorrect: correct,
-      });
-    }
+    onWordAnswered?.(currentItem, correct);
   };
 
   const handleNext = () => {
@@ -146,7 +136,8 @@ export function ListeningVocabGame({
         return;
       }
 
-      if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      // Enter on a focused button is that button's own press; handling it here too would skip a word.
+      if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !(e.target as HTMLElement | null)?.closest?.("button, a")) {
         if (isAnswerRevealed) {
           e.preventDefault();
           handleNext();
@@ -596,13 +587,7 @@ export function ListeningVocabGame({
                   setIsAnswerRevealed(true);
                   setIsCorrect(false);
                   playEffectSound("wrong", soundEnabled);
-                  recordWordProgressToDb({
-                    word: currentItem.word,
-                    meaning: currentItem.meaning,
-                    example: currentItem.example,
-                    listName: currentItem.topic,
-                    isCorrect: false,
-                  });
+                  onWordAnswered?.(currentItem, false);
                 }}
                 className="py-3 px-4 rounded-2xl border text-xs sm:text-sm font-bold hover:bg-[var(--bg-muted)] transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}

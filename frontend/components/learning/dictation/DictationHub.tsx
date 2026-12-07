@@ -90,28 +90,31 @@ export function DictationHub() {
   return (
     <div className="space-y-6 animate-fade-up">
       {!insideTest && (
-      <>
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Nghe chép chính tả</h1>
-      </header>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Nghe chép chính tả</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Luyện nghe chủ động từng câu và chép lại chuẩn xác để bứt phá phản xạ nghe.
+          </p>
+        </div>
 
-      <div role="tablist" aria-label="Nguồn bài luyện" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1 hide-scrollbar">
-        {SECTIONS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={section === id}
-            onClick={() => setSection(id)}
-            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
-              section === id ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Icon className="h-4 w-4" /> {label}
-          </button>
-        ))}
-      </div>
-      </>
+        <div role="tablist" aria-label="Nguồn bài luyện" className="inline-flex max-w-full shrink-0 gap-1 self-start overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1 hide-scrollbar sm:self-auto">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={section === id}
+              onClick={() => setSection(id)}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
+                section === id ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Icon className="h-4 w-4" /> {label}
+            </button>
+          ))}
+        </div>
+      </header>
       )}
 
       <div role="tabpanel">

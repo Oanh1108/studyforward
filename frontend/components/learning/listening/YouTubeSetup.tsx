@@ -1,8 +1,25 @@
 "use client";
 
-import React, { useState } from 'react';
-import { AlertTriangle, ChevronDown, Headphones, Link2, Loader2, Mic, PlayCircle, Trash2 } from 'lucide-react';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ExternalLink,
+  Headphones,
+  Link2,
+  Loader2,
+  Mic,
+  PlayCircle,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { ModalDialog } from '@/components/ui/ModalDialog';
 import { extractYouTubeId, type VideoLessonData } from '@/lib/youtubeUtils';
+import type { LibraryVideo } from '@/lib/listening/library';
+import { VideoLibrary } from './VideoLibrary';
 
 export type PracticeType = 'dictation' | 'shadowing';
 
@@ -21,6 +38,12 @@ interface YouTubeSetupProps {
   /** Why the automatic subtitle fetch failed, shown with what to do next. */
   fetchError?: string | null;
   onSubmit: () => void;
+  /** Drops a subtitle fetch still running, so a closed form cannot open a lesson later. */
+  onCancelFetch: () => void;
+  /** The ready-made video being opened, and why the last one failed. */
+  openingVideo: string | null;
+  libraryError: string | null;
+  onOpenLibraryVideo: (video: LibraryVideo) => void;
   savedLessons: VideoLessonData[];
   onSelectSaved: (lesson: VideoLessonData) => void;
   onDeleteSaved: (lesson: VideoLessonData) => void;
@@ -37,20 +60,63 @@ const MODES: { id: PracticeType; title: string; hint: string; icon: React.Compon
   { id: 'shadowing', title: 'Shadowing', hint: 'Nghe một đoạn rồi đọc theo và ghi âm', icon: Mic },
 ];
 
+const QUICK_TOPICS = [
+  { label: 'BBC Learning English', query: 'BBC Learning English 6 Minute English subtitles' },
+  { label: 'TED-Ed (B1–B2)', query: 'TED-Ed English subtitles' },
+  { label: 'Daily Conversation', query: 'English conversation practice with subtitles' },
+  { label: 'Podcast / Interview', query: 'English podcast interview with subtitles' },
+];
+
+/** The saved list folds to one row: how many cards fit grows with the grid (1, 2, 3, then 4 columns). */
+const FOLDED_CARD = ['', 'hidden sm:block', 'hidden lg:block', 'hidden xl:block'];
+/** "Show more" is only offered while the folded row hides something, by number of saved lessons. */
+const MORE_BUTTON = ['hidden', 'hidden', 'sm:hidden', 'lg:hidden', 'xl:hidden'];
+
 function VideoPreview({ videoId, title }: { videoId: string | null; title: string }) {
   if (!videoId) {
     return (
-      <div className="hidden aspect-video flex-col items-center justify-center gap-2 rounded-2xl border border-dashed md:flex border-[var(--border)] bg-[var(--bg-subtle)] px-6 text-center">
-        <PlayCircle className="h-8 w-8 text-[var(--text-muted)]" aria-hidden="true" />
-        <p className="text-sm text-[var(--text-secondary)]">Dán link YouTube để xem trước video ở đây.</p>
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-xs">
+        <div className="flex aspect-video flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] px-5 text-center">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]">
+            <PlayCircle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <p className="text-sm font-semibold text-[var(--text-primary)]">Xem trước video tại đây</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Dán link YouTube ở bên trái để kiểm tra ảnh bìa và tạo bài luyện ngay.
+          </p>
+        </div>
+
+        <div className="mt-4 space-y-2.5">
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" aria-hidden="true" />
+            Tìm nhanh video có phụ đề chuẩn
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {QUICK_TOPICS.map((topic) => (
+              <a
+                key={topic.label}
+                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(topic.query)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] hover:text-[var(--brand-text)] ${focusRing}`}
+              >
+                {topic.label}
+                <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
   return (
-    <figure className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]">
+    <figure className="overflow-hidden rounded-2xl border border-[var(--brand)]/40 bg-[var(--bg-card)] shadow-xs">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`} alt="Ảnh bìa video YouTube" className="aspect-video w-full object-cover" />
-      <figcaption className="truncate px-4 py-3 text-sm font-semibold text-[var(--text-primary)]">{title.trim() || 'Tên bài sẽ lấy theo video'}</figcaption>
+      <figcaption className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-[var(--text-primary)]">
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
+        <span className="truncate">{title.trim() || 'Tên bài sẽ lấy theo video'}</span>
+      </figcaption>
     </figure>
   );
 }
@@ -69,6 +135,10 @@ export function YouTubeSetup({
   isFetching,
   fetchError,
   onSubmit,
+  onCancelFetch,
+  openingVideo,
+  libraryError,
+  onOpenLibraryVideo,
   savedLessons,
   onSelectSaved,
   onDeleteSaved,
@@ -80,9 +150,108 @@ export function YouTubeSetup({
   const videoId = extractYouTubeId(videoUrl);
   const typed = videoUrl.trim().length > 0;
   const invalid = typed && !videoId;
+  const [creating, setCreating] = useState(false);
+  const [showAllSaved, setShowAllSaved] = useState(false);
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const closeForm = useCallback(() => {
+    setCreating(false);
+    onCancelFetch();
+    openerRef.current?.focus();
+  }, [onCancelFetch]);
 
   return (
-    <div className="w-full space-y-8 animate-fade-up">
+    <div className="w-full space-y-6 animate-fade-up">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-xs md:px-7">
+        <div className="min-w-0">
+          <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Tạo bài luyện tập từ YouTube</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">Biến bất kỳ video tiếng Anh yêu thích nào thành bài nghe chép hoặc shadowing chỉ trong vài giây.</p>
+        </div>
+        <button
+          ref={openerRef}
+          type="button"
+          onClick={() => setCreating(true)}
+          aria-haspopup="dialog"
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 text-base font-bold text-[var(--text-inverse)] transition hover:brightness-95 ${focusRing}`}
+        >
+          <Plus className="h-5 w-5" aria-hidden="true" />
+          Tạo bài mới
+        </button>
+      </div>
+
+      {/* Errors from the saved list; while the form is open it shows them itself. */}
+      {fetchError && !creating && (
+        <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-semibold text-[var(--text-primary)]">{fetchError}</p>
+      )}
+
+      {savedLessons.length > 0 && (
+        <section aria-labelledby="yt-saved-title">
+          <h3 id="yt-saved-title" className="mb-3 text-lg font-bold text-[var(--text-primary)]">
+            Bài học đã lưu <span className="text-sm font-medium text-[var(--text-muted)]">({savedLessons.length})</span>
+          </h3>
+          <ul id="yt-saved-list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {savedLessons.map((lesson, index) => {
+              const running = runCount(lesson);
+              const sentences = segmentCount(lesson);
+              const total = lesson.scoreTotal ?? 0;
+              const best = total > 0 ? Math.round(((lesson.scoreCorrect ?? 0) / total) * 100) : 0;
+              const status = running > 0 ? `${running}/${sentences} đoạn đang dở` : total > 0 ? `Lần trước đúng ${lesson.scoreCorrect ?? 0}/${total} đoạn` : `${sentences} đoạn · chưa luyện`;
+              const fill = running > 0 ? (running / Math.max(1, sentences)) * 100 : best;
+              const confirming = armed === lesson.id;
+              return (
+                <li key={lesson.id} className={`${showAllSaved ? '' : (FOLDED_CARD[index] ?? 'hidden')} overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] transition-colors hover:border-[var(--brand)]`}>
+                  <button type="button" onClick={() => onSelectSaved(lesson)} className={`block w-full text-left ${focusRing}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`https://img.youtube.com/vi/${lesson.youtubeVideoId}/mqdefault.jpg`} alt="" className="aspect-video w-full bg-[var(--bg-muted)] object-cover" />
+                    <span className="block px-4 pt-3">
+                      <span className="line-clamp-2 min-h-10 text-sm font-bold text-[var(--text-primary)]">{lesson.title}</span>
+                    </span>
+                  </button>
+                  <div className="flex items-end gap-2 px-4 pb-3">
+                    <div className="min-w-0 flex-1">
+                      <p className={`mb-1.5 truncate text-xs ${running > 0 ? 'font-semibold text-[var(--brand-text)]' : 'text-[var(--text-secondary)]'}`}>{status}</p>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]" aria-hidden="true">
+                        <div className={`h-full rounded-full ${running > 0 ? 'bg-[var(--brand)]' : 'bg-emerald-500'}`} style={{ width: `${fill}%` }} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirming) onDeleteSaved(lesson);
+                        setArmed(confirming ? null : lesson.id ?? null);
+                      }}
+                      onBlur={() => setArmed(null)}
+                      aria-label={confirming ? `Bấm lần nữa để xóa ${lesson.title}` : `Xóa ${lesson.title}`}
+                      className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full text-xs font-bold ${focusRing} ${confirming ? 'bg-rose-600 px-3 text-white' : 'w-9 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-rose-600'}`}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {confirming && 'Xóa?'}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className={`mt-3 flex justify-end ${MORE_BUTTON[savedLessons.length] ?? ''}`}>
+            <button type="button" aria-expanded={showAllSaved} aria-controls="yt-saved-list" onClick={() => setShowAllSaved((v) => !v)} className={`min-h-9 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 text-sm font-bold text-[var(--brand-text)] hover:border-[var(--brand)] ${focusRing}`}>
+              {showAllSaved ? 'Thu gọn' : 'Xem thêm'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      <VideoLibrary practiceType={practiceType} onPracticeTypeChange={onPracticeTypeChange} opening={openingVideo} error={libraryError} onOpen={onOpenLibraryVideo} />
+
+      <ModalDialog isOpen={creating} onClose={closeForm} maxWidth="max-w-5xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="yt-setup-title" className="min-h-0 overflow-y-auto p-5 md:p-7">
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="yt-setup-title" className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Tạo bài luyện tập từ YouTube</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">Dán link video, chọn kiểu luyện tập rồi bấm tạo bài.</p>
+        </div>
+        <button type="button" onClick={closeForm} aria-label="Đóng" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focusRing}`}>
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -91,12 +260,7 @@ export function YouTubeSetup({
         aria-busy={isFetching}
         className="grid gap-6 lg:grid-cols-5 lg:items-start"
       >
-        <section aria-labelledby="yt-setup-title" className="space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 md:p-8 lg:col-span-3">
-          <div>
-            <h2 id="yt-setup-title" className="text-xl font-bold tracking-tight text-[var(--text-primary)]">Tạo bài luyện tập từ YouTube</h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">Dán link video, hệ thống tự lấy phụ đề và chia thành từng đoạn ngắn để luyện.</p>
-          </div>
-
+        <div className="space-y-6 lg:col-span-3">
           <fieldset>
             <legend className="mb-2 text-sm font-semibold text-[var(--text-primary)]">Kiểu luyện tập</legend>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -127,6 +291,7 @@ export function YouTubeSetup({
               <Link2 className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
               <input
                 id="yt-url"
+                autoFocus
                 type="url"
                 inputMode="url"
                 autoComplete="off"
@@ -191,9 +356,9 @@ export function YouTubeSetup({
               </div>
             )}
           </div>
-        </section>
+        </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-2">
+        <aside className="space-y-4 lg:sticky lg:top-0 lg:col-span-2">
           <VideoPreview videoId={videoId} title={lessonTitle} />
           <button
             type="submit"
@@ -212,57 +377,8 @@ export function YouTubeSetup({
           <p className="text-center text-xs text-[var(--text-muted)]">{isFetching ? 'Việc này có thể mất vài giây.' : 'Phụ đề sẽ được lấy tự động từ video.'}</p>
         </aside>
       </form>
-
-      {savedLessons.length > 0 && (
-        <section aria-labelledby="yt-saved-title">
-          <h3 id="yt-saved-title" className="mb-3 text-lg font-bold text-[var(--text-primary)]">
-            Bài học đã lưu <span className="text-sm font-medium text-[var(--text-muted)]">({savedLessons.length})</span>
-          </h3>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {savedLessons.map((lesson) => {
-              const running = runCount(lesson);
-              const sentences = segmentCount(lesson);
-              const total = lesson.scoreTotal ?? 0;
-              const best = total > 0 ? Math.round(((lesson.scoreCorrect ?? 0) / total) * 100) : 0;
-              const status = running > 0 ? `${running}/${sentences} đoạn đang dở` : total > 0 ? `Lần trước đúng ${lesson.scoreCorrect ?? 0}/${total} đoạn` : `${sentences} đoạn · chưa luyện`;
-              const fill = running > 0 ? (running / Math.max(1, sentences)) * 100 : best;
-              const confirming = armed === lesson.id;
-              return (
-                <li key={lesson.id} className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] transition-colors hover:border-[var(--brand)]">
-                  <button type="button" onClick={() => onSelectSaved(lesson)} className={`block w-full text-left ${focusRing}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`https://img.youtube.com/vi/${lesson.youtubeVideoId}/mqdefault.jpg`} alt="" className="aspect-video w-full bg-[var(--bg-muted)] object-cover" />
-                    <span className="block px-4 pt-3">
-                      <span className="line-clamp-2 min-h-10 text-sm font-bold text-[var(--text-primary)]">{lesson.title}</span>
-                    </span>
-                  </button>
-                  <div className="flex items-end gap-2 px-4 pb-3">
-                    <div className="min-w-0 flex-1">
-                      <p className={`mb-1.5 truncate text-xs ${running > 0 ? 'font-semibold text-[var(--brand-text)]' : 'text-[var(--text-secondary)]'}`}>{status}</p>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]" aria-hidden="true">
-                        <div className={`h-full rounded-full ${running > 0 ? 'bg-[var(--brand)]' : 'bg-emerald-500'}`} style={{ width: `${fill}%` }} />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (confirming) onDeleteSaved(lesson);
-                        setArmed(confirming ? null : lesson.id ?? null);
-                      }}
-                      onBlur={() => setArmed(null)}
-                      aria-label={confirming ? `Bấm lần nữa để xóa ${lesson.title}` : `Xóa ${lesson.title}`}
-                      className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full text-xs font-bold ${focusRing} ${confirming ? 'bg-rose-600 px-3 text-white' : 'w-9 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-rose-600'}`}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      {confirming && 'Xóa?'}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      </div>
+      </ModalDialog>
     </div>
   );
 }

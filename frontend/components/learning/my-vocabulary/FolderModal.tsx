@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { Check, FolderOpen, Trash2, X } from 'lucide-react';
 import { VocabularyFolder, myVocabApi } from '@/lib/myVocabApi';
 import { useAuth } from '@/lib/authContext';
-import { SupportedLanguage, LANGUAGE_LIST, getLanguageInfo } from '@/lib/languages';
+import { SupportedLanguage } from '@/lib/languages';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { errorMessage } from '@/lib/errors';
 
@@ -167,7 +167,7 @@ function FolderModalContent({ isOpen, onClose, folderToEdit, initialMode = 'edit
                 {folderToEdit ? 'Chỉnh sửa thư mục' : 'Tạo thư mục mới'}
               </h2>
               <p className="truncate text-sm text-[var(--text-secondary)]">
-                {name.trim() || 'Đặt tên, chọn màu và ngôn ngữ học'}
+                {name.trim() || 'Đặt tên và chọn màu nhận diện'}
               </p>
             </div>
             <button
@@ -245,44 +245,6 @@ function FolderModalContent({ isOpen, onClose, folderToEdit, initialMode = 'edit
                   );
                 })}
               </div>
-            </fieldset>
-
-            <fieldset className="space-y-2.5">
-              <legend className="text-sm font-semibold text-[var(--text-primary)]">Ngôn ngữ học</legend>
-              {hasWords ? (
-                <div className="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
-                  <p className="flex items-center gap-2 font-bold">
-                    <span>{getLanguageInfo(language).flag}</span>
-                    <span>{getLanguageInfo(language).name} ({getLanguageInfo(language).nativeName})</span>
-                    <span className="ml-auto rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold">Đã khóa</span>
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Thư mục đang có {folderToEdit?.wordCount} từ nên không thể đổi ngôn ngữ, để tránh sai lệch dữ liệu.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {LANGUAGE_LIST.map((l) => {
-                    const selected = language === l.code;
-                    return (
-                      <button
-                        key={l.code}
-                        type="button"
-                        onClick={() => setLanguage(l.code)}
-                        aria-pressed={selected}
-                        className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] ${
-                          selected
-                            ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]'
-                            : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--brand)]/50 hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <span className="text-base leading-none">{l.flag}</span>
-                        <span className="truncate">{l.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </fieldset>
 
             {/* Actions */}

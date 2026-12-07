@@ -50,6 +50,7 @@ export interface SpacedWordItem {
   word: string;
   meaning: string;
   example: string;
+  synonyms?: string;
   topic?: string;
   stage?: number;
   intervalDays?: number;

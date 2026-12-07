@@ -74,15 +74,33 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
     <div className={screen}>
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg-card)]">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
-          <button onClick={exit} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          <button onClick={exit} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--text-primary)]">
             <ArrowLeft className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Lưu & thoát</span>
             <span className="sr-only sm:hidden">Lưu và thoát</span>
           </button>
-          <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-            {session.topic}
-            <span className="ml-2 rounded-lg bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{session.level}</span>
-          </p>
-          <p className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-extrabold text-[var(--text-primary)]">
+          <div className="min-w-0 text-center">
+            <p className="truncate text-sm font-extrabold text-[var(--text-primary)]">
+              {session.topic}
+              <span className="ml-2 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{session.level}</span>
+            </p>
+            {total > 0 && (
+              <div className="mt-1.5 flex items-center justify-center gap-1.5" aria-hidden="true">
+                {Array.from({ length: total }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      i < index
+                        ? 'w-5 bg-emerald-500'
+                        : i === index
+                          ? 'w-7 bg-indigo-600'
+                          : 'w-4 bg-[var(--border)]'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+          <p className="shrink-0 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1.5 text-sm font-extrabold text-[var(--text-primary)]">
             {Math.min(index + 1, total)} / {total}
           </p>
         </div>

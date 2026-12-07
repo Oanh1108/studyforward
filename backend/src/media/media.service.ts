@@ -9,7 +9,7 @@ import {
   YoutubeTranscriptNotAvailableLanguageError,
   YoutubeTranscriptVideoUnavailableError,
 } from 'youtube-transcript';
-import { fetchViaSupadata, groupIntoSegments, toMilliseconds,type RawTranscriptItem, type TranscriptSegment } from './youtube-transcript.util.js';
+import { cleanCaptions, fetchViaSupadata, groupIntoSegments, toMilliseconds, type RawTranscriptItem, type TranscriptSegment } from './youtube-transcript.util.js';
 
 export type TranscriptErrorCode = 'NO_CAPTIONS' | 'VIDEO_UNAVAILABLE' | 'BLOCKED';
 
@@ -20,7 +20,7 @@ export function describeTranscriptError(error: unknown): { message: string; code
     error instanceof YoutubeTranscriptNotAvailableError ||
     error instanceof YoutubeTranscriptNotAvailableLanguageError
   ) {
-    return { code: 'NO_CAPTIONS', message: 'Video này không có phụ đề để lấy tự động.' };
+    return { code: 'NO_CAPTIONS', message: 'Video này không có phụ đề tiếng Anh để lấy tự động.' };
   }
   if (error instanceof YoutubeTranscriptVideoUnavailableError) {
     return { code: 'VIDEO_UNAVAILABLE', message: 'Không tìm thấy video này, hoặc video bị giới hạn nên không lấy được phụ đề.' };
@@ -34,6 +34,23 @@ export function describeTranscriptError(error: unknown): { message: string; code
 const MAX_TRANSCRIPT_CHARS = 1_000_000;
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const FALLBACK_RETRY_MS = 10 * 60 * 1000;
+// Rows stored before the language was asked for may hold any language, so English captions get their own key.
+const cacheKey = (videoId: string) => `en:${videoId}`;
+
+/**
+ * Without a language the library takes the video's first caption track, which is often Arabic or Albanian.
+ * It only matches codes exactly, so a video with just "en-GB" is asked again with the code it reports.
+ */
+async function fetchEnglishCaptions(videoId: string) {
+  try {
+    return await YoutubeTranscript.fetchTranscript(videoId, { lang: 'en' });
+  } catch (error) {
+    if (!(error instanceof YoutubeTranscriptNotAvailableLanguageError)) throw error;
+    const variant = /Available languages: (.*)$/.exec(error.message)?.[1].split(', ').find((code) => code.startsWith('en-'));
+    if (!variant) throw error;
+    return YoutubeTranscript.fetchTranscript(videoId, { lang: variant });
+  }
+}
 
 @Injectable()
 export class MediaService {
@@ -130,7 +147,7 @@ export class MediaService {
   // The cache only saves requests: if the database cannot be used, the lesson still has to work.
   private async readCache(videoId: string): Promise<YoutubeTranscriptCache | null> {
     try {
-      const row = await this.transcriptCacheRepo.findOne({ where: { videoId } });
+      const row = await this.transcriptCacheRepo.findOne({ where: { videoId: cacheKey(videoId) } });
       return row && Array.isArray(row.segmentsJson) && row.segmentsJson.length > 0 ? row : null;
     } catch (error) {
       console.error(`[youtube transcript] cache read failed for ${videoId}:`, error instanceof Error ? error.message : error);
@@ -141,7 +158,7 @@ export class MediaService {
   private async writeCache(videoId: string, segments: TranscriptSegment[]) {
     try {
       // Upsert: another server instance may have stored this video in the meantime.
-      await this.transcriptCacheRepo.upsert({ videoId, segmentsJson: segments }, ['videoId']);
+      await this.transcriptCacheRepo.upsert({ videoId: cacheKey(videoId), segmentsJson: segments }, ['videoId']);
     } catch (error) {
       console.error(`[youtube transcript] cache write failed for ${videoId}:`, error instanceof Error ? error.message : error);
     }
@@ -160,7 +177,7 @@ export class MediaService {
   private async requestTranscript(videoId: string): Promise<TranscriptSegment[]> {
     let items: RawTranscriptItem[] | null = null;
     try {
-      items = toMilliseconds(await YoutubeTranscript.fetchTranscript(videoId));
+      items = toMilliseconds(await fetchEnglishCaptions(videoId));
     } catch (error) {
       // Keep the real cause in the server log: the response only carries a short code the page can act on.
       console.error(`[youtube transcript] ${videoId}:`, error instanceof Error ? `${error.constructor.name}: ${error.message}` : error);
@@ -178,6 +195,6 @@ export class MediaService {
       }
       if (!items || items.length === 0) throw new BadRequestException(problem);
     }
-    return groupIntoSegments(items);
+    return groupIntoSegments(cleanCaptions(items));
   }
 }

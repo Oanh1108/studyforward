@@ -1,42 +1,59 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Clock,
+  Layers,
+  Star,
+  Flame,
+  TrendingUp,
+  Award,
+  CheckCircle2,
+  ClipboardCheck,
+} from 'lucide-react';
 import { userStatsApi, ActivityHistoryItem } from '@/lib/userStatsApi';
 import { placementTestApi, PlacementTestResult } from '@/lib/placementTestApi';
-import { IconClock, IconCards, IconStar, IconFire } from '../icons';
 import { ActiveTab } from '../types';
+import { ActivityHeatmap } from './ActivityHeatmap';
 
-export function ProgressTrackerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
+export function ProgressTrackerView({
+  onNavigate,
+}: {
+  onNavigate?: (tab: ActiveTab) => void;
+}) {
   const [history, setHistory] = useState<ActivityHistoryItem[]>([]);
   const [testHistory, setTestHistory] = useState<PlacementTestResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'week' | 'month' | 'all'>('week');
 
   useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      try {
-        const [activityRes, testRes] = await Promise.all([
-          userStatsApi.getActivityHistory(),
-          placementTestApi.getHistory().catch(() => [])
-        ]);
+    let active = true;
+    Promise.all([
+      userStatsApi.getActivityHistory(),
+      placementTestApi.getHistory().catch(() => []),
+    ])
+      .then(([activityRes, testRes]) => {
+        if (!active) return;
         setHistory(activityRes);
         setTestHistory(testRes);
-      } catch (e) {
+      })
+      .catch((e) => {
         console.warn(e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadData();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filteredHistory = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    
-    const historyMap = new Map();
-    history.forEach(item => {
+
+    const historyMap = new Map<string, ActivityHistoryItem>();
+    history.forEach((item) => {
       const d = new Date(item.date);
       const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       historyMap.set(dateStr, item);
@@ -44,23 +61,25 @@ export function ProgressTrackerView({}: { onNavigate?: (tab: ActiveTab) => void 
 
     let daysToGenerate = 7;
     if (filter === 'month') daysToGenerate = 30;
-    
     if (filter === 'all') {
       if (history.length === 0) {
         daysToGenerate = 7;
       } else {
-        const oldest = new Date(Math.min(...history.map(h => new Date(h.date).getTime())));
+        const oldest = new Date(Math.min(...history.map((h) => new Date(h.date).getTime())));
         const oldestDate = new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate());
-        daysToGenerate = Math.max(7, Math.floor((today.getTime() - oldestDate.getTime()) / (1000 * 3600 * 24)) + 1);
+        daysToGenerate = Math.max(
+          7,
+          Math.floor((today.getTime() - oldestDate.getTime()) / (1000 * 3600 * 24)) + 1,
+        );
       }
     }
 
-    const continuousHistory = [];
+    const continuousHistory: ActivityHistoryItem[] = [];
     for (let i = daysToGenerate - 1; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
       const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      
+
       const existingData = historyMap.get(dateStr);
       if (existingData) {
         continuousHistory.push({ ...existingData, date: dateStr });
@@ -69,7 +88,7 @@ export function ProgressTrackerView({}: { onNavigate?: (tab: ActiveTab) => void 
           date: dateStr,
           minutes: 0,
           wordsLearned: 0,
-          xpEarned: 0
+          xpEarned: 0,
         });
       }
     }
@@ -77,128 +96,331 @@ export function ProgressTrackerView({}: { onNavigate?: (tab: ActiveTab) => void 
   }, [history, filter]);
 
   const stats = useMemo(() => {
-    return filteredHistory.reduce((acc, item) => ({
-      minutes: acc.minutes + item.minutes,
-      words: acc.words + item.wordsLearned,
-      xp: acc.xp + item.xpEarned,
-      days: acc.days + (item.minutes > 0 || item.wordsLearned > 0 || item.xpEarned > 0 ? 1 : 0)
-    }), { minutes: 0, words: 0, xp: 0, days: 0 });
+    return filteredHistory.reduce(
+      (acc, item) => ({
+        minutes: acc.minutes + item.minutes,
+        words: acc.words + item.wordsLearned,
+        xp: acc.xp + item.xpEarned,
+        days:
+          acc.days +
+          (item.minutes > 0 || item.wordsLearned > 0 || item.xpEarned > 0 ? 1 : 0),
+      }),
+      { minutes: 0, words: 0, xp: 0, days: 0 },
+    );
   }, [filteredHistory]);
 
-  const maxMinutes = Math.max(...filteredHistory.map(h => h.minutes), 60);
+  const allTimeTotals = useMemo(() => {
+    return history.reduce(
+      (acc, item) => ({
+        minutes: acc.minutes + item.minutes,
+        words: acc.words + item.wordsLearned,
+        xp: acc.xp + item.xpEarned,
+        days:
+          acc.days +
+          (item.minutes > 0 || item.wordsLearned > 0 || item.xpEarned > 0 ? 1 : 0),
+      }),
+      { minutes: 0, words: 0, xp: 0, days: 0 },
+    );
+  }, [history]);
+
+  const totalDaysInRange = Math.max(1, filteredHistory.length);
+  const targetMinutesTotal = totalDaysInRange * 25;
+  const targetWordsTotal = totalDaysInRange * 20;
+  const consistencyPct = Math.round((stats.days / totalDaysInRange) * 100);
+
+  const milestones = [
+    {
+      label: 'Bước chân đầu tiên',
+      desc: 'Học ít nhất 1 ngày',
+      current: allTimeTotals.days,
+      target: 1,
+    },
+    {
+      label: 'Tích lũy 100 từ vựng',
+      desc: 'Ôn tập ngắt quãng và trò chơi từ vựng',
+      current: allTimeTotals.words,
+      target: 100,
+    },
+    {
+      label: '300 phút tập trung',
+      desc: 'Tương đương 5 giờ học thực tế',
+      current: allTimeTotals.minutes,
+      target: 300,
+    },
+    {
+      label: 'Kiểm tra năng lực',
+      desc: 'Hoàn thành 1 bài Placement Test',
+      current: testHistory.length,
+      target: 1,
+    },
+  ];
 
   return (
-    <div className="space-y-6 animate-fade-up">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-black text-[var(--text-primary)]">Theo dõi tiến bộ</h2>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Dữ liệu được thống kê dựa trên thời gian học và hoạt động thực tế.
-          </p>
+    <div className="w-full space-y-5 animate-fade-up pb-10">
+      {/* ================= CLEAN ANALYTICS HEADER ================= */}
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 pb-4 border-b border-[var(--border)]">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-black text-[var(--text-primary)] tracking-tight">
+              Theo dõi Tiến độ
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+              Thống kê từ thời gian học và bài tập thực tế — mục tiêu tối thiểu 25 phút/ngày.
+            </p>
+          </div>
         </div>
-        
-        <div className="flex bg-[var(--bg-subtle)] p-1 rounded-xl">
-          <button onClick={() => setFilter('week')} className={`px-4 py-1.5 rounded-lg text-sm font-bold ${filter === 'week' ? 'bg-white shadow-sm text-indigo-600' : 'text-[var(--text-secondary)]'}`}>7 Ngày</button>
-          <button onClick={() => setFilter('month')} className={`px-4 py-1.5 rounded-lg text-sm font-bold ${filter === 'month' ? 'bg-white shadow-sm text-indigo-600' : 'text-[var(--text-secondary)]'}`}>30 Ngày</button>
-          <button onClick={() => setFilter('all')} className={`px-4 py-1.5 rounded-lg text-sm font-bold ${filter === 'all' ? 'bg-white shadow-sm text-indigo-600' : 'text-[var(--text-secondary)]'}`}>Tất cả</button>
+
+        <div className="flex bg-[var(--bg-card)] border border-[var(--border)] p-1 rounded-xl self-start sm:self-auto shadow-xs">
+          {(
+            [
+              { id: 'week', label: '7 Ngày' },
+              { id: 'month', label: '30 Ngày' },
+              { id: 'all', label: 'Tất cả' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                filter === tab.id
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-5 rounded-2xl shadow-sm">
-          <div className="flex items-center gap-2 text-[var(--text-secondary)] mb-2 text-sm font-bold"><IconClock className="w-4 h-4 text-blue-500"/> Thời gian học</div>
-          <div className="text-3xl font-black">{stats.minutes} <span className="text-base font-medium text-[var(--text-muted)]">phút</span></div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">*Không cộng dồn khi để treo trang</div>
+      {/* ================= 4 KPI CARDS WITH TARGET BARS ================= */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-blue-500" /> Thời gian học
+            </span>
+            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              /{targetMinutesTotal}p
+            </span>
+          </div>
+          <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
+            {stats.minutes}{' '}
+            <span className="text-sm font-semibold text-[var(--text-muted)]">phút</span>
+          </div>
+          <div className="h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-blue-500 rounded-full transition-all duration-500"
+              style={{
+                width: `${Math.min(100, (stats.minutes / targetMinutesTotal) * 100)}%`,
+              }}
+            />
+          </div>
         </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-5 rounded-2xl shadow-sm">
-          <div className="flex items-center gap-2 text-[var(--text-secondary)] mb-2 text-sm font-bold"><IconCards className="w-4 h-4 text-emerald-500"/> Từ vựng đã ôn</div>
-          <div className="text-3xl font-black">{stats.words} <span className="text-base font-medium text-[var(--text-muted)]">từ</span></div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">*Bao gồm luyện chính tả & SRS</div>
+
+        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-emerald-500" /> Từ vựng đã ôn
+            </span>
+            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              /{targetWordsTotal}
+            </span>
+          </div>
+          <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
+            {stats.words}{' '}
+            <span className="text-sm font-semibold text-[var(--text-muted)]">từ</span>
+          </div>
+          <div className="h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+              style={{
+                width: `${Math.min(100, (stats.words / targetWordsTotal) * 100)}%`,
+              }}
+            />
+          </div>
         </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-5 rounded-2xl shadow-sm">
-          <div className="flex items-center gap-2 text-[var(--text-secondary)] mb-2 text-sm font-bold"><IconStar className="w-4 h-4 text-amber-500"/> Điểm XP thu được</div>
-          <div className="text-3xl font-black">{stats.xp} <span className="text-base font-medium text-[var(--text-muted)]">XP</span></div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">*Tích lũy từ bài học</div>
+
+        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5">
+              <Star className="w-4 h-4 text-amber-500" /> Điểm XP thu được
+            </span>
+          </div>
+          <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
+            {stats.xp.toLocaleString()}{' '}
+            <span className="text-sm font-semibold text-[var(--text-muted)]">XP</span>
+          </div>
+          <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+            Tích lũy từ bài học & ôn tập
+          </div>
         </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-5 rounded-2xl shadow-sm">
-          <div className="flex items-center gap-2 text-[var(--text-secondary)] mb-2 text-sm font-bold"><IconFire className="w-4 h-4 text-rose-500"/> Số ngày học</div>
-          <div className="text-3xl font-black">{stats.days} <span className="text-base font-medium text-[var(--text-muted)]">ngày</span></div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">*Trong khoảng thời gian lọc</div>
+
+        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-rose-500" /> Độ đều đặn
+            </span>
+            <span className="text-[11px] font-black text-rose-500 tabular-nums">
+              {consistencyPct}%
+            </span>
+          </div>
+          <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
+            {stats.days}{' '}
+            <span className="text-sm font-semibold text-[var(--text-muted)]">
+              / {totalDaysInRange} ngày
+            </span>
+          </div>
+          <div className="h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-rose-500 rounded-full transition-all duration-500"
+              style={{ width: `${consistencyPct}%` }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* CHART SECTION */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border)] p-6 rounded-3xl shadow-sm">
-        <h3 className="font-bold text-lg mb-6">Biểu đồ thời gian học</h3>
-        
-        {loading ? (
-          <div className="h-48 flex items-center justify-center text-[var(--text-muted)] font-bold animate-pulse">Đang tải dữ liệu...</div>
-        ) : filteredHistory.length === 0 ? (
-          <div className="h-48 flex items-center justify-center text-[var(--text-muted)] font-bold">Chưa có dữ liệu học tập trong khoảng thời gian này.</div>
-        ) : (
-          <div className="flex items-stretch gap-2 h-48 pb-6 pt-8 overflow-x-auto">
-            {filteredHistory.map((item, idx) => {
-              const heightPct = Math.max(item.minutes > 0 ? 3 : 0, (item.minutes / maxMinutes) * 100);
-              const dateObj = new Date(item.date);
-              const isToday = new Date().toDateString() === dateObj.toDateString();
+      {/* ================= 2-COLUMN CHART + MILESTONES ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="min-w-0 lg:col-span-8 xl:col-span-9">
+          <ActivityHeatmap history={history} loading={loading} onNavigate={onNavigate} />
+        </div>
+
+        {/* MILESTONES PANEL (4 cols) */}
+        <div className="lg:col-span-4 xl:col-span-3 bg-[var(--bg-card)] border border-[var(--border)] p-5 rounded-3xl shadow-xs flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Award className="w-5 h-5 text-amber-500" />
+              <h3 className="font-bold text-base text-[var(--text-primary)]">
+                Cột mốc chinh phục
+              </h3>
+            </div>
+            <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+              {milestones.filter((m) => m.current >= m.target).length}/{milestones.length}
+            </span>
+          </div>
+
+          <div className="space-y-3 flex-1">
+            {milestones.map((m) => {
+              const done = m.current >= m.target;
+              const pct = Math.min(100, Math.round((m.current / m.target) * 100));
               return (
-                <div key={idx} className="flex-1 flex flex-col items-center justify-end min-w-[30px] group">
-                  <div className="w-full flex-1 flex flex-col justify-end relative group-hover:bg-[var(--bg-subtle)] rounded-t-md transition-colors">
-                    <div 
-                      className="w-full bg-indigo-500 rounded-t-sm group-hover:bg-indigo-400 transition-all relative" 
-                      style={{ height: `${heightPct}%` }}
-                    >
-                      <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 pointer-events-none shadow-md">
-                        {item.minutes} phút
+                <div
+                  key={m.label}
+                  className={`p-3 rounded-2xl border transition-colors ${
+                    done
+                      ? 'bg-emerald-500/5 border-emerald-500/30'
+                      : 'bg-[var(--bg-subtle)] border-transparent'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                        {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+                        {m.label}
                       </div>
+                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{m.desc}</div>
                     </div>
+                    <span className="text-[11px] font-black text-[var(--text-secondary)] tabular-nums shrink-0">
+                      {Math.min(m.current, m.target)}/{m.target}
+                    </span>
                   </div>
-                  <div className={`text-[10px] font-bold mt-2 whitespace-nowrap truncate w-full text-center shrink-0 ${isToday ? 'text-indigo-600' : 'text-[var(--text-muted)]'}`}>
-                    {dateObj.getDate()}/{dateObj.getMonth() + 1}
+                  <div className="mt-2 h-1.5 bg-[var(--bg-card)] rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        done ? 'bg-emerald-500' : 'bg-indigo-500'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                 </div>
               );
             })}
           </div>
-        )}
+        </div>
       </div>
 
-      {/* PLACEMENT TEST HISTORY */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border)] p-6 rounded-3xl shadow-sm">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h3 className="font-bold text-lg">Lịch sử đánh giá năng lực</h3>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">*Trình độ hiển thị không tự động tăng dựa theo số bài học mà yêu cầu bài kiểm tra thực tế.</p>
+      {/* ================= PLACEMENT TEST HISTORY ================= */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border)] p-5 md:p-6 rounded-3xl shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-[var(--text-primary)]">
+                Lịch sử đánh giá năng lực
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Trình độ hiển thị dựa trên kết quả bài kiểm tra thực tế.
+              </p>
+            </div>
           </div>
-          <button onClick={() => window.open('/placement-test', '_blank')} className="px-5 py-2.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 font-bold rounded-xl text-sm transition-colors">
+
+          <button
+            type="button"
+            onClick={() => window.open('/placement-test', '_blank')}
+            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-xs transition-colors cursor-pointer"
+          >
             Làm bài kiểm tra mới
           </button>
         </div>
 
         {testHistory.length === 0 ? (
-          <div className="text-center py-8 text-[var(--text-muted)] text-sm">
-            Bạn chưa thực hiện bài kiểm tra năng lực nào.
+          <div className="bg-[var(--bg-subtle)] rounded-2xl p-6 text-center space-y-2">
+            <p className="text-sm font-bold text-[var(--text-primary)]">
+              Chưa có bài đánh giá năng lực nào
+            </p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Làm bài test nhanh để biết chính xác trình độ hiện tại (Từ vựng, Ngữ pháp, Đọc hiểu) và đo sự tiến bộ sau mỗi tuần.
+            </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {testHistory.map(test => (
-              <div key={test.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-[var(--border)] rounded-2xl hover:border-indigo-300 transition-colors gap-4">
+          <div className="space-y-3">
+            {testHistory.map((test) => (
+              <div
+                key={test.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-[var(--bg-subtle)] border border-[var(--border)] rounded-2xl hover:border-indigo-300 transition-colors gap-4"
+              >
                 <div>
-                  <div className="font-bold text-lg text-[var(--text-primary)]">Trình độ ước tính: <span className="text-indigo-600">{test.estimatedLevel}</span></div>
-                  <div className="text-sm text-[var(--text-secondary)] mt-1">Ngày thi: {new Date(test.createdAt).toLocaleDateString('vi-VN')}</div>
+                  <div className="font-bold text-base text-[var(--text-primary)]">
+                    Trình độ ước tính:{' '}
+                    <span className="text-indigo-600 dark:text-indigo-400">
+                      {test.estimatedLevel}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-1">
+                    Ngày thi: {new Date(test.createdAt).toLocaleDateString('vi-VN')}
+                  </div>
                 </div>
-                <div className="flex gap-4">
+                <div className="flex gap-5">
                   <div className="text-center">
-                    <div className="text-xs text-[var(--text-muted)] font-bold uppercase">Từ vựng</div>
-                    <div className="font-black text-emerald-600">{test.vocabScore}</div>
+                    <div className="text-[10px] text-[var(--text-muted)] font-bold uppercase">
+                      Từ vựng
+                    </div>
+                    <div className="font-black text-emerald-600 tabular-nums">
+                      {test.vocabScore}
+                    </div>
                   </div>
                   <div className="text-center">
-                    <div className="text-xs text-[var(--text-muted)] font-bold uppercase">Ngữ pháp</div>
-                    <div className="font-black text-amber-600">{test.grammarScore}</div>
+                    <div className="text-[10px] text-[var(--text-muted)] font-bold uppercase">
+                      Ngữ pháp
+                    </div>
+                    <div className="font-black text-amber-600 tabular-nums">
+                      {test.grammarScore}
+                    </div>
                   </div>
                   <div className="text-center">
-                    <div className="text-xs text-[var(--text-muted)] font-bold uppercase">Đọc hiểu</div>
-                    <div className="font-black text-blue-600">{test.readingScore}</div>
+                    <div className="text-[10px] text-[var(--text-muted)] font-bold uppercase">
+                      Đọc hiểu
+                    </div>
+                    <div className="font-black text-blue-600 tabular-nums">
+                      {test.readingScore}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -206,7 +428,6 @@ export function ProgressTrackerView({}: { onNavigate?: (tab: ActiveTab) => void 
           </div>
         )}
       </div>
-
     </div>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Select } from "@/components/ui/Select";
-import { SpacedWordItem, analyzeWordStructure, recordWordProgressToDb } from "@/lib/spacedRepetition";
+import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
 
 // ==========================================
@@ -32,6 +32,8 @@ export function MatchPairsGame({
   onGameComplete?: () => void;
 }) {
   const [round, setRound] = useState(1);
+  /** Words mismatched in this round: finding them later does not count as remembering them. */
+  const missed = useRef(new Set<string>());
   const [cards, setCards] = useState<MatchCard[]>([]);
   const [selectedCards, setSelectedCards] = useState<MatchCard[]>([]);
   const [wrongCards, setWrongCards] = useState<string[]>([]);
@@ -83,6 +85,7 @@ export function MatchPairsGame({
         [generated[i], generated[j]] = [generated[j], generated[i]];
       }
 
+      missed.current = new Set();
       setCards(generated);
       setSelectedCards([]);
       setWrongCards([]);
@@ -123,7 +126,11 @@ export function MatchPairsGame({
       const [first, second] = nextSelected;
 
       // Check if one is 'en' and the other is 'vi' and both belong to the same wordId
-      if (first.wordId === second.wordId && first.type !== second.type) {
+      // Two words can share a meaning, so any card with the right text is a match.
+      const english = first.type === "en" ? first : second;
+      const vietnamese = first.type === "en" ? second : first;
+      const meaningOf = wordPool.find((w) => w.id === english.wordId)?.meaning;
+      if (first.type !== second.type && (first.wordId === second.wordId || vietnamese.text === meaningOf)) {
         // MATCH!
         playEffectSound("correct", soundEnabled);
         const nextStreak = streak + 1;
@@ -132,24 +139,14 @@ export function MatchPairsGame({
         setScore((s) => s + addedScore);
 
         setCards((prev) =>
-          prev.map((c) => (c.wordId === first.wordId ? { ...c, isMatched: true } : c))
+          prev.map((c) => (c.id === first.id || c.id === second.id ? { ...c, isMatched: true } : c))
         );
         setSelectedCards([]);
 
         // Record successful pair match into DB & advance Leitner stage
-        const matchedItem = wordPool.find((w) => w.id === first.wordId);
+        const matchedItem = wordPool.find((w) => w.id === english.wordId);
         if (matchedItem) {
-          if (onWordAnswered) {
-            onWordAnswered(matchedItem, true);
-          } else {
-            recordWordProgressToDb({
-              word: matchedItem.word,
-              meaning: matchedItem.meaning,
-              example: matchedItem.example,
-              listName: matchedItem.topic,
-              isCorrect: true,
-            });
-          }
+          onWordAnswered?.(matchedItem, !missed.current.has(matchedItem.id));
         }
 
         const newMatched = matchedCount + 1;
@@ -163,6 +160,7 @@ export function MatchPairsGame({
         }
       } else {
         // MISMATCH!
+        if (first.type !== second.type) missed.current.add(english.wordId);
         playEffectSound("wrong", soundEnabled);
         setStreak(0);
         setWrongCards([first.id, second.id]);

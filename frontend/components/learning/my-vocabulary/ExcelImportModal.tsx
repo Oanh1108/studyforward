@@ -6,7 +6,6 @@ import { errorMessage } from '@/lib/errors';
 import { useAuth } from '@/lib/authContext';
 import {
   SupportedLanguage,
-  LANGUAGE_LIST,
   getLanguageInfo,
   getPrimaryReading,
 } from '@/lib/languages';
@@ -478,37 +477,6 @@ export function ExcelImportModal({
                 </div>
               )}
 
-              {/* Language Selector in Upload step */}
-              {!activeFolder && (
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border)] space-y-2">
-                  <label className="block text-xs font-bold text-[var(--text-primary)]">
-                    1. Chọn ngôn ngữ học của dữ liệu này:
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {LANGUAGE_LIST.map((l) => (
-                      <button
-                        key={l.code}
-                        type="button"
-                        onClick={() => {
-                          setImportLanguage(l.code);
-                          // Reset target folder to a compatible one
-                          const comp = folders.filter((f) => !f.language || f.language === l.code);
-                          setTargetFolderId(comp[0]?.id ?? null);
-                        }}
-                        className={`px-2.5 py-2 rounded-xl text-xs font-semibold border flex items-center gap-2 transition-all cursor-pointer ${
-                          importLanguage === l.code
-                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold shadow-2xs'
-                            : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <span className="text-base leading-none">{l.flag}</span>
-                        <span className="truncate">{l.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Upload Box or Paste Box */}
               {mode === 'excel' ? (
                 <>
@@ -524,7 +492,7 @@ export function ExcelImportModal({
                         Kéo thả file Excel vào đây hoặc click để chọn file
                       </p>
                       <p className="text-xs text-[var(--text-muted)]">
-                        Nhập từ vựng cho <strong className="text-indigo-600 dark:text-indigo-400 font-bold">{langInfo.name}</strong> • Hỗ trợ .xlsx hoặc .xls
+                        Hỗ trợ .xlsx hoặc .xls
                       </p>
                     </div>
                     <button

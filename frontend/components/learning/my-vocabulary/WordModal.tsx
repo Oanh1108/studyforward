@@ -21,14 +21,14 @@ interface WordModalProps {
 }
 
 const POS_OPTIONS = [
-  { value: 'danh từ', label: 'Danh từ (Noun / 名词 / 명사)' },
-  { value: 'động từ', label: 'Động từ (Verb / 动词 / 동사)' },
-  { value: 'tính từ', label: 'Tính từ (Adjective / 形容词 / 형용사)' },
-  { value: 'trạng từ', label: 'Trạng từ (Adverb / 副词 / 부사)' },
-  { value: 'lượng từ', label: 'Lượng từ (Classifier / 量词)' },
-  { value: 'trợ từ', label: 'Trợ từ (Particle / 助词 / 조사)' },
-  { value: 'thán từ', label: 'Thán từ (Interjection / 感叹词 / 감탄사)' },
-  { value: 'khác', label: 'Khác / Cụm từ (Other / Phrase)' },
+  { value: 'danh từ', label: 'Danh từ (Noun)' },
+  { value: 'động từ', label: 'Động từ (Verb)' },
+  { value: 'tính từ', label: 'Tính từ (Adjective)' },
+  { value: 'trạng từ', label: 'Trạng từ (Adverb)' },
+  { value: 'lượng từ', label: 'Lượng từ (Classifier)' },
+  { value: 'trợ từ', label: 'Trợ từ (Particle)' },
+  { value: 'thán từ', label: 'Thán từ (Interjection)' },
+  { value: 'khác', label: 'Khác / Cụm từ (Phrase)' },
 ];
 
 export function WordModal({
@@ -373,11 +373,22 @@ export function WordModal({
     }
   };
 
+  const previewReading =
+    effectiveLanguage === 'zh'
+      ? pinyin
+      : effectiveLanguage === 'ja'
+        ? [kana, romaji].filter(Boolean).join(' · ')
+        : effectiveLanguage === 'ko'
+          ? romaja
+          : effectiveLanguage === 'th'
+            ? thaiReading
+            : ipa;
+
   return (
-    <ModalDialog isOpen={isOpen} onClose={onClose} maxWidth={bulkMode && !wordToEdit ? 'max-w-5xl' : 'max-w-xl'}>
+    <ModalDialog isOpen={isOpen} onClose={onClose} maxWidth="max-w-4xl">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 md:p-5 border-b border-[var(--border)] shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 md:px-6 md:py-4 border-b border-[var(--border)] shrink-0">
+          <div className="flex items-center gap-2.5">
             <span className="text-xl">{langInfo.flag}</span>
             <div>
               <h2 className="text-base md:text-lg font-bold text-[var(--text-primary)]">
@@ -388,39 +399,45 @@ export function WordModal({
               </span>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-all cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
 
-
-        {/* Mode tabs (add only) */}
-        {!wordToEdit && onBulkSuccess && (
-          <div className="flex gap-1 px-4 md:px-6 pt-3 shrink-0" role="tablist">
-            {[
-              { id: false, label: 'Từng từ' },
-              { id: true, label: 'Nhiều từ' },
-            ].map((t) => (
-              <button
-                key={String(t.id)}
-                type="button"
-                role="tab"
-                aria-selected={bulkMode === t.id}
-                onClick={() => setBulkMode(t.id)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  bulkMode === t.id
-                    ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
-                }`}
+          <div className="flex items-center gap-2.5">
+            {!wordToEdit && onBulkSuccess && (
+              <div
+                className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border)]"
+                role="tablist"
+                aria-label="Chế độ thêm từ"
               >
-                {t.label}
-              </button>
-            ))}
+                {[
+                  { id: false, label: 'Từng từ' },
+                  { id: true, label: 'Nhiều từ' },
+                ].map((t) => (
+                  <button
+                    key={String(t.id)}
+                    type="button"
+                    role="tab"
+                    aria-selected={bulkMode === t.id}
+                    onClick={() => setBulkMode(t.id)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      bulkMode === t.id
+                        ? 'bg-[var(--bg-card)] text-indigo-600 dark:text-indigo-400 shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button
+              onClick={onClose}
+              aria-label="Đóng"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-all cursor-pointer"
+            >
+              ✕
+            </button>
           </div>
-        )}
+        </div>
 
         {bulkMode && !wordToEdit && onBulkSuccess ? (
           <>
@@ -448,402 +465,435 @@ export function WordModal({
             />
           </>
         ) : (
-        <form onSubmit={(e) => handleSubmit(e)} className="p-4 md:p-6 space-y-4 overflow-y-auto">
-          {error && (
-            <div className="text-xs p-3 rounded-xl bg-rose-500/10 text-rose-600 border border-rose-500/20 font-medium">
-              {error}
-            </div>
-          )}
-
-          {ttsNotification && (
-            <div className="text-xs p-3 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center gap-2">
-              <span>ℹ️</span>
-              <span>{ttsNotification}</span>
-            </div>
-          )}
-
-          {duplicateWarning && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-xs">
-                <span>⚠️</span>
-                <span>{duplicateWarning}</span>
-              </div>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                Bạn vẫn có thể lưu từ này vào thư mục nếu muốn giữ cả hai phiên bản.
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={(e) => handleSubmit(e, true)}
-                  disabled={isSubmitting}
-                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-sm"
-                >
-                  Vẫn lưu từ trùng
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDuplicateWarning(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-all"
-                >
-                  Chỉnh sửa lại
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Script Mismatch AI Warning */}
-          {languageWarning && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 space-y-1">
-              <div className="flex items-center gap-2 font-bold text-xs">
-                <span>⚠️ Cảnh báo sai hệ chữ</span>
-              </div>
-              <p className="text-xs leading-relaxed">
-                {languageWarning}
-              </p>
-              <p className="text-[10px] text-[var(--text-secondary)] italic">
-                * Thư mục không tự đổi ngôn ngữ để bảo vệ tính toàn vẹn dữ liệu. Vui lòng kiểm tra lại từ vựng hoặc chuyển sang thư mục phù hợp.
-              </p>
-            </div>
-          )}
-
-          {/* Folder Target Selection */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-              Thư mục lưu trữ
-            </label>
-            <Select
-              value={folderId ?? ''}
-              onChange={(val) => setFolderId(val ? Number(val) : null)}
-              options={[
-                { value: '', label: '📁 Danh sách chung (Chưa phân loại)' },
-                ...folders.map((f) => ({
-                  value: f.id,
-                  label: `📁 ${f.name} (${getLanguageInfo(f.language).name}) (${f.wordCount} từ)`
-                }))
-              ]}
-              className="w-full text-xs md:text-sm"
-            />
-          </div>
-
-          {/* Word Input & Pronounce */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold text-[var(--text-secondary)]">
-                {langInfo.wordLabel} <span className="text-rose-500">*</span>
-              </label>
-              {word.trim() && (
-                <button
-                  type="button"
-                  onClick={handleSpeak}
-                  className="text-xs text-indigo-600 hover:text-indigo-500 flex items-center gap-1 font-semibold"
-                >
-                  🔊 Phát âm ({langInfo.name})
-                </button>
-              )}
-            </div>
-            <div className="relative">
-              <input
-                type="text"
-                value={word}
-                onChange={(e) => handleWordChange(e.target.value)}
-                onBlur={handleWordBlur}
-                placeholder={langInfo.wordPlaceholder}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all font-sans"
-                autoFocus
-              />
-              {word.trim() && (
-                <button
-                  type="button"
-                  onClick={() => triggerAiSuggestion(word, true)}
-                  disabled={isAiLoading}
-                  className="absolute right-2 top-2 px-2.5 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold transition-all flex items-center gap-1"
-                  title="Tìm lại gợi ý nghĩa tiếng Việt"
-                >
-                  <span>✨</span>
-                  <span>Gợi ý AI</span>
-                </button>
-              )}
-            </div>
-
-            {/* AI Status / Indicator */}
-            {isAiLoading && (
-              <div className="flex items-center gap-2 mt-2 px-3 py-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-medium animate-pulse">
-                <span className="w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                <span>AI đang tìm nghĩa tiếng Việt, cách đọc và ví dụ cho {langInfo.name}...</span>
+        <form onSubmit={(e) => handleSubmit(e)} className="flex flex-col flex-1 min-h-0">
+          <div className="p-4 md:p-6 overflow-y-auto flex-1 space-y-4">
+            {error && (
+              <div className="text-xs p-3 rounded-xl bg-rose-500/10 text-rose-600 border border-rose-500/20 font-medium">
+                {error}
               </div>
             )}
 
-            {!isAiLoading && aiNotice && (
-              <p role="status" className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-                {aiNotice}
-              </p>
+            {ttsNotification && (
+              <div className="text-xs p-3 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center gap-2">
+                <span>ℹ️</span>
+                <span>{ttsNotification}</span>
+              </div>
             )}
 
-            {/* AI Suggestions Box */}
-            {!isAiLoading && aiSuggestions.length > 0 && (
-              <div className="mt-2.5 p-3 rounded-xl bg-gradient-to-br from-indigo-500/5 via-blue-500/5 to-transparent border border-indigo-500/20 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                    <span>✨</span>
-                    <span>AI gợi ý nghĩa tiếng Việt theo ngữ cảnh ({langInfo.name}):</span>
-                  </div>
-                  <span className="text-[10px] text-[var(--text-muted)]">
-                    (Chọn để đổi nghĩa đã điền)
-                  </span>
+            {duplicateWarning && (
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 space-y-2">
+                <div className="flex items-center gap-2 font-bold text-xs">
+                  <span>⚠️</span>
+                  <span>{duplicateWarning}</span>
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Bạn vẫn có thể lưu từ này vào thư mục nếu muốn giữ cả hai phiên bản.
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={(e) => handleSubmit(e, true)}
+                    disabled={isSubmitting}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-sm"
+                  >
+                    Vẫn lưu từ trùng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDuplicateWarning(null)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-all"
+                  >
+                    Chỉnh sửa lại
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Script Mismatch AI Warning */}
+            {languageWarning && (
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 space-y-1">
+                <div className="flex items-center gap-2 font-bold text-xs">
+                  <span>⚠️ Cảnh báo sai hệ chữ</span>
+                </div>
+                <p className="text-xs leading-relaxed">
+                  {languageWarning}
+                </p>
+                <p className="text-[10px] text-[var(--text-secondary)] italic">
+                  * Thư mục không tự đổi ngôn ngữ để bảo vệ tính toàn vẹn dữ liệu. Vui lòng kiểm tra lại từ vựng hoặc chuyển sang thư mục phù hợp.
+                </p>
+              </div>
+            )}
+
+            {/* 2-COLUMN WORKSPACE */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* LEFT COLUMN (7 cols): Core Word + AI + Meaning + Phonetic + POS */}
+              <div className="lg:col-span-7 space-y-4">
+                {/* Folder Target Selection */}
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                    Thư mục lưu trữ
+                  </label>
+                  <Select
+                    value={folderId ?? ''}
+                    onChange={(val) => setFolderId(val ? Number(val) : null)}
+                    options={[
+                      { value: '', label: '📁 Danh sách chung (Chưa phân loại)' },
+                      ...folders.map((f) => ({
+                        value: f.id,
+                        label: `📁 ${f.name} (${getLanguageInfo(f.language).name}) (${f.wordCount} từ)`
+                      }))
+                    ]}
+                    className="w-full text-xs md:text-sm"
+                  />
                 </div>
 
-                <div className="space-y-1.5">
-                  {aiSuggestions.map((item, idx) => {
-                    const isChecked = selectedAiIndices.includes(idx);
-                    return (
-                      <div
-                        key={idx}
-                        onClick={() => toggleAiSuggestion(idx)}
-                        className={`p-2.5 rounded-lg border text-xs cursor-pointer transition-all flex items-start gap-2.5 ${
-                          isChecked
-                            ? 'bg-indigo-500/10 border-indigo-500/40 text-[var(--text-primary)]'
-                            : 'bg-[var(--bg-card)]/80 border-[var(--border)] hover:border-indigo-400/50 text-[var(--text-secondary)]'
-                        }`}
+                {/* Word Input & Pronounce */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-[var(--text-secondary)]">
+                      {langInfo.wordLabel} <span className="text-rose-500">*</span>
+                    </label>
+                    {word.trim() && (
+                      <button
+                        type="button"
+                        onClick={handleSpeak}
+                        className="text-xs text-indigo-600 hover:text-indigo-500 flex items-center gap-1 font-semibold cursor-pointer"
                       >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => {}}
-                          className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
-                        />
-                        <div className="flex-1 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-[var(--text-primary)] text-sm">
-                              {item.meaning}
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-[var(--bg-subtle)] border border-[var(--border)]">
-                              {item.partOfSpeech}
-                            </span>
-                            {(item.reading || item.pinyin || item.kana || item.romaja || item.thaiReading || item.ipa) && (
-                              <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">
-                                [{item.pinyin || item.kana || item.romaja || item.thaiReading || item.ipa || item.reading}]
-                              </span>
-                            )}
-                          </div>
-                          {item.example && (
-                            <p className="text-[11px] text-[var(--text-secondary)] italic">
-                              &quot;{item.example}&quot; {item.exampleTranslation ? `— ${item.exampleTranslation}` : ''}
-                            </p>
-                          )}
+                        🔊 Phát âm ({langInfo.name})
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={word}
+                      onChange={(e) => handleWordChange(e.target.value)}
+                      onBlur={handleWordBlur}
+                      placeholder={langInfo.wordPlaceholder}
+                      className="w-full px-3.5 py-2.5 pr-24 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all font-sans"
+                      autoFocus
+                    />
+                    {word.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => triggerAiSuggestion(word, true)}
+                        disabled={isAiLoading}
+                        className="absolute right-2 top-2 px-2.5 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer"
+                        title="Tìm lại gợi ý nghĩa tiếng Việt"
+                      >
+                        <span>✨</span>
+                        <span>Gợi ý AI</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {isAiLoading && (
+                    <div className="flex items-center gap-2 mt-2 px-3 py-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-medium animate-pulse">
+                      <span className="w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                      <span>AI đang tìm nghĩa tiếng Việt, cách đọc và ví dụ cho {langInfo.name}...</span>
+                    </div>
+                  )}
+
+                  {!isAiLoading && aiNotice && (
+                    <p role="status" className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                      {aiNotice}
+                    </p>
+                  )}
+
+                  {!isAiLoading && aiSuggestions.length > 0 && (
+                    <div className="mt-2.5 p-3 rounded-xl bg-gradient-to-br from-indigo-500/5 via-blue-500/5 to-transparent border border-indigo-500/20 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                          <span>✨</span>
+                          <span>AI gợi ý nghĩa tiếng Việt theo ngữ cảnh:</span>
                         </div>
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          (Chọn để điền nhanh)
+                        </span>
                       </div>
-                    );
-                  })}
+
+                      <div className="space-y-1.5">
+                        {aiSuggestions.map((item, idx) => {
+                          const isChecked = selectedAiIndices.includes(idx);
+                          return (
+                            <div
+                              key={idx}
+                              onClick={() => toggleAiSuggestion(idx)}
+                              className={`p-2.5 rounded-lg border text-xs cursor-pointer transition-all flex items-start gap-2.5 ${
+                                isChecked
+                                  ? 'bg-indigo-500/10 border-indigo-500/40 text-[var(--text-primary)]'
+                                  : 'bg-[var(--bg-card)]/80 border-[var(--border)] hover:border-indigo-400/50 text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => {}}
+                                className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
+                              />
+                              <div className="flex-1 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-bold text-[var(--text-primary)] text-sm">
+                                    {item.meaning}
+                                  </span>
+                                  <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-[var(--bg-subtle)] border border-[var(--border)]">
+                                    {item.partOfSpeech}
+                                  </span>
+                                  {(item.reading || item.pinyin || item.kana || item.romaja || item.thaiReading || item.ipa) && (
+                                    <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">
+                                      [{item.pinyin || item.kana || item.romaja || item.thaiReading || item.ipa || item.reading}]
+                                    </span>
+                                  )}
+                                </div>
+                                {item.example && (
+                                  <p className="text-[11px] text-[var(--text-secondary)] italic">
+                                    &quot;{item.example}&quot; {item.exampleTranslation ? `— ${item.exampleTranslation}` : ''}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Vietnamese Meaning (Required) */}
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                    Nghĩa tiếng Việt <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={meaning}
+                    onChange={(e) => {
+                      setMeaning(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder={`AI tự điền khi bạn nhập từ ${langInfo.name}, hoặc tự nhập...`}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all font-medium"
+                  />
+                </div>
+
+                {/* Language-Specific Reading Fields + POS */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {effectiveLanguage === 'zh' && (
+                    <div>
+                      <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                        Phiên âm Pinyin
+                      </label>
+                      <input
+                        type="text"
+                        value={pinyin}
+                        onChange={(e) => setPinyin(e.target.value)}
+                        placeholder="nǐ hǎo, jiānchí..."
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      />
+                    </div>
+                  )}
+
+                  {effectiveLanguage === 'ja' && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                          Cách đọc Kana
+                        </label>
+                        <input
+                          type="text"
+                          value={kana}
+                          onChange={(e) => setKana(e.target.value)}
+                          placeholder="べんきょう, さくら..."
+                          className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 font-sans"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                          Phiên âm Romaji
+                        </label>
+                        <input
+                          type="text"
+                          value={romaji}
+                          onChange={(e) => setRomaji(e.target.value)}
+                          placeholder="benkyou, sakura..."
+                          className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {effectiveLanguage === 'ko' && (
+                    <div>
+                      <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                        Phiên âm Romaja
+                      </label>
+                      <input
+                        type="text"
+                        value={romaja}
+                        onChange={(e) => setRomaja(e.target.value)}
+                        placeholder="annyeonghaseyo..."
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      />
+                    </div>
+                  )}
+
+                  {effectiveLanguage === 'th' && (
+                    <div>
+                      <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                        Phiên âm tiếng Thái
+                      </label>
+                      <input
+                        type="text"
+                        value={thaiReading}
+                        onChange={(e) => setThaiReading(e.target.value)}
+                        placeholder="sà-wàt-dee..."
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      />
+                    </div>
+                  )}
+
+                  {effectiveLanguage === 'en' && (
+                    <div>
+                      <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                        Phiên âm IPA (tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        value={ipa}
+                        onChange={(e) => setIpa(e.target.value)}
+                        placeholder="/rɪˈzɪliənt/"
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                      Từ loại (Part of Speech)
+                    </label>
+                    <Select
+                      value={partOfSpeech}
+                      onChange={(val) => setPartOfSpeech(val as string)}
+                      options={POS_OPTIONS}
+                      className="w-full text-xs md:text-sm"
+                    />
+                  </div>
                 </div>
               </div>
-            )}
-          </div>
 
-          {/* Vietnamese Meaning (Required) */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-              Nghĩa tiếng Việt <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={meaning}
-              onChange={(e) => {
-                setMeaning(e.target.value);
-                setError(null);
-              }}
-              placeholder="AI tự điền khi bạn nhập từ tiếng Anh, hoặc bạn tự nhập nghĩa..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all font-medium"
-            />
-          </div>
+              {/* RIGHT COLUMN (5 cols): Live Flashcard Preview + Context */}
+              <div className="lg:col-span-5 space-y-3.5">
+                {/* Live Flashcard Preview */}
+                <div className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/10 via-[var(--bg-subtle)] to-emerald-500/5 p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      Xem trước thẻ Flashcard
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text-secondary)] uppercase">
+                      {partOfSpeech}
+                    </span>
+                  </div>
 
-          {/* Language-Specific Reading Fields */}
-          {effectiveLanguage === 'zh' && (
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Phiên âm Pinyin (có dấu thanh: ā, á, ǎ, à)
-              </label>
-              <input
-                type="text"
-                value={pinyin}
-                onChange={(e) => setPinyin(e.target.value)}
-                placeholder="Ví dụ: nǐ hǎo, jiānchí..."
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-            </div>
-          )}
+                  <div className="pt-1">
+                    <div className="text-xl font-black text-[var(--text-primary)] break-words">
+                      {word.trim() || 'Từ vựng mới'}
+                    </div>
+                    {previewReading && (
+                      <div className="text-xs font-mono text-indigo-600 dark:text-indigo-400 mt-0.5">
+                        {previewReading}
+                      </div>
+                    )}
+                    <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 mt-2">
+                      {meaning.trim() || 'Nghĩa tiếng Việt sẽ hiện ở đây...'}
+                    </div>
+                  </div>
+                </div>
 
-          {effectiveLanguage === 'ja' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                  Cách đọc Kana (Hiragana / Katakana)
-                </label>
-                <input
-                  type="text"
-                  value={kana}
-                  onChange={(e) => setKana(e.target.value)}
-                  placeholder="Ví dụ: べんきょう, さくら..."
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 font-sans"
-                />
+                {/* Synonyms & Antonyms */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                      Từ đồng nghĩa
+                    </label>
+                    <input
+                      type="text"
+                      value={synonyms}
+                      onChange={(e) => setSynonyms(e.target.value)}
+                      placeholder="Cách nhau dấu phẩy..."
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                      Từ trái nghĩa
+                    </label>
+                    <input
+                      type="text"
+                      value={antonyms}
+                      onChange={(e) => setAntonyms(e.target.value)}
+                      placeholder="Cách nhau dấu phẩy..."
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Example Sentence & Translation */}
+                <div>
+                  <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                    Câu ví dụ bằng {langInfo.name}
+                  </label>
+                  <textarea
+                    value={example}
+                    onChange={(e) => setExample(e.target.value)}
+                    placeholder={`Nhập câu ví dụ bằng ${langInfo.name}...`}
+                    rows={2}
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 resize-none font-sans"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                    Bản dịch ví dụ tiếng Việt
+                  </label>
+                  <input
+                    type="text"
+                    value={exampleTranslation}
+                    onChange={(e) => setExampleTranslation(e.target.value)}
+                    placeholder="Nghĩa tiếng Việt của câu ví dụ..."
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
+                    Ghi chú mẹo nhớ
+                  </label>
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Cách nhớ mẹo, ngữ cảnh hay dùng..."
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                  Phiên âm Romaji
-                </label>
-                <input
-                  type="text"
-                  value={romaji}
-                  onChange={(e) => setRomaji(e.target.value)}
-                  placeholder="Ví dụ: benkyou, sakura..."
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-                />
-              </div>
-            </div>
-          )}
-
-          {effectiveLanguage === 'ko' && (
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Phiên âm Romaja (Latin Revised)
-              </label>
-              <input
-                type="text"
-                value={romaja}
-                onChange={(e) => setRomaja(e.target.value)}
-                placeholder="Ví dụ: annyeonghaseyo, sarang..."
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-            </div>
-          )}
-
-          {effectiveLanguage === 'th' && (
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Cách đọc / Phiên âm tiếng Thái (hỗ trợ người Việt)
-              </label>
-              <input
-                type="text"
-                value={thaiReading}
-                onChange={(e) => setThaiReading(e.target.value)}
-                placeholder="Ví dụ: sà-wàt-dee (xa-oát-đi)..."
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-            </div>
-          )}
-
-          {effectiveLanguage === 'en' && (
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Phiên âm IPA (tùy chọn)
-              </label>
-              <input
-                type="text"
-                value={ipa}
-                onChange={(e) => setIpa(e.target.value)}
-                placeholder="/rɪˈzɪliənt/"
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-            </div>
-          )}
-
-          {/* Part of Speech */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-              Từ loại (Part of Speech)
-            </label>
-            <Select
-              value={partOfSpeech}
-              onChange={(val) => setPartOfSpeech(val as string)}
-              options={POS_OPTIONS}
-              className="w-full text-xs md:text-sm"
-            />
-          </div>
-
-          {/* 2 Columns: Synonyms & Antonyms */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Từ đồng nghĩa (phân cách bằng dấu phẩy)
-              </label>
-              <input
-                type="text"
-                value={synonyms}
-                onChange={(e) => setSynonyms(e.target.value)}
-                placeholder="Phân cách bằng dấu phẩy..."
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Từ trái nghĩa (phân cách bằng dấu phẩy)
-              </label>
-              <input
-                type="text"
-                value={antonyms}
-                onChange={(e) => setAntonyms(e.target.value)}
-                placeholder="Phân cách bằng dấu phẩy..."
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-              />
             </div>
           </div>
 
-          {/* Example Sentence & Translation */}
-          <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Câu ví dụ bằng {langInfo.name} (tùy chọn)
-              </label>
-              <textarea
-                value={example}
-                onChange={(e) => setExample(e.target.value)}
-                placeholder={`Nhập câu ví dụ bằng ${langInfo.name}...`}
-                rows={2}
-                className="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 resize-none font-sans"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                Bản dịch ví dụ tiếng Việt (tùy chọn)
-              </label>
-              <input
-                type="text"
-                value={exampleTranslation}
-                onChange={(e) => setExampleTranslation(e.target.value)}
-                placeholder="Bản dịch nghĩa tiếng Việt của câu ví dụ trên..."
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-              />
-            </div>
-          </div>
-
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-              Ghi chú riêng của bạn (tùy chọn)
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Cách nhớ mẹo, ngữ cảnh hay dùng..."
-              className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-          </div>
-
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border)]">
+          {/* Sticky Footer Actions (always visible without scrolling) */}
+          <div className="flex items-center justify-end gap-2.5 px-4 md:px-6 py-3.5 border-t border-[var(--border)] bg-[var(--bg-card)] shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-all"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-all cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 transition-all flex items-center gap-2"
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 transition-all flex items-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <>

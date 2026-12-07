@@ -13,6 +13,7 @@ import { errorMessage } from '@/lib/errors';
 
 interface CoursesViewProps {
   onStartLesson: (lesson: Lesson) => void;
+  modeSwitcher?: React.ReactNode;
 }
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -106,7 +107,7 @@ function LessonRow({ lesson, order, onStart }: { lesson: Lesson; order: number; 
   );
 }
 
-export function CoursesView({ onStartLesson }: CoursesViewProps) {
+export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
   const { currentLanguage } = useAuth();
   const [selectedLevel, setSelectedLevel] = useState<CourseLevel>('B1');
   const [selectedSkill, setSelectedSkill] = useState<SkillType>('all');
@@ -139,9 +140,12 @@ export function CoursesView({ onStartLesson }: CoursesViewProps) {
 
   return (
     <div className="space-y-6 pb-20 md:pb-8 animate-fade-up">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Khóa học</h1>
-        <p className="text-sm text-[var(--text-secondary)]">Chọn cấp độ phù hợp và học theo chuỗi bài giảng có hệ thống.</p>
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Khóa học</h1>
+          <p className="text-sm text-[var(--text-secondary)]">Chọn cấp độ phù hợp và học theo chuỗi bài giảng có hệ thống.</p>
+        </div>
+        {modeSwitcher}
       </header>
 
       {/* Level selector */}
