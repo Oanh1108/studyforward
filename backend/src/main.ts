@@ -28,8 +28,12 @@ async function bootstrap() {
   // Seed data on startup
   const dataSource = app.get(DataSource);
   await seedVocabulary(dataSource);
-  await seedDefaultAdmin(dataSource);
-  await seedDefaultUser(dataSource);
+  // These accounts have passwords written in this public repository, so they exist on a developer's machine only.
+  // A hosted server has NODE_ENV=production or a DATABASE_URL (the same test app.module uses).
+  if (process.env.NODE_ENV !== 'production' && !process.env.DATABASE_URL) {
+    await seedDefaultAdmin(dataSource);
+    await seedDefaultUser(dataSource);
+  }
 
   const port = process.env.PORT ?? 3002;
   await app.listen(port);
