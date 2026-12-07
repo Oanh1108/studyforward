@@ -6,7 +6,7 @@ import { existsSync, mkdirSync } from 'fs';
 import * as express from 'express';
 import { AppModule } from './app.module.js';
 import { DataSource } from 'typeorm';
-import { seedDefaultAdmin, seedVocabulary } from './database/seed.js';
+import { seedDefaultAdmin, seedDefaultUser, seedVocabulary } from './database/seed.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -28,7 +28,12 @@ async function bootstrap() {
   // Seed data on startup
   const dataSource = app.get(DataSource);
   await seedVocabulary(dataSource);
-  await seedDefaultAdmin(dataSource);
+  // These accounts have passwords written in this public repository, so they exist on a developer's machine only.
+  // A hosted server has NODE_ENV=production or a DATABASE_URL (the same test app.module uses).
+  if (process.env.NODE_ENV !== 'production' && !process.env.DATABASE_URL) {
+    await seedDefaultAdmin(dataSource);
+    await seedDefaultUser(dataSource);
+  }
 
   const port = process.env.PORT ?? 3002;
   await app.listen(port);

@@ -33,8 +33,8 @@ export function parsePastedText(text: string): string[][] {
     const matchPos = line.match(regexPos);
     if (matchPos) {
       let wordPart = matchPos[1].trim();
-      let pos = matchPos[2].replace(/[()[\]]/g, '').trim();
-      let meaning = matchPos[3].trim();
+      const pos = matchPos[2].replace(/[()[\]]/g, '').trim();
+      const meaning = matchPos[3].trim();
       let syn = '';
 
       if (wordPart.includes('=')) {

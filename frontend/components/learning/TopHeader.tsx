@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { ActiveTab, UserStats } from './types';
-import { IconFire, IconStar, IconPhone, IconMonitor, IconShield } from './icons';
+import { IconShield } from './icons';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { StudyForwardLogo } from '@/components/StudyForwardLogo';
 import { LogoutButton } from '@/components/LogoutButton';
@@ -19,7 +19,7 @@ interface TopHeaderProps {
   onNavigateTab?: (tab: ActiveTab) => void;
 }
 
-export function TopHeader({ stats, isMobileDeviceFrame, onToggleDeviceFrame, onAvatarClick, onNavigateTab }: TopHeaderProps) {
+export function TopHeader({ stats, onAvatarClick, onNavigateTab }: TopHeaderProps) {
   const { user, isAdmin } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);

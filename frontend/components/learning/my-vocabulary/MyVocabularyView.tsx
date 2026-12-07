@@ -19,6 +19,7 @@ import { userStatsApi } from '@/lib/userStatsApi';
 import { Select } from '@/components/ui/Select';
 import { FolderList } from './FolderList';
 import { readSession, writeSession } from '@/lib/sessionState';
+import { errorMessage } from '@/lib/errors';
 
 interface VocabVisibilityConfig {
   showWord: boolean;
@@ -117,7 +118,9 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
   }, [filtersRestored, selectedFolderId, searchKeyword, statusFilter, folderSearchQuery, folderSortBy]);
 
   // Helper to extract Vietnamese meaning from standard and backward-compatible fields
-  const getWordMeaning = (item: MyVocabularyWord | any): string => {
+  const getWordMeaning = (
+    item: (MyVocabularyWord & { vietnameseMeaning?: string; definition?: string; translation?: string; viMeaning?: string }) | null | undefined,
+  ): string => {
     if (!item) return '';
     const val = item.meaning || item.vietnameseMeaning || item.definition || item.translation || item.viMeaning;
     return typeof val === 'string' ? val.trim() : '';
@@ -240,7 +243,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
     setError(null);
 
     try {
-      const queryParams: any = {
+      const queryParams: Parameters<typeof myVocabApi.getMyWords>[0] = {
         language: currentLanguage,
       };
       if (selectedFolderId !== 'all') {
@@ -257,9 +260,9 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
       // Prevent race conditions: ignore if newer request started
       if (requestId !== activeRequestIdRef.current) return;
       setWords(list);
-    } catch (err: any) {
+    } catch (err) {
       if (requestId !== activeRequestIdRef.current) return;
-      setError(err.message || 'Không thể tải danh sách từ vựng.');
+      setError(errorMessage(err, 'Không thể tải danh sách từ vựng.'));
     } finally {
       if (requestId === activeRequestIdRef.current) {
         setIsLoading(false);
@@ -358,8 +361,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
       setWordToDelete(null);
       fetchWords();
       fetchFolders();
-    } catch (err: any) {
-      toast.error(err.message || 'Lỗi khi xóa từ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'Lỗi khi xóa từ'));
     } finally {
       setIsDeletingWord(false);
     }
@@ -1086,7 +1089,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                           <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-3 py-2 rounded-lg space-y-0.5">
                             <p className="italic font-sans">
                               <span className="font-semibold not-italic text-[var(--brand-text)] mr-1.5">Ví dụ:</span>
-                              "{item.example}"
+                              &quot;{item.example}&quot;
                             </p>
                             {item.exampleTranslation && (
                               <p className="text-[11px] text-[var(--text-muted)] pl-5">
@@ -1297,7 +1300,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         description={
           wordToDelete ? (
             <span>
-              Bạn có chắc chắn muốn xóa từ <strong className="text-[var(--text-primary)] font-bold">"{wordToDelete.word}"</strong>?
+              Bạn có chắc chắn muốn xóa từ <strong className="text-[var(--text-primary)] font-bold">&quot;{wordToDelete.word}&quot;</strong>?
               <br />
               Từ vựng này sẽ bị xóa khỏi toàn bộ dữ liệu và tiến độ học sẽ bị mất.
             </span>

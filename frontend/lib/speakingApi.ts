@@ -44,6 +44,7 @@ export interface SpeakingStatData {
 export interface SpeakingSessionData {
   id: string;
   userId: number;
+  language?: string;
   topic: string;
   level: string;
   mode: string;
@@ -63,7 +64,7 @@ export const speakingApi = {
     return res.json();
   },
 
-  async getStats(language: string = 'en'): Promise<{ stats: SpeakingStatData[], missing: any[], totalMissing: number }> {
+  async getStats(language: string = 'en'): Promise<{ stats: SpeakingStatData[], missing: unknown[], totalMissing: number }> {
     const res = await fetch(`${API_BASE}/api/speaking/stats?language=${encodeURIComponent(language)}`, {
       headers: { ...getAuthHeader() },
       credentials: 'include',
@@ -144,6 +145,15 @@ export const speakingApi = {
     return res.json();
   },
 
+  async deleteSession(sessionId: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/api/speaking/sessions/${sessionId}`, {
+      method: 'DELETE',
+      headers: { ...getAuthHeader() },
+      credentials: 'include',
+    });
+    if (!res.ok) throw new Error('Không thể xóa phiên luyện.');
+  },
+
   async transcribeAudio(audioBase64: string, mimeType: string, language: string): Promise<string> {
     const res = await fetch(`${API_BASE}/api/speaking/transcribe`, {
       method: 'POST',
@@ -168,7 +178,7 @@ export const speakingApi = {
     targetLanguage: string;
     meaningVi: string;
     mode: string;
-  }): Promise<{ score: number; fluency: number; pronunciation: number; feedback: string }> {
+  }): Promise<{ score: number; fluency: number | null; pronunciation: number | null; feedback: string }> {
     const res = await fetch(`${API_BASE}/api/speaking/evaluate`, {
       method: 'POST',
       headers: {
@@ -179,12 +189,8 @@ export const speakingApi = {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      try {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Lỗi khi phân tích giọng nói với AI');
-      } catch (e: any) {
-        throw new Error(e.message || 'Lỗi khi phân tích giọng nói với AI');
-      }
+      const errorData = await res.json().catch(() => null);
+      throw new Error(errorData?.message || 'Lỗi khi phân tích giọng nói với AI');
     }
     return res.json();
   },
@@ -205,9 +211,10 @@ export const speakingApi = {
     return res.json();
   },
 
-  async getHistory(language?: string): Promise<SpeakingHistoryData[]> {
+  async getHistory(language?: string, sessionId?: string): Promise<SpeakingHistoryData[]> {
     const params = new URLSearchParams();
     if (language) params.append('language', language);
+    if (sessionId) params.append('sessionId', sessionId);
 
     const res = await fetch(`${API_BASE}/api/speaking/history?${params.toString()}`, {
       headers: {
@@ -229,8 +236,8 @@ export const speakingApi = {
     promptId?: string;
     sentence: string;
     score: number;
-    fluency: number;
-    pronunciation: number;
+    fluency: number | null;
+    pronunciation: number | null;
     feedback: string;
     language?: string;
   }): Promise<SpeakingHistoryData> {

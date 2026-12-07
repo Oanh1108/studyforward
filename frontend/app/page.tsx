@@ -1,365 +1,283 @@
-"use client";
-
-import React, { useState, useEffect } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/authContext';
-import { useTheme } from '@/lib/ThemeProvider';
-import { Sun, Moon, Menu, X, CheckCircle2, Globe2, BrainCircuit, BarChart3, ChevronDown, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowRight, ChevronDown } from 'lucide-react';
+import { siteUrl } from '@/lib/siteUrl';
+import { contactEmail } from '@/lib/siteConfig';
+import { TOEIC_TESTS } from '@/lib/dictation/toeic';
+import { landingFontClasses } from '@/components/landing/fonts';
+import LandingHeader from '@/components/landing/LandingHeader';
+import AuthRedirect from '@/components/landing/AuthRedirect';
+import StartLink from '@/components/landing/StartLink';
+import HeroSheet from '@/components/landing/HeroSheet';
+import WordRail from '@/components/landing/WordRail';
+import DictationDemo from '@/components/landing/DictationDemo';
+import FeatureRing from '@/components/landing/FeatureRing';
+import ProductShots from '@/components/landing/ProductShots';
+import CountStat from '@/components/landing/CountStat';
+import Testimonials from '@/components/landing/Testimonials';
+
+const TITLE = 'Học tiếng Anh và luyện nghe TOEIC bằng nghe chép | StudyForward';
+const DESCRIPTION =
+  'Luyện nghe TOEIC bằng cách nghe từng câu và gõ lại, đối chiếu từng từ. Sổ từ vựng có AI, ôn tập ngắt quãng SRS, luyện nói và hội thoại với AI. Miễn phí.';
+
+export const metadata: Metadata = {
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: '/',
+    siteName: 'StudyForward',
+    locale: 'vi_VN',
+    type: 'website',
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'StudyForward: Nghe. Chép. Nhớ.' }],
+  },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: ['/og-image.png'] },
+};
+
+// Real figures, computed from the data the app ships with.
+const TEST_COUNT = TOEIC_TESTS.length;
+const CLIP_COUNT = TOEIC_TESTS.reduce((sum, t) => sum + t.items.reduce((s, i) => s + i.segments.length, 0), 0);
+
+const STATS = [
+  { value: TEST_COUNT, label: 'đề TOEIC nghe chép', note: 'Part 1 và Part 2, 2023 đến 2026' },
+  { value: CLIP_COUNT, label: 'đoạn nghe chép', note: 'cắt sẵn từ các đề, nghe lại tùy ý' },
+  { value: 6, label: 'trò chơi ôn từ', note: 'ghép cặp, xếp chữ, nổ khối…' },
+  { value: 4, label: 'chế độ học từ', note: 'thẻ, trắc nghiệm, gõ, nghe' },
+];
+
+const METHOD = [
+  { n: '01', title: 'Nghe', text: 'Mở một đề TOEIC và nghe từng câu. Nghe lại bao nhiêu lần tùy ý, chậm hay nhanh tùy bạn.' },
+  { n: '02', title: 'Chép', text: 'Gõ lại đúng những gì nghe được. Hệ thống gạch từ sai, hiện từ đúng và cho bạn điểm từng câu.' },
+  { n: '03', title: 'Nhớ', text: 'Từ chưa biết vào sổ từ vựng, AI điền nghĩa và ví dụ. SRS nhắc bạn ôn đúng lúc sắp quên.' },
+];
+
+const FEATURES = [
+  { n: '01', title: 'Nghe chép TOEIC', text: `${TEST_COUNT} đề, Part 1 và Part 2. Đối chiếu từng từ, lưu tiến độ để học tiếp lần sau.`, tag: 'Nghe' },
+  { n: '02', title: 'Sổ từ vựng có AI', text: 'Dán danh sách hoặc nhập Excel. AI điền nghĩa, từ loại, phiên âm và câu ví dụ.', tag: 'Từ vựng' },
+  { n: '03', title: 'Ôn tập ngắt quãng', text: 'SRS nhắc ôn đúng lúc. Học bằng thẻ, trắc nghiệm, gõ, nghe hoặc 6 trò chơi.', tag: 'Ghi nhớ' },
+  { n: '04', title: 'Luyện nói theo tình huống', text: 'Nói theo câu mẫu của từng chủ đề và nghe lại chính mình ngay trên trình duyệt.', tag: 'Nói' },
+  { n: '05', title: 'Hội thoại với AI', text: 'Trò chuyện theo tình huống như sân bay, khách sạn, công sở và nhận gợi ý sửa câu.', tag: 'Nói' },
+  { n: '06', title: 'Lộ trình và tập trung', text: 'Kiểm tra đầu vào, lộ trình cá nhân, đồng hồ tập trung, ghi chú và việc cần làm.', tag: 'Kế hoạch' },
+];
+
+const FAQS = [
+  { q: 'StudyForward có miễn phí không?', a: 'Hiện tại StudyForward cung cấp miễn phí các tính năng cốt lõi như tạo sổ từ vựng, học qua flashcard và ôn tập ngắt quãng (SRS).' },
+  { q: 'Nghe chép TOEIC hoạt động thế nào?', a: 'Bạn nghe từng câu trong đề, gõ lại những gì nghe được, rồi hệ thống đối chiếu với đáp án và chỉ ra từng từ đúng hoặc sai để bạn nghe lại.' },
+  { q: 'Làm sao để AI bổ sung từ vựng tự động?', a: 'Khi bạn dán một danh sách từ (hoặc nhập file Excel), chỉ cần chọn dùng AI để dịch và điền tự động. Hệ thống sẽ tìm nghĩa tiếng Việt, phiên âm và ví dụ phù hợp.' },
+  { q: 'Hệ thống gợi ý ôn tập (SRS) hoạt động thế nào?', a: 'Mỗi khi học hoặc ôn một từ, bạn tự đánh giá mức độ nhớ (Dễ, Tốt, Khó, Cần học lại). Thuật toán sẽ đưa từ đó vào danh sách đến hạn ôn sau một khoảng thời gian phù hợp.' },
+  { q: 'Tôi có thể dùng trên điện thoại không?', a: 'Có. Giao diện responsive và hiển thị tốt trên thiết bị di động, bạn có thể ôn từ vựng mọi lúc ngay trên trình duyệt.' },
+];
+
+const structuredData = [
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'StudyForward', url: siteUrl, inLanguage: 'vi' },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: 'StudyForward', url: siteUrl, logo: `${siteUrl}/brand-logo.png` },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+
+/** Words that fade and unblur in sequence. Pure CSS, so the text never waits for JavaScript. */
+function AnimatedWords({ text, step = 38 }: { text: string; step?: number }) {
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {text.split(' ').map((w, i) => (
+          <span key={i} className="lp-word" style={{ animationDelay: `${300 + i * step}ms` }}>{w}&nbsp;</span>
+        ))}
+      </span>
+    </>
+  );
+}
+
+const primaryBtn =
+  'group inline-flex items-center justify-center gap-2 rounded-full bg-[var(--lp-brand)] px-7 py-3.5 text-base font-bold text-[var(--lp-on-brand)] transition-colors hover:bg-[var(--lp-brand-hover)]';
 
 export default function LandingPage() {
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
-  const { theme, toggleTheme } = useTheme();
-  const router = useRouter();
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (!authLoading && isAuthenticated) {
-      router.replace('/dashboard');
-    }
-  }, [authLoading, isAuthenticated, router]);
-
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const scrollTo = (id: string) => {
-    setMobileMenuOpen(false);
-    const el = document.getElementById(id);
-    if (el) {
-      const offset = 80; // Header height
-      const bodyRect = document.body.getBoundingClientRect().top;
-      const elementRect = el.getBoundingClientRect().top;
-      const elementPosition = elementRect - bodyRect;
-      const offsetPosition = elementPosition - offset;
-      
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      });
-    }
-  };
-
-  const handleStartLearning = () => {
-    if (isAuthenticated) {
-      router.push('/dashboard');
-    } else {
-      router.push('/register');
-    }
-  };
-
-  // Avoid hydration mismatch for theme icon by checking if mounted
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-[var(--bg-base)] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] font-sans selection:bg-indigo-500/30">
-      {/* HEADER */}
-      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? 'bg-[var(--bg-card)]/80 backdrop-blur-md border-b border-[var(--border)] shadow-sm' : 'bg-transparent'}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <div className="flex items-center gap-2 cursor-pointer" onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}>
-              <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-600/20">
-                <span className="text-white font-black text-xl tracking-tighter">SF</span>
-              </div>
-              <span className="font-bold text-xl tracking-tight hidden sm:block text-[var(--text-primary)]">
-                Study<span className="text-indigo-600 dark:text-indigo-400">Forward</span>
+    <div className={`lp ${landingFontClasses} min-h-screen`}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
+      <AuthRedirect />
+      <LandingHeader />
+
+      <main>
+        {/* HERO */}
+        <div className="relative isolate">
+        <div aria-hidden className="lp-mesh absolute inset-0 -z-10" />
+        <section className="mx-auto grid w-full max-w-[1920px] items-center gap-14 px-5 pb-10 pt-28 sm:px-8 md:pt-32 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:pb-12">
+          <div>
+            <p className="lp-shine mb-7 inline-block text-sm font-semibold">Nghe chép TOEIC · Ôn tập SRS · Luyện nói với AI</p>
+
+            <h1 className="lp-h1">
+              <span className="sr-only">Học tiếng Anh và luyện nghe TOEIC bằng nghe chép: </span>
+              <span aria-hidden className="flex flex-nowrap items-end gap-x-[0.3em] whitespace-nowrap">
+                <span className="flex items-end gap-3">
+                  Nghe.
+                  <span className="mb-[0.14em] flex h-[0.5em] items-end gap-[0.045em]">
+                    {[0.5, 1, 0.65, 0.9, 0.4].map((s, i) => (
+                      <span key={i} className="lp-eq-bar block w-[0.06em] rounded-full bg-[var(--lp-brand)]" style={{ height: `${s * 100}%`, animationDelay: `${i * 130}ms` }} />
+                    ))}
+                  </span>
+                </span>
+                <span className="relative inline-block">
+                  Chép.
+                  <svg viewBox="0 0 320 22" preserveAspectRatio="none" className="absolute -bottom-[0.02em] left-0 h-[0.16em] w-full overflow-visible text-[var(--lp-red)]">
+                    <path className="lp-pen-line" d="M3 14 C 40 4, 80 20, 120 11 S 200 3, 240 12 S 300 16, 317 7" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
+                  </svg>
+                </span>
+                <span className="block"><span className="lp-swipe">Nhớ.</span></span>
               </span>
+            </h1>
+
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-[var(--lp-ink2)] md:text-xl">
+              <AnimatedWords text="Học tiếng Anh bằng cách nghe từng câu TOEIC, gõ lại từng từ, rồi ôn đúng lúc sắp quên." />
+            </p>
+
+            <div className="mt-7 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+              <StartLink source="hero" className={primaryBtn}>
+                Bắt đầu học miễn phí
+                <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" aria-hidden />
+              </StartLink>
+              <a href="#demo" className="inline-flex items-center gap-2 rounded-full bg-[var(--lp-soft)] px-6 py-3.5 text-base font-bold text-[var(--lp-ink)] transition-colors hover:bg-[var(--lp-mark)] hover:text-[var(--lp-markink)]">
+                Thử nghe chép ngay <ArrowDown className="h-4 w-4" aria-hidden />
+              </a>
+            </div>
+          </div>
+
+          {/* on wide screens the worksheet is scaled up so it fills the space beside the headline */}
+          <div className="relative lg:pl-4 min-[1300px]:[zoom:1.15] min-[1500px]:[zoom:1.3] min-[1800px]:[zoom:1.5]">
+            <HeroSheet />
+          </div>
+        </section>
+        </div>
+
+        {/* TRY IT */}
+        <section id="demo" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
+          <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
+            <div>
+              <h2 className="lp-h2">Nghe một câu. Gõ lại. Xem mình sai ở đâu.</h2>
+              <p className="mt-5 max-w-md text-lg leading-relaxed text-[var(--lp-ink2)]">
+                Đây chính là cách bạn luyện mỗi ngày trong StudyForward, thu nhỏ vào một câu. Giọng đọc do trình duyệt của bạn tạo ra.
+              </p>
+            </div>
+            <div className="lp-frame rounded-[2rem] border border-[var(--lp-line)] p-3 sm:p-5">
+              <DictationDemo />
+            </div>
+          </div>
+        </section>
+
+        {/* WORD RAIL */}
+        <WordRail />
+
+        <ProductShots />
+
+        {/* METHOD */}
+        <section id="how" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
+          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <h2 className="lp-h2">Mỗi ngày 15 phút, ba việc nhỏ.</h2>
+              <p className="mt-5 max-w-md text-lg leading-relaxed text-[var(--lp-ink2)]">
+                Một vòng học đủ gọn để duy trì, và đủ rõ để bạn thấy mình nghe được nhiều hơn mỗi tuần.
+              </p>
+            </div>
+            <ol className="divide-y divide-[var(--lp-line)] border-y border-[var(--lp-line)]">
+              {METHOD.map((m) => (
+                <li key={m.n} className="grid grid-cols-[3.25rem_1fr] gap-4 py-5 sm:grid-cols-[5.5rem_1fr] sm:gap-8 sm:py-7">
+                  <span className="lp-display text-3xl font-extrabold tabular-nums text-[var(--lp-brand)] sm:text-5xl">{m.n}</span>
+                  <div>
+                    <h3 className="lp-display text-2xl font-bold sm:text-3xl">{m.title}</h3>
+                    <p className="mt-2 max-w-lg text-base leading-relaxed text-[var(--lp-ink2)] sm:text-lg">{m.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* FEATURES */}
+        <section id="features" className="overflow-hidden py-8 md:py-10">
+          <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
+            <h2 className="lp-h2 mb-6 text-center">Một nơi, sáu cách học.</h2>
+            <FeatureRing features={FEATURES} />
+          </div>
+        </section>
+
+        {/* NUMBERS */}
+        <section className="bg-[var(--lp-band)] py-10 md:py-14">
+          <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-4 md:gap-x-10">
+              {STATS.map((s) => (
+                <CountStat key={s.label} value={s.value} label={s.label} note={s.note} />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <Testimonials />
+
+        {/* FAQ */}
+        <section id="faq" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
+          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+            <div>
+              <h2 className="lp-h2">Những điều bạn hay hỏi.</h2>
+            </div>
+            <div className="divide-y divide-[var(--lp-line)] border-y border-[var(--lp-line)]">
+              {FAQS.map((faq) => (
+                <details key={faq.q} className="group py-1">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-lg font-bold [&::-webkit-details-marker]:hidden">
+                    {faq.q}
+                    <ChevronDown className="h-5 w-5 shrink-0 text-[var(--lp-ink2)] transition-transform group-open:rotate-180" aria-hidden />
+                  </summary>
+                  <p className="max-w-2xl pb-6 text-base leading-relaxed text-[var(--lp-ink2)]">{faq.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* FINAL CTA + FOOTER */}
+      <footer className="bg-[var(--lp-band)] text-slate-300">
+        <div className="mx-auto w-full max-w-[1920px] px-5 pb-8 pt-12 sm:px-8 md:pt-16 lg:px-10">
+          <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
+            <div>
+              <h2 className="lp-h1 max-w-4xl text-white !text-[clamp(2.2rem,3.4vw,3.25rem)] !leading-[1.1]">
+                Nghe câu <span className="lp-swipe [--lp-swipe-from:#fff]">đầu tiên.</span>
+              </h2>
+              <p className="mt-7 max-w-lg text-lg leading-relaxed">Tạo tài khoản miễn phí và bắt đầu một lượt nghe chép ngay hôm nay.</p>
+              <StartLink source="footer" className="group mt-9 inline-flex items-center gap-2 rounded-full bg-[var(--lp-brand)] px-8 py-4 text-lg font-bold text-[var(--lp-on-brand)] transition-transform hover:-translate-y-0.5">
+                Tạo tài khoản miễn phí <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" aria-hidden />
+              </StartLink>
             </div>
 
-            {/* Desktop Nav */}
-            <nav className="hidden md:flex items-center gap-8 font-medium text-sm">
-              <button onClick={() => scrollTo('features')} className="text-[var(--text-secondary)] hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Tính năng</button>
-              <button onClick={() => scrollTo('languages')} className="text-[var(--text-secondary)] hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Ngôn ngữ</button>
-              <button onClick={() => scrollTo('faq')} className="text-[var(--text-secondary)] hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Hỏi đáp</button>
+            {/* small example card: what the first sentence looks like */}
+            <div aria-hidden className="hidden rotate-[2deg] rounded-2xl border border-white/10 bg-white/[0.06] p-7 backdrop-blur-sm lg:block">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
+                <span>Câu 1 · Part 2</span>
+                <span className="flex h-5 items-end gap-1">
+                  {[0.5, 1, 0.65, 0.9, 0.4].map((s, i) => (
+                    <span key={i} className="lp-eq-bar block w-1 rounded-full bg-[var(--lp-brand)]" style={{ height: `${s * 100}%`, animationDelay: `${i * 130}ms` }} />
+                  ))}
+                </span>
+              </div>
+              <p className="lp-display mt-6 text-3xl font-bold leading-snug text-white">
+                Where can I find the <span className="inline-block w-28 border-b-4 border-dashed border-[var(--lp-brand)] align-baseline">&nbsp;</span> report?
+              </p>
+              <p className="mt-6 text-sm text-slate-400">Nghe, gõ lại những gì bạn nghe được, rồi xem mình sai ở đâu.</p>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-sm text-slate-400 md:flex-row md:items-center md:justify-between">
+            <p>&copy; {new Date().getFullYear()} StudyForward</p>
+            <nav aria-label="Pháp lý" className="flex flex-wrap gap-x-6 gap-y-2">
+              <Link href="/privacy" className="transition-colors hover:text-white">Chính sách bảo mật</Link>
+              <Link href="/terms" className="transition-colors hover:text-white">Điều khoản</Link>
+              {contactEmail && <a href={`mailto:${contactEmail}`} className="transition-colors hover:text-white">Liên hệ</a>}
             </nav>
-
-            <div className="hidden md:flex items-center gap-4">
-              {mounted && (
-                <button 
-                  onClick={toggleTheme} 
-                  className="p-2.5 rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-colors"
-                  aria-label="Chuyển đổi giao diện sáng tối"
-                  title={theme === 'dark' ? 'Chế độ sáng' : 'Chế độ tối'}
-                >
-                  {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-                </button>
-              )}
-              <Link href="/login" className="font-semibold text-sm text-[var(--text-primary)] hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors px-2">
-                Đăng nhập
-              </Link>
-              <button 
-                onClick={handleStartLearning}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md hover:shadow-indigo-600/30 hover:-translate-y-0.5 active:translate-y-0"
-              >
-                Bắt đầu học
-              </button>
-            </div>
-
-            {/* Mobile Menu Button */}
-            <div className="flex items-center gap-2 md:hidden">
-              {mounted && (
-                <button onClick={toggleTheme} className="p-2 rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
-                  {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-                </button>
-              )}
-              <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 text-[var(--text-primary)]">
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Nav */}
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-[var(--bg-card)] border-b border-[var(--border)] absolute top-full left-0 w-full shadow-lg">
-            <div className="px-4 py-6 flex flex-col gap-4">
-              <button onClick={() => scrollTo('features')} className="text-left py-2 font-medium text-[var(--text-primary)]">Tính năng</button>
-              <button onClick={() => scrollTo('languages')} className="text-left py-2 font-medium text-[var(--text-primary)]">Ngôn ngữ</button>
-              <button onClick={() => scrollTo('faq')} className="text-left py-2 font-medium text-[var(--text-primary)]">Hỏi đáp</button>
-              <div className="h-px bg-[var(--border)] my-2"></div>
-              <Link href="/login" className="text-center py-3 font-bold text-[var(--text-primary)] border border-[var(--border)] rounded-xl">Đăng nhập</Link>
-              <button onClick={handleStartLearning} className="text-center py-3 font-bold text-white bg-indigo-600 rounded-xl">Bắt đầu học</button>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* HERO SECTION */}
-      <section className="relative pt-32 pb-20 md:pt-48 md:pb-32 overflow-hidden">
-        {/* Background blobs */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-indigo-500/20 dark:bg-indigo-600/20 rounded-full blur-[100px] -z-10"></div>
-        <div className="absolute top-1/3 right-0 translate-x-1/3 w-[400px] h-[400px] bg-emerald-500/15 dark:bg-emerald-500/10 rounded-full blur-[80px] -z-10"></div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight text-[var(--text-primary)] mb-6 max-w-4xl mx-auto leading-tight">
-            Nắm vững mọi ngôn ngữ với <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-emerald-500">StudyForward</span>
-          </h1>
-          <p className="text-lg md:text-xl text-[var(--text-secondary)] mb-10 max-w-2xl mx-auto leading-relaxed">
-            Học hiệu quả nhiều ngôn ngữ trên cùng một nền tảng. Xây dựng sổ từ vựng cá nhân, luyện tập qua flashcard, nghe-chép và ôn tập tự động theo thuật toán SRS.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <button 
-              onClick={handleStartLearning}
-              className="w-full sm:w-auto px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl text-lg shadow-xl shadow-indigo-600/20 transition-all hover:-translate-y-1 active:translate-y-0"
-            >
-              Bắt đầu học ngay
-            </button>
-            <button 
-              onClick={() => scrollTo('features')}
-              className="w-full sm:w-auto px-8 py-4 bg-[var(--bg-card)] border-2 border-[var(--border)] hover:border-indigo-400 dark:hover:border-indigo-600 text-[var(--text-primary)] font-bold rounded-2xl text-lg transition-all hover:bg-[var(--bg-subtle)]"
-            >
-              Khám phá cách học
-            </button>
-          </div>
-        </div>
-
-        {/* Hero Image */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-16 md:mt-24">
-          <div className="relative rounded-2xl md:rounded-[2rem] overflow-hidden shadow-2xl border border-[var(--border)] bg-[var(--bg-card)] ring-1 ring-white/10">
-            <div className="aspect-[16/10] md:aspect-[21/9] relative bg-[var(--bg-subtle)]">
-              <Image 
-                src="/hero-ui.jpg" 
-                alt="Giao diện Dashboard StudyForward" 
-                fill 
-                className="object-cover"
-                priority
-              />
-            </div>
-            {/* Minimal browser UI mock */}
-            <div className="absolute top-0 left-0 right-0 h-10 md:h-12 bg-[var(--bg-card)]/90 backdrop-blur-sm border-b border-[var(--border)] flex items-center px-4 gap-2">
-              <div className="w-3 h-3 rounded-full bg-rose-500"></div>
-              <div className="w-3 h-3 rounded-full bg-amber-500"></div>
-              <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* LANGUAGES SECTION */}
-      <section id="languages" className="py-24 bg-[var(--bg-card)] border-y border-[var(--border)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-sm font-bold mb-4">
-              <Globe2 className="w-4 h-4" />
-              Đa ngôn ngữ
-            </div>
-            <h2 className="text-3xl md:text-4xl font-black text-[var(--text-primary)] mb-4">Một nền tảng, mọi ngôn ngữ</h2>
-            <p className="text-[var(--text-secondary)] text-lg max-w-2xl mx-auto">
-              Hỗ trợ giao diện tiếng Việt thân thiện, giúp bạn dễ dàng tiếp cận các ngôn ngữ phổ biến nhất hiện nay.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6">
-            {[
-              { name: 'Tiếng Anh', flag: '🇬🇧', code: 'en' },
-              { name: 'Tiếng Nhật', flag: '🇯🇵', code: 'ja' },
-              { name: 'Tiếng Hàn', flag: '🇰🇷', code: 'ko' },
-              { name: 'Tiếng Trung', flag: '🇨🇳', code: 'zh' },
-              { name: 'Tiếng Thái', flag: '🇹🇭', code: 'th' },
-            ].map((lang) => (
-              <div key={lang.code} className="bg-[var(--bg-base)] border border-[var(--border)] rounded-2xl p-6 text-center hover:border-indigo-500 hover:shadow-lg transition-all group">
-                <div className="text-5xl mb-4 group-hover:scale-110 transition-transform">{lang.flag}</div>
-                <h3 className="font-bold text-[var(--text-primary)] text-lg">{lang.name}</h3>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURES SECTION */}
-      <section id="features" className="py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-black text-[var(--text-primary)] mb-4">Quy trình học tập tối ưu</h2>
-            <p className="text-[var(--text-secondary)] text-lg max-w-2xl mx-auto">
-              Từ việc thu thập từ vựng đến ôn tập hiệu quả, mọi tính năng đều được thiết kế để não bộ ghi nhớ lâu nhất.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {/* Feature 1 */}
-            <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-8 shadow-sm">
-              <div className="w-14 h-14 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center mb-6">
-                <BrainCircuit className="w-7 h-7" />
-              </div>
-              <h3 className="text-xl font-bold text-[var(--text-primary)] mb-3">Sổ từ vựng thông minh</h3>
-              <p className="text-[var(--text-secondary)] leading-relaxed mb-6">
-                Tổ chức thư mục không giới hạn. Nhập từ nhanh bằng cách dán danh sách hoặc file Excel. Trợ lý AI tự động bổ sung nghĩa, từ loại, phiên âm và câu ví dụ.
-              </p>
-              <ul className="space-y-2">
-                {['Tự động tra cứu nghĩa & ví dụ bằng AI', 'Tổ chức theo chủ đề/thư mục', 'Hỗ trợ import số lượng lớn'].map((item, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-[var(--text-primary)] font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-8 shadow-sm relative overflow-hidden">
-              <div className="w-14 h-14 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mb-6">
-                <Sparkles className="w-7 h-7" />
-              </div>
-              <h3 className="text-xl font-bold text-[var(--text-primary)] mb-3">Chế độ học đa dạng</h3>
-              <p className="text-[var(--text-secondary)] leading-relaxed mb-6">
-                Không chỉ lật thẻ (Flashcard), hệ thống cung cấp nhiều cách luyện tập kích thích trí não để bạn không bao giờ nhàm chán.
-              </p>
-              <ul className="space-y-2">
-                {['Lật thẻ Flashcard hai chiều', 'Trắc nghiệm nghĩa & đồng nghĩa', 'Gõ chính tả & Nghe chép (Dictation)'].map((item, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-[var(--text-primary)] font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-8 shadow-sm">
-              <div className="w-14 h-14 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center mb-6">
-                <BarChart3 className="w-7 h-7" />
-              </div>
-              <h3 className="text-xl font-bold text-[var(--text-primary)] mb-3">Ôn tập ngắt quãng (SRS)</h3>
-              <p className="text-[var(--text-secondary)] leading-relaxed mb-6">
-                Hệ thống tự động tính toán thời điểm hoàn hảo để nhắc nhở bạn ôn tập trước khi kịp quên. Bảng điều khiển (Dashboard) hiển thị tức thì các từ đến hạn.
-              </p>
-              <ul className="space-y-2">
-                {['Thuật toán Spaced Repetition', 'Theo dõi tiến độ & chuỗi ngày học', 'Lưu và khôi phục đúng bài đang học dở'].map((item, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-[var(--text-primary)] font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ SECTION */}
-      <section id="faq" className="py-24 bg-[var(--bg-card)] border-t border-[var(--border)]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-black text-[var(--text-primary)] mb-4">Câu hỏi thường gặp</h2>
-          </div>
-          
-          <div className="space-y-4">
-            {[
-              {
-                q: 'StudyForward có miễn phí không?',
-                a: 'Hiện tại StudyForward cung cấp miễn phí các tính năng cốt lõi như tạo sổ từ vựng, học qua flashcard và ôn tập ngắt quãng (SRS) cho tất cả ngôn ngữ.'
-              },
-              {
-                q: 'Làm sao để hệ thống AI bổ sung từ vựng tự động?',
-                a: 'Khi bạn dán một danh sách từ (hoặc nhập file Excel), bạn chỉ cần chọn "Dùng AI để dịch & điền tự động", hệ thống sẽ nhận diện ngôn ngữ và tự động tìm nghĩa tiếng Việt, phiên âm và ví dụ ngữ cảnh phù hợp.'
-              },
-              {
-                q: 'Tôi có thể dùng StudyForward trên điện thoại không?',
-                a: 'Hoàn toàn được. Giao diện của StudyForward được thiết kế responsive, hiển thị hoàn hảo trên các thiết bị di động. Bạn có thể ôn từ vựng mọi lúc mọi nơi ngay trên trình duyệt web.'
-              },
-              {
-                q: 'Hệ thống gợi ý ôn tập (SRS) hoạt động thế nào?',
-                a: 'Mỗi khi bạn học hoặc ôn một từ, bạn sẽ đánh giá mức độ nhớ của mình (Dễ, Tốt, Khó, Cần học lại). Thuật toán sẽ tính toán và đưa từ đó vào danh sách "Đến hạn ôn" sau một khoảng thời gian nhất định, giúp bạn nhớ lâu với số lần học ít nhất.'
-              }
-            ].map((faq, i) => (
-              <details key={i} className="group border border-[var(--border)] bg-[var(--bg-base)] rounded-2xl overflow-hidden">
-                <summary className="flex items-center justify-between p-6 cursor-pointer font-bold text-lg text-[var(--text-primary)] outline-none focus-visible:ring-2 ring-indigo-500 ring-inset">
-                  {faq.q}
-                  <ChevronDown className="w-5 h-5 text-[var(--text-secondary)] transition-transform group-open:rotate-180 shrink-0" />
-                </summary>
-                <div className="px-6 pb-6 text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border)] pt-4">
-                  {faq.a}
-                </div>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA & FOOTER */}
-      <footer className="bg-slate-950 text-slate-400 py-12 md:py-20 mt-auto border-t-4 border-indigo-600">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <h2 className="text-3xl md:text-4xl font-black text-white mb-6">Sẵn sàng để làm chủ ngoại ngữ?</h2>
-            <p className="text-lg text-slate-300 mb-8">
-              Bắt đầu xây dựng vốn từ vựng của riêng bạn ngay hôm nay. Chỉ với 15 phút mỗi ngày cùng StudyForward.
-            </p>
-            <button 
-              onClick={handleStartLearning}
-              className="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl text-lg transition-colors"
-            >
-              Tạo tài khoản miễn phí
-            </button>
-          </div>
-          
-          <div className="h-px bg-slate-800 w-full mb-8"></div>
-          
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-black text-xs">SF</span>
-              </div>
-              <span className="font-bold text-white tracking-tight">
-                Study<span className="text-indigo-400">Forward</span>
-              </span>
-            </div>
-            <p className="text-sm">
-              &copy; {new Date().getFullYear()} StudyForward. Phát triển cho việc tự học ngoại ngữ.
-            </p>
           </div>
         </div>
       </footer>

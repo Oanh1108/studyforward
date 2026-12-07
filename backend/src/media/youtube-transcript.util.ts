@@ -11,6 +11,16 @@ export interface TranscriptSegment {
   text: string;
 }
 
+/**
+ * The youtube-transcript library reports milliseconds for YouTube's current caption format but seconds for the older
+ * one, without saying which. A caption line lasts a few seconds, so a typical duration under 100 can only be seconds.
+ */
+export function toMilliseconds(items: RawTranscriptItem[]): RawTranscriptItem[] {
+  const durations = items.map((item) => item.duration).sort((a, b) => a - b);
+  if (!(durations[Math.floor(durations.length / 2)] < 100)) return items;
+  return items.map((item) => ({ ...item, offset: Math.round(item.offset * 1000), duration: Math.round(item.duration * 1000) }));
+}
+
 /** Joins YouTube's short caption pieces into sentence-like practice segments (seconds). */
 export function groupIntoSegments(items: RawTranscriptItem[]): TranscriptSegment[] {
   const segments: TranscriptSegment[] = [];

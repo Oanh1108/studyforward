@@ -8,6 +8,7 @@ import { SupportedLanguage, getLanguageInfo } from '@/lib/languages';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { Select } from '@/components/ui/Select';
 import { BulkWordPanel } from './BulkWordPanel';
+import { errorMessage } from '@/lib/errors';
 
 interface WordModalProps {
   isOpen: boolean;
@@ -365,8 +366,8 @@ export function WordModal({
         onSuccess(result.item, true);
         onClose();
       }
-    } catch (err: any) {
-      setError(err.message || 'Không thể lưu từ vựng. Vui lòng kiểm tra lại.');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể lưu từ vựng. Vui lòng kiểm tra lại.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -626,7 +627,7 @@ export function WordModal({
                           </div>
                           {item.example && (
                             <p className="text-[11px] text-[var(--text-secondary)] italic">
-                              "{item.example}" {item.exampleTranslation ? `— ${item.exampleTranslation}` : ''}
+                              &quot;{item.example}&quot; {item.exampleTranslation ? `— ${item.exampleTranslation}` : ''}
                             </p>
                           )}
                         </div>

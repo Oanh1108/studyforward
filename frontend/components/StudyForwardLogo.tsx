@@ -48,7 +48,7 @@ export function StudyForwardLogo({
     textColorClass = "text-white";
   }
 
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
   
   // Decide target href based on auth state
   // Even if loading, default to "/" and let landing page logic redirect.

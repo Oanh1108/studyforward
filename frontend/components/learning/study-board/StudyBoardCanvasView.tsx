@@ -4,12 +4,22 @@ import '@tldraw/tldraw/tldraw.css';
 import { studyBoardsApi } from '@/lib/studyBoardsApi';
 import { ArrowLeft, Save, CheckCircle2, AlertCircle, LayoutGrid } from 'lucide-react';
 
+interface StudyBoardEditor {
+  getInstanceState: () => { isGridMode: boolean };
+  updateInstanceState: (state: { isGridMode: boolean }) => void;
+  store: {
+    getSnapshot?: () => unknown;
+    loadSnapshot?: (snapshot: unknown) => void;
+    listen: (cb: () => void) => () => void;
+  };
+}
+
 export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string, onBack: () => void }) {
-  const [boardData, setBoardData] = useState<any>(null);
+  const [boardData, setBoardData] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingStatus, setSavingStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [boardName, setBoardName] = useState('');
-  const [editor, setEditor] = useState<any>(null);
+  const [editor, setEditor] = useState<StudyBoardEditor | null>(null);
   const [isGrid, setIsGrid] = useState(false);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -22,7 +32,7 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string, onB
   }, [boardId]);
 
   const saveToBackend = useCallback(
-    (editor: any) => {
+    (editor: StudyBoardEditor) => {
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
       }
@@ -30,11 +40,11 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string, onB
       saveTimeoutRef.current = setTimeout(async () => {
         setSavingStatus('saving');
         try {
-          const data = editor.store.getSnapshot();
+          const data = editor.store.getSnapshot?.();
           await studyBoardsApi.updateBoardData(boardId, data, 0);
           setSavingStatus('saved');
           setTimeout(() => setSavingStatus('idle'), 2000);
-        } catch (err) {
+        } catch {
           setSavingStatus('error');
         }
       }, 2000);
@@ -81,14 +91,15 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string, onB
         <Tldraw
           persistenceKey={`studyboard-${boardId}`}
           onMount={(editor) => {
-            setEditor(editor);
-            setIsGrid(editor.getInstanceState().isGridMode);
-            if (Object.keys(boardData).length > 0) {
-              // @ts-ignore
+            const boardEditor = editor as unknown as StudyBoardEditor;
+            setEditor(boardEditor);
+            setIsGrid(boardEditor.getInstanceState().isGridMode);
+            if (boardData && Object.keys(boardData).length > 0) {
+              // @ts-expect-error -- tldraw store.loadSnapshot typing mismatch
               editor.store.loadSnapshot(boardData);
             }
-            editor.store.listen(() => {
-              saveToBackend(editor);
+            boardEditor.store.listen(() => {
+              saveToBackend(boardEditor);
             });
           }}
         />

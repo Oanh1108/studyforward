@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/lib/authContext';
+import { AuthUser, useAuth } from '@/lib/authContext';
 import { UserStats, ActiveTab } from '@/components/learning/types';
 import { IconShield, IconUser } from '@/components/learning/icons';
 import { LogoutButton } from '@/components/LogoutButton';
@@ -50,7 +50,7 @@ export function UserMenu({ stats, onAvatarClick, onNavigateTab }: UserMenuProps)
     );
   }
 
-  const avatarUrl = stats?.avatar || (user as any)?.avatar;
+  const avatarUrl = stats?.avatar || (user as AuthUser & { avatar?: string })?.avatar;
   const initial = (user?.name || 'U').charAt(0).toUpperCase();
 
   return (

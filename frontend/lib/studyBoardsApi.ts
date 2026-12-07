@@ -29,7 +29,7 @@ export const studyBoardsApi = {
     return res.json();
   },
 
-  async updateBoardData(id: string, data: any, version: number = 0) {
+  async updateBoardData(id: string, data: unknown, version: number = 0) {
     const res = await fetch(`${API_BASE}/api/study-boards/${id}/data`, {
       method: 'PUT',
       headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },

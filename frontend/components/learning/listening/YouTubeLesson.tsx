@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { YouTubePlayer } from './YouTubePlayer';
+import { YouTubePlayer, YouTubePlayerInstance } from './YouTubePlayer';
 import { YouTubeSetup } from './YouTubeSetup';
 import { mediaApi } from '@/lib/mediaApi';
 import { extractYouTubeId, parseTranscript, TranscriptSegment, VideoLessonData } from '@/lib/youtubeUtils';
-import { IconMic, IconPlay } from '../icons';
+import { IconMic } from '../icons';
 import { readSession, writeSession } from '@/lib/sessionState';
 import { sanitizeYouTubeLesson } from '@/lib/youtubeLessonState';
+import { errorMessage } from '@/lib/errors';
 
 const LESSON_STORAGE_KEY = 'dictation:youtube-lesson';
 
@@ -58,7 +59,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [lessonTitle, setLessonTitle] = useState('YouTube Practice');
   
-  const [player, setPlayer] = useState<any>(null);
+  const [player, setPlayer] = useState<YouTubePlayerInstance | null>(null);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [mode, setMode] = useState<'setup' | 'practice' | 'result'>('setup');
   const [isFetching, setIsFetching] = useState(false);
@@ -117,20 +118,20 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
   }, [restored, practiceType, videoUrl, videoId, rawTranscript, segments, lessonTitle, mode, currentSegmentIndex, score, wrongSegments]);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const timerRef = useRef<any>(null);
-
-  useEffect(() => {
-    loadSavedLessons();
-  }, []);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadSavedLessons = async () => {
     try {
       const data = await mediaApi.getUserVideos();
       setSavedLessons(data);
-    } catch (e) {
+    } catch {
       console.warn("Could not load saved videos");
     }
   };
+
+  useEffect(() => {
+    loadSavedLessons();
+  }, []);
 
   const handleStartSetup = async () => {
     const id = extractYouTubeId(videoUrl);
@@ -173,8 +174,8 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
         setFetchError("Không lấy được phụ đề tự động cho video này.");
         setShowManualInput(true);
       }
-    } catch (err: any) {
-      setFetchError(err.message || "Không lấy được phụ đề tự động cho video này.");
+    } catch (err) {
+      setFetchError(errorMessage(err, "Không lấy được phụ đề tự động cho video này."));
       setShowManualInput(true);
     } finally {
       setIsFetching(false);
@@ -205,7 +206,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
       timerRef.current = setInterval(() => {
         if (player.getCurrentTime() >= currentSegment.endTime) {
           player.pauseVideo();
-          clearInterval(timerRef.current);
+          if (timerRef.current) clearInterval(timerRef.current);
         }
       }, 100);
     }
@@ -242,7 +243,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
       setIsRecording(true);
       setMicError(null);
       setAudioUrl(null);
-    } catch (err) {
+    } catch {
       setMicError("Không thể truy cập Micro. Vui lòng cấp quyền hoặc kiểm tra thiết bị.");
       setIsRecording(false);
     }

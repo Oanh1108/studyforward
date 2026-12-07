@@ -82,7 +82,6 @@ export function SpeakStep({ lesson, part, speech, comparison, onPlay, onPlayWord
           {speech.recordingUrl && !speech.isRecording && (
             <div className="rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)] p-4">
               <p className="mb-2 text-sm font-semibold text-[var(--text-primary)]">Bản ghi của bạn</p>
-              {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
               <audio controls src={speech.recordingUrl} className="h-9 w-full" />
             </div>
           )}

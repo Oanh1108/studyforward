@@ -3,10 +3,10 @@
 import React, { useState, useRef, useMemo, useEffect, type ChangeEvent, type FormEvent } from 'react';
 import Link from 'next/link';
 import { UserStats } from './types';
-import { userStatsApi } from '@/lib/userStatsApi';
+import { userStatsApi, ActivityHistoryItem } from '@/lib/userStatsApi';
+import { errorMessage } from '@/lib/errors';
 import { profileApi } from '@/lib/profileApi';
 import { useAuth } from '@/lib/authContext';
-import { ThemeToggle } from '@/components/ThemeToggle';
 import { LogoutButton } from '@/components/LogoutButton';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
@@ -18,7 +18,6 @@ import {
   Target,
   Flame,
   Star,
-  Trophy,
   Sparkles,
   CheckCircle2,
   Lock,
@@ -28,10 +27,6 @@ import {
   Eye,
   EyeOff,
   Bell,
-  ArrowRight,
-  TrendingUp,
-  Award,
-  Layers,
   GraduationCap,
   AlertCircle,
   RefreshCw,
@@ -63,7 +58,7 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [activityHistory, setActivityHistory] = useState<any[]>([]);
+  const [activityHistory, setActivityHistory] = useState<ActivityHistoryItem[]>([]);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
 
@@ -119,9 +114,9 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
 
         if (userStatsRes) {
           setNameValue(userStatsRes.name || '');
-          setAvatarUrl((userStatsRes as any).avatar || '');
-          setCoverUrl((userStatsRes as any).coverImage || '');
-          setHasPassword((userStatsRes as any).hasPassword !== false);
+          setAvatarUrl(userStatsRes.avatar || '');
+          setCoverUrl(userStatsRes.coverImage || '');
+          setHasPassword(userStatsRes.hasPassword !== false);
           if (userStatsRes.dailyGoalMinutes) setSelectedGoalMinutes(userStatsRes.dailyGoalMinutes);
           if (userStatsRes.weeklyTargetDays) setSelectedWeeklyDays(userStatsRes.weeklyTargetDays);
           if (userStatsRes.studyPurpose) setSelectedStudyPurpose(userStatsRes.studyPurpose);
@@ -159,7 +154,7 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const historyMap = new Map<string, any>();
+    const historyMap = new Map<string, ActivityHistoryItem>();
     activityHistory.forEach((item) => {
       if (item.date) {
         historyMap.set(item.date, item);
@@ -326,8 +321,8 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
       setAvatarUrl(url);
       onUpdateStats({ avatar: url });
       await refreshSession();
-    } catch (err: any) {
-      setAvatarError(err.message || 'Tải ảnh đại diện thất bại');
+    } catch (err) {
+      setAvatarError(errorMessage(err, 'Tải ảnh đại diện thất bại'));
     } finally {
       setAvatarUploading(false);
       if (avatarInputRef.current) avatarInputRef.current.value = '';
@@ -347,8 +342,8 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
     try {
       const { coverUrl: url } = await profileApi.uploadCover(file);
       setCoverUrl(url);
-    } catch (err: any) {
-      setCoverError(err.message || 'Tải ảnh nền thất bại');
+    } catch (err) {
+      setCoverError(errorMessage(err, 'Tải ảnh nền thất bại'));
     } finally {
       setCoverUploading(false);
       if (coverInputRef.current) coverInputRef.current.value = '';
@@ -370,10 +365,10 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
     try {
       await userStatsApi.updateProfile({ name: nameValue.trim() });
       await refreshSession();
-      onUpdateStats({ name: nameValue.trim() } as any);
+      onUpdateStats({ name: nameValue.trim() });
       setNameSaveStatus('saved');
       setTimeout(() => setNameSaveStatus('idle'), 2500);
-    } catch (err: any) {
+    } catch {
       setNameSaveStatus('error');
     }
   };
@@ -424,8 +419,8 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
       setNewPass('');
       setConfirmPass('');
       setTimeout(() => setPassStatus('idle'), 3000);
-    } catch (err: any) {
-      setPassError(err.message || 'Đổi mật khẩu thất bại');
+    } catch (err) {
+      setPassError(errorMessage(err, 'Đổi mật khẩu thất bại'));
       setPassStatus('error');
     }
   };

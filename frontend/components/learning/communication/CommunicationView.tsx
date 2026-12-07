@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { timeId } from '@/lib/ids';
 import {
   ArrowLeft,
   Coffee,
@@ -13,7 +14,6 @@ import {
   MapPin,
   Play,
   Mic,
-  MicOff,
   Send,
   Volume2,
   VolumeX,
@@ -302,7 +302,7 @@ function ConversationSession({ scenario, onBack }: { scenario: Scenario; onBack:
       if (autoVoice) {
         playVoice(res.reply, aiMsg.id);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to initialize conversation:', err);
       // Fallback greeting if network fails
       const fallback: ConversationMessage = {
@@ -330,7 +330,7 @@ function ConversationSession({ scenario, onBack }: { scenario: Scenario; onBack:
     stopSpeech();
     if (isListening) stopListening();
 
-    const userMsgId = `msg-user-${Date.now()}`;
+    const userMsgId = timeId('msg-user');
     const userMsg: ConversationMessage = {
       id: userMsgId,
       role: 'user',
@@ -360,7 +360,7 @@ function ConversationSession({ scenario, onBack }: { scenario: Scenario; onBack:
 
       if (res.modelUsed) setModelUsed(res.modelUsed);
 
-      const aiMsgId = `msg-ai-${Date.now()}`;
+      const aiMsgId = timeId('msg-ai');
       const aiMsg: ConversationMessage = {
         id: aiMsgId,
         role: 'model',
@@ -379,10 +379,10 @@ function ConversationSession({ scenario, onBack }: { scenario: Scenario; onBack:
       if (autoVoice) {
         playVoice(res.reply, aiMsgId);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to get AI reply:', err);
       const errorMsg: ConversationMessage = {
-        id: `msg-err-${Date.now()}`,
+        id: timeId('msg-err'),
         role: 'model',
         text: "I didn't quite catch that. Could you please say that again?",
         textVi: "Tôi chưa nghe rõ lắm, bạn có thể nói lại được không?",
@@ -527,7 +527,7 @@ function ConversationSession({ scenario, onBack }: { scenario: Scenario; onBack:
                       {/* Vietnamese translation toggle */}
                       {isAi && m.textVi && showVi && (
                         <div className="mt-2.5 pt-2 border-t border-[var(--border)] text-xs text-[var(--text-secondary)] font-normal animate-fade-in">
-                          <p className="italic">"{m.textVi}"</p>
+                          <p className="italic">&quot;{m.textVi}&quot;</p>
                         </div>
                       )}
 
@@ -571,7 +571,7 @@ function ConversationSession({ scenario, onBack }: { scenario: Scenario; onBack:
                             <div>
                               <strong className="font-bold">Cách diễn đạt tự nhiên hơn: </strong>
                               <span className="italic font-medium text-amber-800 dark:text-amber-100">
-                                "{m.feedback.correction}"
+                                &quot;{m.feedback.correction}&quot;
                               </span>
                             </div>
                           </div>

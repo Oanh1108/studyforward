@@ -8,9 +8,9 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-export interface SelectProps {
-  value: string | number;
-  onChange: (value: any) => void;
+export interface SelectProps<T extends string | number = string | number> {
+  value: T;
+  onChange: (value: T) => void;
   options: SelectOption[];
   disabled?: boolean;
   className?: string;
@@ -20,7 +20,7 @@ export interface SelectProps {
   variant?: 'default' | 'filter';
 }
 
-export function Select({
+export function Select<T extends string | number = string | number>({
   value,
   onChange,
   options,
@@ -29,7 +29,7 @@ export function Select({
   placeholder = 'Chọn một giá trị...',
   ariaLabel,
   variant = 'default',
-}: SelectProps) {
+}: SelectProps<T>) {
   const selectedOption = options.find((opt) => opt.value === value);
   const filter = variant === 'filter';
 

@@ -7,7 +7,7 @@ import { Clock, AlertCircle, ChevronRight, Play, CheckCircle2, Calendar, BrainCi
 import { useAuth } from "@/lib/authContext";
 import { getLanguageInfo } from "@/lib/languages";
 import { learningPathsApi, LearningPath, LearningPathItem } from "@/lib/learningPathsApi";
-import { myVocabApi, MyVocabularyWord } from "@/lib/myVocabApi";
+import { myVocabApi, MyVocabularyWord, StudySessionRecord } from "@/lib/myVocabApi";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
 
@@ -37,7 +37,7 @@ export function DashboardView({
   const [overdueWords, setOverdueWords] = useState<MyVocabularyWord[]>([]);
   const [futureWords, setFutureWords] = useState<MyVocabularyWord[]>([]);
   const [allWordsCount, setAllWordsCount] = useState(0);
-  const [incompleteSessions, setIncompleteSessions] = useState<any[]>([]);
+  const [incompleteSessions, setIncompleteSessions] = useState<StudySessionRecord[]>([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -209,10 +209,10 @@ export function DashboardView({
       </div>
 
       {/* 3. Main Dashboard Areas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 items-stretch">
         
         {/* LEFT COLUMN: Due Words */}
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
               <div className="p-1.5 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg">
@@ -230,7 +230,7 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-sm flex flex-col min-h-[150px]">
+          <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-sm flex flex-col min-h-[150px] flex-1">
             {loadingWidgets ? (
               <div className="p-8 flex justify-center items-center h-full">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
@@ -266,7 +266,7 @@ export function DashboardView({
                             )}
                           </div>
                           <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate max-w-[200px]">
-                            {(word as any).translation || word.meaning || (word as any).vietnameseMeaning || "Từ vựng"}
+                            {(word as MyVocabularyWord & { translation?: string; vietnameseMeaning?: string }).translation || word.meaning || (word as MyVocabularyWord & { translation?: string; vietnameseMeaning?: string }).vietnameseMeaning || "Từ vựng"}
                           </p>
                         </div>
                         <div className="text-right flex flex-col items-end">
@@ -292,7 +292,7 @@ export function DashboardView({
                 </div>
               </>
             ) : hasVocab ? (
-              <div className="p-8 flex flex-col items-center justify-center h-full text-center space-y-4">
+              <div className="p-8 flex flex-col items-center justify-center h-full flex-1 text-center space-y-4">
                 <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-500 rounded-full flex items-center justify-center">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
@@ -316,7 +316,7 @@ export function DashboardView({
                 </button>
               </div>
             ) : (
-              <div className="p-8 flex flex-col items-center justify-center h-full text-center space-y-4">
+              <div className="p-8 flex flex-col items-center justify-center h-full flex-1 text-center space-y-4">
                 <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 text-slate-400 rounded-full flex items-center justify-center">
                   <IconCards className="w-8 h-8 opacity-50" />
                 </div>
@@ -338,7 +338,7 @@ export function DashboardView({
         </div>
 
         {/* RIGHT COLUMN: In-Progress & Next Lesson */}
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
               <div className="p-1.5 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-lg">
@@ -348,7 +348,7 @@ export function DashboardView({
             </h2>
           </div>
 
-          <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-sm flex flex-col min-h-[150px]">
+          <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-sm flex flex-col min-h-[150px] flex-1">
             {loadingWidgets ? (
               <div className="p-8 flex justify-center items-center h-full flex-1">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-500"></div>
@@ -399,15 +399,19 @@ export function DashboardView({
                 })}
               </ul>
             ) : (
-              <div className="p-8 flex flex-col items-center justify-center h-full flex-1 text-center">
-                <div className="w-12 h-12 bg-[var(--bg-subtle)] text-[var(--text-muted)] rounded-full flex items-center justify-center mb-3">
-                  <CheckCircle2 className="w-6 h-6" />
+              <div className="p-8 flex flex-col items-center justify-center h-full flex-1 text-center space-y-4">
+                <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 text-slate-400 rounded-full flex items-center justify-center">
+                  <CheckCircle2 className="w-8 h-8 opacity-50" />
                 </div>
-                <p className="text-sm font-medium text-[var(--text-primary)]">Bạn không có bài học nào đang dở.</p>
-                <p className="text-xs text-[var(--text-secondary)] mt-1 mb-4">Các phiên đã hoàn thành sẽ không hiện ở đây.</p>
+                <div>
+                  <h3 className="font-bold text-[var(--text-primary)] text-lg">Không có bài đang dở</h3>
+                  <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-[250px]">
+                    Các phiên đã hoàn thành sẽ không hiện ở đây.
+                  </p>
+                </div>
                 <button 
                   onClick={() => onNavigateTab("courses")}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shadow-sm transition-colors"
+                  className="px-5 py-2 mt-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-sm transition-colors shadow-sm"
                 >
                   Bắt đầu học ngay
                 </button>

@@ -2,16 +2,18 @@ import { useState, useEffect } from 'react';
 import { Plus, LayoutTemplate, Trash2, ArrowRight, Loader2 } from 'lucide-react';
 import { studyBoardsApi } from '@/lib/studyBoardsApi';
 
+interface StudyBoardSummary {
+  id: string;
+  name: string;
+  updatedAt: string;
+}
+
 export function StudyBoardManagerView({ onOpenBoard }: { onOpenBoard: (boardId: string) => void }) {
-  const [boards, setBoards] = useState<any[]>([]);
+  const [boards, setBoards] = useState<StudyBoardSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newBoardName, setNewBoardName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-
-  useEffect(() => {
-    fetchBoards();
-  }, []);
 
   const fetchBoards = async () => {
     try {
@@ -23,6 +25,10 @@ export function StudyBoardManagerView({ onOpenBoard }: { onOpenBoard: (boardId: 
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchBoards();
+  }, []);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

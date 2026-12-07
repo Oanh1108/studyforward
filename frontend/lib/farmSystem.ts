@@ -658,7 +658,6 @@ export function buySupply(type: "water" | "organic_fert" | "super_fert"): { succ
 export function refillWaterFree(): { success: boolean; message: string; state: FarmState } {
   const state = getFarmState();
   const now = Date.now();
-  const elapsedMinutes = (now - (state.lastWaterRefillAt || 0)) / (1000 * 60);
 
   if (state.waterCurrent >= state.waterMax) {
     return { success: false, message: "Bình nước tưới đã đầy!", state };

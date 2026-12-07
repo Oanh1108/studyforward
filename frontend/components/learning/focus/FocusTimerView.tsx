@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { focusApi, FocusSession } from '@/lib/focusApi';
-import { useAuth } from '@/lib/authContext';
-import { IconPlay, IconFire, IconClose, IconCheck } from '../icons';
+import { ActiveTab } from '../types';
 
 const STORAGE_KEY = 'sf_focus_session';
 
@@ -17,9 +16,7 @@ interface FocusState {
   status: 'running' | 'paused';
 }
 
-export function FocusTimerView({ onNavigate }: { onNavigate?: (tab: string) => void }) {
-  const { user } = useAuth();
-  
+export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
   // Setup fields
   const [departure, setDeparture] = useState('Việt Nam');
   const [destination, setDestination] = useState('New York');
@@ -35,6 +32,47 @@ export function FocusTimerView({ onNavigate }: { onNavigate?: (tab: string) => v
   // Update loop
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
+  const loadHistory = async () => {
+    try {
+      const data = await focusApi.getHistory();
+      setHistory(data);
+    } catch {}
+  };
+
+  const handleEndSession = async (state: FocusState, status: 'completed' | 'aborted') => {
+    setIsActive(false);
+    localStorage.removeItem(STORAGE_KEY);
+    
+    const now = status === 'completed' ? state.startTime + state.totalPausedMs + (state.targetMinutes * 60000) : Date.now();
+    const actualElapsedMs = now - state.startTime - state.totalPausedMs;
+    const actualMinutes = Math.floor(actualElapsedMs / 60000);
+
+    try {
+      await focusApi.createSession({
+        departure: state.departure,
+        destination: state.destination,
+        targetMinutes: state.targetMinutes,
+        actualMinutes,
+        status
+      });
+      loadHistory();
+      if (status === 'completed') {
+        alert('Chúc mừng chuyến bay đã hạ cánh an toàn! Bạn đã có một phiên tập trung tuyệt vời.');
+      }
+    } catch {}
+  };
+
+  const updateProgress = (state: FocusState) => {
+    const now = state.status === 'paused' && state.pauseTime ? state.pauseTime : Date.now();
+    const elapsed = now - state.startTime - state.totalPausedMs;
+    setProgressMs(Math.max(0, elapsed));
+    
+    // Auto complete
+    if (elapsed >= state.targetMinutes * 60 * 1000 && state.status === 'running') {
+      handleEndSession(state, 'completed');
+    }
+  };
+
   useEffect(() => {
     loadHistory();
     // Restore session from localStorage if exists
@@ -49,7 +87,7 @@ export function FocusTimerView({ onNavigate }: { onNavigate?: (tab: string) => v
         setIsPaused(state.status === 'paused');
         
         updateProgress(state);
-      } catch (e) {
+      } catch {
         localStorage.removeItem(STORAGE_KEY);
       }
     }
@@ -71,24 +109,6 @@ export function FocusTimerView({ onNavigate }: { onNavigate?: (tab: string) => v
     }
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [isActive, isPaused]);
-
-  const loadHistory = async () => {
-    try {
-      const data = await focusApi.getHistory();
-      setHistory(data);
-    } catch {}
-  };
-
-  const updateProgress = (state: FocusState) => {
-    const now = state.status === 'paused' && state.pauseTime ? state.pauseTime : Date.now();
-    const elapsed = now - state.startTime - state.totalPausedMs;
-    setProgressMs(Math.max(0, elapsed));
-    
-    // Auto complete
-    if (elapsed >= state.targetMinutes * 60 * 1000 && state.status === 'running') {
-      handleEndSession(state, 'completed');
-    }
-  };
 
   const handleStart = () => {
     const state: FocusState = {
@@ -136,29 +156,6 @@ export function FocusTimerView({ onNavigate }: { onNavigate?: (tab: string) => v
         handleEndSession(JSON.parse(saved), 'aborted');
       }
     }
-  };
-
-  const handleEndSession = async (state: FocusState, status: 'completed' | 'aborted') => {
-    setIsActive(false);
-    localStorage.removeItem(STORAGE_KEY);
-    
-    const now = status === 'completed' ? state.startTime + state.totalPausedMs + (state.targetMinutes * 60000) : Date.now();
-    const actualElapsedMs = now - state.startTime - state.totalPausedMs;
-    const actualMinutes = Math.floor(actualElapsedMs / 60000);
-
-    try {
-      await focusApi.createSession({
-        departure: state.departure,
-        destination: state.destination,
-        targetMinutes: state.targetMinutes,
-        actualMinutes,
-        status
-      });
-      loadHistory();
-      if (status === 'completed') {
-        alert('Chúc mừng chuyến bay đã hạ cánh an toàn! Bạn đã có một phiên tập trung tuyệt vời.');
-      }
-    } catch {}
   };
 
   // Rendering logic

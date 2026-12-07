@@ -7,7 +7,9 @@ import { TOEIC_TESTS, toeicYears, findToeicTest, partsOf } from './index.ts';
 const PUBLIC = path.resolve(import.meta.dirname, '../../../public');
 
 for (const t of TOEIC_TESTS) {
-  test(`${t.id}: every part has its recording on disk`, () => {
+  // The recordings are not in git (see lib/dictation/audioUrl.ts); skip the check on a checkout that does not have them.
+  const hasAnyRecording = partsOf(t).some((part) => fs.existsSync(path.join(PUBLIC, t.audio[part]!)));
+  test(`${t.id}: every part has its recording on disk`, { skip: !hasAnyRecording && 'recordings are stored outside git' }, () => {
     for (const part of partsOf(t)) {
       const file = path.join(PUBLIC, t.audio[part]!);
       assert.ok(fs.existsSync(file), `missing ${t.audio[part]}`);

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { PlacementQuestion, PlacementTestResult, placementTestApi } from '@/lib/placementTestApi';
 import Link from 'next/link';
+import { errorMessage } from '@/lib/errors';
 
 export function PlacementTestView() {
   const { user } = useAuth();
@@ -24,13 +25,6 @@ export function PlacementTestView() {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
 
-  useEffect(() => {
-    if (user) {
-      loadHistory();
-      loadQuestions();
-    }
-  }, [user]);
-
   const loadHistory = async () => {
     try {
       const data = await placementTestApi.getHistory();
@@ -44,12 +38,19 @@ export function PlacementTestView() {
     try {
       const data = await placementTestApi.getQuestions();
       setQuestions(data);
-    } catch (err: any) {
-      setError(err.message || 'Lỗi tải đề thi');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi tải đề thi'));
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (user) {
+      loadHistory();
+      loadQuestions();
+    }
+  }, [user]);
 
   const startTest = () => {
     if (questions.length === 0) return;
@@ -95,8 +96,8 @@ export function PlacementTestView() {
       setCurrentResult(result);
       setStage('result');
       loadHistory();
-    } catch (err: any) {
-      setError(err.message || 'Lỗi nộp bài');
+    } catch (err) {
+      setError(errorMessage(err, 'Lỗi nộp bài'));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);

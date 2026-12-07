@@ -9,6 +9,7 @@ import { Lesson, CourseLevel, SkillType } from './types';
 import { coursesApi } from '@/lib/coursesApi';
 import { useAuth } from '@/lib/authContext';
 import { EmptyState, ProgressBar, Skeleton } from './hub/primitives';
+import { errorMessage } from '@/lib/errors';
 
 interface CoursesViewProps {
   onStartLesson: (lesson: Lesson) => void;
@@ -119,8 +120,8 @@ export function CoursesView({ onStartLesson }: CoursesViewProps) {
     try {
       const data = await coursesApi.getLessons(selectedLevel, selectedSkill, currentLanguage);
       setLessons(data);
-    } catch (err: any) {
-      setError(err?.message || 'Không thể tải danh sách khóa học');
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể tải danh sách khóa học'));
     } finally {
       setIsLoading(false);
     }

@@ -6,7 +6,6 @@ import { speakText, isAudioSupported } from '../speechHelper';
 import { useAuth } from '@/lib/authContext';
 import { clearSession, readSession, writeSession } from '@/lib/sessionState';
 import {
-  SupportedLanguage,
   getLanguageInfo,
   getPrimaryReading,
 } from '@/lib/languages';
@@ -66,7 +65,12 @@ interface SavedSessionState {
   timestamp: number;
   quizGroupChoices?: { meaning: QuizChoice[]; synonym: QuizChoice[]; antonym: QuizChoice[] };
   quizSelections?: { meaning: string[]; synonym: string[]; antonym: string[] };
-  quizEvalResult?: any;
+  quizEvalResult?: {
+    isPerfect: boolean;
+    meaning: { isCorrect: boolean; missing: string[]; wrong: string[] };
+    synonym: { isCorrect: boolean; missing: string[]; wrong: string[] };
+    antonym: { isCorrect: boolean; missing: string[]; wrong: string[] };
+  } | null;
   isQuizSubmitted?: boolean;
 }
 
@@ -78,7 +82,12 @@ export interface QuizChoice {
 // Helper: Normalize Vietnamese & foreign meanings
 function getWordMeaning(item?: MyVocabularyWord | null): string {
   if (!item) return "";
-  const val = (item as any).meaning || (item as any).vietnameseMeaning || (item as any).definition || (item as any).translation;
+  const w = item as MyVocabularyWord & {
+    vietnameseMeaning?: string;
+    definition?: string;
+    translation?: string;
+  };
+  const val = w.meaning || w.vietnameseMeaning || w.definition || w.translation;
   return typeof val === 'string' ? val.trim() : "";
 }
 
@@ -93,7 +102,6 @@ function normalizeInputString(str: string): string {
 export function StudySessionView({
   initialFolderId,
   onResumeRequested = false,
-  initialSessionId,
   onClose,
 }: StudySessionViewProps) {
   const { user, currentLanguage } = useAuth();
@@ -135,7 +143,7 @@ export function StudySessionView({
 
   // Active study time tracking (only when tab is visible)
   const [activeSeconds, setActiveSeconds] = useState(0);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
 
   const [isSavingExit, setIsSavingExit] = useState(false);
@@ -184,7 +192,7 @@ export function StudySessionView({
     antonym: { isCorrect: boolean; missing: string[]; wrong: string[] };
   } | null>(null);
   const [isQuizSubmitted, setIsQuizSubmitted] = useState(false);
-  const [isAutoPlayEnabled, setIsAutoPlayEnabled] = useState(true);
+  const [isAutoPlayEnabled] = useState(true);
   const [isAudioBlocked, setIsAudioBlocked] = useState(false);
   const ctrlKeyInfo = useRef<{ pressed: boolean, otherKeyPressed: boolean }>({ pressed: false, otherKeyPressed: false });
   const isFetchingPhoneticsRef = useRef<Record<number, boolean>>({});
@@ -205,11 +213,11 @@ export function StudySessionView({
 
   // Audio / Speech notification
   const [audioFallbackNotice, setAudioFallbackNotice] = useState<string | null>(null);
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [, setIsPlayingAudio] = useState(false);
 
   // Pool fetching
   const [sessionWordPool, setSessionWordPool] = useState<MyVocabularyWord[]>([]);
-  const [isFetchingWords, setIsFetchingWords] = useState(false);
+  const [, setIsFetchingWords] = useState(false);
   const [savedSessionToResume, setSavedSessionToResume] = useState<SavedSessionState | null>(null);
 
   const [folders, setFolders] = useState<VocabularyFolder[]>([]);
@@ -241,6 +249,57 @@ export function StudySessionView({
         setIsFetchingWords(false);
       });
   }, [currentLanguage]);
+
+  // Resume saved session
+  const resumeSavedSession = (saved: SavedSessionState) => {
+    setSessionId(saved.sessionId);
+    setStudyMode(saved.mode);
+    setSelectedFolderIds(saved.folderIds || []);
+    setIncludeUnassigned(saved.includeUnassigned ?? true);
+    setScope(saved.scope || 'all');
+    setWordCountSetting(saved.wordCountSetting || 'all');
+    setIsReversed(saved.isReversed ?? false);
+    setIsShuffled(saved.isShuffled ?? false);
+    setShowPhonetics(saved.showPhonetics ?? true);
+    setDeck(saved.deck);
+    setCurrentIndex(saved.currentIndex || 0);
+    setStudyHistory(saved.studyHistory || []);
+    setActiveSeconds(saved.activeSeconds || 0);
+    setIsFlipped(false);
+    setTypingInput("");
+    setTypingSubmitted(false);
+    // Validate old choices to ensure they are objects, not strings (legacy support)
+    const validateChoices = (arr: unknown): QuizChoice[] => {
+      if (!arr || !Array.isArray(arr) || arr.length === 0) return [];
+      if (typeof arr[0] === 'string') return []; // Invalid format, force regenerate
+      return arr as QuizChoice[];
+    };
+    const loadedChoices = saved.quizGroupChoices || { meaning: [], synonym: [], antonym: [] };
+    setQuizGroupChoices({
+      meaning: validateChoices(loadedChoices.meaning),
+      synonym: validateChoices(loadedChoices.synonym),
+      antonym: validateChoices(loadedChoices.antonym),
+    });
+    // Invalidate old string selections (legacy support)
+    const validateSelections = (arr: string[], prefix: string) => 
+      arr.filter(s => s && s.startsWith(prefix));
+
+    const loadedSelections = saved.quizSelections || { meaning: [], synonym: [], antonym: [] };
+    const validSelections = {
+      meaning: validateSelections(loadedSelections.meaning, 'm_'),
+      synonym: validateSelections(loadedSelections.synonym, 's_'),
+      antonym: validateSelections(loadedSelections.antonym, 'a_'),
+    };
+    
+    setQuizSelections(validSelections);
+    setQuizEvalResult(saved.quizEvalResult || null);
+    setIsQuizSubmitted(saved.isQuizSubmitted || false);
+    if (saved.quizGroupChoices) {
+      lastGeneratedWordId.current = saved.deck[saved.currentIndex]?.id || null;
+    }
+    setSavedSessionToResume(null);
+    setPhase('studying');
+  };
 
   // Check saved session in localStorage
   useEffect(() => {
@@ -401,7 +460,7 @@ export function StudySessionView({
         return w.status === 'learning' || ((w.stage || 1) < 4 && w.status !== 'mastered');
       }
       if (scope === 'due') {
-        return isDueForReview(w as any);
+        return isDueForReview(w);
       }
       return true;
     });
@@ -432,57 +491,6 @@ export function StudySessionView({
     }
     return { validWords: valid, invalidWordsWithoutMeaning: invalid };
   }, [scopedWords]);
-
-  // Resume saved session
-  const resumeSavedSession = (saved: SavedSessionState) => {
-    setSessionId(saved.sessionId);
-    setStudyMode(saved.mode);
-    setSelectedFolderIds(saved.folderIds || []);
-    setIncludeUnassigned(saved.includeUnassigned ?? true);
-    setScope(saved.scope || 'all');
-    setWordCountSetting(saved.wordCountSetting || 'all');
-    setIsReversed(saved.isReversed ?? false);
-    setIsShuffled(saved.isShuffled ?? false);
-    setShowPhonetics(saved.showPhonetics ?? true);
-    setDeck(saved.deck);
-    setCurrentIndex(saved.currentIndex || 0);
-    setStudyHistory(saved.studyHistory || []);
-    setActiveSeconds(saved.activeSeconds || 0);
-    setIsFlipped(false);
-    setTypingInput("");
-    setTypingSubmitted(false);
-    // Validate old choices to ensure they are objects, not strings (legacy support)
-    const validateChoices = (arr: any[]) => {
-      if (!arr || !Array.isArray(arr) || arr.length === 0) return [];
-      if (typeof arr[0] === 'string') return []; // Invalid format, force regenerate
-      return arr;
-    };
-    const loadedChoices = saved.quizGroupChoices || { meaning: [], synonym: [], antonym: [] };
-    setQuizGroupChoices({
-      meaning: validateChoices(loadedChoices.meaning),
-      synonym: validateChoices(loadedChoices.synonym),
-      antonym: validateChoices(loadedChoices.antonym),
-    });
-    // Invalidate old string selections (legacy support)
-    const validateSelections = (arr: string[], prefix: string) => 
-      arr.filter(s => s && s.startsWith(prefix));
-
-    const loadedSelections = saved.quizSelections || { meaning: [], synonym: [], antonym: [] };
-    const validSelections = {
-      meaning: validateSelections(loadedSelections.meaning, 'm_'),
-      synonym: validateSelections(loadedSelections.synonym, 's_'),
-      antonym: validateSelections(loadedSelections.antonym, 'a_'),
-    };
-    
-    setQuizSelections(validSelections);
-    setQuizEvalResult(saved.quizEvalResult || null);
-    setIsQuizSubmitted(saved.isQuizSubmitted || false);
-    if (saved.quizGroupChoices) {
-      lastGeneratedWordId.current = saved.deck[saved.currentIndex]?.id || null;
-    }
-    setSavedSessionToResume(null);
-    setPhase('studying');
-  };
 
   // Discard saved session
   const discardSavedSession = () => {
@@ -635,7 +643,7 @@ export function StudySessionView({
   // Check and fetch missing phonetics automatically for studying phase
   useEffect(() => {
     if (phase === 'studying' && currentWord && showPhonetics) {
-      const phonetic = getPrimaryReading(currentWord as any);
+      const phonetic = getPrimaryReading(currentWord);
       if (!phonetic && !isFetchingPhoneticsRef.current[currentWord.id]) {
         isFetchingPhoneticsRef.current[currentWord.id] = true;
         myVocabApi.enrichBatch([{ word: currentWord.word, meaning: getWordMeaning(currentWord) }], currentWord.language)
@@ -665,6 +673,40 @@ export function StudySessionView({
       return () => clearTimeout(t);
     }
   }, [phase, studyMode, currentIndex]);
+
+  // Finalize session and send completion record to DB
+  const finishSession = async () => {
+    setPhase('summary');
+
+    // Remove active in-progress session key
+    try {
+      localStorage.removeItem(sessionStorageKey);
+    } catch {}
+
+    const correctCount = studyHistory.filter((h) => h.isCorrect).length;
+    const totalWords = deck.length;
+
+    try {
+      await myVocabApi.completeStudySession({
+        sessionId: sessionId || `session_${Date.now()}`,
+        mode: studyMode,
+        language: currentLanguage,
+        folderIds: selectedFolderIds,
+        totalWords,
+        correctCount,
+        durationSeconds: activeSeconds,
+        details: studyHistory.map((h) => ({
+          wordId: h.word.id,
+          rating: h.rating,
+          isCorrect: h.isCorrect,
+          userAnswer: h.userAnswer,
+        })),
+      });
+
+    } catch (err) {
+      console.warn('Could not record study session completion to backend:', err);
+    }
+  };
 
   // Flashcard SRS rating handler (1: Again, 2: Hard, 3: Good, 4: Easy)
   const handleFlashcardRating = useCallback(
@@ -862,40 +904,6 @@ export function StudySessionView({
       setCurrentIndex((prev) => prev + 1);
     } else {
       finishSession();
-    }
-  };
-
-  // Finalize session and send completion record to DB
-  const finishSession = async () => {
-    setPhase('summary');
-
-    // Remove active in-progress session key
-    try {
-      localStorage.removeItem(sessionStorageKey);
-    } catch {}
-
-    const correctCount = studyHistory.filter((h) => h.isCorrect).length;
-    const totalWords = deck.length;
-
-    try {
-      const res = await myVocabApi.completeStudySession({
-        sessionId: sessionId || `session_${Date.now()}`,
-        mode: studyMode,
-        language: currentLanguage,
-        folderIds: selectedFolderIds,
-        totalWords,
-        correctCount,
-        durationSeconds: activeSeconds,
-        details: studyHistory.map((h) => ({
-          wordId: h.word.id,
-          rating: h.rating,
-          isCorrect: h.isCorrect,
-          userAnswer: h.userAnswer,
-        })),
-      });
-
-    } catch (err) {
-      console.warn('Could not record study session completion to backend:', err);
     }
   };
 
@@ -2018,11 +2026,11 @@ export function StudySessionView({
                               {getWordMeaning(currentWord)}
                             </span>
                           </div>
-                          {showPhonetics && getPrimaryReading(currentWord as any) && (
+                          {showPhonetics && getPrimaryReading(currentWord) && (
                               <div>
                                 <span className="text-[var(--text-muted)]">Cách đọc: </span>
                                 <span className="font-mono text-[var(--text-secondary)]">
-                                  {getPrimaryReading(currentWord as any)}
+                                  {getPrimaryReading(currentWord)}
                                 </span>
                               </div>
                             )}

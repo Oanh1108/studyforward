@@ -7,6 +7,7 @@ import {
   UseGuards,
   Param,
   Put,
+  Delete,
   Request,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
@@ -77,6 +78,12 @@ export class SpeakingController {
     return this.speakingService.getSession(req.user.id, sessionId);
   }
 
+  @Delete('sessions/:id')
+  @UseGuards(JwtAuthGuard)
+  async deleteSession(@Request() req: any, @Param('id') sessionId: string) {
+    return this.speakingService.deleteSession(req.user.id, sessionId);
+  }
+
   @Post('evaluate')
   @UseGuards(JwtAuthGuard)
   async evaluateTranscript(
@@ -118,9 +125,12 @@ export class SpeakingController {
 
   @Get('history')
   @UseGuards(JwtAuthGuard)
-  async getHistory(@Request() req: any, @Query('language') language?: string) {
-    const userId = req.user.id;
-    return this.speakingService.getHistory(userId, language);
+  async getHistory(
+    @Request() req: any,
+    @Query('language') language?: string,
+    @Query('sessionId') sessionId?: string,
+  ) {
+    return this.speakingService.getHistory(req.user.id, language, sessionId);
   }
 
   @Post('history')

@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { notesApi, StudyNote } from '@/lib/notesApi';
-import { IconSearch, IconPlus, IconClose, IconBook, IconPlay, IconCards } from '../icons';
+import { IconSearch, IconPlus, IconBook, IconPlay, IconCards } from '../icons';
+import { ActiveTab } from '../types';
 
-export function NotesView({ onNavigate }: { onNavigate?: (tab: string, params?: any) => void }) {
+export function NotesView({ onNavigate }: { onNavigate?: (tab: ActiveTab, params?: Record<string, unknown>) => void }) {
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -14,10 +15,6 @@ export function NotesView({ onNavigate }: { onNavigate?: (tab: string, params?: 
   
   const [isCreating, setIsCreating] = useState(false);
   const [newContent, setNewContent] = useState("");
-
-  useEffect(() => {
-    loadNotes();
-  }, []);
 
   const loadNotes = async (q: string = search) => {
     setLoading(true);
@@ -30,6 +27,10 @@ export function NotesView({ onNavigate }: { onNavigate?: (tab: string, params?: 
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadNotes();
+  }, []);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
@@ -48,7 +49,7 @@ export function NotesView({ onNavigate }: { onNavigate?: (tab: string, params?: 
       setNewContent("");
       setIsCreating(false);
       loadNotes();
-    } catch (e) {
+    } catch {
       alert('Không thể tạo ghi chú');
     }
   };
@@ -59,7 +60,7 @@ export function NotesView({ onNavigate }: { onNavigate?: (tab: string, params?: 
       await notesApi.updateNote(id, editContent);
       setIsEditing(null);
       loadNotes();
-    } catch (e) {
+    } catch {
       alert('Không thể cập nhật ghi chú');
     }
   };
@@ -69,7 +70,7 @@ export function NotesView({ onNavigate }: { onNavigate?: (tab: string, params?: 
     try {
       await notesApi.deleteNote(id);
       loadNotes();
-    } catch (e) {
+    } catch {
       alert('Không thể xóa ghi chú');
     }
   };

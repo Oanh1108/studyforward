@@ -11,7 +11,24 @@ vi.mock('youtube-transcript', async (importOriginal) => {
   return { ...actual, YoutubeTranscript: { fetchTranscript: vi.fn() } };
 });
 
-const service = () => new MediaService({} as never);
+/** Stands in for the cache table. */
+function cacheRepo() {
+  const rows = new Map<string, unknown>();
+  const storedAt = new Map<string, Date>();
+  return {
+    rows,
+    storedAt,
+    findOne: vi.fn(async ({ where }: { where: { videoId: string } }) =>
+      rows.has(where.videoId) ? { videoId: where.videoId, segmentsJson: rows.get(where.videoId), updatedAt: storedAt.get(where.videoId) ?? new Date() } : null,
+    ),
+    upsert: vi.fn(async (row: { videoId: string; segmentsJson: unknown }) => {
+      rows.set(row.videoId, row.segmentsJson);
+      storedAt.set(row.videoId, new Date());
+    }),
+  };
+}
+
+const service = (cache = cacheRepo()) => new MediaService({} as never, cache as never);
 const direct = vi.mocked(YoutubeTranscript.fetchTranscript);
 
 describe('MediaService.fetchTranscript', () => {
@@ -61,5 +78,137 @@ describe('MediaService.fetchTranscript', () => {
     direct.mockRejectedValue(new YoutubeTranscriptTooManyRequestError());
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 500, ok: false, json: async () => ({}) }));
     await expect(service().fetchTranscript('abc')).rejects.toMatchObject({ response: { code: 'BLOCKED' } });
+  });
+
+  const hello = [{ text: 'Hello there.', offset: 1000, duration: 2000, lang: 'en' }];
+  const helloSegments = [{ startTime: 1, endTime: 3, text: 'Hello there.' }];
+
+  it('answers from the cache without asking YouTube or the transcript service', async () => {
+    process.env.SUPADATA_API_KEY = 'key';
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const cache = cacheRepo();
+    cache.rows.set('abc', helloSegments);
+
+    await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
+    expect(direct).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('stores what it fetched and serves the next request from the cache', async () => {
+    direct.mockResolvedValue(hello);
+    const cache = cacheRepo();
+    const media = service(cache);
+
+    await media.fetchTranscript('abc');
+    expect(cache.upsert).toHaveBeenCalledWith({ videoId: 'abc', segmentsJson: helloSegments }, ['videoId']);
+    await expect(media.fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
+    expect(direct).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores nothing when the transcript cannot be fetched, and tries again next time', async () => {
+    direct.mockRejectedValue(new YoutubeTranscriptTooManyRequestError());
+    const cache = cacheRepo();
+    const media = service(cache);
+
+    await expect(media.fetchTranscript('abc')).rejects.toMatchObject({ response: { code: 'BLOCKED' } });
+    await expect(media.fetchTranscript('abc')).rejects.toMatchObject({ response: { code: 'BLOCKED' } });
+    expect(cache.upsert).not.toHaveBeenCalled();
+    expect(direct).toHaveBeenCalledTimes(2);
+  });
+
+  it('stores nothing when the transcript is empty', async () => {
+    direct.mockResolvedValue([]);
+    const cache = cacheRepo();
+    await service(cache).fetchTranscript('abc');
+    expect(cache.upsert).not.toHaveBeenCalled();
+  });
+
+  it('fetches again when the stored transcript is empty', async () => {
+    direct.mockResolvedValue(hello);
+    const cache = cacheRepo();
+    cache.rows.set('abc', []);
+    await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
+    expect(cache.rows.get('abc')).toEqual(helloSegments);
+  });
+
+  it('spends one fallback request when several people ask for the same new video at once', async () => {
+    process.env.SUPADATA_API_KEY = 'key';
+    direct.mockRejectedValue(new YoutubeTranscriptTooManyRequestError());
+    const fetchMock = vi.fn().mockResolvedValue({ status: 200, ok: true, json: async () => ({ content: [{ text: 'Once.', offset: 0, duration: 1000 }] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const cache = cacheRepo();
+    const media = service(cache);
+
+    const results = await Promise.all([media.fetchTranscript('abc'), media.fetchTranscript('abc'), media.fetchTranscript('abc')]);
+    expect(results.map((r) => r.segments[0].text)).toEqual(['Once.', 'Once.', 'Once.']);
+    expect(direct).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(cache.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('still returns the transcript when the cache table cannot be used', async () => {
+    direct.mockResolvedValue(hello);
+    const cache = cacheRepo();
+    cache.findOne.mockRejectedValue(new Error('db down'));
+    cache.upsert.mockRejectedValue(new Error('db down'));
+    await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
+  });
+
+  it('rejects a request without a video id instead of reading the cache', async () => {
+    const cache = cacheRepo();
+    await expect(service(cache).fetchTranscript(undefined as never)).rejects.toMatchObject({ status: 400 });
+    expect(cache.findOne).not.toHaveBeenCalled();
+  });
+
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const old = [{ startTime: 0, endTime: 1, text: 'Old captions.' }];
+
+  it('fetches again once the stored transcript is more than 30 days old', async () => {
+    direct.mockResolvedValue(hello);
+    const cache = cacheRepo();
+    cache.rows.set('abc', old);
+    cache.storedAt.set('abc', daysAgo(31));
+    const media = service(cache);
+
+    await expect(media.fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
+    await media.fetchTranscript('abc');
+    expect(direct).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps serving the old transcript when it cannot be refreshed', async () => {
+    const cache = cacheRepo();
+    cache.rows.set('abc', old);
+    cache.storedAt.set('abc', daysAgo(31));
+
+    direct.mockRejectedValue(new YoutubeTranscriptTooManyRequestError());
+    await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: old });
+    direct.mockResolvedValue([]);
+    await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: old });
+    expect(cache.upsert).not.toHaveBeenCalled();
+  });
+
+  it('waits ten minutes before paying for the same failed video again', async () => {
+    process.env.SUPADATA_API_KEY = 'key';
+    direct.mockRejectedValue(new YoutubeTranscriptTooManyRequestError());
+    const fetchMock = vi.fn().mockResolvedValue({ status: 500, ok: false, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const media = service();
+    const ask = () => expect(media.fetchTranscript('abc')).rejects.toMatchObject({ response: { code: 'BLOCKED' } });
+
+    await ask();
+    await ask();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(direct).toHaveBeenCalledTimes(2); // YouTube itself is free, so it is still tried
+
+    clock.mockReturnValue(1_000_000 + 10 * 60 * 1000 + 1);
+    await ask();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives times in seconds when YouTube answers in its older, seconds-based format', async () => {
+    direct.mockResolvedValue([{ text: 'Hello there.', offset: 1, duration: 2, lang: 'en' }]);
+    await expect(service().fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
   });
 });

@@ -1,23 +1,47 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
+export interface YouTubePlayerInstance {
+  setPlaybackRate: (rate: number) => void;
+  seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
+  playVideo: () => void;
+  pauseVideo: () => void;
+  getCurrentTime: () => number;
+  loadVideoById?: (videoId: string) => void;
+}
+
+interface YouTubeNamespace {
+  Player: new (
+    element: HTMLElement,
+    options: {
+      videoId: string;
+      playerVars?: Record<string, number | string>;
+      events?: {
+        onReady?: (event: { target: YouTubePlayerInstance }) => void;
+        onStateChange?: (event: { data: number }) => void;
+        onError?: (event: { data: number }) => void;
+      };
+    },
+  ) => YouTubePlayerInstance;
+}
 
 declare global {
   interface Window {
-    YT: any;
+    YT: YouTubeNamespace;
     onYouTubeIframeAPIReady: () => void;
   }
 }
 
 interface YouTubePlayerProps {
   videoId: string;
-  onReady?: (player: any) => void;
+  onReady?: (player: YouTubePlayerInstance) => void;
   onStateChange?: (state: number) => void;
   onError?: (error: number) => void;
 }
 
 export function YouTubePlayer({ videoId, onReady, onStateChange, onError }: YouTubePlayerProps) {
-  const playerRef = useRef<any>(null);
+  const playerRef = useRef<YouTubePlayerInstance | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isApiLoaded, setIsApiLoaded] = useState(false);
 
@@ -48,13 +72,13 @@ export function YouTubePlayer({ videoId, onReady, onStateChange, onError }: YouT
           iv_load_policy: 3,
         },
         events: {
-          onReady: (event: any) => {
+          onReady: (event) => {
             if (onReady) onReady(event.target);
           },
-          onStateChange: (event: any) => {
+          onStateChange: (event) => {
             if (onStateChange) onStateChange(event.data);
           },
-          onError: (event: any) => {
+          onError: (event) => {
             if (onError) onError(event.data);
           }
         }

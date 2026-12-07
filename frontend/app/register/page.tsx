@@ -123,7 +123,7 @@ export default function RegisterPage() {
   if (authLoading || isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--bg-base)]">
-        <div className="w-8 h-8 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
+        <div className="w-8 h-8 rounded-full border-4 border-[#3862e6] border-t-transparent animate-spin"></div>
       </div>
     );
   }
@@ -140,7 +140,7 @@ export default function RegisterPage() {
       </div>
 
       {/* Main Register Card */}
-      <div className="w-full max-w-lg mx-auto my-auto bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 sm:p-8 shadow-xl">
+      <div className="w-full max-w-3xl mx-auto my-auto bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 sm:p-8 shadow-xl">
         <div className="mb-6">
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[var(--text-primary)]">
             Tạo tài khoản
@@ -165,8 +165,8 @@ export default function RegisterPage() {
         )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          
-          {/* Full Name field */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Full Name field */}
           <div>
             <label
               htmlFor="register-name"
@@ -329,13 +329,14 @@ export default function RegisterPage() {
               </p>
             )}
           </div>
+          </div>
 
           {/* Submit buttons */}
           <div className="grid grid-cols-2 gap-4 mt-2">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-sm shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+              className="w-full py-3.5 px-4 rounded-xl bg-[#3862e6] hover:bg-[#2c4fc4] disabled:opacity-60 text-white font-bold text-sm shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
             >
               {isSubmitting ? (
                 <>
@@ -353,13 +354,14 @@ export default function RegisterPage() {
                 setIsGoogleSubmitting(true);
                 const fallbackUrl = process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002';
                 const baseUrl = (process.env.NEXT_PUBLIC_API_URL || fallbackUrl).replace(/\/+$/, '');
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- cross-origin API URL, not an internal route
                 window.location.href = `${baseUrl}/api/auth/google`;
               }}
               disabled={isGoogleSubmitting || isSubmitting}
               className="w-full py-3.5 px-4 rounded-xl border border-[var(--border)] hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 text-[var(--text-primary)] font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-3"
             >
               {isGoogleSubmitting ? (
-                <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-5 h-5 border-2 border-[#3862e6] border-t-transparent rounded-full animate-spin"></div>
               ) : (
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
                   <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -383,7 +385,7 @@ export default function RegisterPage() {
           <span>Đã có tài khoản học viên?</span>{" "}
           <Link
             href="/login"
-            className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+            className="font-bold text-[#3862e6] dark:text-[#8aa9ff] hover:underline inline-flex items-center gap-1"
           >
             Đăng nhập →
           </Link>

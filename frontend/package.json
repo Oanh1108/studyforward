@@ -10,7 +10,8 @@
     "test": "node --test \"lib/**/*.test.ts\" \"components/**/*.test.ts\"",
     "toeic:transcribe": "node scripts/toeic/transcribe-audio.mjs",
     "toeic:build": "node scripts/toeic/build-test.ts",
-    "toeic:upload-audio": "node scripts/toeic/upload-audio.mjs"
+    "toeic:upload-audio": "node scripts/toeic/upload-audio.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@babel/parser": "^7.29.9",
@@ -31,6 +32,8 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

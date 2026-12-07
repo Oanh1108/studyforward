@@ -13,7 +13,6 @@ import { DashboardView } from './DashboardView';
 import { CoursesView } from './CoursesView';
 import { LessonModal } from './LessonModal';
 import { MyVocabularyView } from './my-vocabulary/MyVocabularyView';
-import { DiscoverVocabularyView } from './vocabulary/DiscoverVocabularyView';
 import { StudyBoardMain } from './study-board/StudyBoardMain';
 import { SpeakingView } from './SpeakingView';
 import { ProfileView } from './ProfileView';
@@ -31,7 +30,6 @@ import { CommunicationView } from './communication/CommunicationView';
 import { IconPhone } from './icons';
 import { useAuth } from '@/lib/authContext';
 import { useRouter } from 'next/navigation';
-import { myVocabApi, VocabularyFolder, MyVocabularyWord } from '@/lib/myVocabApi';
 
 interface LearningPlatformAppProps {
   initialTab?: ActiveTab;
@@ -135,7 +133,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
     setActiveLesson(lesson);
   };
 
-  const handleCompleteLesson = async (lessonId: string, earnedXp: number) => {
+  const handleCompleteLesson = async (lessonId: string) => {
     // 1. Optimistic UI update
     setLessons((prev) =>
       prev.map((l) => (l.id === lessonId ? { ...l, status: 'completed', score: 100, stars: 3, progress: 100 } : l))
@@ -226,7 +224,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
             stats={stats}
             nextLesson={nextLesson}
             onStartLesson={handleStartLesson}
-            onNavigateTab={(tab: any) => setActiveTab(tab)}
+            onNavigateTab={(tab) => setActiveTab(tab)}
             onOpenVocabStudy={handleOpenVocabStudy}
           />
         );
@@ -280,13 +278,13 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
           </div>
         );
       case 'analytics':
-        return <ProgressTrackerView onNavigate={(tab: any) => setActiveTab(tab)} />;
+        return <ProgressTrackerView onNavigate={(tab) => setActiveTab(tab)} />;
       case 'notes':
-        return <NotesView onNavigate={(tab: any) => setActiveTab(tab)} />;
+        return <NotesView onNavigate={(tab) => setActiveTab(tab)} />;
       case 'todos':
-        return <TodoListView onNavigate={(tab: any) => setActiveTab(tab)} />;
+        return <TodoListView onNavigate={(tab) => setActiveTab(tab)} />;
       case 'focus':
-        return <FocusTimerView onNavigate={(tab: any) => setActiveTab(tab)} />;
+        return <FocusTimerView onNavigate={(tab) => setActiveTab(tab)} />;
       case 'profile':
         return <ProfileView stats={stats} onUpdateStats={handleUpdateStats} />;
       case 'admin':
@@ -352,7 +350,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
             isMobileDeviceFrame={isMobileDeviceFrame}
             onToggleDeviceFrame={() => setIsMobileDeviceFrame(!isMobileDeviceFrame)}
             onAvatarClick={() => setActiveTab('profile')}
-            onNavigateTab={(tab: any) => setActiveTab(tab)}
+            onNavigateTab={(tab) => setActiveTab(tab)}
           />
 
           {/* Screen Content inside device (scrollable) */}
@@ -364,7 +362,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
           {/* Mobile Bottom Navigation inside device */}
           <MobileBottomBar
             activeTab={activeTab}
-            onSelectTab={(tab: any) => setActiveTab(tab)}
+            onSelectTab={(tab) => setActiveTab(tab)}
           />
 
           {/* Home indicator bar at bottom */}
@@ -392,7 +390,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       {/* Desktop / Mobile Top Navigation Header */}
       <AppHeader
         activeTab={activeTab}
-        onSelectTab={(tab: any) => setActiveTab(tab)}
+        onSelectTab={(tab) => setActiveTab(tab)}
         stats={stats}
         onQuickStart={() => handleStartLesson(nextLesson)}
         onAvatarClick={() => setActiveTab('profile')}
@@ -416,7 +414,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       {/* Mobile Bottom Bar (visible on screen < md) */}
       <MobileBottomBar
         activeTab={activeTab}
-        onSelectTab={(tab: any) => setActiveTab(tab)}
+        onSelectTab={(tab) => setActiveTab(tab)}
       />
 
       {/* Interactive Lesson Modal Runner */}

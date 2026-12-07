@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { userStatsApi } from '@/lib/userStatsApi';
+import { userStatsApi, ActivityHistoryItem } from '@/lib/userStatsApi';
 import { placementTestApi, PlacementTestResult } from '@/lib/placementTestApi';
-import { IconClock, IconCards, IconStar, IconFire, IconCheck } from '../icons';
+import { IconClock, IconCards, IconStar, IconFire } from '../icons';
+import { ActiveTab } from '../types';
 
-export function ProgressTrackerView({ onNavigate }: { onNavigate?: (tab: string) => void }) {
-  const [history, setHistory] = useState<any[]>([]);
+export function ProgressTrackerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
+  const [history, setHistory] = useState<ActivityHistoryItem[]>([]);
   const [testHistory, setTestHistory] = useState<PlacementTestResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'week' | 'month' | 'all'>('week');

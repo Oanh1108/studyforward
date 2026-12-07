@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { UserVideoLesson } from './media.entity.js';
+import { UserVideoLesson, YoutubeTranscriptCache } from './media.entity.js';
 import {
   YoutubeTranscript,
   YoutubeTranscriptDisabledError,
@@ -9,7 +9,7 @@ import {
   YoutubeTranscriptNotAvailableLanguageError,
   YoutubeTranscriptVideoUnavailableError,
 } from 'youtube-transcript';
-import { fetchViaSupadata, groupIntoSegments, type RawTranscriptItem } from './youtube-transcript.util.js';
+import { fetchViaSupadata, groupIntoSegments, toMilliseconds,type RawTranscriptItem, type TranscriptSegment } from './youtube-transcript.util.js';
 
 export type TranscriptErrorCode = 'NO_CAPTIONS' | 'VIDEO_UNAVAILABLE' | 'BLOCKED';
 
@@ -31,11 +31,21 @@ export function describeTranscriptError(error: unknown): { message: string; code
   };
 }
 
+const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const FALLBACK_RETRY_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class MediaService {
+  /** Lookups in progress, so people asking for the same video at the same time share one request. */
+  private readonly pendingTranscripts = new Map<string, Promise<TranscriptSegment[]>>();
+  /** Videos the paid transcript service just failed on, and when it may be asked again. */
+  private readonly fallbackRetryAt = new Map<string, number>();
+
   constructor(
     @InjectRepository(UserVideoLesson)
     private mediaRepo: Repository<UserVideoLesson>,
+    @InjectRepository(YoutubeTranscriptCache)
+    private transcriptCacheRepo: Repository<YoutubeTranscriptCache>,
   ) {}
 
   async getUserVideos(userId: number) {
@@ -75,9 +85,69 @@ export class MediaService {
   }
 
   async fetchTranscript(videoId: string) {
+    // The body is not validated upstream, and TypeORM drops an undefined condition: the cache would answer
+    // with some other video's captions.
+    if (typeof videoId !== 'string' || !videoId.trim()) throw new BadRequestException('Thiếu mã video.');
+
+    let pending = this.pendingTranscripts.get(videoId);
+    if (!pending) {
+      pending = this.loadTranscript(videoId).finally(() => this.pendingTranscripts.delete(videoId));
+      this.pendingTranscripts.set(videoId, pending);
+    }
+    return { success: true, segments: await pending };
+  }
+
+  private async loadTranscript(videoId: string): Promise<TranscriptSegment[]> {
+    const cached = await this.readCache(videoId);
+    if (cached && Date.now() - cached.updatedAt.getTime() < CACHE_MAX_AGE_MS) return cached.segmentsJson;
+
+    // Nothing stored, or old enough that the uploader may have corrected the captions since.
+    let segments: TranscriptSegment[];
+    try {
+      segments = await this.requestTranscript(videoId);
+    } catch (error) {
+      if (cached) return cached.segmentsJson; // old captions are better than none
+      throw error;
+    }
+    if (segments.length === 0) return cached?.segmentsJson ?? segments;
+    await this.writeCache(videoId, segments);
+    return segments;
+  }
+
+  // The cache only saves requests: if the database cannot be used, the lesson still has to work.
+  private async readCache(videoId: string): Promise<YoutubeTranscriptCache | null> {
+    try {
+      const row = await this.transcriptCacheRepo.findOne({ where: { videoId } });
+      return row && Array.isArray(row.segmentsJson) && row.segmentsJson.length > 0 ? row : null;
+    } catch (error) {
+      console.error(`[youtube transcript] cache read failed for ${videoId}:`, error instanceof Error ? error.message : error);
+      return null;
+    }
+  }
+
+  private async writeCache(videoId: string, segments: TranscriptSegment[]) {
+    try {
+      // Upsert: another server instance may have stored this video in the meantime.
+      await this.transcriptCacheRepo.upsert({ videoId, segmentsJson: segments }, ['videoId']);
+    } catch (error) {
+      console.error(`[youtube transcript] cache write failed for ${videoId}:`, error instanceof Error ? error.message : error);
+    }
+  }
+
+  private fallbackFailedRecently(videoId: string) {
+    return (this.fallbackRetryAt.get(videoId) ?? 0) > Date.now();
+  }
+
+  private rememberFallbackFailure(videoId: string) {
+    // Ids come from users, so the list must not grow without end.
+    if (this.fallbackRetryAt.size >= 1000) this.fallbackRetryAt.clear();
+    this.fallbackRetryAt.set(videoId, Date.now() + FALLBACK_RETRY_MS);
+  }
+
+  private async requestTranscript(videoId: string): Promise<TranscriptSegment[]> {
     let items: RawTranscriptItem[] | null = null;
     try {
-      items = await YoutubeTranscript.fetchTranscript(videoId);
+      items = toMilliseconds(await YoutubeTranscript.fetchTranscript(videoId));
     } catch (error) {
       // Keep the real cause in the server log: the response only carries a short code the page can act on.
       console.error(`[youtube transcript] ${videoId}:`, error instanceof Error ? `${error.constructor.name}: ${error.message}` : error);
@@ -85,15 +155,16 @@ export class MediaService {
       // When YouTube refuses this server (cloud addresses often get refused), ask a transcript service instead.
       // Skipped when the video simply has no captions, so credits are not spent for nothing.
       const apiKey = process.env.SUPADATA_API_KEY;
-      if (apiKey && problem.code !== 'NO_CAPTIONS') {
+      if (apiKey && problem.code !== 'NO_CAPTIONS' && !this.fallbackFailedRecently(videoId)) {
         try {
           items = await fetchViaSupadata(videoId, apiKey);
         } catch (fallbackError) {
           console.error(`[youtube transcript] fallback failed for ${videoId}:`, fallbackError instanceof Error ? fallbackError.message : fallbackError);
         }
+        if (!items || items.length === 0) this.rememberFallbackFailure(videoId);
       }
       if (!items || items.length === 0) throw new BadRequestException(problem);
     }
-    return { success: true, segments: groupIntoSegments(items) };
+    return groupIntoSegments(items);
   }
 }
