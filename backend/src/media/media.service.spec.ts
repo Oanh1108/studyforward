@@ -212,3 +212,38 @@ describe('MediaService.fetchTranscript', () => {
     await expect(service().fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
   });
 });
+
+describe('MediaService.saveVideoLesson', () => {
+  const lessons = () => {
+    const repo = {
+      findOne: vi.fn(async () => null),
+      create: vi.fn((row: object) => row),
+      save: vi.fn(async (row: object) => row),
+      delete: vi.fn(),
+    };
+    return { repo, media: new MediaService(repo as never, {} as never) };
+  };
+
+  it('refuses a request without a proper video id before touching any lesson', async () => {
+    const { repo, media } = lessons();
+    for (const id of [undefined, '', 'short', { $ne: 1 }]) {
+      await expect(media.saveVideoLesson(1, { youtubeVideoId: id as never, title: 't', transcriptData: '[]' })).rejects.toMatchObject({ status: 400 });
+    }
+    expect(repo.findOne).not.toHaveBeenCalled();
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps scores within what is possible and gives an untitled lesson a name', async () => {
+    const { media } = lessons();
+    await expect(
+      media.saveVideoLesson(1, { youtubeVideoId: 'LGqxqxDysO4', title: '  ', transcriptData: '[]', scoreCorrect: 999, scoreTotal: 3 }),
+    ).resolves.toMatchObject({ title: 'YouTube Practice', scoreCorrect: 3, scoreTotal: 3 });
+  });
+
+  it('answers not-found for an id that is not a number', async () => {
+    const { repo, media } = lessons();
+    await expect(media.deleteVideoLesson(1, Number('abc'))).rejects.toMatchObject({ status: 404 });
+    await expect(media.getVideo(1, Number('abc'))).rejects.toMatchObject({ status: 404 });
+    expect(repo.delete).not.toHaveBeenCalled();
+  });
+});

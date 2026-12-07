@@ -1,330 +1,202 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import { YouTubePlayer, YouTubePlayerInstance } from './YouTubePlayer';
-import { YouTubeSetup } from './YouTubeSetup';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mediaApi } from '@/lib/mediaApi';
-import { extractYouTubeId, parseTranscript, TranscriptSegment, VideoLessonData } from '@/lib/youtubeUtils';
-import { IconMic } from '../icons';
+import { extractYouTubeId, parseTranscript, type TranscriptSegment, type VideoLessonData } from '@/lib/youtubeUtils';
 import { readSession, writeSession } from '@/lib/sessionState';
-import { sanitizeYouTubeLesson } from '@/lib/youtubeLessonState';
+import {
+  DEFAULT_TITLE, loadRun, resumePosition, sanitizeYouTubeLesson, saveRun, tally, toLessonSegments,
+  type LessonResults, type SavedYouTubeLesson,
+} from '@/lib/youtubeLessonState';
+import { currentOwner } from '@/lib/dictation/owner';
 import { errorMessage } from '@/lib/errors';
+import { PracticeSummary } from '../dictation/PracticeSummary';
+import { YouTubeSetup } from './YouTubeSetup';
+import { YouTubePractice } from './YouTubePractice';
 
 const LESSON_STORAGE_KEY = 'dictation:youtube-lesson';
-
-function cleanText(text: string): string[] {
-  return text.toLowerCase().replace(/[^\w\s\']/g, '').split(/\s+/).filter(Boolean);
-}
-
-function diffWords(targetStr: string, userStr: string) {
-  const target = cleanText(targetStr);
-  const user = cleanText(userStr);
-
-  const dp = Array.from({ length: target.length + 1 }, () => Array(user.length + 1).fill(0));
-  for (let i = 1; i <= target.length; i++) {
-    for (let j = 1; j <= user.length; j++) {
-      if (target[i - 1] === user[j - 1]) {
-        dp[i][j] = dp[i - 1][j - 1] + 1;
-      } else {
-        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
-      }
-    }
-  }
-
-  const lcs = [];
-  let i = target.length, j = user.length;
-  while (i > 0 && j > 0) {
-    if (target[i - 1] === user[j - 1]) {
-      lcs.unshift({ word: target[i - 1], type: 'correct' as const });
-      i--; j--;
-    } else if (dp[i - 1][j] >= dp[i][j - 1]) {
-      lcs.unshift({ word: target[i - 1], type: 'missing' as const });
-      i--;
-    } else {
-      lcs.unshift({ word: user[j - 1], type: 'extra' as const });
-      j--;
-    }
-  }
-  while (i > 0) { lcs.unshift({ word: target[i - 1], type: 'missing' as const }); i--; }
-  while (j > 0) { lcs.unshift({ word: user[j - 1], type: 'extra' as const }); j--; }
-  return lcs;
-}
+const owner = () => currentOwner(window.localStorage, window.sessionStorage);
+const allOf = (count: number) => Array.from({ length: count }, (_, i) => i);
 
 export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }: { initialMode?: 'dictation' | 'shadowing'; onPracticingChange?: (practicing: boolean) => void }) {
-  const [practiceType, setPracticeType] = useState<'dictation' | 'shadowing'>(initialMode);
-  
-  const [videoUrl, setVideoUrl] = useState('');
-  const [videoId, setVideoId] = useState<string | null>(null);
-  const [rawTranscript, setRawTranscript] = useState('');
-  const [segments, setSegments] = useState<TranscriptSegment[]>([]);
-  const [lessonTitle, setLessonTitle] = useState('YouTube Practice');
-  
-  const [player, setPlayer] = useState<YouTubePlayerInstance | null>(null);
-  const [playerError, setPlayerError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'setup' | 'practice' | 'result'>('setup');
+  const [lesson, setLesson] = useState<SavedYouTubeLesson>(() => sanitizeYouTubeLesson({}, initialMode)!);
+  const update = useCallback((patch: Partial<SavedYouTubeLesson> | ((l: SavedYouTubeLesson) => Partial<SavedYouTubeLesson>)) => {
+    setLesson((l) => ({ ...l, ...(typeof patch === 'function' ? patch(l) : patch) }));
+  }, []);
+  const { practiceType, videoUrl, videoId, rawTranscript, segments, lessonTitle, mode, queue, position, results, answers } = lesson;
+  const title = lessonTitle.trim() || DEFAULT_TITLE;
+
   const [isFetching, setIsFetching] = useState(false);
   const [showManualInput, setShowManualInput] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [savedLessons, setSavedLessons] = useState<VideoLessonData[]>([]);
+  const [saveError, setSaveError] = useState(false);
+
   const practicing = mode !== 'setup';
   // Lets the page around us make room (hide its title and tabs) while a lesson is running
   useEffect(() => {
     onPracticingChange?.(practicing);
     return () => onPracticingChange?.(false);
   }, [practicing, onPracticingChange]);
-  
-  const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
-  const [userInput, setUserInput] = useState('');
-  const [speed, setSpeed] = useState<number>(1.0);
-  
-  // Dictation specific
-  const [isChecked, setIsChecked] = useState(false);
-  const [diffResult, setDiffResult] = useState<{ word: string; type: 'correct' | 'missing' | 'extra' }[]>([]);
-  
-  // Shadowing specific
-  const [isRecording, setIsRecording] = useState(false);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [micError, setMicError] = useState<string | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
-  
-  // General progress
-  const [score, setScore] = useState({ correct: 0, total: 0 });
-  const [savedLessons, setSavedLessons] = useState<VideoLessonData[]>([]);
-  const [wrongSegments, setWrongSegments] = useState<number[]>([]);
 
-  // A reload brings the lesson back where it was (setup, which sentence, score); kept per browser tab
+  const loadSavedLessons = useCallback(async () => {
+    try {
+      const data = await mediaApi.getUserVideos();
+      setSavedLessons(Array.isArray(data) ? data : []);
+    } catch {
+      console.warn('Could not load saved videos');
+    }
+  }, []);
+  useEffect(() => {
+    loadSavedLessons();
+  }, [loadSavedLessons]);
+
+  /** Saves the lesson to the account. Scores are only sent once there are some, so an earlier result is not wiped. */
+  const persist = useCallback(
+    async (id: string, name: string, list: TranscriptSegment[], score?: LessonResults) => {
+      const counted = score ? tally(score) : undefined;
+      try {
+        await mediaApi.saveVideoLesson({
+          youtubeVideoId: id,
+          title: name,
+          transcriptData: JSON.stringify(list),
+          scoreCorrect: counted?.correct,
+          scoreTotal: counted?.total,
+        });
+        setSaveError(false);
+        await loadSavedLessons();
+      } catch {
+        setSaveError(true);
+      }
+    },
+    [loadSavedLessons],
+  );
+
+  // A reload brings the lesson back where it was (setup, which sentence, results); kept per browser tab
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     const saved = sanitizeYouTubeLesson(readSession(LESSON_STORAGE_KEY), initialMode);
-    if (saved) {
-      setPracticeType(saved.practiceType);
-      setVideoUrl(saved.videoUrl);
-      setVideoId(saved.videoId);
-      setRawTranscript(saved.rawTranscript);
-      setSegments(saved.segments);
-      setLessonTitle(saved.lessonTitle);
-      setMode(saved.mode);
-      setCurrentSegmentIndex(saved.currentSegmentIndex);
-      setScore(saved.score);
-      setWrongSegments(saved.wrongSegments);
-    }
+    if (saved) setLesson(saved);
     setRestored(true);
     // only on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Set when the run ends: the score is saved after the last sentence's result has reached the state.
+  const scorePending = useRef(false);
   useEffect(() => {
     if (!restored) return;
-    writeSession(LESSON_STORAGE_KEY, { practiceType, videoUrl, videoId, rawTranscript, segments, lessonTitle, mode, currentSegmentIndex, score, wrongSegments });
-  }, [restored, practiceType, videoUrl, videoId, rawTranscript, segments, lessonTitle, mode, currentSegmentIndex, score, wrongSegments]);
-
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const loadSavedLessons = async () => {
-    try {
-      const data = await mediaApi.getUserVideos();
-      setSavedLessons(data);
-    } catch {
-      console.warn("Could not load saved videos");
+    writeSession(LESSON_STORAGE_KEY, lesson);
+    if (!lesson.videoId || lesson.mode === 'setup') return;
+    // The run is also kept beyond this tab; once every sentence has a result there is nothing left to resume.
+    const complete = Object.keys(lesson.results).length >= lesson.segments.length;
+    saveRun(window.localStorage, owner(), lesson.videoId, complete ? {} : lesson.results);
+    if (lesson.mode === 'result' && scorePending.current) {
+      scorePending.current = false;
+      persist(lesson.videoId, lesson.lessonTitle.trim() || DEFAULT_TITLE, lesson.segments, lesson.results);
     }
+  }, [restored, lesson, persist]);
+
+  const begin = (id: string, name: string, list: TranscriptSegment[]) => {
+    const earlier = loadRun(window.localStorage, owner(), id, list.length);
+    update({
+      videoId: id,
+      lessonTitle: name,
+      segments: list,
+      mode: 'practice',
+      queue: allOf(list.length),
+      position: resumePosition(earlier, list.length),
+      results: earlier,
+      answers: {},
+    });
   };
 
-  useEffect(() => {
-    loadSavedLessons();
-  }, []);
-
+  const requestRef = useRef(0);
   const handleStartSetup = async () => {
     const id = extractYouTubeId(videoUrl);
-    if (!id) {
-      alert("Link YouTube không hợp lệ. Vui lòng nhập link đúng.");
-      return;
-    }
-    setVideoId(id);
-    
-    // If raw transcript is provided manually, use it.
+    if (!id) return;
+    setFetchError(null);
+
+    // Subtitles pasted by hand win over fetching them.
     if (rawTranscript.trim()) {
       const parsed = parseTranscript(rawTranscript);
-      if (parsed.length > 0) {
-        setSegments(parsed);
-        setMode('practice');
-        setCurrentSegmentIndex(0);
-        setScore({ correct: 0, total: 0 });
-        setWrongSegments([]);
-        setPlayerError(null);
+      if (parsed.length === 0) {
+        setFetchError('Không đọc được phụ đề bạn dán. Mỗi mốc thời gian một dòng, chữ ở dòng dưới.');
         return;
       }
+      begin(id, lessonTitle.trim(), parsed);
+      persist(id, title, parsed);
+      return;
     }
-    
-    // Otherwise try to fetch automatically
+
+    const request = ++requestRef.current;
     setIsFetching(true);
-    setFetchError(null);
     try {
       const res = await mediaApi.fetchTranscript(id);
-      if (res.success && res.segments && res.segments.length > 0) {
-        setSegments(res.segments);
-        // Stringify back to raw format so it can be saved in the old format
-        setRawTranscript(JSON.stringify(res.segments));
-        
-        setMode('practice');
-        setCurrentSegmentIndex(0);
-        setScore({ correct: 0, total: 0 });
-        setWrongSegments([]);
-        setPlayerError(null);
-      } else {
-        setFetchError("Không lấy được phụ đề tự động cho video này.");
-        setShowManualInput(true);
-      }
+      if (request !== requestRef.current) return; // the link was changed while waiting
+      const list = toLessonSegments(res.segments);
+      if (!res.success || list.length === 0) throw new Error('Không lấy được phụ đề tự động cho video này.');
+      begin(id, lessonTitle.trim(), list);
+      persist(id, title, list);
     } catch (err) {
-      setFetchError(errorMessage(err, "Không lấy được phụ đề tự động cho video này."));
+      if (request !== requestRef.current) return;
+      setFetchError(errorMessage(err, 'Không lấy được phụ đề tự động cho video này.'));
       setShowManualInput(true);
     } finally {
+      if (request === requestRef.current) setIsFetching(false);
+    }
+  };
+
+  const changeUrl = (url: string) => {
+    setFetchError(null);
+    // Pasted subtitles and the title belong to one video: a different link starts clean.
+    const before = extractYouTubeId(videoUrl);
+    const other = !!before && extractYouTubeId(url) !== before;
+    if (other) {
+      requestRef.current++;
       setIsFetching(false);
     }
+    update(other ? { videoUrl: url, rawTranscript: '', lessonTitle: '' } : { videoUrl: url });
   };
 
-  const selectSavedLesson = (lesson: VideoLessonData) => {
-    setVideoId(lesson.youtubeVideoId);
-    setLessonTitle(lesson.title);
-    setRawTranscript(lesson.transcriptData);
-    setSegments(JSON.parse(lesson.transcriptData));
-    setMode('practice');
-    setCurrentSegmentIndex(0);
-    setScore({ correct: 0, total: 0 });
-    setWrongSegments([]);
-    setPlayerError(null);
-  };
-
-  const currentSegment = segments[currentSegmentIndex];
-
-  const playSegment = () => {
-    if (player && currentSegment) {
-      player.setPlaybackRate(speed);
-      player.seekTo(currentSegment.startTime);
-      player.playVideo();
-
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = setInterval(() => {
-        if (player.getCurrentTime() >= currentSegment.endTime) {
-          player.pauseVideo();
-          if (timerRef.current) clearInterval(timerRef.current);
-        }
-      }, 100);
+  const selectSavedLesson = (saved: VideoLessonData) => {
+    const list = toLessonSegments(saved.transcriptData);
+    if (list.length === 0) {
+      setFetchError('Bài đã lưu này không còn phụ đề đọc được. Hãy tạo lại từ link video.');
+      return;
     }
+    setFetchError(null);
+    begin(saved.youtubeVideoId, saved.title, list);
   };
 
-  const handlePlayerError = (errCode: number) => {
-    if (errCode === 2) setPlayerError("Video không tồn tại (ID không hợp lệ).");
-    else if (errCode === 100) setPlayerError("Video không tìm thấy (có thể đã bị xóa hoặc private).");
-    else if (errCode === 101 || errCode === 150) setPlayerError("Chủ sở hữu video không cho phép nhúng (embed) video này.");
-    else setPlayerError("Lỗi không xác định từ YouTube player.");
-  };
-
-  // Shadowing Microphone Handlers
-  const startRecording = async () => {
+  const deleteSavedLesson = async (saved: VideoLessonData) => {
+    if (saved.id === undefined) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = mediaRecorder;
-      audioChunksRef.current = [];
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
-      };
-
-      mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const url = URL.createObjectURL(audioBlob);
-        setAudioUrl(url);
-      };
-
-      mediaRecorder.start();
-      setIsRecording(true);
-      setMicError(null);
-      setAudioUrl(null);
+      await mediaApi.deleteVideoLesson(saved.id);
+      saveRun(window.localStorage, owner(), saved.youtubeVideoId, {});
+      setSavedLessons((list) => list.filter((l) => l.id !== saved.id));
     } catch {
-      setMicError("Không thể truy cập Micro. Vui lòng cấp quyền hoặc kiểm tra thiết bị.");
-      setIsRecording(false);
+      setFetchError('Chưa xóa được bài học. Kiểm tra mạng rồi thử lại.');
     }
   };
 
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-      setIsRecording(false);
-      // Stop all tracks to release mic
-      mediaRecorderRef.current.stream.getTracks().forEach(t => t.stop());
-    }
+  // The video's own name is used when the learner gave none.
+  const handleVideoTitle = useCallback(
+    (name: string) => {
+      if (!videoId || (lessonTitle.trim() && lessonTitle.trim() !== DEFAULT_TITLE)) return;
+      update({ lessonTitle: name });
+      persist(videoId, name, segments);
+    },
+    [videoId, lessonTitle, segments, update, persist],
+  );
+
+  const finish = () => {
+    scorePending.current = true;
+    update({ mode: 'result' });
   };
 
-  const deleteRecording = () => {
-    setAudioUrl(null);
-  };
-
-  // Dictation Handlers
-  const handleCheckDictation = () => {
-    if (!currentSegment) return;
-    const diff = diffWords(currentSegment.text, userInput);
-    setDiffResult(diff);
-    setIsChecked(true);
-
-    const isPerfect = diff.every(d => d.type === 'correct');
-    if (isPerfect) {
-      setScore(prev => ({ correct: prev.correct + 1, total: prev.total + 1 }));
-    } else {
-      setScore(prev => ({ ...prev, total: prev.total + 1 }));
-      if (!wrongSegments.includes(currentSegmentIndex)) {
-        setWrongSegments(prev => [...prev, currentSegmentIndex]);
-      }
-    }
-  };
-
-  const markShadowingDifficult = () => {
-    if (!wrongSegments.includes(currentSegmentIndex)) {
-      setWrongSegments(prev => [...prev, currentSegmentIndex]);
-    }
-    setScore(prev => ({ ...prev, total: prev.total + 1 })); // Not perfect
-    handleNext();
-  };
-
-  const markShadowingGood = () => {
-    setScore(prev => ({ correct: prev.correct + 1, total: prev.total + 1 }));
-    handleNext();
-  };
-
-  const handleNext = () => {
-    if (currentSegmentIndex < segments.length - 1) {
-      setCurrentSegmentIndex(p => p + 1);
-      // Reset Dictation
-      setUserInput('');
-      setIsChecked(false);
-      setDiffResult([]);
-      // Reset Shadowing
-      setAudioUrl(null);
-      
-      if (practiceType === 'dictation') setTimeout(() => inputRef.current?.focus(), 100);
-    } else {
-      handleFinish();
-    }
-  };
-
-  const handleFinish = async () => {
-    setMode('result');
-    if (videoId) {
-      try {
-        await mediaApi.saveVideoLesson({
-          youtubeVideoId: videoId,
-          title: lessonTitle,
-          transcriptData: JSON.stringify(segments),
-          scoreCorrect: score.correct,
-          scoreTotal: score.total
-        });
-        loadSavedLessons();
-      } catch (e) {
-        console.warn(e);
-      }
-    }
+  const toSetup = () => {
+    update({ mode: 'setup', rawTranscript: '' });
+    loadSavedLessons();
   };
 
   if (!restored) return null; // until the saved lesson is applied, so the setup form does not flash
@@ -333,211 +205,79 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     return (
       <YouTubeSetup
         practiceType={practiceType}
-        onPracticeTypeChange={setPracticeType}
+        onPracticeTypeChange={(type) => update({ practiceType: type })}
         videoUrl={videoUrl}
-        onVideoUrlChange={(url) => { setVideoUrl(url); setFetchError(null); }}
+        onVideoUrlChange={changeUrl}
         lessonTitle={lessonTitle}
-        onLessonTitleChange={setLessonTitle}
+        onLessonTitleChange={(name) => update({ lessonTitle: name })}
         showManualInput={showManualInput}
         onToggleManualInput={() => setShowManualInput((v) => !v)}
         rawTranscript={rawTranscript}
-        onRawTranscriptChange={setRawTranscript}
+        onRawTranscriptChange={(text) => update({ rawTranscript: text })}
         isFetching={isFetching}
         fetchError={fetchError}
         onSubmit={handleStartSetup}
         savedLessons={savedLessons}
         onSelectSaved={selectSavedLesson}
+        onDeleteSaved={deleteSavedLesson}
+        runCount={(saved) => Object.keys(loadRun(window.localStorage, owner(), saved.youtubeVideoId, toLessonSegments(saved.transcriptData).length)).length}
+        segmentCount={(saved) => toLessonSegments(saved.transcriptData).length}
       />
     );
   }
 
+  const warning = saveError && (
+    <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+      Chưa lưu được bài học vào tài khoản. Tiến độ vẫn được giữ trên trình duyệt này.
+    </p>
+  );
+
   if (mode === 'result') {
+    const practised = queue.filter((i) => results[i] !== undefined);
+    const restart = (indexes: number[]) =>
+      update((l) => ({
+        mode: 'practice',
+        queue: indexes,
+        position: 0,
+        results: Object.fromEntries(Object.entries(l.results).filter(([i]) => !indexes.includes(Number(i)))),
+        answers: Object.fromEntries(Object.entries(l.answers).filter(([i]) => !indexes.includes(Number(i)))),
+      }));
     return (
-      <div className="space-y-6 animate-fade-up max-w-2xl mx-auto text-center bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-8 shadow-sm">
-        <div className="text-6xl mb-4">🎬</div>
-        <h2 className="text-2xl font-black text-[var(--text-primary)]">Hoàn thành bài luyện tập YouTube</h2>
-        <p className="text-[var(--text-secondary)]">Bạn đã hoàn thành tốt {score.correct}/{score.total} đoạn.</p>
-        <p className="text-xs text-indigo-600 mt-2">* Kết quả đã được lưu. Điểm luyện tập này không tự động tính vào trình độ tiếng Anh.</p>
-        <div className="flex justify-center gap-3 mt-6">
-          <button onClick={() => setMode('setup')} className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
-            Về danh sách
-          </button>
-        </div>
-      </div>
+      <>
+        {warning}
+        <PracticeSummary
+          title={title}
+          subtitle={`${practised.length}/${segments.length} đoạn đã làm`}
+          queue={practised.map((i) => ({ id: String(i), text: segments[i].text }))}
+          outcomes={practised.map((i) => ({ segmentId: String(i), score: results[i] }))}
+          selfRated={practiceType === 'shadowing'}
+          onExit={toSetup}
+          onRestartAll={() => restart(allOf(segments.length))}
+          onRestartWeak={(weak) => restart(weak.map((s) => Number(s.id)))}
+        />
+      </>
     );
   }
 
   return (
-    <div className="grid w-full animate-fade-up grid-cols-1 gap-6 lg:grid-cols-5">
-      {/* Left side: Video Player, kept in view while the answer card scrolls */}
-      <div className="space-y-4 lg:sticky lg:top-24 lg:col-span-3 lg:self-start">
-        {videoId && (
-          <div className="aspect-video w-full rounded-2xl overflow-hidden border border-[var(--border)] shadow-sm bg-black relative">
-            <YouTubePlayer videoId={videoId} onReady={(p) => setPlayer(p)} onError={handlePlayerError} />
-            {playerError && (
-              <div className="absolute inset-0 bg-slate-900/90 flex items-center justify-center p-4 text-center text-white z-10 backdrop-blur-sm">
-                <div>
-                  <div className="text-4xl mb-2">⚠️</div>
-                  <div className="font-bold text-rose-400">{playerError}</div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 rounded-2xl flex flex-col items-center justify-center gap-4">
-          <button
-            onClick={playSegment}
-            disabled={!!playerError}
-            className="w-16 h-16 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white flex items-center justify-center text-2xl shadow-lg shadow-indigo-500/30 transition-transform active:scale-95"
-            title="Phát lại đoạn hiện tại"
-          >
-            ▶
-          </button>
-          <div className="flex items-center gap-2 bg-[var(--bg-subtle)] px-3 py-1.5 rounded-lg border border-[var(--border)]">
-            <span className="text-xs font-bold text-[var(--text-muted)] uppercase">Tốc độ:</span>
-            {[0.5, 0.75, 1.0].map(s => (
-              <button
-                key={s}
-                onClick={() => {
-                  setSpeed(s);
-                  if (player) player.setPlaybackRate(s);
-                }}
-                className={`px-2 py-0.5 rounded text-xs font-bold transition-all ${speed === s ? 'bg-white shadow-sm text-indigo-600' : 'text-[var(--text-secondary)] hover:text-indigo-600'}`}
-              >
-                {s}x
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Right side: Input and Eval */}
-      <div className="space-y-4 lg:col-span-2">
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-lg">{lessonTitle}</h3>
-            <div className="text-sm font-bold text-[var(--text-secondary)]">
-              Đoạn {currentSegmentIndex + 1} / {segments.length}
-            </div>
-          </div>
-
-          {/* ===== SHADOWING MODE ===== */}
-          {practiceType === 'shadowing' && (
-            <div className="space-y-6">
-              <div className="p-5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50">
-                <div className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-2">Câu mẫu (Shadowing):</div>
-                <div className="text-[var(--text-primary)] font-medium text-xl leading-relaxed">{currentSegment?.text}</div>
-              </div>
-
-              <div className="flex flex-col items-center gap-4 py-4 border-y border-[var(--border)]">
-                {micError && <div className="text-rose-500 text-sm font-bold bg-rose-50 dark:bg-rose-950/30 p-3 rounded-lg w-full text-center">{micError}</div>}
-                
-                {!audioUrl ? (
-                  <button
-                    onClick={isRecording ? stopRecording : startRecording}
-                    className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${isRecording ? 'bg-rose-500 text-white animate-pulse shadow-lg shadow-rose-500/40' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 border-2 border-slate-300 dark:border-slate-700'}`}
-                  >
-                    {isRecording ? <div className="w-5 h-5 bg-white rounded-sm"></div> : <IconMic className="w-6 h-6" />}
-                  </button>
-                ) : (
-                  <div className="w-full space-y-3">
-                    <div className="flex items-center gap-3 p-3 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border)]">
-                      <audio src={audioUrl} controls className="h-10 w-full" />
-                      <button onClick={deleteRecording} className="text-rose-500 font-bold text-sm shrink-0 px-2 py-1 bg-rose-500/10 rounded-lg hover:bg-rose-500/20">Xóa</button>
-                    </div>
-                    <p className="text-[10px] text-[var(--text-muted)] text-center">* Bản ghi âm này chỉ được lưu tạm thời trên trình duyệt của bạn (RAM) và sẽ tự động xóa khi qua câu khác hoặc tải lại trang.</p>
-                  </div>
-                )}
-                <div className="text-sm font-medium text-[var(--text-secondary)]">
-                  {isRecording ? 'Đang ghi âm... Nhấn để dừng' : audioUrl ? 'Hãy đối chiếu bản thu với giọng gốc của video' : 'Nhấn để bắt đầu ghi âm giọng của bạn'}
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center pt-2">
-                <button onClick={() => setMode('setup')} className="text-sm text-[var(--text-muted)] hover:text-indigo-600 font-bold transition-all">← Quay lại</button>
-                <div className="flex gap-2">
-                  <button onClick={markShadowingDifficult} className="px-4 py-2 border-2 border-amber-400 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl font-bold transition-all">Đánh dấu khó</button>
-                  <button onClick={markShadowingGood} className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition-all">Tiếp tục →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ===== DICTATION MODE ===== */}
-          {practiceType === 'dictation' && (
-            <div className="space-y-4">
-              <textarea
-                ref={inputRef}
-                value={userInput}
-                onChange={(e) => setUserInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Control') {
-                    playSegment();
-                  } else if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    if (!isChecked && userInput.trim()) {
-                      handleCheckDictation();
-                    } else if (isChecked) {
-                      handleNext();
-                    }
-                  }
-                }}
-                disabled={isChecked}
-                placeholder="Gõ chính xác những gì bạn nghe được... (Nhấn Ctrl để nghe lại đoạn này, Enter để kiểm tra)"
-                className="h-40 w-full resize-none rounded-xl border-2 border-[var(--border-subtle)] bg-[var(--bg-base)] p-4 text-xl leading-relaxed outline-none transition-all focus:border-indigo-500 lg:h-56"
-                autoFocus
-              />
-
-              {isChecked && (
-                <div className="mt-4 p-5 rounded-xl border-2 border-indigo-100 dark:border-indigo-900/30 bg-indigo-50/50 dark:bg-indigo-950/20 animate-fade-in space-y-4">
-                  <div>
-                    <div className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-2">Đánh giá chi tiết:</div>
-                    <div className="flex flex-wrap gap-1.5 text-lg font-medium">
-                      {diffResult.map((d, i) => (
-                        <span
-                          key={i}
-                          className={`px-1.5 rounded ${
-                            d.type === 'correct' ? 'text-emerald-600 bg-emerald-100/50' :
-                            d.type === 'missing' ? 'text-slate-400 bg-slate-100 line-through decoration-slate-400' :
-                            'text-rose-600 bg-rose-100/50 underline decoration-rose-400 decoration-wavy'
-                          }`}
-                        >
-                          {d.word}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="pt-4 border-t border-indigo-100 dark:border-indigo-900/30">
-                    <div className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-1">Đáp án gốc:</div>
-                    <div className="text-[var(--text-primary)] font-medium text-lg">{currentSegment?.text}</div>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-6 flex justify-between items-center">
-                <button onClick={() => setMode('setup')} className="text-sm text-[var(--text-muted)] hover:text-indigo-600 font-bold transition-all">← Quay lại</button>
-                {isChecked ? (
-                  <button
-                    onClick={handleNext}
-                    className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition-all active:scale-95 flex items-center gap-2"
-                  >
-                    Tiếp tục <span>→</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleCheckDictation}
-                    disabled={!userInput.trim()}
-                    className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white rounded-xl font-bold shadow-md transition-all active:scale-95"
-                  >
-                    Kiểm tra
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-        </div>
-      </div>
-    </div>
+    <>
+      {warning}
+      <YouTubePractice
+        videoId={videoId!}
+        title={title}
+        type={practiceType}
+        segments={segments}
+        queue={queue}
+        position={position}
+        results={results}
+        answers={answers}
+        onAnswer={(i, text) => update((l) => ({ answers: { ...l.answers, [i]: text } }))}
+        onResult={(i, score) => update((l) => ({ results: { ...l.results, [i]: score } }))}
+        onMove={(p) => update({ position: Math.min(Math.max(p, 0), queue.length - 1) })}
+        onFinish={finish}
+        onExit={toSetup}
+        onVideoTitle={handleVideoTitle}
+      />
+    </>
   );
 }

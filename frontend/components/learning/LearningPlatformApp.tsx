@@ -399,7 +399,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       {/* Main Content Area - Expands to full screen width */}
       <main className="flex-1 w-full p-4 md:p-6 lg:p-8 flex flex-col pb-24 md:pb-10">
         {sectionNav ? (
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col md:pl-8">
             <SideTabs title={sectionNav.title} ariaLabel={sectionNav.ariaLabel} tabs={sectionNav.tabs} activeTab={activeTab} variant="side" />
             {renderTabContent()}
           </div>

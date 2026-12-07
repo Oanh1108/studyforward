@@ -109,9 +109,9 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
           aria-label={`Mở menu ${title}. Kéo hoặc dùng phím mũi tên lên xuống để đổi vị trí`}
           aria-expanded={open}
           style={toggleTop === null ? { top: '50%', transform: 'translateY(-50%)' } : { top: toggleTop }}
-          className={`group fixed left-0 z-40 flex h-12 cursor-grab touch-none items-center gap-0.5 rounded-r-2xl active:cursor-grabbing border border-l-0 border-[var(--border)] bg-[var(--bg-card)] pl-2.5 pr-1.5 text-indigo-600 shadow-[var(--shadow-md)] transition-[padding,background-color] hover:pl-3.5 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/15 ${focusRing}`}
+          className={`group fixed left-0 z-40 flex h-12 cursor-grab touch-none items-center gap-0.5 rounded-r-2xl active:cursor-grabbing border border-l-0 border-[var(--border)] bg-[var(--bg-card)] px-0 text-indigo-600 shadow-[var(--shadow-md)] transition-[padding,background-color] md:pl-2.5 md:pr-1.5 md:hover:pl-3.5 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/15 ${focusRing}`}
         >
-          <ActiveIcon className="h-[18px] w-[18px]" />
+          <ActiveIcon className="hidden h-[18px] w-[18px] md:block" />
           <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </button>
 

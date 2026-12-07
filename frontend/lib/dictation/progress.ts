@@ -57,6 +57,26 @@ export function migrateLegacyKeys(map: ProgressMap): ProgressMap {
   return next;
 }
 
+const OWNER_KEY = 'dictation:progress:owner';
+
+/**
+ * The browser copy is handed to the account that signs in. Another account's results must not be handed on, so when the
+ * copy belongs to someone else it is emptied; results made before anyone's name was on it go to the first account.
+ */
+export function claimProgress(storage: StorageLike, owner: string): ProgressMap {
+  try {
+    const previous = storage.getItem(OWNER_KEY);
+    storage.setItem(OWNER_KEY, owner);
+    if (previous && previous !== owner) {
+      saveProgress(storage, {});
+      return {};
+    }
+  } catch {
+    return {};
+  }
+  return loadProgress(storage);
+}
+
 export function loadProgress(storage: StorageLike): ProgressMap {
   try {
     const parsed = JSON.parse(storage.getItem(KEY) ?? '{}');

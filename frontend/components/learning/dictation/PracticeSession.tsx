@@ -1,26 +1,27 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { Check, Eye, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
 import { compareWords, type WordComparison } from '@/lib/speechAudio';
 
 import type { PracticeSegment, PracticeSpec, SegmentOutcome } from './types';
 import { PracticeSummary } from './PracticeSummary';
 import { useSegmentPlayer } from './useSegmentPlayer';
-import { translateToVietnamese } from '@/lib/dictation/translate';
+import { Key, PracticeHeader, ProgressTrack, ResultView, focusRing, primaryButton, quietButton } from './PracticeParts';
+import { SPEEDS, usePlaybackSpeed, usePracticeKeys, useTranslation } from './usePracticeControls';
+import { clearResume, groupsCompletedBy, loadResume, saveResume } from '@/lib/dictation/session';
+import { currentOwner } from '@/lib/dictation/owner';
 import { practiceStorageKey, restorePracticeProgress } from '@/lib/dictation/persisted';
 import { clearSession, readSession, writeSession } from '@/lib/sessionState';
 
 interface PracticeSessionProps {
   spec: PracticeSpec;
   onExit: () => void;
-  /** Called once when the last sentence has been checked, with the outcome of every sentence in this run. */
-  onComplete?: (outcomes: SegmentOutcome[], spec: PracticeSpec) => void;
+  /** Called as soon as every sentence of an item has been checked. */
+  onItemsDone?: (items: { id: string; score: number }[]) => void;
 }
 
-const SPEEDS = [0.5, 0.75, 1];
 const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
 
 const tagLabel = (tag?: string) => (tag === 'Q' ? 'Câu hỏi' : tag ? `Lựa chọn ${tag}` : null);
 const speakerLabel = (speaker?: string) => {
@@ -33,87 +34,17 @@ function Chip({ children }: { children: React.ReactNode }) {
   return <span className="rounded-full bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">{children}</span>;
 }
 
-function ResultView({
-  result,
-  translation,
-  onRetryTranslation,
-}: {
-  result: WordComparison;
-  /** undefined while loading, null when it failed */
-  translation: string | null | undefined;
-  onRetryTranslation: () => void;
-}) {
-  const perfect = result.score === 100 && result.extra.length === 0;
-  return (
-    <div role="status" className="space-y-3 rounded-[20px] border border-[var(--border)] bg-[var(--bg-subtle)] p-4 animate-fade-up">
-      <p className={`flex items-center gap-2 text-sm font-bold ${perfect ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-primary)]'}`}>
-        {perfect ? <Check className="h-4 w-4" /> : null}
-        {perfect ? 'Chính xác hoàn toàn!' : `Bạn nghe đúng ${result.score}% số từ`}
-      </p>
-
-      <p className="flex flex-wrap gap-1.5 text-lg leading-relaxed">
-        {result.words.map((word, i) => (
-          <span
-            key={i}
-            className={`rounded-lg px-1.5 ${
-              word.status === 'wrong'
-                ? 'bg-rose-100 font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                : word.status === 'correct'
-                  ? 'text-emerald-700 dark:text-emerald-300'
-                  : 'text-[var(--text-muted)]'
-            }`}
-          >
-            {word.text}
-            {word.status === 'wrong' && <span className="sr-only"> (chưa đúng)</span>}
-          </span>
-        ))}
-      </p>
-
-      {result.extra.length > 0 && (
-        <p className="text-sm text-[var(--text-secondary)]">
-          Từ bạn gõ thừa hoặc sai:{' '}
-          {result.extra.map((w, i) => (
-            <span key={i} className="mr-1.5 inline-block rounded-md bg-amber-100 px-1.5 font-medium text-amber-800 line-through dark:bg-amber-500/15 dark:text-amber-300">
-              {w}
-            </span>
-          ))}
-        </p>
-      )}
-
-      <div className="space-y-1 border-t border-[var(--border)] pt-3">
-        <p className="text-xs font-semibold text-[var(--text-muted)]">Nghĩa tiếng Việt</p>
-        {translation === undefined ? (
-          <p role="status" className="text-sm text-[var(--text-muted)]">Đang dịch...</p>
-        ) : translation === null ? (
-          <p className="text-sm text-[var(--text-secondary)]">
-            Chưa dịch được.{' '}
-            <button type="button" onClick={onRetryTranslation} className="font-semibold text-[var(--brand-text)] hover:underline">
-              Thử lại
-            </button>
-          </p>
-        ) : (
-          <p className="text-base text-[var(--text-primary)]">{translation}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionProps) {
+export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionProps) {
   const [queue, setQueue] = useState<PracticeSegment[]>(spec.segments);
   const [index, setIndex] = useState(0);
   const [input, setInput] = useState('');
   const [result, setResult] = useState<WordComparison | null>(null);
   const [outcomes, setOutcomes] = useState<SegmentOutcome[]>([]);
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = usePlaybackSpeed();
   const [finished, setFinished] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { play, stop, seek, isPlaying, notice, progress, duration, volume, setVolume } = useSegmentPlayer();
   const [speedOpen, setSpeedOpen] = useState(false);
-  // Vietnamese meaning of each checked sentence; a missing entry means loading, null means it failed.
-  const [translations, setTranslations] = useState<Record<string, string | null>>({});
-  const [retryTick, setRetryTick] = useState(0);
-
   // After a reload, carry on at the same sentence: the position is kept per browser tab
   const storageKey = practiceStorageKey(spec);
   const [ready, setReady] = useState(false);
@@ -125,6 +56,9 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
       setInput(saved.input);
       setOutcomes(saved.outcomes);
       setFinished(saved.finished);
+      // the sentence on screen was already checked: show its result again
+      const current = saved.queue[saved.index];
+      if (current && saved.outcomes.some((o) => o.segmentId === current.id)) setResult(compareWords(current.text, saved.input));
     }
     setReady(true);
     // only when this session starts
@@ -132,8 +66,17 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
   }, []);
   useEffect(() => {
     if (!ready) return;
-    writeSession(storageKey, { queueIds: queue.map((s) => s.id), index, input, outcomes, finished });
-  }, [ready, storageKey, queue, index, input, outcomes, finished]);
+    const state = { queueIds: queue.map((s) => s.id), index, input, outcomes, finished };
+    writeSession(storageKey, state);
+    // Also kept beyond this tab, so leaving half way does not throw the work away.
+    const owner = currentOwner(window.localStorage, window.sessionStorage);
+    if (!finished) {
+      if (outcomes.length > 0) saveResume(window.localStorage, { owner, spec, state });
+    } else {
+      const saved = loadResume(window.localStorage, owner);
+      if (saved && practiceStorageKey(saved.spec) === storageKey) clearResume(window.localStorage);
+    }
+  }, [ready, spec, storageKey, queue, index, input, outcomes, finished]);
 
   const segment = queue[index];
   const playSegment = () => segment && play({ text: segment.text, clip: segment.clip, audioSrc: spec.audioSrc, rate: speed });
@@ -150,40 +93,20 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [segment?.id, finished, ready]);
 
-  const check = () => {
-    if (!segment || result || !input.trim()) return;
+  /** `reveal` shows the answer even when nothing (or only part of the sentence) has been typed. */
+  const check = (reveal = false) => {
+    if (!segment || result || (!reveal && !input.trim())) return;
     stop();
     const compared = compareWords(segment.text, input);
     const score = compared.extra.length > 0 && compared.score === 100 ? 99 : compared.score;
     setResult(compared);
-    setOutcomes((prev) => [...prev.filter((o) => o.segmentId !== segment.id), { segmentId: segment.id, score }]);
+    const updated = [...outcomes.filter((o) => o.segmentId !== segment.id), { segmentId: segment.id, score }];
+    setOutcomes(updated);
+    const done = groupsCompletedBy(spec, outcomes, updated);
+    if (done.length) onItemsDone?.(done);
   };
 
-  useEffect(() => {
-    if (!result || !segment || segment.translation) return;
-    const id = segment.id;
-    let cancelled = false;
-    translateToVietnamese(segment.text).then(
-      (text) => !cancelled && setTranslations((prev) => ({ ...prev, [id]: text })),
-      () => !cancelled && setTranslations((prev) => ({ ...prev, [id]: null })),
-    );
-    return () => {
-      cancelled = true;
-    };
-    // Only when a sentence gets checked (or the user retries), not on every keystroke.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, segment?.id, retryTick]);
-
-  const retryTranslation = () => {
-    if (!segment) return;
-    const id = segment.id;
-    setTranslations((prev) => {
-      const rest = { ...prev };
-      delete rest[id];
-      return rest;
-    });
-    setRetryTick((t) => t + 1);
-  };
+  const { translation, retry: retryTranslation } = useTranslation(segment?.id, segment?.text, !!result && !segment?.translation);
 
   const next = () => {
     if (!result) return;
@@ -194,7 +117,6 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
     } else {
       stop();
       setFinished(true);
-      onComplete?.(outcomes, spec);
     }
   };
 
@@ -203,7 +125,8 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
     setIndex(0);
     setInput('');
     setResult(null);
-    setOutcomes([]);
+    // results of sentences not being redone are kept, so an item can still be scored as a whole
+    setOutcomes((prev) => prev.filter((o) => !segments.some((s) => s.id === o.segmentId)));
     setFinished(false);
   };
 
@@ -213,38 +136,7 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
     onExit();
   };
 
-  // Enter checks the answer, Enter again moves on. Listens on the window so it
-  // still works after the answer box loses focus, but leaves buttons and links to their own Enter.
-  // Tapping Ctrl on its own replays the sentence; Ctrl used in a shortcut (Ctrl + C, Ctrl + A...) does not.
-  const ctrlAlone = useRef(false);
-  useEffect(() => {
-    if (finished) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Control') {
-        if (!e.repeat) ctrlAlone.current = true;
-        return;
-      }
-      ctrlAlone.current = false;
-      const target = e.target as HTMLElement | null;
-      const inField = target?.tagName === 'TEXTAREA' || target === document.body;
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && inField) {
-        e.preventDefault();
-        if (result) next();
-        else check();
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key !== 'Control') return;
-      if (ctrlAlone.current) playSegment();
-      ctrlAlone.current = false;
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  });
+  usePracticeKeys({ enabled: !finished, onEnter: () => (result ? next() : check()), onReplay: playSegment });
 
   // Start two lines tall and grow with what is typed, instead of leaving a big empty box
   useEffect(() => {
@@ -277,33 +169,8 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
 
   return (
     <div className="w-full animate-fade-up">
-      <header className="mb-4 flex items-center justify-between gap-4">
-        <button type="button" onClick={exit} className={`-ml-2 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focusRing}`}>
-          <ArrowLeft className="h-4 w-4" /> Thoát
-        </button>
-        <div className="min-w-0 text-center">
-          <h1 className="truncate text-base font-extrabold tracking-tight text-[var(--text-primary)] md:text-lg">{spec.title}</h1>
-          {spec.subtitle && <p className="truncate text-xs text-[var(--text-muted)]">{spec.subtitle}</p>}
-        </div>
-        <p className="shrink-0 rounded-full bg-[var(--brand-light)] px-3 py-1.5 text-sm font-bold tabular-nums text-[var(--brand-text)]" aria-label={`Câu ${index + 1} trên ${queue.length}`}>
-          {index + 1}<span className="font-semibold opacity-60"> / {queue.length}</span>
-        </p>
-      </header>
-
-      <ol className="mb-5 flex gap-1.5" aria-label="Tiến độ bài luyện">
-        {queue.map((s, i) => {
-          const score = outcomes.find((o) => o.segmentId === s.id)?.score;
-          const tone =
-            score === undefined
-              ? i === index
-                ? 'bg-[var(--brand)]'
-                : 'bg-[var(--bg-muted)]'
-              : score >= 100
-                ? 'bg-emerald-500'
-                : 'bg-amber-400';
-          return <li key={s.id} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${tone}`} aria-current={i === index ? 'step' : undefined} />;
-        })}
-      </ol>
+      <PracticeHeader title={spec.title} subtitle={spec.subtitle} position={index} total={queue.length} onExit={exit} />
+      <ProgressTrack scores={queue.map((s) => outcomes.find((o) => o.segmentId === s.id)?.score)} current={index} />
 
       <section className="overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] rounded-[28px] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]">
         {/* Listen */}
@@ -450,25 +317,28 @@ export function PracticeSession({ spec, onExit, onComplete }: PracticeSessionPro
             />
           </div>
 
-          {result && <ResultView result={result} translation={segment.translation ?? translations[segment.id]} onRetryTranslation={retryTranslation} />}
+          {result && <ResultView result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />}
 
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={playSegment}
-              className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--border)] px-5 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${focusRing}`}
-            >
-              <RotateCcw className="h-4 w-4" /> Nghe lại <kbd className="ml-1 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[var(--text-muted)]">Ctrl</kbd>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={playSegment} className={quietButton}>
+              <RotateCcw className="h-4 w-4" /> Nghe lại <Key>Ctrl</Key>
             </button>
-            {result ? (
-              <button type="button" onClick={next} className={`inline-flex min-h-12 items-center gap-2 rounded-full bg-[var(--brand)] px-7 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] hover:brightness-95 ${focusRing}`}>
-                {index < queue.length - 1 ? 'Câu tiếp theo' : 'Xem kết quả'} <kbd className="rounded-md bg-white/25 px-1.5 py-0.5 font-sans text-[11px] font-semibold">Enter</kbd>
-              </button>
-            ) : (
-              <button type="button" onClick={check} disabled={!input.trim()} className={`inline-flex min-h-12 items-center rounded-full bg-[var(--brand)] px-7 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ${focusRing}`}>
-                Kiểm tra <kbd className="ml-2 rounded-md bg-white/25 px-1.5 py-0.5 font-sans text-[11px] font-semibold">Enter</kbd>
-              </button>
-            )}
+            <div className="ml-auto flex items-center gap-2">
+              {result ? (
+                <button type="button" onClick={next} className={primaryButton}>
+                  {index < queue.length - 1 ? 'Câu tiếp theo' : 'Xem kết quả'} <Key onBrand>Enter</Key>
+                </button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => check(true)} className={quietButton}>
+                    <Eye className="h-4 w-4" /> Xem đáp án
+                  </button>
+                  <button type="button" onClick={() => check()} disabled={!input.trim()} className={primaryButton}>
+                    Kiểm tra <Key onBrand>Enter</Key>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </section>
