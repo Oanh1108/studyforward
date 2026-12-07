@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { AuthUser, useAuth } from '@/lib/authContext';
+import { LANGUAGE_LIST, SupportedLanguage } from '@/lib/languages';
 import { UserStats, ActiveTab } from '@/components/learning/types';
 import { IconShield, IconUser } from '@/components/learning/icons';
 import { LogoutButton } from '@/components/LogoutButton';
@@ -15,7 +16,7 @@ interface UserMenuProps {
 }
 
 export function UserMenu({ stats, onAvatarClick, onNavigateTab }: UserMenuProps) {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, currentLanguage, switchLanguage } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -95,6 +96,36 @@ export function UserMenu({ stats, onAvatarClick, onNavigateTab }: UserMenuProps)
             </div>
             <div className="text-xs text-[var(--text-secondary)] truncate mt-0.5" title={user.email}>
               {user.email}
+            </div>
+          </div>
+
+          {/* Language Switcher (Duolingo-style) */}
+          <div className="px-2 pb-2.5 border-b border-[var(--border)]">
+            <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
+              Ngôn ngữ đang học
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {LANGUAGE_LIST.map((lang) => {
+                const active = lang.code === currentLanguage;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    title={lang.name}
+                    aria-label={lang.name}
+                    aria-pressed={active}
+                    onClick={() => void switchLanguage(lang.code as SupportedLanguage)}
+                    className={`py-1.5 rounded-xl text-center text-xs font-bold border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-transparent hover:border-[var(--border)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span className="block text-sm leading-none">{lang.flag}</span>
+                    <span className="block text-[9px] mt-0.5 uppercase">{lang.code}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

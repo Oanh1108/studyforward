@@ -1,0 +1,55 @@
+import { upload } from '@vercel/blob/client';
+import type { CourseVideo, VideoForm } from './courses/videos';
+import { toPayload } from './courses/videos';
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+const UPLOAD_ROUTE = '/api/course-videos/upload';
+
+const token = () => (typeof window === 'undefined' ? '' : localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken') || '');
+
+async function send<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}/api/course-videos${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.ok) return res.json() as Promise<T>;
+  const data = await res.json().catch(() => null);
+  const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+  throw new Error(typeof message === 'string' ? message : 'Yêu cầu thất bại.');
+}
+
+export const courseVideosApi = {
+  list: () => send<CourseVideo[]>(''),
+  create: (form: VideoForm) => send<CourseVideo>('', 'POST', toPayload(form)),
+  update: (id: number, form: VideoForm) => send<CourseVideo>(`/${id}`, 'PATCH', toPayload(form)),
+  remove: (id: number) => send<{ success: boolean }>(`/${id}`, 'DELETE'),
+  setWatched: (id: number, watched: boolean) => send<{ success: boolean }>(`/${id}/watched`, 'POST', { watched }),
+
+  async uploadEnabled(): Promise<boolean> {
+    try {
+      const res = await fetch(UPLOAD_ROUTE);
+      return res.ok && (await res.json()).enabled === true;
+    } catch {
+      return false;
+    }
+  },
+
+  /** Sends a video file to storage and returns its address. */
+  async upload(file: File, onProgress: (percent: number) => void): Promise<string> {
+    const safe = file.name.normalize('NFD').replace(/[^\w.-]+/g, '-').slice(-80) || 'video.mp4';
+    const blob = await upload(`course-videos/${safe}`, file, {
+      access: 'public',
+      handleUploadUrl: UPLOAD_ROUTE,
+      clientPayload: token(),
+      multipart: true,
+      onUploadProgress: (p) => onProgress(Math.round(p.percentage)),
+    });
+    return blob.url;
+  },
+
+  /** Frees the storage of an uploaded file. A failure only leaves the file behind. */
+  async deleteUpload(url: string): Promise<void> {
+    await fetch(`${UPLOAD_ROUTE}?url=${encodeURIComponent(url)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token()}` } }).catch(() => {});
+  },
+};

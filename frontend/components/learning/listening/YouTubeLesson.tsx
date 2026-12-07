@@ -10,6 +10,7 @@ import {
 } from '@/lib/youtubeLessonState';
 import { currentOwner } from '@/lib/dictation/owner';
 import { errorMessage } from '@/lib/errors';
+import { watchUrl, type LibraryVideo } from '@/lib/listening/library';
 import { PracticeSummary } from '../dictation/PracticeSummary';
 import { YouTubeSetup } from './YouTubeSetup';
 import { YouTubePractice } from './YouTubePractice';
@@ -31,6 +32,8 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [savedLessons, setSavedLessons] = useState<VideoLessonData[]>([]);
   const [saveError, setSaveError] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
 
   const practicing = mode !== 'setup';
   // Lets the page around us make room (hide its title and tabs) while a lesson is running
@@ -129,6 +132,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     }
 
     const request = ++requestRef.current;
+    setOpening(null);
     setIsFetching(true);
     try {
       const res = await mediaApi.fetchTranscript(id);
@@ -146,6 +150,35 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     }
   };
 
+  /** A ready-made video: no link to paste, straight into practice. */
+  const openLibraryVideo = async (video: LibraryVideo) => {
+    const request = ++requestRef.current;
+    setIsFetching(false);
+    setLibraryError(null);
+    setOpening(video.id);
+    try {
+      const res = await mediaApi.fetchTranscript(video.id);
+      if (request !== requestRef.current) return;
+      const list = toLessonSegments(res.segments);
+      if (!res.success || list.length === 0) throw new Error('Không lấy được phụ đề của video này.');
+      update({ videoUrl: watchUrl(video.id), rawTranscript: '' });
+      begin(video.id, video.title, list);
+      persist(video.id, video.title, list);
+    } catch (err) {
+      if (request !== requestRef.current) return;
+      setLibraryError(`${errorMessage(err, 'Không lấy được phụ đề của video này.')} Bạn thử video khác nhé.`);
+    } finally {
+      if (request === requestRef.current) setOpening(null);
+    }
+  };
+
+  const cancelFetch = useCallback(() => {
+    requestRef.current++;
+    setIsFetching(false);
+    setOpening(null);
+    setFetchError(null);
+  }, []);
+
   const changeUrl = (url: string) => {
     setFetchError(null);
     // Pasted subtitles and the title belong to one video: a different link starts clean.
@@ -154,6 +187,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     if (other) {
       requestRef.current++;
       setIsFetching(false);
+      setOpening(null);
     }
     update(other ? { videoUrl: url, rawTranscript: '', lessonTitle: '' } : { videoUrl: url });
   };
@@ -165,6 +199,10 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
       return;
     }
     setFetchError(null);
+    // a video still loading must not replace the lesson just picked
+    requestRef.current++;
+    setOpening(null);
+    setIsFetching(false);
     begin(saved.youtubeVideoId, saved.title, list);
   };
 
@@ -217,6 +255,10 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
         isFetching={isFetching}
         fetchError={fetchError}
         onSubmit={handleStartSetup}
+        onCancelFetch={cancelFetch}
+        openingVideo={opening}
+        libraryError={libraryError}
+        onOpenLibraryVideo={openLibraryVideo}
         savedLessons={savedLessons}
         onSelectSaved={selectSavedLesson}
         onDeleteSaved={deleteSavedLesson}

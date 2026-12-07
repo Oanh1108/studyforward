@@ -21,6 +21,16 @@ export function toMilliseconds(items: RawTranscriptItem[]): RawTranscriptItem[] 
   return items.map((item) => ({ ...item, offset: Math.round(item.offset * 1000), duration: Math.round(item.duration * 1000) }));
 }
 
+/** Sound cues and credits are part of many caption files, but nobody can write them down from listening. */
+const SOUND_CUES = /\[[^\]]*\]|\((?:laughs?|laughter|applause|cheers?(?: and applause)?|music|sighs?|video)\)|♪[^♪]*♪|♪/gi;
+const CREDITS = /^\s*(?:(?:translator|transcriber|reviewer):[^\n]*(?:\n|$)\s*)+/i;
+
+export function cleanCaptions(items: RawTranscriptItem[]): RawTranscriptItem[] {
+  return items
+    .map((item) => ({ ...item, text: item.text.replace(CREDITS, '').replace(SOUND_CUES, ' ').replace(/\s+/g, ' ').trim() }))
+    .filter((item) => item.text);
+}
+
 /** Joins YouTube's short caption pieces into sentence-like practice segments (seconds). */
 export function groupIntoSegments(items: RawTranscriptItem[]): TranscriptSegment[] {
   const segments: TranscriptSegment[] = [];

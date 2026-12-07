@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { addFarmStars } from "@/lib/farmSystem";
-import { SpacedWordItem, analyzeWordStructure, recordWordProgressToDb } from "@/lib/spacedRepetition";
+import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
 import { TOEIC_SYNONYM_PAIRS } from "./SynonymBlockBlastGame";
+import { ownId, wordAndSynonyms } from "@/lib/vocabulary/games";
 
 // ==========================================
 // GAME: MULTI-SELECT QUIZ (TRẮC NGHIỆM ĐA ĐÁP ÁN)
@@ -272,8 +273,16 @@ export function MultiSelectQuizGame({
         });
       }
 
-      // C. Built-in extra synonyms / collocations dictionary
-      const dictEntry = COMMON_EXTRA_SYNONYMS[headLower];
+      // The synonyms saved with the word
+      wordAndSynonyms(target).synonyms.forEach((syn) => {
+        if (!correctPool.some((c) => c.text.toLowerCase() === syn)) {
+          correctPool.push({ text: syn, englishWord: syn, type: "synonym", badgeLabel: "Từ đồng nghĩa" });
+        }
+      });
+
+      // C. Built-in extra synonyms / collocations dictionary, for the practice words only
+      const practice = ownId(target.id) === null;
+      const dictEntry = practice ? COMMON_EXTRA_SYNONYMS[headLower] : undefined;
       if (dictEntry) {
         dictEntry.viMeanings.forEach((vm) => {
           if (!correctPool.some((c) => c.text.toLowerCase() === vm.toLowerCase())) {
@@ -299,7 +308,7 @@ export function MultiSelectQuizGame({
       }
 
       // D. TOEIC synonym pairs
-      TOEIC_SYNONYM_PAIRS.forEach((pair) => {
+      (practice ? TOEIC_SYNONYM_PAIRS : []).forEach((pair) => {
         if (pair.w1.toLowerCase() === headLower) {
           if (!correctPool.some((c) => c.text.toLowerCase() === pair.w2.toLowerCase())) {
             correctPool.push({
@@ -382,7 +391,10 @@ export function MultiSelectQuizGame({
         }
       });
       const neededDistractors = chosenCorrect.length === 1 ? 3 : Math.min(3, Math.max(2, 5 - chosenCorrect.length));
-      const chosenDistractors = uniqueDistractors.slice(0, neededDistractors);
+      const taken = new Set(uniqueCorrect.map((c) => c.text.toLowerCase()));
+      const chosenDistractors = uniqueDistractors
+        .filter((d) => !d.text.toLowerCase().split(/[,;/]/).some((part) => taken.has(part.trim())))
+        .slice(0, neededDistractors);
 
       // Combine options
       const finalOptions: MultiSelectOption[] = [
@@ -509,17 +521,7 @@ export function MultiSelectQuizGame({
 
     // Persist to DB & Leitner
     if (currentQ?.targetWord) {
-      if (onWordAnswered) {
-        onWordAnswered(currentQ.targetWord, isAllCorrect);
-      } else {
-        recordWordProgressToDb({
-          word: currentQ.targetWord.word,
-          meaning: currentQ.targetWord.meaning,
-          example: currentQ.targetWord.example,
-          listName: currentQ.targetWord.topic,
-          isCorrect: isAllCorrect,
-        });
-      }
+      onWordAnswered?.(currentQ.targetWord, isAllCorrect);
     }
   };
 
@@ -794,9 +796,10 @@ export function MultiSelectQuizGame({
             }
 
             return (
+              <div key={opt.id} className="relative grid">
               <button
-                key={opt.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => toggleOption(opt.id)}
                 disabled={isSubmitted}
                 className={cardClasses}
@@ -858,17 +861,6 @@ export function MultiSelectQuizGame({
 
                   {/* Nút loa & Nhãn kết quả bên phải */}
                   <div className="shrink-0 flex items-center gap-1.5 ml-auto">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSpeech(opt.englishWord || opt.text);
-                      }}
-                      className="w-7 h-7 rounded-full bg-purple-500/10 hover:bg-purple-500/25 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs transition-all cursor-pointer hover:scale-110 active:scale-95 shadow-2xs"
-                      title={`Nghe phát âm tiếng Anh: "${opt.englishWord || opt.text}"`}
-                    >
-                      🔊
-                    </button>
                     {indicator}
                   </div>
                 </div>
@@ -897,6 +889,18 @@ export function MultiSelectQuizGame({
                   </div>
                 )}
               </button>
+                {/* Only after checking: the English behind a choice shows whether it belongs to the word. */}
+                {isSubmitted && (
+                  <button
+                    type="button"
+                    onClick={() => onSpeech(opt.englishWord || opt.text)}
+                    className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15 text-xs text-blue-600 hover:bg-blue-500/30 dark:text-blue-400 cursor-pointer"
+                    aria-label={`Nghe phát âm: ${opt.englishWord || opt.text}`}
+                  >
+                    🔊
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>

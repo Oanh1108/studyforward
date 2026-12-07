@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { SpacedWordItem, analyzeWordStructure, recordWordProgressToDb } from "@/lib/spacedRepetition";
+import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
+import { shuffle } from "@/lib/shuffle";
 
 // ==========================================
 // GAME 2: SPEED QUIZ (TRẮC NGHIỆM TỐC ĐỘ 10S)
@@ -49,7 +50,7 @@ export function SpeedQuizGame({
     const count = questionLimit === "all" ? wordPool.length : Math.min(questionLimit, wordPool.length);
 
     // Shuffle pool to pick questions
-    const shuffledPool = [...wordPool].sort(() => Math.random() - 0.5);
+    const shuffledPool = shuffle(wordPool);
     const chosenWords = shuffledPool.slice(0, count);
 
     const generated: QuizQuestion[] = chosenWords.map((target) => {
@@ -67,8 +68,9 @@ export function SpeedQuizGame({
           englishWord: w.word,
         }));
 
-      const shuffledDistractors = distractors.sort(() => Math.random() - 0.5).slice(0, 3);
-      const allOptions = [correctOpt, ...shuffledDistractors].sort(() => Math.random() - 0.5);
+      // two words with one meaning must not give two identical choices
+      const different = [...new Map(distractors.map((d) => [d.text.toLowerCase(), d])).values()];
+      const allOptions = shuffle([correctOpt, ...shuffle(different).slice(0, 3)]);
 
       return {
         wordItem: target,
@@ -130,17 +132,7 @@ export function SpeedQuizGame({
 
     // Save timeout (wrong answer) to DB & Leitner
     if (currentQ?.wordItem) {
-      if (onWordAnswered) {
-        onWordAnswered(currentQ.wordItem, false);
-      } else {
-        recordWordProgressToDb({
-          word: currentQ.wordItem.word,
-          meaning: currentQ.wordItem.meaning,
-          example: currentQ.wordItem.example,
-          listName: currentQ.wordItem.topic,
-          isCorrect: false,
-        });
-      }
+      onWordAnswered?.(currentQ.wordItem, false);
     }
 
     nextTimerRef.current = setTimeout(() => {
@@ -151,20 +143,18 @@ export function SpeedQuizGame({
   // 10s Timer per question
   useEffect(() => {
     if (isFinished || selectedOption !== null || !currentQ) return;
+    if (timeLeft <= 0) {
+      handleTimeout();
+      return;
+    }
+    const timer = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [isFinished, selectedOption, currentQ, timeLeft, handleTimeout]);
 
-    const timer = setInterval(() => {
-      setTimeLeft((t) => {
-        if (t <= 1) {
-          clearInterval(timer);
-          handleTimeout();
-          return 0;
-        }
-        return t - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [isFinished, selectedOption, currentQ, handleTimeout]);
+  // Leaving the game must not let a pending "next question" fire later.
+  useEffect(() => () => {
+    if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
+  }, []);
 
   const handleSelectOption = (opt: SpeedQuizOption) => {
     if (selectedOption !== null || isFinished || !currentQ) return;
@@ -177,17 +167,7 @@ export function SpeedQuizGame({
 
     // Record quiz answer directly to DB & Leitner
     if (currentQ?.wordItem) {
-      if (onWordAnswered) {
-        onWordAnswered(currentQ.wordItem, isCorrect);
-      } else {
-        recordWordProgressToDb({
-          word: currentQ.wordItem.word,
-          meaning: currentQ.wordItem.meaning,
-          example: currentQ.wordItem.example,
-          listName: currentQ.wordItem.topic,
-          isCorrect,
-        });
-      }
+      onWordAnswered?.(currentQ.wordItem, isCorrect);
     }
 
     if (isCorrect) {
@@ -410,8 +390,8 @@ export function SpeedQuizGame({
           }
 
           return (
+            <div key={idx} className="relative grid">
             <button
-              key={idx}
               type="button"
               disabled={showAnswer}
               onClick={() => handleSelectOption(opt)}
@@ -431,22 +411,24 @@ export function SpeedQuizGame({
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <span className="flex shrink-0 items-center gap-2 pr-10">
+                {showAnswer && isCorrect && <span className="text-lg">✓</span>}
+                {showAnswer && isChosen && !isCorrect && <span className="text-lg">✕</span>}
+              </span>
+            </button>
+              {/* Only after answering: hearing each choice's English word would give the answer away. */}
+              {showAnswer && opt.englishWord && (
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (opt.englishWord) onSpeech(opt.englishWord);
-                  }}
-                  className="w-7 h-7 rounded-full bg-blue-500/15 hover:bg-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xs cursor-pointer hover:scale-110 active:scale-95 transition-transform"
+                  onClick={() => onSpeech(opt.englishWord)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-blue-500/15 hover:bg-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xs cursor-pointer"
                   title={`Nghe phát âm: ${opt.englishWord}`}
+                  aria-label={`Nghe phát âm: ${opt.englishWord}`}
                 >
                   🔊
                 </button>
-                {showAnswer && isCorrect && <span className="text-lg">✓</span>}
-                {showAnswer && isChosen && !isCorrect && <span className="text-lg">✕</span>}
-              </div>
-            </button>
+              )}
+            </div>
           );
         })}
       </div>

@@ -2,14 +2,13 @@
 
 import React, { useState, useRef, useMemo, useEffect, type ChangeEvent, type FormEvent } from 'react';
 import Link from 'next/link';
-import { UserStats } from './types';
+import { ActivityHeatmap } from './analytics/ActivityHeatmap';
+import { ActiveTab, UserStats } from './types';
 import { userStatsApi, ActivityHistoryItem } from '@/lib/userStatsApi';
 import { errorMessage } from '@/lib/errors';
 import { profileApi } from '@/lib/profileApi';
 import { useAuth } from '@/lib/authContext';
 import { LogoutButton } from '@/components/LogoutButton';
-import { formatDistanceToNow } from 'date-fns';
-import { vi } from 'date-fns/locale';
 import {
   Camera,
   Edit3,
@@ -49,9 +48,10 @@ function cleanLevelBadge(rawLevel?: string): string {
 interface ProfileViewProps {
   stats: UserStats;
   onUpdateStats: (newStats: Partial<UserStats>) => void;
+  onNavigate?: (tab: ActiveTab) => void;
 }
 
-export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
+export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewProps) {
   const { user, refreshSession } = useAuth();
 
   // ─── States ───────────────────────────────────────────────────────────────
@@ -149,44 +149,6 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
     stats.avatar ||
     `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}`;
 
-  // 7-day Learning Progress Chart Data
-  const weeklyChartData = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const historyMap = new Map<string, ActivityHistoryItem>();
-    activityHistory.forEach((item) => {
-      if (item.date) {
-        historyMap.set(item.date, item);
-      }
-    });
-
-    const dayLabels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-    const fullDayLabels = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-
-    const result = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const date = String(d.getDate()).padStart(2, '0');
-      const dateStr = `${year}-${month}-${date}`;
-      const log = historyMap.get(dateStr);
-
-      result.push({
-        date: dateStr,
-        dayLabel: dayLabels[d.getDay()],
-        fullDayLabel: fullDayLabels[d.getDay()],
-        dateLabel: `${d.getDate()}/${d.getMonth() + 1}`,
-        minutes: log ? log.minutes : 0,
-        xp: log ? log.xpEarned : 0,
-        isToday: i === 0,
-      });
-    }
-    return result;
-  }, [activityHistory]);
-
   // Progress metrics: only values the backend actually provides
   const progressMetrics = useMemo(() => {
     const items: { name: string; icon: React.ReactNode; percentage: number; detail: string }[] = [];
@@ -277,33 +239,6 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
     ],
     [stats.streakDays, stats.wordsLearned, stats.totalHours, stats.totalWordsGoal, stats.xpPoints, stats.weeklyTargetDays]
   );
-
-  // Recent Activities
-  const recentActivities = useMemo(() => {
-    if (!activityHistory || activityHistory.length === 0) return [];
-
-    return activityHistory.slice(0, 5).map((log, i) => {
-      let timeAgo = 'Gần đây';
-      try {
-        if (log.createdAt) {
-          timeAgo = formatDistanceToNow(new Date(log.createdAt), { addSuffix: true, locale: vi });
-        } else if (log.date) {
-          timeAgo = `Ngày ${log.date}`;
-        }
-      } catch {
-        timeAgo = log.date || 'Gần đây';
-      }
-
-      return {
-        id: log.id || `act-${i}`,
-        title: log.wordsLearned > 0 ? 'Luyện tập & Ôn từ vựng' : 'Phiên học tập trung hoàn tất',
-        detail: `${log.minutes || 0} phút học · ${log.wordsLearned || 0} từ đã ôn`,
-        xp: log.xpEarned || 0,
-        timeAgo,
-        icon: log.wordsLearned > 0 ? <BookOpen className="w-4 h-4" /> : <Clock className="w-4 h-4" />,
-      };
-    });
-  }, [activityHistory]);
 
   // ─── Handlers ─────────────────────────────────────────────────────────────
   const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -535,7 +470,7 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
 
         {/* Profile Information Row */}
         <div className="px-5 sm:px-8 pb-6 pt-2">
-          <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 -mt-12 sm:-mt-14 pb-2">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 -mt-12 sm:-mt-14 pb-2">
             {/* Circular Avatar with 4px border & Camera edit button */}
             <div className="relative shrink-0 z-10">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full ring-4 ring-[var(--bg-card)] dark:ring-[var(--bg-card)] overflow-hidden shadow-lg flex items-center justify-center bg-indigo-50 dark:bg-indigo-950">
@@ -575,7 +510,8 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
             </div>
 
             {/* Profile Info Details */}
-            <div className="flex-1 min-w-0 text-center sm:text-left space-y-1.5 w-full">
+            {/* only the avatar overlaps the cover: the text and button start below it */}
+            <div className="flex-1 min-w-0 text-center sm:text-left space-y-1.5 w-full sm:pt-14">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
@@ -695,109 +631,20 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
       {/* =========================================================================
           SECTION 3: LEARNING PROGRESS + SKILLS (60% / 40%)
          ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* ── LEFT: 60% (7 cols) - Weekly Learning Progress ── */}
-        <div className="lg:col-span-7 p-5 md:p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
-            <div>
-              <h3 className="font-bold text-base text-[var(--text-primary)]">Tiến độ học tập</h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">Thời gian học tập theo từng ngày trong tuần</p>
-            </div>
-            <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-3 py-1 rounded-full border border-indigo-200 dark:border-indigo-800/40">
-              7 ngày gần nhất
-            </span>
-          </div>
-
-          {/* Weekly Chart */}
-          {weeklyChartData.every((d) => d.minutes === 0) ? (
-            <div className="py-12 flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 flex items-center justify-center">
-                <Calendar className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-[var(--text-primary)]">Chưa có dữ liệu học tập trong tuần này</p>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">Bắt đầu học ngay để duy trì chuỗi Streak của bạn!</p>
-              </div>
-              <Link
-                href="/paths"
-                className="mt-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-all"
-              >
-                Bắt đầu học ngay
-              </Link>
-            </div>
-          ) : (
-            <div className="pt-4">
-              <div className="flex items-end justify-between gap-2 h-48 px-2 pb-2">
-                {weeklyChartData.map((item, idx) => {
-                  const maxMins = Math.max(30, ...weeklyChartData.map((d) => d.minutes));
-                  const heightPercent = Math.max(item.minutes > 0 ? 8 : 4, (item.minutes / maxMins) * 100);
-                  const isToday = item.isToday;
-
-                  return (
-                    <div key={idx} className="flex-1 flex flex-col items-center gap-2 group relative">
-                      {/* Tooltip on hover */}
-                      <div className="absolute -top-10 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[11px] font-bold py-1 px-2.5 rounded-lg whitespace-nowrap pointer-events-none z-20 shadow-md">
-                        {item.fullDayLabel} ({item.dateLabel}): {item.minutes} phút ({item.xp} XP)
-                      </div>
-
-                      {/* Bar Container */}
-                      <div className="w-full max-w-[36px] bg-[var(--bg-subtle)] rounded-xl h-36 flex items-end p-1 overflow-hidden">
-                        <div
-                          style={{ height: `${heightPercent}%` }}
-                          className={`w-full rounded-lg transition-all duration-500 ${
-                            isToday
-                              ? 'bg-gradient-to-t from-indigo-600 to-purple-600 shadow-xs'
-                              : item.minutes > 0
-                              ? 'bg-indigo-500/80 group-hover:bg-indigo-600'
-                              : 'bg-slate-200 dark:bg-slate-700/50'
-                          }`}
-                        />
-                      </div>
-
-                      {/* Day Label */}
-                      <span
-                        className={`text-[11px] font-bold ${
-                          isToday ? 'text-indigo-600 dark:text-indigo-400 font-black' : 'text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {item.dayLabel}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="min-w-0 lg:col-span-8 xl:col-span-9">
+          <ActivityHeatmap history={activityHistory} loading={false} onNavigate={onNavigate} />
         </div>
 
-        {/* ── RIGHT: 40% (5 cols) - Skills & Level Progress ── */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Current Level Card */}
-          <div className="p-5 md:p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] shadow-xs">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Cấp độ hiện tại</span>
-                <h3 className="font-black text-lg text-[var(--text-primary)] mt-0.5">
-                  {cleanLevelBadge(stats.currentLevel)}
-                </h3>
-              </div>
-              <div className="w-10 h-10 shrink-0 rounded-2xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                <GraduationCap className="w-5 h-5" />
-              </div>
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)] mt-3 font-medium">
-              {stats.xpPoints.toLocaleString()} XP tích lũy
-            </p>
-          </div>
-
-          {/* Skill Overview Card */}
-          <div className="p-5 md:p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] shadow-xs space-y-4">
+        {/* ── RIGHT: Skills & Goal Progress, as tall as the grid beside it ── */}
+        <div className="lg:col-span-4 xl:col-span-3">
+          <div className="flex h-full flex-col gap-4 p-5 md:p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] shadow-xs">
             <div>
               <h3 className="font-bold text-base text-[var(--text-primary)]">Mục tiêu & từ vựng</h3>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">Tiến độ theo dữ liệu học tập thực tế của bạn</p>
             </div>
 
-            <div className="space-y-3.5">
+            <div className="flex flex-1 flex-col justify-around gap-3.5">
               {progressMetrics.length === 0 && (
                 <p className="text-sm text-[var(--text-muted)]">Chưa có dữ liệu mục tiêu.</p>
               )}
@@ -895,71 +742,6 @@ export function ProfileView({ stats, onUpdateStats }: ProfileViewProps) {
             </div>
           ))}
         </div>
-      </div>
-
-      {/* =========================================================================
-          SECTION 5: RECENT ACTIVITY ("HOẠT ĐỘNG GẦN ĐÂY")
-         ========================================================================= */}
-      <div className="p-5 md:p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
-          <div>
-            <h2 className="font-bold text-base md:text-lg text-[var(--text-primary)]">
-              Hoạt động gần đây
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Nhật ký học tập và tích lũy điểm kinh nghiệm thực tế
-            </p>
-          </div>
-        </div>
-
-        {recentActivities.length === 0 ? (
-          <div className="py-10 flex flex-col items-center justify-center text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 flex items-center justify-center">
-              <Sparkles className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-[var(--text-primary)]">Chưa có hoạt động gần đây.</p>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">Hãy hoàn thành bài học đầu tiên để lưu nhật ký nhé!</p>
-            </div>
-            <Link
-              href="/dashboard"
-              className="mt-1 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-all"
-            >
-              Bắt đầu học ngay
-            </Link>
-          </div>
-        ) : (
-          <div className="divide-y divide-[var(--border)]">
-            {recentActivities.map((act) => (
-              <div key={act.id} className="py-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                    {act.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
-                      {act.title}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5 font-medium">
-                      {act.detail}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="shrink-0 text-right">
-                  {act.xp > 0 && (
-                    <span className="inline-block text-xs font-black text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-md">
-                      +{act.xp} XP
-                    </span>
-                  )}
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
-                    {act.timeAgo}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* =========================================================================

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   YoutubeTranscript,
   YoutubeTranscriptDisabledError,
+  YoutubeTranscriptNotAvailableLanguageError,
   YoutubeTranscriptTooManyRequestError,
 } from 'youtube-transcript';
 import { MediaService } from './media.service.js';
@@ -49,6 +50,44 @@ describe('MediaService.fetchTranscript', () => {
     expect(result.segments).toEqual([{ startTime: 1, endTime: 3, text: 'Hello there.' }]);
   });
 
+  it('asks for English instead of taking whichever caption track comes first', async () => {
+    direct.mockResolvedValue([{ text: 'Hello there.', offset: 1000, duration: 2000, lang: 'en' }]);
+    await service().fetchTranscript('abc');
+    expect(direct).toHaveBeenCalledWith('abc', { lang: 'en' });
+  });
+
+  it('takes a regional English track when there is no plain one', async () => {
+    direct
+      .mockRejectedValueOnce(new YoutubeTranscriptNotAvailableLanguageError('en', ['ar', 'en-GB'], 'abc'))
+      .mockResolvedValueOnce([{ text: 'Hello there.', offset: 1000, duration: 2000, lang: 'en-GB' }]);
+    await service().fetchTranscript('abc');
+    expect(direct).toHaveBeenLastCalledWith('abc', { lang: 'en-GB' });
+  });
+
+  it('says so when a video has no English captions at all', async () => {
+    direct.mockRejectedValue(new YoutubeTranscriptNotAvailableLanguageError('en', ['ar', 'fr'], 'abc'));
+    await expect(service().fetchTranscript('abc')).rejects.toMatchObject({ response: { code: 'NO_CAPTIONS' } });
+    expect(direct).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores captions stored before the language was asked for', async () => {
+    const cache = cacheRepo();
+    cache.rows.set('abc', [{ startTime: 0, endTime: 1, text: 'مرحبا' }]);
+    direct.mockResolvedValue([{ text: 'Hello there.', offset: 1000, duration: 2000, lang: 'en' }]);
+    const result = await service(cache).fetchTranscript('abc');
+    expect(result.segments[0].text).toBe('Hello there.');
+  });
+
+  it('leaves out credits and sound cues that cannot be written down', async () => {
+    direct.mockResolvedValue([
+      { text: 'Translator: Joseph Geni\nReviewer: Morton Bast\nWhen I was 27,', offset: 0, duration: 2000, lang: 'en' },
+      { text: '(Laughter)', offset: 2000, duration: 1000, lang: 'en' },
+      { text: '[Music] I left (and I mean it)\na job.', offset: 3000, duration: 2000, lang: 'en' },
+    ]);
+    const result = await service().fetchTranscript('abc');
+    expect(result.segments.map((x) => x.text)).toEqual(['When I was 27, I left (and I mean it) a job.']);
+  });
+
   it('answers BLOCKED when YouTube refuses the server and no fallback is configured', async () => {
     direct.mockRejectedValue(new YoutubeTranscriptTooManyRequestError());
     await expect(service().fetchTranscript('abc')).rejects.toMatchObject({ response: { code: 'BLOCKED' } });
@@ -88,7 +127,7 @@ describe('MediaService.fetchTranscript', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const cache = cacheRepo();
-    cache.rows.set('abc', helloSegments);
+    cache.rows.set('en:abc', helloSegments);
 
     await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
     expect(direct).not.toHaveBeenCalled();
@@ -101,7 +140,7 @@ describe('MediaService.fetchTranscript', () => {
     const media = service(cache);
 
     await media.fetchTranscript('abc');
-    expect(cache.upsert).toHaveBeenCalledWith({ videoId: 'abc', segmentsJson: helloSegments }, ['videoId']);
+    expect(cache.upsert).toHaveBeenCalledWith({ videoId: 'en:abc', segmentsJson: helloSegments }, ['videoId']);
     await expect(media.fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
     expect(direct).toHaveBeenCalledTimes(1);
   });
@@ -127,9 +166,9 @@ describe('MediaService.fetchTranscript', () => {
   it('fetches again when the stored transcript is empty', async () => {
     direct.mockResolvedValue(hello);
     const cache = cacheRepo();
-    cache.rows.set('abc', []);
+    cache.rows.set('en:abc', []);
     await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
-    expect(cache.rows.get('abc')).toEqual(helloSegments);
+    expect(cache.rows.get('en:abc')).toEqual(helloSegments);
   });
 
   it('spends one fallback request when several people ask for the same new video at once', async () => {
@@ -167,8 +206,8 @@ describe('MediaService.fetchTranscript', () => {
   it('fetches again once the stored transcript is more than 30 days old', async () => {
     direct.mockResolvedValue(hello);
     const cache = cacheRepo();
-    cache.rows.set('abc', old);
-    cache.storedAt.set('abc', daysAgo(31));
+    cache.rows.set('en:abc', old);
+    cache.storedAt.set('en:abc', daysAgo(31));
     const media = service(cache);
 
     await expect(media.fetchTranscript('abc')).resolves.toEqual({ success: true, segments: helloSegments });
@@ -178,8 +217,8 @@ describe('MediaService.fetchTranscript', () => {
 
   it('keeps serving the old transcript when it cannot be refreshed', async () => {
     const cache = cacheRepo();
-    cache.rows.set('abc', old);
-    cache.storedAt.set('abc', daysAgo(31));
+    cache.rows.set('en:abc', old);
+    cache.storedAt.set('en:abc', daysAgo(31));
 
     direct.mockRejectedValue(new YoutubeTranscriptTooManyRequestError());
     await expect(service(cache).fetchTranscript('abc')).resolves.toEqual({ success: true, segments: old });

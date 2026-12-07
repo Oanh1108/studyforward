@@ -2,21 +2,55 @@ import { Injectable, ConflictException, NotFoundException } from '@nestjs/common
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { IsBoolean, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { User, UserRole } from './user.entity.js';
 import { UserActivityLog } from './user-activity-log.entity.js';
 import { CustomVocabulary, CustomWordStatus } from '../vocabulary/custom-vocabulary.entity.js';
 import { UserVocabulary, LearningStatus } from '../vocabulary/user-vocabulary.entity.js';
 
 export class UpdateUserProfileDto {
+  @IsOptional()
+  @IsString()
   name?: string;
+
+  @IsOptional()
+  @IsString()
   avatar?: string;
+
+  @IsOptional()
+  @IsString()
   coverImage?: string;
+
+  @IsOptional()
+  @IsString()
   currentLevel?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1440)
   dailyGoalMinutes?: number;
+
+  @IsOptional()
+  @IsBoolean()
   reminderEnabled?: boolean;
+
+  @IsOptional()
+  @IsString()
   reminderTime?: string;
+
+  @IsOptional()
+  @IsString()
   vocabVisibilityConfig?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(7)
   weeklyTargetDays?: number;
+
+  @IsOptional()
+  @IsString()
   studyPurpose?: string;
 }
 

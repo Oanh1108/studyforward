@@ -3,8 +3,9 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { shuffle } from "@/lib/shuffle";
 import { addFarmStars } from "@/lib/farmSystem";
-import { SpacedWordItem, analyzeWordStructure, recordWordProgressToDb } from "@/lib/spacedRepetition";
+import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
+import { ownId, synonymPairs, type SynonymPair } from "@/lib/vocabulary/games";
 
 // ==========================================
 // GAME: SYNONYM BLOCK BLAST (NỔ KHỐI ĐỒNG NGHĨA)
@@ -59,6 +60,8 @@ export interface BlockTile {
   word: string;
   meaning: string;
   groupId: string;
+  /** The learner's word behind this tile, if any. */
+  itemId?: string;
   colorIndex: number;
   state: "normal" | "selected" | "blasting" | "hinted";
 }
@@ -115,66 +118,37 @@ export function SynonymBlockBlastGame({
   const [hintsRemaining, setHintsRemaining] = useState(3);
   const [bombsRemaining, setBombsRemaining] = useState(2);
 
-  const TARGET_PAIRS = 12; // Complete stage after 12 blasts
-
-  // 1. Extract synonym pairs from current wordPool + fallback to TOEIC synonyms
+  // 1. The learner's own synonyms; built-in pairs only when playing with the practice words.
   const availableSynonymPairs = useMemo(() => {
-    const list: { w1: string; w2: string; meaning: string }[] = [];
-    const seen = new Set<string>();
-
-    // Step A: Extract directly from pool words that have "=" (e.g. opening = vacancy)
-    wordPool.forEach((item) => {
-      const parsed = analyzeWordStructure(item.word);
-      if (parsed.synonym && parsed.headword) {
-        const h = parsed.headword.toLowerCase().trim();
-        const s = parsed.synonym.toLowerCase().trim();
-        const key = [h, s].sort().join("<->");
-        if (h && s && h !== s && !seen.has(key)) {
-          seen.add(key);
-          list.push({ w1: h, w2: s, meaning: item.meaning || "Từ đồng nghĩa" });
-        }
+    const pairs = synonymPairs(wordPool);
+    if (wordPool.every((w) => ownId(w.id) === null)) {
+      const used = new Set(pairs.flatMap((p) => [p.w1, p.w2]));
+      for (const p of shuffle(TOEIC_SYNONYM_PAIRS)) {
+        if (used.has(p.w1) || used.has(p.w2)) continue;
+        used.add(p.w1).add(p.w2);
+        pairs.push(p);
       }
-    });
-
-    // Step B: Match wordPool words against TOEIC_SYNONYM_PAIRS
-    const poolWordSet = new Set(
-      wordPool.map((w) => analyzeWordStructure(w.word).headword.toLowerCase().trim())
-    );
-
-    TOEIC_SYNONYM_PAIRS.forEach((p) => {
-      const key = [p.w1, p.w2].sort().join("<->");
-      if (!seen.has(key)) {
-        if (poolWordSet.has(p.w1) || poolWordSet.has(p.w2) || list.length < TARGET_PAIRS) {
-          seen.add(key);
-          list.push(p);
-        }
-      }
-    });
-
-    // Supplement with remaining pairs if needed
-    TOEIC_SYNONYM_PAIRS.forEach((p) => {
-      const key = [p.w1, p.w2].sort().join("<->");
-      if (!seen.has(key) && list.length < 24) {
-        seen.add(key);
-        list.push(p);
-      }
-    });
-
-    return shuffle(list);
+    }
+    return shuffle(pairs).slice(0, 24);
   }, [wordPool]);
 
+  const TARGET_PAIRS = Math.min(12, availableSynonymPairs.length); // Complete stage after this many blasts
+
   // Queue of remaining synonym pairs to drop into the board
-  const pairQueueRef = useRef<{ w1: string; w2: string; meaning: string }[]>([]);
+  const pairQueueRef = useRef<SynonymPair[]>([]);
+  const blastedRef = useRef(0);
+  const missed = useRef(new Set<string>());
 
   // 2. Initialize Game Board (16 blocks: 8 pairs)
   const initBoard = useCallback(() => {
-    const pairs = [...availableSynonymPairs].sort(() => Math.random() - 0.5);
+    const pairs = shuffle(availableSynonymPairs);
     const initialPairs = pairs.slice(0, 8);
     pairQueueRef.current = pairs.slice(8);
+    blastedRef.current = 0;
+    missed.current = new Set();
 
     const newTiles: BlockTile[] = [];
     initialPairs.forEach((pair, idx) => {
-      const colorIndex = idx % BLOCK_COLORS.length;
       const groupId = `grp-${Date.now()}-${idx}-${Math.random()}`;
 
       newTiles.push({
@@ -182,7 +156,8 @@ export function SynonymBlockBlastGame({
         word: pair.w1,
         meaning: pair.meaning,
         groupId,
-        colorIndex,
+        itemId: pair.itemId,
+        colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
         state: "normal",
       });
       newTiles.push({
@@ -190,7 +165,8 @@ export function SynonymBlockBlastGame({
         word: pair.w2,
         meaning: pair.meaning,
         groupId,
-        colorIndex,
+        itemId: pair.itemId,
+        colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
         state: "normal",
       });
     });
@@ -215,7 +191,7 @@ export function SynonymBlockBlastGame({
   }, [initBoard]);
 
   // 3. Handle Tile Click / Selection
-  const handleBlockClick = (clickedBlock: BlockTile) => {
+  const handleBlockClick = (clickedBlock: BlockTile, chosenId: string | null = selectedBlockId, byBomb = false) => {
     if (clickedBlock.state === "blasting" || isGameOver) return;
 
     playEffectSound("click", soundEnabled);
@@ -223,7 +199,7 @@ export function SynonymBlockBlastGame({
     setActiveTooltip({ word: clickedBlock.word, meaning: clickedBlock.meaning });
 
     // If no block currently selected, select this one
-    if (!selectedBlockId) {
+    if (!chosenId) {
       setSelectedBlockId(clickedBlock.id);
       setBlocks((prev) =>
         prev.map((b) => (b.id === clickedBlock.id ? { ...b, state: "selected" } : b))
@@ -232,7 +208,7 @@ export function SynonymBlockBlastGame({
     }
 
     // If clicking same block, deselect
-    if (selectedBlockId === clickedBlock.id) {
+    if (chosenId === clickedBlock.id) {
       setSelectedBlockId(null);
       setBlocks((prev) =>
         prev.map((b) => (b.id === clickedBlock.id ? { ...b, state: "normal" } : b))
@@ -241,7 +217,7 @@ export function SynonymBlockBlastGame({
     }
 
     // Two blocks chosen! Check if they are synonyms (same groupId)
-    const firstBlock = blocks.find((b) => b.id === selectedBlockId);
+    const firstBlock = blocks.find((b) => b.id === chosenId);
     if (!firstBlock) return;
 
     if (firstBlock.groupId === clickedBlock.groupId) {
@@ -261,21 +237,8 @@ export function SynonymBlockBlastGame({
       setStarsEarned((st) => st + stars);
       addFarmStars(stars);
 
-      // Record to DB & Leitner
-      const matchedItem = wordPool.find(
-        (w) =>
-          w.word.toLowerCase().includes(firstBlock.word.toLowerCase()) ||
-          w.word.toLowerCase().includes(clickedBlock.word.toLowerCase())
-      );
-      if (matchedItem && onWordAnswered) {
-        onWordAnswered(matchedItem, true);
-      } else {
-        recordWordProgressToDb({
-          word: `${firstBlock.word} = ${clickedBlock.word}`,
-          meaning: clickedBlock.meaning,
-          isCorrect: true,
-        });
-      }
+      const matchedItem = wordPool.find((w) => w.id === firstBlock.itemId);
+      if (matchedItem && !byBomb) onWordAnswered?.(matchedItem, !missed.current.has(matchedItem.id));
 
       // Announce Combo
       if (newCombo >= 4) {
@@ -304,40 +267,39 @@ export function SynonymBlockBlastGame({
 
       // Replenish new pair after blast animation
       setTimeout(() => {
-        const nextBlastedTotal = blastedPairsCount + 1;
-        if (nextBlastedTotal >= TARGET_PAIRS) {
+        blastedRef.current += 1;
+        if (blastedRef.current >= TARGET_PAIRS) {
           setIsGameOver(true);
           playEffectSound("victory", soundEnabled);
           onGameComplete?.();
           return;
         }
 
-        // Get a new pair from queue or fallback
-        let nextPair = pairQueueRef.current.shift();
+        // Every pair is shown once: when none are left the board just empties.
+        const nextPair = pairQueueRef.current.shift();
         if (!nextPair) {
-          // Recycle from available pairs
-          const fresh = [...availableSynonymPairs].sort(() => Math.random() - 0.5);
-          nextPair = fresh[0];
-          pairQueueRef.current = fresh.slice(1);
+          setBlocks((prev) => prev.filter((b) => b.id !== firstBlock.id && b.id !== clickedBlock.id));
+          return;
         }
 
         const newGroupId = `grp-rep-${Date.now()}-${Math.random()}`;
-        const colorIndex = Math.floor(Math.random() * BLOCK_COLORS.length);
 
         const newTileA: BlockTile = {
           id: `tile-${newGroupId}-A`,
           word: nextPair.w1,
           meaning: nextPair.meaning,
           groupId: newGroupId,
-          colorIndex,
+          itemId: nextPair.itemId,
+          colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
           state: "normal",
         };
         const newTileB: BlockTile = {
           id: `tile-${newGroupId}-B`,
           word: nextPair.w2,
           meaning: nextPair.meaning,
+          itemId: nextPair.itemId,
           groupId: newGroupId,
-          colorIndex,
+          colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
           state: "normal",
         };
 
@@ -356,6 +318,7 @@ export function SynonymBlockBlastGame({
       }, 400);
     } else {
       // ❌ WRONG! Not a synonym pair
+      for (const id of [firstBlock.itemId, clickedBlock.itemId]) if (id) missed.current.add(id);
       playEffectSound("wrong", soundEnabled);
       setCombo(0);
 
@@ -388,6 +351,7 @@ export function SynonymBlockBlastGame({
     const matchingGroup = Array.from(groupMap.values()).find((arr) => arr.length >= 2);
     if (matchingGroup) {
       const [b1, b2] = matchingGroup;
+      if (b1.itemId) missed.current.add(b1.itemId);
       setBlocks((prev) =>
         prev.map((b) =>
           b.id === b1.id || b.id === b2.id ? { ...b, state: "hinted" } : b
@@ -421,8 +385,7 @@ export function SynonymBlockBlastGame({
     const matchingGroup = Array.from(groupMap.values()).find((arr) => arr.length >= 2);
     if (matchingGroup) {
       const [b1, b2] = matchingGroup;
-      setSelectedBlockId(b1.id);
-      handleBlockClick(b2);
+      handleBlockClick(b2, b1.id, true);
     }
   };
 

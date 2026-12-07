@@ -1,0 +1,60 @@
+/**
+ * Storage for video files picked from a computer. The file goes from the browser straight to Vercel Blob (the API
+ * server cannot keep uploads); this route only hands an admin the permission to do that, and removes files again.
+ */
+import { del } from '@vercel/blob';
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
+import { MAX_UPLOAD_BYTES, VIDEO_TYPES, isOwnUpload } from '@/lib/courses/videos';
+import { errorMessage } from '@/lib/errors';
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+
+/** Asks the API server who this token belongs to. */
+async function isAdmin(token: string | null): Promise<boolean> {
+  if (!token) return false;
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+    if (!res.ok) return false;
+    const user = (await res.json()) as { role?: string };
+    return user.role?.toLowerCase() === 'admin';
+  } catch {
+    return false;
+  }
+}
+
+/** Whether uploading is set up on this server. */
+export function GET() {
+  return Response.json({ enabled: !!process.env.BLOB_READ_WRITE_TOKEN });
+}
+
+export async function POST(request: Request) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return Response.json({ error: 'Chưa cấu hình kho lưu video.' }, { status: 503 });
+  try {
+    const body = (await request.json()) as HandleUploadBody;
+    const result = await handleUpload({
+      body,
+      request,
+      onBeforeGenerateToken: async (pathname, clientPayload) => {
+        if (!(await isAdmin(clientPayload))) throw new Error('Chỉ quản trị viên được tải video lên.');
+        if (!pathname.startsWith('course-videos/')) throw new Error('Đường dẫn không hợp lệ.');
+        return { allowedContentTypes: VIDEO_TYPES, maximumSizeInBytes: MAX_UPLOAD_BYTES, addRandomSuffix: true };
+      },
+    });
+    return Response.json(result);
+  } catch (error) {
+    return Response.json({ error: errorMessage(error, 'Không tải lên được.') }, { status: 400 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? null;
+  if (!(await isAdmin(token))) return Response.json({ error: 'Không có quyền.' }, { status: 403 });
+  const url = new URL(request.url).searchParams.get('url');
+  if (!isOwnUpload(url)) return Response.json({ error: 'Không phải file đã tải lên.' }, { status: 400 });
+  try {
+    await del(url!);
+    return Response.json({ success: true });
+  } catch (error) {
+    return Response.json({ error: errorMessage(error, 'Không xóa được file.') }, { status: 500 });
+  }
+}

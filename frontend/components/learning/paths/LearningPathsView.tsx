@@ -1,15 +1,91 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, CheckCircle2, Compass, Layers, Loader2, Sparkles, Target, TrendingUp } from 'lucide-react';
 import { learningPathsApi, LearningPath, LearningPathItem } from '@/lib/learningPathsApi';
-import { EmptyState, Skeleton } from '../hub/primitives';
+import { Skeleton } from '../hub/primitives';
 import { IconPlus, IconClose, IconBook, IconCheck, IconPlay, IconLock } from '../icons';
 
+const PATH_TEMPLATES = [
+  {
+    title: 'Chinh phục TOEIC 650+ trong 60 ngày',
+    description: 'Luyện nghe Part 1–4, từ vựng cốt lõi và chiến thuật đọc hiểu Part 5–7.',
+    goal: 'TOEIC 650+',
+    expectedLevel: 'B1 - Trung cấp',
+    tag: 'TOEIC',
+    accent: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
+    icon: Target,
+  },
+  {
+    title: 'Giao tiếp Công sở & Phỏng vấn tự tin',
+    description: 'Thực hành hội thoại tình huống, phát âm chuẩn và phản xạ tự nhiên.',
+    goal: 'Giao tiếp trôi chảy',
+    expectedLevel: 'B1 - B2',
+    tag: 'Speaking',
+    accent: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+    icon: Sparkles,
+  },
+  {
+    title: 'Lấy lại nền tảng Tiếng Anh từ gốc',
+    description: 'Hệ thống lại ngữ pháp trọng tâm và 500 từ vựng thiết yếu nhất.',
+    goal: 'Vững nền tảng A2',
+    expectedLevel: 'A1 - A2',
+    tag: 'Foundation',
+    accent: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+    icon: Compass,
+  },
+  {
+    title: 'Bứt phá IELTS Academic Band 7.0+',
+    description: 'Tăng vốn từ học thuật, nghe chép chuyên sâu và cấu trúc câu ăn điểm.',
+    goal: 'IELTS 7.0+',
+    expectedLevel: 'B2 - C1',
+    tag: 'IELTS',
+    accent: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
+    icon: TrendingUp,
+  },
+];
+
+const STARTER_SECTIONS: {
+  title: string;
+  items: { title: string; type: LearningPathItem['type']; referenceId?: string }[];
+}[] = [
+  {
+    title: 'Chặng 1: Củng cố nền tảng & Từ vựng cốt lõi',
+    items: [
+      { title: 'Ôn tập 20 từ vựng thiết yếu đầu tiên', type: 'vocab' },
+      { title: 'Hệ thống ngữ pháp trọng tâm trong khóa học', type: 'youtube' },
+    ],
+  },
+  {
+    title: 'Chặng 2: Luyện nghe chủ động & Chép chính tả',
+    items: [
+      { title: 'Nghe chép chính tả bài ngắn (10 câu)', type: 'dictation' },
+      { title: 'Nghe video hội thoại thực tế kèm phụ đề', type: 'youtube' },
+    ],
+  },
+  {
+    title: 'Chặng 3: Phản xạ Shadowing & Tổng ôn',
+    items: [
+      { title: 'Thực hành nói đuổi Shadowing 5 phút', type: 'shadowing' },
+      { title: 'Kiểm tra lại toàn bộ từ vựng đã lưu', type: 'vocab' },
+    ],
+  },
+];
+
 export function LearningPathsView() {
+  const router = useRouter();
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [selectedPath, setSelectedPath] = useState<LearningPath | null>(null);
   const [mode, setMode] = useState<'list' | 'detail' | 'create'>('list');
   const [loading, setLoading] = useState(false);
+  const [creatingTemplate, setCreatingTemplate] = useState<string | null>(null);
+  const [seedingStarter, setSeedingStarter] = useState(false);
+  const [addingSection, setAddingSection] = useState(false);
+  const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [confirmDeletePath, setConfirmDeletePath] = useState(false);
+  const [armedSectionId, setArmedSectionId] = useState<number | null>(null);
+  const [armedItemId, setArmedItemId] = useState<number | null>(null);
 
   // Create form state
   const [title, setTitle] = useState('');
@@ -68,14 +144,71 @@ export function LearningPathsView() {
     }
   };
 
+  const handleCreateFromTemplate = async (tpl: (typeof PATH_TEMPLATES)[number]) => {
+    if (creatingTemplate) return;
+    setCreatingTemplate(tpl.title);
+    try {
+      const created = await learningPathsApi.createPath({
+        title: tpl.title,
+        description: tpl.description,
+        goal: tpl.goal,
+        expectedLevel: tpl.expectedLevel,
+        isPrivate: true,
+      });
+      await loadPaths();
+      if (created?.id) {
+        await loadPathDetails(created.id);
+      }
+    } catch {
+      alert('Không thể tạo lộ trình mẫu lúc này.');
+    } finally {
+      setCreatingTemplate(null);
+    }
+  };
+
   const handleCreateSection = async (pathId: number) => {
-    const sTitle = prompt("Tên phần học mới (Ví dụ: Chương 1, Tuần 1):");
+    const sTitle = newSectionTitle.trim();
     if (!sTitle) return;
     try {
       await learningPathsApi.createSection(pathId, sTitle);
-      loadPathDetails(pathId);
+      setNewSectionTitle('');
+      setAddingSection(false);
+      await loadPathDetails(pathId);
     } catch {
-      alert("Lỗi khi tạo phần học");
+      alert('Lỗi khi tạo phần học');
+    }
+  };
+
+  const handleSeedStarterSections = async (pathId: number) => {
+    setSeedingStarter(true);
+    try {
+      for (const sec of STARTER_SECTIONS) {
+        const createdSection = await learningPathsApi.createSection(pathId, sec.title);
+        if (createdSection?.id) {
+          for (const item of sec.items) {
+            await learningPathsApi.createItem(createdSection.id, item);
+          }
+        }
+      }
+      await loadPathDetails(pathId);
+    } catch {
+      alert('Không thể khởi tạo chặng học mẫu lúc này.');
+    } finally {
+      setSeedingStarter(false);
+    }
+  };
+
+  const handleOpenItem = (item: LearningPathItem) => {
+    if (item.referenceId && /^https?:\/\//i.test(item.referenceId)) {
+      window.open(item.referenceId, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (item.type === 'vocab') {
+      router.push('/vocabulary');
+    } else if (item.type === 'dictation' || item.type === 'shadowing') {
+      router.push('/dictation');
+    } else {
+      router.push('/courses');
     }
   };
 
@@ -97,33 +230,33 @@ export function LearningPathsView() {
   };
 
   const handleDeleteItem = async (itemId: number) => {
-    if (!confirm("Xóa bài học này?")) return;
     try {
       await learningPathsApi.deleteItem(itemId);
+      setArmedItemId(null);
       if (selectedPath) loadPathDetails(selectedPath.id);
     } catch {
-      alert("Lỗi khi xóa bài học");
+      alert('Lỗi khi xóa bài học');
     }
   };
 
   const handleDeleteSection = async (sectionId: number) => {
-    if (!confirm("Xóa phần học này và toàn bộ bài học bên trong?")) return;
     try {
       await learningPathsApi.deleteSection(sectionId);
+      setArmedSectionId(null);
       if (selectedPath) loadPathDetails(selectedPath.id);
     } catch {
-      alert("Lỗi khi xóa phần học");
+      alert('Lỗi khi xóa phần học');
     }
   };
 
   const handleDeletePath = async (id: number) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa lộ trình này?")) return;
     try {
       await learningPathsApi.deletePath(id);
+      setConfirmDeletePath(false);
       setMode('list');
       loadPaths();
     } catch {
-      alert("Lỗi khi xóa lộ trình");
+      alert('Lỗi khi xóa lộ trình');
     }
   };
 
@@ -199,108 +332,381 @@ export function LearningPathsView() {
   }
 
   if (mode === 'detail' && selectedPath) {
-    const progressTotal = selectedPath.sections?.reduce((acc, s) => acc + (s.items?.length || 0), 0) || 0;
-    const progressCompleted = selectedPath.sections?.reduce((acc, s) => acc + (s.items?.filter(i => i.completed)?.length || 0), 0) || 0;
+    const sections = selectedPath.sections ?? [];
+    const progressTotal = sections.reduce((acc, s) => acc + (s.items?.length || 0), 0);
+    const progressCompleted = sections.reduce((acc, s) => acc + (s.items?.filter((i) => i.completed)?.length || 0), 0);
     const progressPct = progressTotal === 0 ? 0 : Math.round((progressCompleted / progressTotal) * 100);
+    const remainingCount = Math.max(0, progressTotal - progressCompleted);
+    const nextItem = sections.flatMap((s) => s.items ?? []).find((i) => !i.completed);
+
+    const firstIncompleteSectionId = sections.find((s) => (s.items ?? []).some((i) => !i.completed))?.id;
 
     return (
       <div className="space-y-6 animate-fade-up">
-        <div className="flex items-center gap-4">
-          <button onClick={() => setMode('list')} className="p-2 hover:bg-[var(--bg-subtle)] rounded-full transition-colors bg-[var(--bg-card)] border border-[var(--border)] font-bold text-sm">
-            ← Quay lại
-          </button>
-          <div className="flex-1">
-            <h2 className="text-2xl font-black flex items-center gap-2">
-              {selectedPath.title}
-              {selectedPath.isPrivate && <IconLock className="w-5 h-5 text-slate-400" />}
-            </h2>
-            <div className="text-sm text-[var(--text-secondary)] mt-1">{selectedPath.description || 'Không có mô tả'}</div>
+        {/* Unified Hero Roadmap Card */}
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-xs md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              onClick={() => {
+                setAddingSection(false);
+                setMode('list');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-1.5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)]"
+            >
+              ← Quay lại
+            </button>
+
+            <button
+              onClick={() => {
+                if (confirmDeletePath) {
+                  handleDeletePath(selectedPath.id);
+                } else {
+                  setConfirmDeletePath(true);
+                }
+              }}
+              onBlur={() => setConfirmDeletePath(false)}
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                confirmDeletePath
+                  ? 'bg-rose-600 text-white hover:bg-rose-700'
+                  : 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-400'
+              }`}
+            >
+              {confirmDeletePath ? 'Bấm lần nữa để xóa' : 'Xóa lộ trình'}
+            </button>
           </div>
-          <button onClick={() => handleDeletePath(selectedPath.id)} className="px-4 py-2 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 font-bold rounded-lg hover:bg-rose-100 transition-colors text-sm">
-            Xóa lộ trình
-          </button>
+
+          <div className="mt-4 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 flex-1 space-y-2">
+              <h2 className="flex flex-wrap items-center gap-2 text-2xl font-black tracking-tight text-[var(--text-primary)] md:text-3xl">
+                {selectedPath.title}
+                {selectedPath.isPrivate && <IconLock className="h-5 w-5 shrink-0 text-slate-400" />}
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)]">
+                {selectedPath.description || 'Thiết lập từng chặng học rõ ràng để chinh phục mục tiêu mỗi ngày.'}
+              </p>
+              {(selectedPath.goal || selectedPath.expectedLevel) && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {selectedPath.goal && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-light)] px-3 py-1 text-xs font-bold text-[var(--brand-text)]">
+                      <Target className="h-3.5 w-3.5" /> Mục tiêu: {selectedPath.goal}
+                    </span>
+                  )}
+                  {selectedPath.expectedLevel && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-muted)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+                      Trình độ: {selectedPath.expectedLevel}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {nextItem && (
+              <button
+                type="button"
+                onClick={() => handleOpenItem(nextItem)}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--text-inverse)] shadow-sm transition-colors hover:bg-[var(--brand-hover)]"
+              >
+                Học bài tiếp theo
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 border-t border-[var(--border)] pt-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-bold text-[var(--text-primary)]">Tiến độ chinh phục lộ trình</span>
+              <span className="text-sm font-black text-[var(--brand-text)]">
+                {progressCompleted}/{progressTotal} bài ({progressPct}%)
+              </span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+              <div
+                className="h-full rounded-full bg-[var(--brand)] transition-all duration-500"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Layers className="h-3.5 w-3.5 text-[var(--brand)]" />
+                {sections.length} chặng học
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                Đã xong {progressCompleted} bài
+              </span>
+              {remainingCount > 0 && <span>Còn lại {remainingCount} bài để về đích</span>}
+            </div>
+          </div>
         </div>
 
-        {/* Progress Bar */}
-        <div className="bg-[var(--bg-card)] p-5 rounded-2xl border border-[var(--border)] shadow-sm">
-          <div className="flex justify-between items-center mb-2">
-            <span className="font-bold text-sm">Tiến độ hoàn thành</span>
-            <span className="font-black text-indigo-600">{progressCompleted}/{progressTotal} ({progressPct}%)</span>
-          </div>
-          <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div className="h-full bg-indigo-600 transition-all duration-500" style={{ width: `${progressPct}%` }}></div>
-          </div>
-        </div>
-
-        {/* Sections & Items */}
+        {/* Sections & Items Timeline */}
         <div className="space-y-4">
-          {selectedPath.sections?.map(section => (
-            <div key={section.id} className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-sm">
-              <div className="bg-[var(--bg-subtle)] px-5 py-3 border-b border-[var(--border)] flex justify-between items-center">
-                <h3 className="font-bold text-lg">{section.title}</h3>
-                <button onClick={() => handleDeleteSection(section.id)} className="text-xs text-rose-500 font-bold hover:underline">Xóa phần</button>
+          {sections.length === 0 && !addingSection && (
+            <div className="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 text-center shadow-xs md:p-8">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
+                <Compass className="h-6 w-6" />
               </div>
-              <div className="divide-y divide-[var(--border)]">
-                {section.items?.map(item => (
-                  <div key={item.id} className={`p-4 flex items-center justify-between transition-colors ${item.completed ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : 'hover:bg-[var(--bg-subtle)]'}`}>
-                    <div className="flex items-center gap-3">
-                      <button 
-                        onClick={() => toggleItemCompletion(item)} 
-                        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${item.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 text-transparent hover:border-indigo-400'}`}
-                      >
-                        <IconCheck className="w-3.5 h-3.5" />
-                      </button>
-                      <div>
-                        <div className={`font-bold ${item.completed ? 'text-emerald-700 dark:text-emerald-400 line-through opacity-70' : ''}`}>{item.title}</div>
-                        <div className="flex items-center gap-1.5 mt-0.5 text-xs text-[var(--text-muted)]">
-                          {renderIconForType(item.type)} {renderTypeLabel(item.type)} {item.referenceId && `(Nguồn: ${item.referenceId})`}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      {/* Navigate button placeholder - Would typically route to the specific practice view */}
-                      {!item.completed && (
-                        <button className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg text-xs font-bold hover:bg-indigo-100 transition-colors">
-                          Học
-                        </button>
-                      )}
-                      <button onClick={() => handleDeleteItem(item.id)} className="p-1.5 text-[var(--text-muted)] hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors">
-                        <IconClose className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                
-                {/* Add Item Form */}
-                {activeSectionId === section.id ? (
-                  <div className="p-4 bg-[var(--bg-subtle)] space-y-3">
-                    <input type="text" value={newItemTitle} onChange={e => setNewItemTitle(e.target.value)} placeholder="Tên bài học (VD: Luyện nghe Unit 1)..." className="input w-full text-sm py-2" />
-                    <div className="flex gap-2">
-                      <select value={newItemType} onChange={(e) => setNewItemType(e.target.value as LearningPathItem['type'])} className="input text-sm py-2 w-1/3">
-                        <option value="youtube">Video YouTube</option>
-                        <option value="vocab">Từ vựng</option>
-                        <option value="dictation">Chép chính tả</option>
-                        <option value="shadowing">Shadowing</option>
-                      </select>
-                      <input type="text" value={newItemRef} onChange={e => setNewItemRef(e.target.value)} placeholder="ID video hoặc Link liên kết..." className="input text-sm py-2 flex-1" />
-                    </div>
-                    <div className="flex gap-2 justify-end">
-                      <button onClick={() => setActiveSectionId(null)} className="px-4 py-2 text-sm font-bold text-[var(--text-secondary)] hover:bg-[var(--border)] rounded-lg">Hủy</button>
-                      <button onClick={() => handleCreateItem(section.id)} disabled={!newItemTitle.trim()} className="px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-lg shadow-sm">Thêm bài</button>
-                    </div>
-                  </div>
-                ) : (
-                  <button onClick={() => setActiveSectionId(section.id)} className="w-full p-4 text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 flex items-center justify-center gap-2 transition-colors">
-                    <IconPlus className="w-4 h-4" /> Thêm bài học mới
-                  </button>
-                )}
+              <h3 className="mt-4 text-lg font-extrabold text-[var(--text-primary)]">
+                Chia lộ trình thành các chặng nhỏ để dễ về đích
+              </h3>
+              <p className="mx-auto mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
+                Bạn có thể khởi tạo nhanh 3 chặng học tiêu chuẩn (Từ vựng · Nghe chép · Shadowing) hoặc tự thêm từng phần học theo ý muốn.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleSeedStarterSections(selectedPath.id)}
+                  disabled={seedingStarter}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--text-inverse)] shadow-xs transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-60"
+                >
+                  {seedingStarter ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {seedingStarter ? 'Đang khởi tạo...' : 'Khởi tạo nhanh 3 chặng học mẫu'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddingSection(true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-2.5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)]"
+                >
+                  <IconPlus className="h-4 w-4" /> Tự thêm phần học
+                </button>
               </div>
             </div>
-          ))}
+          )}
 
-          <button onClick={() => handleCreateSection(selectedPath.id)} className="w-full p-4 rounded-2xl border-2 border-dashed border-[var(--border)] text-[var(--text-secondary)] font-bold hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/10 transition-all flex items-center justify-center gap-2">
-            <IconPlus className="w-5 h-5" /> Thêm phần học mới
-          </button>
+          {sections.map((section, idx) => {
+            const secItems = section.items ?? [];
+            const secDone = secItems.filter((i) => i.completed).length;
+            const secTotal = secItems.length;
+            const secPct = secTotal === 0 ? 0 : Math.round((secDone / secTotal) * 100);
+            const stageNum = String(idx + 1).padStart(2, '0');
+            const isSecDone = secTotal > 0 && secDone === secTotal;
+            const isSecActive = section.id === firstIncompleteSectionId;
+
+            return (
+              <div
+                key={section.id}
+                className={`overflow-hidden rounded-2xl border bg-[var(--bg-card)] shadow-xs transition-colors ${
+                  isSecActive
+                    ? 'border-[var(--brand)]/50'
+                    : isSecDone
+                      ? 'border-emerald-500/40'
+                      : 'border-[var(--border)]'
+                }`}
+              >
+                <div className="border-b border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
+                          isSecActive
+                            ? 'bg-[var(--brand)] text-[var(--text-inverse)]'
+                            : isSecDone
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {stageNum}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate text-base font-extrabold text-[var(--text-primary)]">{section.title}</h3>
+                          {isSecActive && (
+                            <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">
+                              Đang học
+                            </span>
+                          )}
+                          {isSecDone && (
+                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                              Hoàn thành
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          {secTotal === 0 ? 'Chưa có bài học' : `${secDone}/${secTotal} bài hoàn thành (${secPct}%)`}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        if (armedSectionId === section.id) {
+                          handleDeleteSection(section.id);
+                        } else {
+                          setArmedSectionId(section.id);
+                        }
+                      }}
+                      onBlur={() => setArmedSectionId(null)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                        armedSectionId === section.id
+                          ? 'bg-rose-600 text-white'
+                          : 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20'
+                      }`}
+                    >
+                      {armedSectionId === section.id ? 'Xác nhận xóa?' : 'Xóa phần'}
+                    </button>
+                  </div>
+                  {secTotal > 0 && (
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${isSecDone ? 'bg-emerald-500' : 'bg-[var(--brand)]'}`}
+                        style={{ width: `${secPct}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="divide-y divide-[var(--border)]">
+                  {secItems.map((item) => {
+                    const isNext = nextItem?.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex items-center justify-between gap-3 p-4 transition-colors ${
+                          item.completed
+                            ? 'bg-emerald-50/50 dark:bg-emerald-950/20'
+                            : isNext
+                              ? 'bg-[var(--brand-light)]/25'
+                              : 'hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <button
+                            onClick={() => toggleItemCompletion(item)}
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${item.completed ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent hover:border-indigo-400 dark:border-slate-600'}`}
+                          >
+                            <IconCheck className="h-3.5 w-3.5" />
+                          </button>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`truncate font-bold ${item.completed ? 'text-emerald-700 line-through opacity-70 dark:text-emerald-400' : 'text-[var(--text-primary)]'}`}>
+                                {item.title}
+                              </span>
+                              {isNext && (
+                                <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--text-inverse)]">
+                                  Tiếp theo
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                              {renderIconForType(item.type)} {renderTypeLabel(item.type)} {item.referenceId && `(Nguồn: ${item.referenceId})`}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 gap-2">
+                          {!item.completed && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenItem(item)}
+                              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                                isNext
+                                  ? 'bg-[var(--brand)] text-[var(--text-inverse)] hover:bg-[var(--brand-hover)]'
+                                  : 'bg-[var(--brand-light)] text-[var(--brand-text)] hover:bg-[var(--brand)] hover:text-[var(--text-inverse)]'
+                              }`}
+                            >
+                              Học ngay
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              if (armedItemId === item.id) {
+                                handleDeleteItem(item.id);
+                              } else {
+                                setArmedItemId(item.id);
+                              }
+                            }}
+                            onBlur={() => setArmedItemId(null)}
+                            className={`rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                              armedItemId === item.id
+                                ? 'bg-rose-600 text-white'
+                                : 'text-[var(--text-muted)] hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-900/20'
+                            }`}
+                          >
+                            {armedItemId === item.id ? 'Xóa?' : <IconClose className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Add Item Form */}
+                  {activeSectionId === section.id ? (
+                    <div className="space-y-3 bg-[var(--bg-subtle)] p-4">
+                      <input type="text" value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} placeholder="Tên bài học (VD: Luyện nghe Unit 1)..." className="input w-full py-2 text-sm" />
+                      <div className="flex gap-2">
+                        <select value={newItemType} onChange={(e) => setNewItemType(e.target.value as LearningPathItem['type'])} className="input w-1/3 py-2 text-sm">
+                          <option value="youtube">Video YouTube</option>
+                          <option value="vocab">Từ vựng</option>
+                          <option value="dictation">Chép chính tả</option>
+                          <option value="shadowing">Shadowing</option>
+                        </select>
+                        <input type="text" value={newItemRef} onChange={(e) => setNewItemRef(e.target.value)} placeholder="ID video hoặc Link liên kết..." className="input flex-1 py-2 text-sm" />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => setActiveSectionId(null)} className="rounded-lg px-4 py-2 text-sm font-bold text-[var(--text-secondary)] hover:bg-[var(--border)]">Hủy</button>
+                        <button onClick={() => handleCreateItem(section.id)} disabled={!newItemTitle.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm">Thêm bài</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button onClick={() => setActiveSectionId(section.id)} className="flex w-full items-center justify-center gap-2 p-4 text-sm font-bold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20">
+                      <IconPlus className="h-4 w-4" /> Thêm bài học mới
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {addingSection ? (
+            <div className="space-y-3 rounded-2xl border border-[var(--brand)]/40 bg-[var(--bg-card)] p-4 shadow-xs">
+              <label htmlFor="new-section-title" className="block text-sm font-bold text-[var(--text-primary)]">
+                Tên phần học mới
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="new-section-title"
+                  type="text"
+                  value={newSectionTitle}
+                  onChange={(e) => setNewSectionTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateSection(selectedPath.id);
+                    }
+                  }}
+                  placeholder="Ví dụ: Chặng 1 - Ngữ pháp nền tảng..."
+                  className="input flex-1 py-2 text-sm"
+                  autoFocus
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingSection(false);
+                      setNewSectionTitle('');
+                    }}
+                    className="rounded-xl px-4 py-2 text-sm font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateSection(selectedPath.id)}
+                    disabled={!newSectionTitle.trim()}
+                    className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-bold text-[var(--text-inverse)] disabled:opacity-50"
+                  >
+                    Tạo phần học
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            sections.length > 0 && (
+              <button
+                onClick={() => setAddingSection(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--border)] p-4 font-bold text-[var(--text-secondary)] transition-all hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/10"
+              >
+                <IconPlus className="h-5 w-5" /> Thêm phần học mới
+              </button>
+            )
+          )}
         </div>
       </div>
     );
@@ -322,16 +728,65 @@ export function LearningPathsView() {
       {loading && paths.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-busy="true"><Skeleton className="h-36" /><Skeleton className="h-36" /></div>
       ) : paths.length === 0 ? (
-        <EmptyState
-          icon={<IconBook className="w-6 h-6" />}
-          title="Bạn chưa có lộ trình học"
-          description="Tạo một lộ trình dựa trên mục tiêu và trình độ của bạn."
-          action={
-            <button onClick={() => setMode('create')} className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex items-center gap-2">
-              <IconPlus className="w-4 h-4" /> Tạo lộ trình
-            </button>
-          }
-        />
+        <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 md:p-8 space-y-6">
+          <div>
+            <h3 className="text-lg font-bold text-[var(--text-primary)]">
+              Chọn mục tiêu để khởi tạo lộ trình đầu tiên
+            </h3>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+              Bấm chọn nhanh một lộ trình gợi ý bên dưới hoặc bấm Tạo lộ trình ở góc trên.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {PATH_TEMPLATES.map((tpl) => {
+              const Icon = tpl.icon;
+              const isBusy = creatingTemplate === tpl.title;
+              return (
+                <button
+                  key={tpl.title}
+                  type="button"
+                  disabled={Boolean(creatingTemplate)}
+                  onClick={() => void handleCreateFromTemplate(tpl)}
+                  className="group text-left p-5 rounded-2xl bg-[var(--bg-subtle)] hover:bg-indigo-500/5 border border-[var(--border)] hover:border-indigo-400/50 transition-all flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-60"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${tpl.accent}`}>
+                        <Icon className="w-3.5 h-3.5" />
+                        {tpl.tag}
+                      </span>
+                      <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                        {tpl.expectedLevel}
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-base text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      {tpl.title}
+                    </h4>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                      {tpl.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs font-bold">
+                    <span className="text-indigo-600 dark:text-indigo-400">
+                      Mục tiêu: {tpl.goal}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                      {isBusy ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          Dùng lộ trình này <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {paths.map(path => (

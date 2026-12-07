@@ -6,6 +6,9 @@ import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { CoursesService } from './courses.service.js';
 import { CoursesController } from './courses.controller.js';
+import { CourseVideo, CourseVideoWatch } from './course-video.entity.js';
+import { CourseVideoController } from './course-video.controller.js';
+import { CourseVideoService } from './course-video.service.js';
 
 @Module({
   imports: [
@@ -14,10 +17,12 @@ import { CoursesController } from './courses.controller.js';
       UserLessonProgress,
       User,
       UserActivityLog,
+      CourseVideo,
+      CourseVideoWatch,
     ]),
   ],
-  controllers: [CoursesController],
-  providers: [CoursesService],
+  controllers: [CoursesController, CourseVideoController],
+  providers: [CoursesService, CourseVideoService],
   exports: [CoursesService],
 })
 export class CoursesModule {}

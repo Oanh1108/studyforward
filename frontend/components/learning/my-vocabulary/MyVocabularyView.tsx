@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Check, ChevronDown, ClipboardList, Trash2, Volume2, Download, Eye, FileSpreadsheet, FolderOpen, Library, MoreVertical, Pencil, Plus, RefreshCw, Search, Target, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ClipboardList, Trash2, Volume2, Download, Eye, EyeOff, FileSpreadsheet, FolderOpen, Library, Pencil, Plus, Search, Sparkles, Target, X } from "lucide-react";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { VocabularyFolder, MyVocabularyWord, myVocabApi } from '@/lib/myVocabApi';
@@ -8,7 +8,6 @@ import { WordModal } from './WordModal';
 import { MoveWordModal } from './MoveWordModal';
 import { ExcelImportModal } from './ExcelImportModal';
 import { StudySessionModal } from './StudySessionModal';
-import { ReanalyzeModal } from './ReanalyzeModal';
 import { AiSuggestMeaningModal } from './AiSuggestMeaningModal';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { speakText } from '../speechHelper';
@@ -17,6 +16,7 @@ import { toast } from '@/lib/toastStore';
 import { SupportedLanguage, getLanguageInfo, getPrimaryReading } from '@/lib/languages';
 import { userStatsApi } from '@/lib/userStatsApi';
 import { Select } from '@/components/ui/Select';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { FolderList } from './FolderList';
 import { readSession, writeSession } from '@/lib/sessionState';
 import { errorMessage } from '@/lib/errors';
@@ -62,6 +62,15 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
     return null;
   });
   const [searchKeyword, setSearchKeyword] = useState<string>('');
+  // What the server is asked for: the box is followed after a short pause, not on every key.
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchKeyword.trim()), searchKeyword ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [searchKeyword]);
+  const [folderLoadFailed, setFolderLoadFailed] = useState(false);
+  // the moment the page was opened, to mark words whose review is due
+  const [openedAt] = useState(() => Date.now());
   const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'learning' | 'mastered'>('all');
 
   // Review visibility config (Show word, meaning, synonyms, antonyms)
@@ -87,7 +96,6 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
 
   const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
-  const [isReanalyzeModalOpen, setIsReanalyzeModalOpen] = useState(false);
   const [isStudyModalOpen, setIsStudyModalOpen] = useState(false);
 
   // AI Suggest Meaning Modal state
@@ -223,8 +231,9 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
       const data = await myVocabApi.getFolders(currentLanguage);
       setFolders(data.folders);
       setUnassignedCount(data.unassignedCount);
+      setFolderLoadFailed(false);
     } catch {
-      setFolders([]);
+      setFolderLoadFailed(true);
     } finally {
       setHasLoadedFolders(true);
     }
@@ -252,8 +261,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
       if (statusFilter !== 'all') {
         queryParams.status = statusFilter;
       }
-      if (searchKeyword.trim()) {
-        queryParams.search = searchKeyword.trim();
+      if (searchQuery) {
+        queryParams.search = searchQuery;
       }
 
       const list = await myVocabApi.getMyWords(queryParams);
@@ -268,7 +277,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         setIsLoading(false);
       }
     }
-  }, [selectedFolderId, statusFilter, searchKeyword, currentLanguage]);
+  }, [selectedFolderId, statusFilter, searchQuery, currentLanguage]);
 
   // Synchronize browser history and popstate events (Browser Back / Forward buttons)
   useEffect(() => {
@@ -292,18 +301,26 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // When switching folder: reset search, status filter, and individual reveals, and push URL
+  /** Shows a folder and keeps the address in step, so reload and Back land where the learner was. */
+  const showFolder = (folderId: number | 'all' | 'unassigned') => {
+    if (folderId !== selectedFolderId) setWords([]);
+    setSelectedFolderId(folderId);
+    const url = new URL(window.location.href);
+    url.searchParams.set('folderId', String(folderId));
+    window.history.pushState({ folderId }, '', url.toString());
+  };
+
+  // When switching folder: reset search, status filter, and individual reveals
   const handleSelectFolder = (folderId: number | 'all' | 'unassigned') => {
     setSearchKeyword('');
     setStatusFilter('all');
     setRevealedMap({});
-    setSelectedFolderId(folderId);
+    showFolder(folderId);
+  };
 
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('folderId', String(folderId));
-      window.history.pushState({ folderId }, '', url.toString());
-    }
+  const studyNow = (folderId: number | null) => {
+    if (onOpenStudySession) onOpenStudySession(folderId);
+    else setIsStudyModalOpen(true);
   };
 
   // Return to folders list (selectedFolderId = null) and clear URL param
@@ -322,7 +339,10 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
   };
 
   // When language switches: clear folder selection, reset words, clear revealedMap, clean URL
+  const shownLanguage = useRef(currentLanguage);
   useEffect(() => {
+    if (shownLanguage.current === currentLanguage) return;
+    shownLanguage.current = currentLanguage;
     setSelectedFolderId(null);
     setWords([]);
     setRevealedMap({});
@@ -471,7 +491,27 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
             setFolderModalInitialMode(mode);
             setIsFolderModalOpen(true);
           }}
-          onReanalyze={() => setIsReanalyzeModalOpen(true)}
+          onImportExcel={() => setIsExcelModalOpen(true)}
+          onStudy={() => studyNow(null)}
+          loadError={folderLoadFailed}
+          onRetry={() => {
+            setHasLoadedFolders(false);
+            fetchFolders();
+          }}
+          showStarterPacks={currentLanguage === 'en'}
+          onQuickCreateFolder={async (pack) => {
+            try {
+              const created = await myVocabApi.createFolder({
+                ...pack,
+                language: currentLanguage,
+              });
+              toast.success(`Đã tạo thư mục "${pack.name}"`);
+              await fetchFolders();
+              handleSelectFolder(created.id);
+            } catch (err) {
+              toast.error(errorMessage(err, 'Không thể tạo thư mục'));
+            }
+          }}
         />
       ) : (
         /* ========================================================
@@ -483,11 +523,11 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
            - Tên thư mục xuống dòng tự nhiên, không bị ép thành "...".
            ======================================================== */
         <div className="w-full space-y-4 animate-fade-up">
-          {typeof selectedFolderId === 'number' && hasLoadedFolders && !activeFolder ? (
+          {typeof selectedFolderId === 'number' && hasLoadedFolders && !folderLoadFailed && !activeFolder ? (
             /* Trạng thái lỗi khi thư mục không tồn tại hoặc không thuộc tài khoản */
             <div className="p-8 md:p-12 text-center bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center text-3xl mx-auto">
-                ⚠️
+              <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
+                <FolderOpen className="h-8 w-8" aria-hidden="true" />
               </div>
               <div className="space-y-1 max-w-md mx-auto">
                 <h2 className="text-base md:text-lg font-bold text-[var(--text-primary)]">
@@ -571,46 +611,21 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                       <span>Thêm từ mới</span>
                     </button>
 
-                    <div className="group relative">
-                      <button
-                        type="button"
-                        aria-haspopup="true"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-                      >
-                        <Download className="h-4 w-4" />
-                        <span>Nhập từ</span>
-                        <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
+                    <ActionMenu
+                      buttonClassName="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                      button={<><Download className="h-4 w-4" /><span>Nhập từ</span><ChevronDown className="h-4 w-4 text-[var(--text-muted)]" /></>}
+                    >
+                      <button type="button" role="menuitem" onClick={() => setIsPasteModalOpen(true)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]">
+                        <ClipboardList className="h-4 w-4 text-[var(--text-muted)]" /> Dán danh sách
                       </button>
-                      <div className="absolute right-0 top-full z-50 hidden pt-1 group-focus-within:block group-hover:block">
-                        <div className="w-52 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1.5 shadow-[var(--shadow-md)]">
-                          <button
-                            type="button"
-                            onClick={() => setIsPasteModalOpen(true)}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
-                          >
-                            <ClipboardList className="h-4 w-4 text-[var(--text-muted)]" /> Dán danh sách
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setIsExcelModalOpen(true)}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
-                          >
-                            <FileSpreadsheet className="h-4 w-4 text-[var(--text-muted)]" /> Nhập Excel
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                      <button type="button" role="menuitem" onClick={() => setIsExcelModalOpen(true)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]">
+                        <FileSpreadsheet className="h-4 w-4 text-[var(--text-muted)]" /> Nhập Excel
+                      </button>
+                    </ActionMenu>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        const targetFolderId = typeof selectedFolderId === 'number' ? selectedFolderId : null;
-                        if (onOpenStudySession) {
-                          onOpenStudySession(targetFolderId);
-                        } else {
-                          setIsStudyModalOpen(true);
-                        }
-                      }}
+                      onClick={() => studyNow(typeof selectedFolderId === 'number' ? selectedFolderId : null)}
                       disabled={words.length === 0}
                       className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                       title="Học flashcard, trắc nghiệm, luyện gõ và nghe viết"
@@ -618,28 +633,6 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                       <Target className="h-4 w-4" />
                       <span>Học từ vựng</span>
                     </button>
-
-                    <div className="group relative">
-                      <button
-                        type="button"
-                        aria-haspopup="true"
-                        aria-label="Thêm tùy chọn"
-                        className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </button>
-                      <div className="absolute right-0 top-full z-50 hidden pt-1 group-focus-within:block group-hover:block">
-                        <div className="w-44 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1.5 shadow-[var(--shadow-md)]">
-                          <button
-                            type="button"
-                            onClick={() => setIsReanalyzeModalOpen(true)}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
-                          >
-                            <RefreshCw className="h-4 w-4 text-[var(--text-muted)]" /> Phân tích lại
-                          </button>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
@@ -682,19 +675,21 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                       className="w-full lg:w-52"
                     />
 
-                    <div className="group relative self-start lg:self-auto">
-                      <button
-                        type="button"
-                        aria-haspopup="true"
-                        className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                    <div className="self-start lg:self-auto">
+                      <ActionMenu
+                        closeOnPick={false}
+                        panelClassName="w-64"
+                        buttonClassName="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                        button={
+                          <>
+                            <Eye className="h-4 w-4" />
+                            <span>Hiển thị</span>
+                            {isAnyHidden && <span className="h-2 w-2 rounded-full bg-[var(--brand)]" aria-label="Đang ẩn một số nội dung" />}
+                            <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
+                          </>
+                        }
                       >
-                        <Eye className="h-4 w-4" />
-                        <span>Hiển thị</span>
-                        {isAnyHidden && <span className="h-2 w-2 rounded-full bg-[var(--brand)]" aria-label="Đang ẩn một số nội dung" />}
-                        <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
-                      </button>
-                      <div className="absolute right-0 top-full z-50 hidden pt-1 group-focus-within:block group-hover:block">
-                        <div className="flex w-64 flex-col gap-1 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 shadow-[var(--shadow-md)]">
+                        <div className="flex flex-col gap-1">
                           {[
                             { key: 'showWord', label: targetWordLabel },
                             { key: 'showMeaning', label: 'Nghĩa tiếng Việt' },
@@ -723,7 +718,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                             </button>
                           )}
                         </div>
-                      </div>
+                      </ActionMenu>
                     </div>
                   </div>
                 )}
@@ -732,7 +727,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
           {/* ========================================================
               WORD LIST / CARDS
              ======================================================== */}
-          {isLoading ? (
+          {isLoading && words.length === 0 ? (
                 <div className="p-8 text-center bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl space-y-2">
                   <span className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin inline-block" />
                   <p className="text-xs text-[var(--text-muted)]">Đang tải danh sách từ vựng...</p>
@@ -749,8 +744,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                 </div>
               ) : words.length === 0 ? (
                 <div className="p-8 md:p-12 text-center bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl space-y-4">
-                  <div className="w-16 h-16 rounded-2xl bg-blue-500/10 text-blue-600 flex items-center justify-center text-3xl mx-auto">
-                    {searchKeyword ? '🔍' : '📝'}
+                  <div className="w-16 h-16 rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)] flex items-center justify-center mx-auto">
+                    {searchKeyword ? <Search className="h-7 w-7" aria-hidden="true" /> : <ClipboardList className="h-7 w-7" aria-hidden="true" />}
                   </div>
                   <div className="space-y-1 max-w-sm mx-auto">
                     <h3 className="text-sm md:text-base font-bold text-[var(--text-primary)]">
@@ -774,7 +769,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                         }}
                         className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
                       >
-                        <span>✕</span>
+                        <X className="h-4 w-4" />
                         <span>Xóa tìm kiếm và bộ lọc</span>
                       </button>
                     ) : (
@@ -787,7 +782,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                           className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
                           aria-label="Thêm từ mới vào thư mục"
                         >
-                          <span>+</span>
+                          <Plus className="h-4 w-4" />
                           <span>Thêm từ mới</span>
                         </button>
                         <button
@@ -795,7 +790,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                           className="px-4 py-2 rounded-xl border border-[var(--border)] hover:bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-primary)] transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
                           aria-label="Dán danh sách vào thư mục"
                         >
-                          <span>📋</span>
+                          <ClipboardList className="h-4 w-4" />
                           <span>Dán danh sách</span>
                         </button>
                         <button
@@ -803,7 +798,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                           className="px-4 py-2 rounded-xl border border-[var(--border)] hover:bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-primary)] transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
                           aria-label="Nhập Excel vào thư mục"
                         >
-                          <span>📥</span>
+                          <FileSpreadsheet className="h-4 w-4" />
                           <span>Nhập Excel</span>
                         </button>
                       </>
@@ -867,7 +862,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                     title="Che lại từ vựng"
                                     aria-label="Che lại từ vựng"
                                   >
-                                    <span>👁️‍🗨️</span>
+                                    <EyeOff className="h-3 w-3" />
                                     <span>Che</span>
                                   </button>
                                 )}
@@ -894,7 +889,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                 title="Bấm để xem từ vựng"
                                 aria-label="Xem từ vựng"
                               >
-                                <span>👁️</span>
+                                <Eye className="h-3.5 w-3.5" />
                                 <span>Xem {currentLangInfo.name.toLowerCase()}</span>
                               </button>
                             )}
@@ -957,7 +952,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                 className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer"
                                 title="Tự nhập nghĩa tiếng Việt cho từ này"
                               >
-                                <span>✏️</span>
+                                <Pencil className="h-3 w-3" />
                                 <span>Thêm nghĩa</span>
                               </button>
                               <button
@@ -969,7 +964,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                 className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 hover:underline flex items-center gap-1 cursor-pointer"
                                 title="Yêu cầu AI gợi ý nghĩa tiếng Việt và xác nhận trước khi lưu"
                               >
-                                <span>✨</span>
+                                <Sparkles className="h-3 w-3" />
                                 <span>Gợi ý nghĩa</span>
                               </button>
                             </div>
@@ -987,7 +982,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                   title="Che lại nghĩa tiếng Việt"
                                   aria-label="Che lại nghĩa tiếng Việt"
                                 >
-                                  <span>👁️‍🗨️</span>
+                                  <EyeOff className="h-3 w-3" />
                                   <span>Che</span>
                                 </button>
                               )}
@@ -1001,7 +996,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                               title="Bấm để xem đáp án nghĩa tiếng Việt"
                               aria-label="Xem đáp án nghĩa tiếng Việt"
                             >
-                              <span>👁️</span>
+                              <Eye className="h-3.5 w-3.5" />
                               <span>Xem đáp án</span>
                             </button>
                           )}
@@ -1027,7 +1022,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                         title="Che lại đồng nghĩa"
                                         aria-label="Che lại đồng nghĩa"
                                       >
-                                        👁️‍🗨️ Che
+                                        Che
                                       </button>
                                     )}
                                   </div>
@@ -1039,7 +1034,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                     title="Xem đáp án từ đồng nghĩa"
                                     aria-label="Xem từ đồng nghĩa"
                                   >
-                                    <span>👁️</span>
+                                    <Eye className="h-3.5 w-3.5" />
                                     <span>Xem đáp án</span>
                                   </button>
                                 )}
@@ -1063,7 +1058,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                         title="Che lại trái nghĩa"
                                         aria-label="Che lại trái nghĩa"
                                       >
-                                        👁️‍🗨️ Che
+                                        Che
                                       </button>
                                     )}
                                   </div>
@@ -1075,7 +1070,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                                     title="Xem đáp án từ trái nghĩa"
                                     aria-label="Xem từ trái nghĩa"
                                   >
-                                    <span>👁️</span>
+                                    <Eye className="h-3.5 w-3.5" />
                                     <span>Xem đáp án</span>
                                   </button>
                                 )}
@@ -1110,11 +1105,14 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                             )}
                             {item.notes && (
                               <span className="italic truncate max-w-[200px] sm:max-w-xs">
-                                💡 {item.notes}
+                                Ghi chú: {item.notes}
                               </span>
                             )}
                           </div>
-                          <span className="text-xs">
+                          <span className="flex items-center gap-2 text-xs">
+                            {item.nextReviewAt && new Date(item.nextReviewAt).getTime() <= openedAt && (
+                              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300">Đến hạn ôn</span>
+                            )}
                             Lần học cuối: {item.lastReviewedAt ? new Date(item.lastReviewedAt).toLocaleDateString('vi-VN') : 'Chưa học'}
                           </span>
                         </div>
@@ -1124,7 +1122,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
 
                   {/* Phân trang / Tải thêm khi danh sách từ dài */}
                   {words.length > visibleCount && (
-                    <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <div className="col-span-full pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
                       <button
                         type="button"
                         onClick={() => setVisibleCount((prev) => prev + 30)}
@@ -1162,7 +1160,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
           if (deletedId) {
             toast.success('Đã xóa thư mục và các từ vựng bên trong');
             if (selectedFolderId === deletedId) {
-              setSelectedFolderId(null);
+              handleBackToFolders();
             }
             fetchWords();
           } else if (updatedFolder) {
@@ -1171,7 +1169,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
               if (updatedFolder.language && updatedFolder.language !== currentLanguage) {
                 await switchLanguage(updatedFolder.language as SupportedLanguage);
               }
-              setSelectedFolderId(updatedFolder.id);
+              shownLanguage.current = (updatedFolder.language as SupportedLanguage) || currentLanguage;
+              showFolder(updatedFolder.id);
             }
             fetchWords();
           }
@@ -1189,17 +1188,14 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
           toast.success(isNew ? `Đã thêm từ "${savedWord.word}"` : `Đã cập nhật từ "${savedWord.word}"`);
           fetchWords();
           fetchFolders();
-          if (savedWord.folderId) {
-            setSelectedFolderId(savedWord.folderId);
-          } else {
-            setSelectedFolderId('all');
-          }
+          const visibleHere = selectedFolderId === 'all' || selectedFolderId === savedWord.folderId;
+          if (isNew && !visibleHere) showFolder(savedWord.folderId ?? 'all');
         }}
         onBulkSuccess={({ added, skipped, folderId }) => {
           toast.success(`Đã thêm ${added} từ vựng${skipped ? ` (bỏ qua ${skipped} từ trùng)` : ''}`);
           fetchWords();
           fetchFolders();
-          setSelectedFolderId(folderId ?? 'all');
+          showFolder(folderId ?? 'all');
         }}
       />
 
@@ -1225,11 +1221,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         onSuccess={(result) => {
           toast.success(`Đã nhập thành công ${result.count} từ vựng từ Excel!`);
           fetchFolders();
-          if (result.folderId) {
-            setSelectedFolderId(result.folderId);
-          } else {
-            fetchWords();
-          }
+          fetchWords();
+          if (result.folderId && result.folderId !== selectedFolderId) showFolder(result.folderId);
         }}
       />
 
@@ -1243,11 +1236,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         onSuccess={(result) => {
           toast.success(`Đã dán thành công ${result.count} từ vựng!`);
           fetchFolders();
-          if (result.folderId) {
-            setSelectedFolderId(result.folderId);
-          } else {
-            fetchWords();
-          }
+          fetchWords();
+          if (result.folderId && result.folderId !== selectedFolderId) showFolder(result.folderId);
         }}
       />
 
@@ -1261,18 +1251,6 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         onProgressSaved={() => {
           fetchWords();
           fetchFolders();
-        }}
-      />
-
-      {/* 6. Reanalyze Modal */}
-      <ReanalyzeModal
-        isOpen={isReanalyzeModalOpen}
-        onClose={() => setIsReanalyzeModalOpen(false)}
-        currentLanguage={currentLanguage}
-        onSuccess={(count) => {
-          toast.success(`Đã chuẩn hóa thành công ${count} từ vựng!`);
-          fetchFolders();
-          fetchWords();
         }}
       />
 

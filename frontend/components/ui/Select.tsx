@@ -63,8 +63,8 @@ export function Select<T extends string | number = string | number>({
           anchor="bottom start"
           className={
             filter
-              ? 'z-50 mt-1.5 max-h-72 w-[var(--button-width)] min-w-44 overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1.5 shadow-[var(--shadow-md)] focus:outline-none data-[closed]:opacity-0 transition duration-100 ease-in'
-              : 'z-50 mt-1 max-h-60 w-[var(--button-width)] overflow-auto rounded-lg bg-[var(--bg-card)] py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-white/10 focus:outline-none sm:text-sm border border-[var(--border)] data-[closed]:opacity-0 transition duration-100 ease-in'
+              ? 'z-[10001] mt-1.5 max-h-72 w-[var(--button-width)] min-w-44 overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1.5 shadow-[var(--shadow-md)] focus:outline-none data-[closed]:opacity-0 transition duration-100 ease-in'
+              : 'z-[10001] mt-1 max-h-60 w-[var(--button-width)] overflow-auto rounded-lg bg-[var(--bg-card)] py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-white/10 focus:outline-none sm:text-sm border border-[var(--border)] data-[closed]:opacity-0 transition duration-100 ease-in'
           }
         >
             {options.length === 0 ? (

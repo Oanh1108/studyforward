@@ -10,7 +10,7 @@ import { AppHeader } from '@/components/navigation/AppHeader';
 import { MobileBottomBar } from '@/components/navigation/MobileBottomBar';
 import Link from 'next/link';
 import { DashboardView } from './DashboardView';
-import { CoursesView } from './CoursesView';
+import { CoursesHub } from './courses/CoursesHub';
 import { LessonModal } from './LessonModal';
 import { MyVocabularyView } from './my-vocabulary/MyVocabularyView';
 import { StudyBoardMain } from './study-board/StudyBoardMain';
@@ -27,6 +27,7 @@ import { LearningTabs, SECTION_NAV } from './hub/LearningTabs';
 import { SideTabs } from './hub/SideTabs';
 import { LearningOverview } from './hub/LearningOverview';
 import { CommunicationView } from './communication/CommunicationView';
+import { SrsView } from './srs/SrsView';
 import { IconPhone } from './icons';
 import { useAuth } from '@/lib/authContext';
 import { useRouter } from 'next/navigation';
@@ -233,7 +234,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       case 'communication':
         return <CommunicationView />;
       case 'courses':
-        return <CoursesView onStartLesson={handleStartLesson} />;
+        return <CoursesHub onStartLesson={handleStartLesson} />;
       case 'vocabulary':
         return (
           <MyVocabularyView
@@ -264,19 +265,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
           </div>
         );
       case 'srs':
-        return (
-          <div className="flex flex-col items-center justify-center p-12 text-center text-slate-500">
-            <div className="text-4xl mb-4">🧠</div>
-            <h2 className="text-xl font-bold text-slate-700 dark:text-slate-200 mb-2">Ôn tập ngắt quãng (SRS)</h2>
-            <p>Hệ thống tự động nhắc nhở ôn tập từ vựng đã đến hạn.</p>
-            <button 
-              onClick={() => handleOpenVocabStudy(true)}
-              className="mt-6 px-6 py-2 bg-indigo-600 text-white font-bold rounded-xl shadow-lg hover:scale-105 transition-all"
-            >
-              Ôn tập ngay
-            </button>
-          </div>
-        );
+        return <SrsView />;
       case 'analytics':
         return <ProgressTrackerView onNavigate={(tab) => setActiveTab(tab)} />;
       case 'notes':
@@ -286,7 +275,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       case 'focus':
         return <FocusTimerView onNavigate={(tab) => setActiveTab(tab)} />;
       case 'profile':
-        return <ProfileView stats={stats} onUpdateStats={handleUpdateStats} />;
+        return <ProfileView stats={stats} onUpdateStats={handleUpdateStats} onNavigate={(tab) => setActiveTab(tab)} />;
       case 'admin':
         if (!isAdmin) {
           return (

@@ -3,11 +3,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Route, BookOpen, Headphones, Mic, MessagesSquare, Play, ArrowRight, RotateCcw, Flame, Star, Target, Check, Sparkles, Library,
+  Route, BookOpen, Headphones, Mic, MessagesSquare, Play, ArrowRight, Flame, Star, Target, Check, Sparkles, Library,
 } from 'lucide-react';
 import { Lesson, UserStats } from '../types';
 import { learningPathsApi, LearningPath } from '@/lib/learningPathsApi';
-import { EmptyState, ProgressBar, SectionTitle, Skeleton } from './primitives';
+import { EmptyState, ProgressBar, Skeleton } from './primitives';
 
 interface LearningOverviewProps {
   stats: UserStats;
@@ -106,12 +106,6 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
     [pathSummaries, lessons.length, completedLessons],
   );
 
-  const quick = [
-    { href: '/dictation', icon: Headphones, label: 'Luyện nghe chép' },
-    { href: '/speaking', icon: Mic, label: 'Luyện phát âm' },
-    { href: '/vocabulary/srs', icon: RotateCcw, label: 'Ôn từ vựng' },
-  ];
-
   const firstName = stats.name?.trim().split(/\s+/).slice(-1)[0];
   const hasGoal = stats.dailyGoalMinutes > 0;
   const dailyPct = hasGoal ? (stats.todayMinutes / stats.dailyGoalMinutes) * 100 : 0;
@@ -173,15 +167,14 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        {/* MAIN COLUMN */}
-        <div className="min-w-0 space-y-8">
-          {/* Continue learning */}
-          <section aria-label="Tiếp tục học">
-            {loading ? (
-              <Skeleton className="h-40 w-full rounded-[20px]" />
-            ) : activePath ? (
-              <div className={`${card} p-5 md:p-6`}>
+      {/* ROW 1: Continue Learning + Today's Goal (aligned heights) */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] items-stretch">
+        <section aria-label="Tiếp tục học" className="min-w-0 flex flex-col">
+          {loading ? (
+            <Skeleton className="h-44 w-full rounded-[20px] flex-1" />
+          ) : activePath ? (
+            <div className={`${card} p-5 md:p-6 h-full flex flex-col justify-between`}>
+              <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Tiếp tục học · Lộ trình</p>
                 <h2 className="mt-2 text-xl font-bold text-[var(--text-primary)]">{activePath.path.title}</h2>
                 <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
@@ -194,10 +187,12 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
                     {Math.round((activePath.done / activePath.total) * 100)}%
                   </span>
                 </div>
-                <Link href="/paths" className={`mt-5 ${primaryBtn}`}><Play className="h-4 w-4" /> Tiếp tục học</Link>
               </div>
-            ) : activeLesson ? (
-              <div className={`${card} p-5 md:p-6`}>
+              <Link href="/paths" className={`mt-5 w-max ${primaryBtn}`}><Play className="h-4 w-4" /> Tiếp tục học</Link>
+            </div>
+          ) : activeLesson ? (
+            <div className={`${card} p-5 md:p-6 h-full flex flex-col justify-between`}>
+              <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Tiếp tục học · Khóa học</p>
                 <h2 className="mt-2 text-xl font-bold text-[var(--text-primary)]">{activeLesson.title}</h2>
                 <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{activeLesson.subtitle}</p>
@@ -205,27 +200,60 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
                   <ProgressBar value={activeLesson.progress ?? 0} label="Tiến độ bài học" />
                   <span className="w-10 text-right text-sm font-semibold text-[var(--text-primary)]">{Math.round(activeLesson.progress ?? 0)}%</span>
                 </div>
-                <button onClick={() => onStartLesson(activeLesson)} className={`mt-5 ${primaryBtn}`}><Play className="h-4 w-4" /> Tiếp tục học</button>
               </div>
-            ) : (
+              <button onClick={() => onStartLesson(activeLesson)} className={`mt-5 w-max ${primaryBtn}`}><Play className="h-4 w-4" /> Tiếp tục học</button>
+            </div>
+          ) : (
+            <div className="h-full [&>*]:h-full">
               <EmptyState
                 icon={<Play className="h-5 w-5" />}
                 title="Bạn chưa bắt đầu bài học nào"
                 description="Chọn một khóa học hoặc lộ trình để bắt đầu hành trình của bạn."
                 action={<Link href="/courses" className={primaryBtn}>Khám phá khóa học</Link>}
               />
-            )}
-          </section>
+            </div>
+          )}
+        </section>
 
-          {/* Learning modes */}
+        <div className="min-w-0 flex flex-col">
+          {isLoadingData ? (
+            <Skeleton className="h-44 w-full rounded-[20px] flex-1" />
+          ) : (
+            <div className={`${card} p-5 md:p-6 h-full flex flex-col justify-center`}>
+              <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+                <Target className="h-4 w-4 text-indigo-600 dark:text-indigo-300" /> Mục tiêu hôm nay
+              </div>
+              {hasGoal ? (
+                <div className="mt-4 flex items-center gap-5">
+                  <div className="relative shrink-0">
+                    <GoalRing pct={dailyPct} />
+                    <span className="absolute inset-0 flex items-center justify-center text-2xl font-extrabold text-[var(--text-primary)]">
+                      {Math.round(Math.min(100, dailyPct))}%
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-3xl font-extrabold text-[var(--text-primary)]">{stats.todayMinutes}</p>
+                    <p className="text-sm text-[var(--text-secondary)]">/ {stats.dailyGoalMinutes} phút</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-[var(--text-secondary)]">Bạn chưa đặt mục tiêu hằng ngày.</p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ROW 2: Learning modes + Weekly activity (aligned top & height for the 3 top cards) */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] items-start">
+        <div className="min-w-0 space-y-8">
           <section aria-label="Học gì hôm nay">
-            <SectionTitle>Học gì hôm nay?</SectionTitle>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3 auto-rows-fr">
               {modes.map(({ href, icon: Icon, accent, title, desc, cta, meta, progress }) => (
                 <Link
                   key={href}
                   href={href}
-                  className={`group flex min-h-[184px] flex-col last:sm:col-span-2 2xl:last:col-span-2 ${card} p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-indigo-500 ${accent.hover}`}
+                  className={`group flex h-full min-h-[210px] flex-col last:sm:col-span-2 2xl:last:col-span-2 ${card} p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-indigo-500 ${accent.hover}`}
                 >
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${accent.chip}`}>
                     <Icon className="h-6 w-6" />
@@ -243,68 +271,23 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
               ))}
             </div>
           </section>
-
-          {/* Quick practice */}
-          <section aria-label="Luyện nhanh">
-            <SectionTitle>Luyện nhanh</SectionTitle>
-            <div className="flex flex-wrap gap-3">
-              {quick.map(({ href, icon: Icon, label }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`inline-flex min-h-11 items-center gap-2.5 ${card} px-4 text-sm font-semibold text-[var(--text-primary)] transition-all hover:-translate-y-0.5 hover:border-indigo-400 focus-visible:outline-2 focus-visible:outline-indigo-500`}
-                >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </section>
         </div>
 
-        {/* SIDE COLUMN */}
-        <aside aria-label="Tiến độ" className="min-w-0 space-y-6">
+        {/* SIDE COLUMN: Weekly card matching min-h-[210px] */}
+        <aside aria-label="Tiến độ" className="min-w-0">
           {isLoadingData ? (
-            <>
-              <Skeleton className="h-64 w-full rounded-[20px]" />
-              <Skeleton className="h-40 w-full rounded-[20px]" />
-            </>
+            <Skeleton className="min-h-[210px] w-full rounded-[20px]" />
           ) : (
-            <>
-              <div className={`${card} p-5 md:p-6`}>
-                <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-                  <Target className="h-4 w-4 text-indigo-600 dark:text-indigo-300" /> Mục tiêu hôm nay
-                </div>
-                {hasGoal ? (
-                  <div className="mt-4 flex items-center gap-5">
-                    <div className="relative shrink-0">
-                      <GoalRing pct={dailyPct} />
-                      <span className="absolute inset-0 flex items-center justify-center text-2xl font-extrabold text-[var(--text-primary)]">
-                        {Math.round(Math.min(100, dailyPct))}%
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-3xl font-extrabold text-[var(--text-primary)]">{stats.todayMinutes}</p>
-                      <p className="text-sm text-[var(--text-secondary)]">/ {stats.dailyGoalMinutes} phút</p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="mt-3 text-sm text-[var(--text-secondary)]">Bạn chưa đặt mục tiêu hằng ngày.</p>
-                )}
+            <div className={`${card} p-5 md:p-6 min-h-[210px] flex flex-col justify-between`}>
+              <div className="flex items-center justify-between text-sm font-bold text-[var(--text-primary)]">
+                <span>Tuần này</span>
+                <span className="inline-flex items-center gap-1 text-orange-500">
+                  <Flame className="h-4 w-4" />
+                  {stats.streakDays} ngày liên tiếp
+                </span>
               </div>
-
-              <div className={`${card} p-5 md:p-6`}>
-                <div className="flex items-center justify-between text-sm font-bold text-[var(--text-primary)]">
-                  <span>Tuần này</span>
-                  <span className="inline-flex items-center gap-1 text-orange-500">
-                    <Flame className="h-4 w-4" />
-                    {stats.streakDays} ngày liên tiếp
-                  </span>
-                </div>
-                {weekly.length > 0 ? (
-                  <ul className="mt-4 grid grid-cols-7 gap-1 text-center" aria-label="Hoạt động trong tuần">
+              {weekly.length > 0 ? (
+                <ul className="my-auto pt-4 grid grid-cols-7 gap-1 text-center" aria-label="Hoạt động trong tuần">
                     {weekly.map((d) => (
                       <li key={d.date} className="flex flex-col items-center gap-2 text-xs text-[var(--text-muted)]">
                         <span>{d.day}</span>
@@ -326,8 +309,7 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
                 ) : (
                   <p className="mt-3 text-sm text-[var(--text-secondary)]">Chưa có dữ liệu hoạt động.</p>
                 )}
-              </div>
-            </>
+            </div>
           )}
         </aside>
       </div>
