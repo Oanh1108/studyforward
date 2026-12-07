@@ -83,27 +83,49 @@ export async function seedVocabulary(dataSource: DataSource) {
   console.log(`Seeded ${toeic.length} TOEIC + ${ielts.length} IELTS words.`);
 }
 
-export async function seedDefaultAdmin(dataSource: DataSource) {
+async function seedDefaultAccount(
+  dataSource: DataSource,
+  options: { name: string; email: string; password: string; role: UserRole; label: string },
+) {
   const repo = dataSource.getRepository(User);
-  const email = 'admin@gmail.com';
-  const existing = await repo.findOne({ where: { email } });
+  const existing = await repo.findOne({ where: { email: options.email } });
 
   if (existing) {
-    if (existing.role !== UserRole.ADMIN) {
-      existing.role = UserRole.ADMIN;
+    if (existing.role !== options.role) {
+      existing.role = options.role;
       await repo.save(existing);
     }
-    console.log('Default admin already exists, skipping creation.');
+    console.log(`Default ${options.label} already exists, skipping creation.`);
     return;
   }
 
-  const admin = repo.create({
-    name: 'Admin',
-    email,
-    password: await bcrypt.hash('admin@1008', 10),
-    role: UserRole.ADMIN,
+  const account = repo.create({
+    name: options.name,
+    email: options.email,
+    password: await bcrypt.hash(options.password, 10),
+    role: options.role,
   });
 
-  await repo.save(admin);
-  console.log('Created default admin account: admin@gmail.com');
+  await repo.save(account);
+  console.log(`Created default ${options.label} account: ${options.email}`);
+}
+
+export async function seedDefaultAdmin(dataSource: DataSource) {
+  await seedDefaultAccount(dataSource, {
+    name: 'Admin',
+    email: 'admin@gmail.com',
+    password: 'admin@1008',
+    role: UserRole.ADMIN,
+    label: 'admin',
+  });
+}
+
+export async function seedDefaultUser(dataSource: DataSource) {
+  await seedDefaultAccount(dataSource, {
+    name: 'User',
+    email: 'user@gmail.com',
+    password: 'user@1008',
+    role: UserRole.USER,
+    label: 'user',
+  });
 }

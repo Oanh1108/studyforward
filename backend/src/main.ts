@@ -6,7 +6,7 @@ import { existsSync, mkdirSync } from 'fs';
 import * as express from 'express';
 import { AppModule } from './app.module.js';
 import { DataSource } from 'typeorm';
-import { seedDefaultAdmin, seedVocabulary } from './database/seed.js';
+import { seedDefaultAdmin, seedDefaultUser, seedVocabulary } from './database/seed.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -29,6 +29,7 @@ async function bootstrap() {
   const dataSource = app.get(DataSource);
   await seedVocabulary(dataSource);
   await seedDefaultAdmin(dataSource);
+  await seedDefaultUser(dataSource);
 
   const port = process.env.PORT ?? 3002;
   await app.listen(port);
