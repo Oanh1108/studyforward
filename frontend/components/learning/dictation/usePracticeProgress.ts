@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from 'react';
-import { loadProgress, mergeProgress, recordAttempt, saveProgress, type ProgressMap } from '@/lib/dictation/progress';
+import { claimProgress, loadProgress, mergeProgress, recordAttempt, saveProgress, type ProgressMap } from '@/lib/dictation/progress';
+import { currentOwner } from '@/lib/dictation/owner';
 import { canSyncDictation, dictationProgressApi } from '@/lib/dictationProgressApi';
 
 /**
@@ -12,7 +13,8 @@ export function usePracticeProgress() {
   const [progress, setProgress] = useState<ProgressMap>({});
 
   useEffect(() => {
-    const local = loadProgress(window.localStorage);
+    const owner = currentOwner(window.localStorage, window.sessionStorage);
+    const local = owner ? claimProgress(window.localStorage, owner) : loadProgress(window.localStorage);
     setProgress(local);
     if (!canSyncDictation()) return;
 

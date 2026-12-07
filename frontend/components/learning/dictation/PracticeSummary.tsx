@@ -13,6 +13,8 @@ interface PracticeSummaryProps {
   onExit: () => void;
   onRestartAll: () => void;
   onRestartWeak: (weak: PracticeSegment[]) => void;
+  /** Shadowing: the learner marks each sentence good or hard, so nothing here is a measured accuracy. */
+  selfRated?: boolean;
 }
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
@@ -26,7 +28,7 @@ function verdict(average: number) {
 
 const buttonBase = `inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold sm:w-auto ${focusRing}`;
 
-export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRestartAll, onRestartWeak }: PracticeSummaryProps) {
+export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRestartAll, onRestartWeak, selfRated }: PracticeSummaryProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Move focus to the result so a screen reader announces it and Tab continues from the actions.
   useEffect(() => headingRef.current?.focus(), []);
@@ -36,7 +38,9 @@ export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRe
   const average = total ? Math.round(queue.reduce((n, s) => n + scoreOf(s), 0) / total) : 0;
   const weak = queue.filter((s) => scoreOf(s) < 100);
   const perfect = total - weak.length;
-  const { label, hint, good } = verdict(average);
+  const { label, hint, good } = selfRated
+    ? { label: weak.length ? 'Còn câu khó' : 'Rất tốt', hint: weak.length ? 'Luyện đọc lại những câu bạn đã đánh dấu khó.' : 'Bạn đọc theo được tất cả các câu.', good: weak.length === 0 }
+    : verdict(average);
   const Icon = good ? CheckCircle2 : AlertCircle;
 
   return (
@@ -52,7 +56,7 @@ export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRe
             {average}
             <span className="text-3xl font-bold text-[var(--text-muted)]">%</span>
           </p>
-          <p className="ml-2 text-sm font-semibold text-[var(--text-secondary)] md:ml-0 md:mt-2">Độ chính xác</p>
+          <p className="ml-2 text-sm font-semibold text-[var(--text-secondary)] md:ml-0 md:mt-2">{selfRated ? 'Câu đọc ổn' : 'Độ chính xác'}</p>
         </div>
 
         <div className="min-w-0 space-y-3">
@@ -63,7 +67,7 @@ export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRe
           <p className="text-sm text-[var(--text-secondary)]">{hint}</p>
 
           <p className="text-sm font-semibold text-[var(--text-primary)]">
-            Đúng hoàn toàn {perfect}/{total} câu
+            {selfRated ? 'Đọc ổn' : 'Đúng hoàn toàn'} {perfect}/{total} câu
           </p>
           {/* one bar per sentence, in the order practised; the legend below says what the colours mean */}
           <ol className="flex gap-1" aria-label="Kết quả từng câu">
@@ -73,7 +77,7 @@ export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRe
             })}
           </ol>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />Đúng hoàn toàn</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />{selfRated ? 'Đọc ổn' : 'Đúng hoàn toàn'}</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />Cần luyện lại</span>
           </p>
         </div>
@@ -86,7 +90,7 @@ export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRe
             {weak.map((s) => (
               <li key={s.id} className="flex items-start justify-between gap-4 py-2 text-sm">
                 <span className="min-w-0 text-[var(--text-secondary)]">{s.text}</span>
-                <span className="shrink-0 font-bold tabular-nums text-amber-700 dark:text-amber-300">{scoreOf(s)}%</span>
+                <span className="shrink-0 font-bold tabular-nums text-amber-700 dark:text-amber-300">{selfRated ? 'Khó' : `${scoreOf(s)}%`}</span>
               </li>
             ))}
           </ul>
@@ -103,7 +107,7 @@ export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRe
           </button>
           {weak.length > 0 && (
             <button type="button" onClick={() => onRestartWeak(weak)} className={`${buttonBase} bg-[var(--brand)] text-[var(--text-inverse)] hover:brightness-95`}>
-              Luyện lại câu sai ({weak.length})
+              {selfRated ? 'Luyện lại câu khó' : 'Luyện lại câu sai'} ({weak.length})
             </button>
           )}
         </div>
