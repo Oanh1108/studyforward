@@ -24,7 +24,7 @@ import { PasswordResetToken } from './auth/password-reset-token.entity.js';
 import { PlacementTestModule } from './placement-test/placement-test.module.js';
 import { PlacementTestResult } from './placement-test/placement-test-result.entity.js';
 import { MediaModule } from './media/media.module.js';
-import { UserVideoLesson } from './media/media.entity.js';
+import { UserVideoLesson, YoutubeTranscriptCache } from './media/media.entity.js';
 import { LearningPathsModule } from './learning-paths/learning-paths.module.js';
 import { LearningPath, LearningPathSection, LearningPathItem, LearningPathProgress } from './learning-paths/learning-path.entity.js';
 import { NotesModule } from './notes/notes.module.js';
@@ -77,6 +77,7 @@ import { CommunicationModule } from './communication/communication.module.js';
             PasswordResetToken,
             PlacementTestResult,
             UserVideoLesson,
+            YoutubeTranscriptCache,
             LearningPath,
             LearningPathSection,
             LearningPathItem,

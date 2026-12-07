@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchViaSupadata, groupIntoSegments } from './youtube-transcript.util.js';
+import { YoutubeTranscript } from 'youtube-transcript';
+import { fetchViaSupadata, groupIntoSegments, toMilliseconds, type RawTranscriptItem } from './youtube-transcript.util.js';
 
 const json = (status: number, body: unknown) => ({ status, ok: status >= 200 && status < 300, json: async () => body }) as Response;
 
@@ -59,5 +60,25 @@ describe('fetchViaSupadata', () => {
     await vi.runAllTimersAsync();
     expect(await pending).toEqual([{ text: 'Done.', offset: 0, duration: 2000 }]);
     expect(String(fetchFn.mock.calls[1][0])).toContain('/job-1');
+  });
+});
+
+describe('toMilliseconds', () => {
+  // The library's own parser, so the test follows what it really returns for each format.
+  const parse = (xml: string): RawTranscriptItem[] => (YoutubeTranscript as any).parseTranscriptXml(xml);
+
+  it('gives the same times for both of YouTube\'s caption formats', () => {
+    const current = parse('<p t="1360" d="1680">Hello</p><p t="3040" d="2000">there.</p>');
+    const older = parse('<text start="1.36" dur="1.68">Hello</text><text start="3.04" dur="2">there.</text>');
+    expect(toMilliseconds(older)).toMatchObject([{ offset: 1360, duration: 1680 }, { offset: 3040, duration: 2000 }]);
+    expect(toMilliseconds(current)).toEqual(current);
+  });
+
+  it('is not fooled by one very short or very long line', () => {
+    const ms = [{ text: 'a', offset: 0, duration: 40 }, { text: 'b', offset: 40, duration: 2000 }, { text: 'c', offset: 2040, duration: 3000 }];
+    expect(toMilliseconds(ms)).toEqual(ms);
+    const seconds = [{ text: 'a', offset: 0, duration: 2 }, { text: 'music', offset: 2, duration: 180 }, { text: 'c', offset: 182, duration: 3 }];
+    expect(toMilliseconds(seconds)[1]).toMatchObject({ offset: 2000, duration: 180000 });
+    expect(toMilliseconds([])).toEqual([]);
   });
 });
