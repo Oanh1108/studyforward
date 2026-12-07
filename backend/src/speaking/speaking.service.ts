@@ -1,4 +1,5 @@
 import { geminiFetch } from '../common/gemini.js';
+import { awardStudy } from '../common/award-study.js';
 import { createHash } from 'node:crypto';
 import { Injectable, OnModuleInit, BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -454,34 +455,8 @@ Trả về JSON Array đúng định dạng sau, không kèm markdown:
       }),
     );
 
-    if (!repeated) await this.awardStudy(userId, Math.round(score / 10) + 5);
+    if (!repeated) await awardStudy(this.userRepo, this.activityRepo, userId, Math.round(score / 10) + 5);
     return entry;
-  }
-
-  /** XP, study minutes, streak and the daily activity log. */
-  private async awardStudy(userId: number, earnedXp: number) {
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (!user) return;
-    user.xpPoints = (user.xpPoints || 0) + earnedXp;
-    user.todayMinutes = (user.todayMinutes || 0) + 1;
-    user.totalHours = parseFloat(((user.totalHours || 0) + 1 / 60).toFixed(2));
-
-    const todayStr = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-    if (!user.lastActiveDate) user.streakDays = 1;
-    else if (user.lastActiveDate === yesterday) user.streakDays = (user.streakDays || 0) + 1;
-    else if (user.lastActiveDate !== todayStr) user.streakDays = 1;
-    user.lastActiveDate = todayStr;
-    await this.userRepo.save(user);
-
-    let activity = await this.activityRepo.findOne({ where: { userId, date: todayStr } });
-    if (!activity) {
-      activity = this.activityRepo.create({ userId, date: todayStr, minutes: 1, xpEarned: earnedXp, wordsLearned: 0 });
-    } else {
-      activity.minutes += 1;
-      activity.xpEarned += earnedXp;
-    }
-    await this.activityRepo.save(activity);
   }
 
   /** One JSON answer from Gemini, with failures turned into messages the user can act on. */
