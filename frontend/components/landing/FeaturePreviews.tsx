@@ -3,11 +3,16 @@ import { Bookmark, Check, Mic, Sparkles } from 'lucide-react';
 /** Three small illustrations under the feature list. All are examples, labelled as such, not live data. */
 export default function FeaturePreviews() {
   return (
-    <div className="mt-16">
+    <div className="mt-12 md:mt-16">
       <p className="lp-eyebrow mb-5">Xem trước · ví dụ minh họa</p>
-      <div className="grid gap-5 md:grid-cols-6">
+      <div
+        role="region"
+        aria-label="Minh họa các tính năng, vuốt ngang để xem thêm"
+        tabIndex={0}
+        className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-3 sm:-mx-8 sm:px-8 md:mx-0 md:grid md:grid-cols-6 md:gap-5 md:overflow-visible md:px-0 md:pb-0"
+      >
         {/* Vocabulary card */}
-        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 md:col-span-2">
+        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 w-[84%] shrink-0 snap-center md:w-auto md:shrink md:col-span-2">
           <figcaption className="text-sm font-bold text-[var(--lp-ink2)]">Sổ từ vựng, AI điền sẵn</figcaption>
           <div className="mt-4 flex-1">
             <div className="flex items-baseline gap-3">
@@ -24,7 +29,7 @@ export default function FeaturePreviews() {
         </figure>
 
         {/* Spaced repetition curve */}
-        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 md:col-span-2">
+        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 w-[84%] shrink-0 snap-center md:w-auto md:shrink md:col-span-2">
           <figcaption className="text-sm font-bold text-[var(--lp-ink2)]">Ôn đúng lúc sắp quên</figcaption>
           <svg viewBox="0 0 260 150" className="mt-3 w-full flex-1" role="img" aria-label="Mức nhớ giảm dần theo thời gian rồi được kéo lên sau mỗi lần ôn, và giảm chậm hơn sau mỗi lần">
             <line x1="26" y1="124" x2="252" y2="124" stroke="var(--lp-line)" strokeWidth="1.5" />
@@ -41,7 +46,7 @@ export default function FeaturePreviews() {
         </figure>
 
         {/* AI conversation */}
-        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 md:col-span-2">
+        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 w-[84%] shrink-0 snap-center md:w-auto md:shrink md:col-span-2">
           <figcaption className="text-sm font-bold text-[var(--lp-ink2)]">Hội thoại với AI, sửa câu ngay</figcaption>
           <div className="mt-4 flex flex-1 flex-col gap-3 text-[15px]">
             <p className="max-w-[88%] self-start rounded-2xl rounded-bl-md bg-[var(--lp-paper)] px-4 py-2.5">Welcome aboard. Where are you flying to today?</p>
@@ -53,7 +58,7 @@ export default function FeaturePreviews() {
         </figure>
 
         {/* Speaking practice */}
-        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 md:col-span-3">
+        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 w-[84%] shrink-0 snap-center md:w-auto md:shrink md:col-span-3">
           <figcaption className="text-sm font-bold text-[var(--lp-ink2)]">Luyện nói, nghe lại chính mình</figcaption>
           <div className="mt-4 flex flex-1 items-center gap-5">
             <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[var(--lp-brand)] text-[var(--lp-on-brand)]">
@@ -74,7 +79,7 @@ export default function FeaturePreviews() {
         </figure>
 
         {/* Plan and focus */}
-        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 md:col-span-3">
+        <figure className="flex flex-col rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6 w-[84%] shrink-0 snap-center md:w-auto md:shrink md:col-span-3">
           <figcaption className="text-sm font-bold text-[var(--lp-ink2)]">Lộ trình và đồng hồ tập trung</figcaption>
           <div className="mt-4 flex flex-1 items-center gap-6">
             <svg viewBox="0 0 100 100" className="h-24 w-24 shrink-0" role="img" aria-label="Đồng hồ tập trung còn 24 phút 10 giây">

@@ -36,7 +36,7 @@ export default function CountStat({ value, label, note }: { value: number; label
   }, [value]);
 
   return (
-    <div ref={ref} className="border-t border-white/15 pt-5">
+    <div ref={ref}>
       <div className="lp-display text-5xl font-extrabold tabular-nums text-white md:text-6xl">
         <span className="sr-only">{group(value)}</span>
         <span aria-hidden>{group(shown)}</span>

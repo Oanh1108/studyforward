@@ -42,7 +42,7 @@ export default function LandingHeader() {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
-        scrolled ? 'border-b border-[var(--lp-line)] bg-[var(--lp-paper)]/85 backdrop-blur-md' : 'border-b border-transparent'
+        scrolled ? 'border-b border-[var(--lp-line)] bg-[var(--lp-paper)]/70 backdrop-blur-xl dark:bg-[var(--lp-paper)]/50' : 'border-b border-transparent'
       }`}
     >
       <div className="flex h-[72px] w-full items-center justify-between px-5 sm:px-8 lg:px-10">
@@ -61,7 +61,7 @@ export default function LandingHeader() {
           <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-[var(--lp-ink)] transition-colors hover:bg-[var(--lp-card)]">
             Đăng nhập
           </Link>
-          <StartLink className="rounded-full bg-[var(--lp-brand)] px-5 py-2.5 text-sm font-bold text-[var(--lp-on-brand)] transition-colors hover:bg-[var(--lp-brand-hover)]">
+          <StartLink source="header" className="rounded-full bg-[var(--lp-brand)] px-5 py-2.5 text-sm font-bold text-[var(--lp-on-brand)] transition-colors hover:bg-[var(--lp-brand-hover)]">
             Bắt đầu học
           </StartLink>
         </div>
@@ -90,7 +90,7 @@ export default function LandingHeader() {
             ))}
             <div className="mt-3 flex flex-col gap-2.5">
               <Link href="/login" className="rounded-full border border-[var(--lp-line)] py-3 text-center font-bold">Đăng nhập</Link>
-              <StartLink className="inline-flex items-center justify-center rounded-full bg-[var(--lp-brand)] px-7 py-3.5 text-base font-bold text-[var(--lp-on-brand)]">
+              <StartLink source="header_mobile" className="inline-flex items-center justify-center rounded-full bg-[var(--lp-brand)] px-7 py-3.5 text-base font-bold text-[var(--lp-on-brand)]">
                 Bắt đầu học
               </StartLink>
             </div>

@@ -330,6 +330,8 @@ body {
   color: var(--lp-ink);
   font-family: var(--font-lp-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* entrance animations (scaled stamp, rotated sheet) may briefly poke past the edge; clip, not hidden, so sticky still works */
+  overflow-x: clip;
 }
 .dark .lp {
   --lp-brand: #8aa9ff;
@@ -343,6 +345,7 @@ body {
   --lp-band: #111f48;
 }
 /* in-page anchors scroll smoothly, offset for the fixed header */
+.lp section[id] { scroll-margin-top: 72px; }
 html:has(.lp) { scroll-behavior: smooth; }
 .lp [id] { scroll-margin-top: 84px; }
 /* hidden for a signed-in visitor while the redirect happens; shown again after 2.5s in case the server never answers */
@@ -357,14 +360,15 @@ html.lp-redirecting .lp { visibility: hidden; animation: lp-unhide 0s 2.5s forwa
 .lp-h1 {
   font-family: var(--font-lp-display), system-ui, sans-serif;
   font-weight: 800;
-  font-size: clamp(3.9rem, 8.6vw + 0.4rem, 9rem);
+  /* one line: Nghe. Chép. Nhớ. */
+  font-size: clamp(2.2rem, 3.9vw, 5.2rem);
   line-height: 0.9;
   letter-spacing: -0.05em;
 }
 .lp-h2 {
   font-family: var(--font-lp-display), system-ui, sans-serif;
   font-weight: 700;
-  font-size: clamp(2rem, 3.6vw + 0.6rem, 3.6rem);
+  font-size: clamp(1.65rem, 1.6vw + 1rem, 2.5rem);
   line-height: 1.04;
   letter-spacing: -0.035em;
   text-wrap: balance;
@@ -429,6 +433,22 @@ html.lp-redirecting .lp { visibility: hidden; animation: lp-unhide 0s 2.5s forwa
 
 /* word ticker */
 .lp-ticker { animation: lp-ticker 46s linear infinite; }
+/* hanging vocabulary cards */
+.lp-sway { transform-origin: 50% 19px; animation: lp-sway 5.5s ease-in-out infinite alternate; transform: rotate(var(--rest, 0deg)); }
+@keyframes lp-sway { from { transform: rotate(calc(var(--rest, 0deg) - 1.1deg)); } to { transform: rotate(calc(var(--rest, 0deg) + 1.1deg)); } }
+/* --idle turns a resting card edge-on; --flip is 180deg when the back is showing */
+.lp-turn { transform-style: preserve-3d; transform: rotateY(calc(var(--flip, 0deg) + var(--idle, 0deg))); transition: transform 0.75s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lp-slot { transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lp-fade { transition: opacity 0.45s ease; }
+.lp-rest .lp-fade { opacity: 0; }
+.lp-rest { --yl: var(--bl); --yd: var(--bd); }
+.lp-face > span { transition: background-color 0.45s ease; }
+.lp-rail[data-inview="false"] .lp-sway { animation-play-state: paused; }
+/* a resting card is a plain slab: its text would only be squashed, so it fades out and returns when the card turns */
+.lp-face * { transition: color 0.45s ease; }
+.lp-rest .lp-face * { color: transparent !important; }
+.lp-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lp-back { transform: rotateY(180deg); }
 .lp-ticker-wrap:hover .lp-ticker { animation-play-state: paused; }
 @keyframes lp-ticker { to { transform: translateX(-50%); } }
 
@@ -473,10 +493,12 @@ html.lp-redirecting .lp { visibility: hidden; animation: lp-unhide 0s 2.5s forwa
 @keyframes lp-word-in { from { opacity: 0; filter: blur(7px); transform: translateY(-6px); } to { opacity: 1; filter: none; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  html:has(.lp) { scroll-behavior: auto; }
+  .lp section[id] { scroll-margin-top: 72px; }
+html:has(.lp) { scroll-behavior: auto; }
   .lp-shine { animation: none; background: none; -webkit-text-fill-color: currentColor; color: var(--lp-ink2); }
   .lp-word { animation: none; }
-  .lp-swipe, .lp-pen-line, .lp-eq-bar, .lp-sheet-word, .lp-stamp, .lp-ticker { animation: none !important; }
+  .lp-swipe, .lp-pen-line, .lp-eq-bar, .lp-sheet-word, .lp-stamp, .lp-ticker, .lp-sway { animation: none !important; }
+  .lp-turn, .lp-slot { transition: none; }
   .lp-sheet-word, .lp-stamp { opacity: 1; }
   .lp-row::before, .lp-row-title { transition: none; }
 }

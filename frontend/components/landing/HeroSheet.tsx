@@ -13,7 +13,7 @@ const PLAYED = 17;
 export default function HeroSheet() {
   return (
     <figure
-      className="lp-sheet relative mx-auto w-full max-w-[540px] xl:max-w-[640px] rounded-[10px] border border-[var(--lp-line)] bg-[var(--lp-card)]"
+      className="lp-sheet relative mx-auto w-full max-w-[540px] xl:max-w-[680px] rounded-[10px] border border-[var(--lp-line)] bg-[var(--lp-card)]"
       aria-label="Ví dụ một lượt nghe chép: người học gõ sai từ quarterly và được sửa bằng bút đỏ"
     >
       {/* header */}

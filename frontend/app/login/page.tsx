@@ -114,7 +114,7 @@ export default function LoginPage() {
   if (authLoading || isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--bg-base)]">
-        <div className="w-8 h-8 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
+        <div className="w-8 h-8 rounded-full border-4 border-[#3862e6] border-t-transparent animate-spin"></div>
       </div>
     );
   }
@@ -259,7 +259,7 @@ export default function LoginPage() {
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-5 h-5 rounded border-[var(--border)] text-indigo-600 focus:ring-indigo-600/30 cursor-pointer transition-colors"
+                className="w-5 h-5 rounded border-[var(--border)] text-[#3862e6] focus:ring-[#3862e6]/30 cursor-pointer transition-colors"
               />
               <span className="text-sm font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
                 Ghi nhớ đăng nhập
@@ -267,7 +267,7 @@ export default function LoginPage() {
             </label>
             <Link
               href="/forgot-password"
-              className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
+              className="text-sm font-semibold text-[#3862e6] dark:text-[#8aa9ff] hover:text-[#3862e6] dark:hover:text-[#8aa9ff] transition-colors"
             >
               Quên mật khẩu?
             </Link>
@@ -278,7 +278,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold text-base shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+              className="w-full h-12 rounded-xl bg-[#3862e6] hover:bg-[#2c4fc4] disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold text-base shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
             >
               {isSubmitting ? (
                 <>
@@ -303,7 +303,7 @@ export default function LoginPage() {
               className="w-full h-12 rounded-xl border border-[var(--border)] bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed text-slate-900 dark:text-white font-semibold text-base shadow-sm transition-all active:scale-95 flex items-center justify-center gap-3"
             >
               {isGoogleSubmitting ? (
-                <div className="w-5 h-5 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+                <div className="w-5 h-5 border-2 border-[#3862e6]/30 border-t-[#3862e6] rounded-full animate-spin"></div>
               ) : (
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
                   <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -327,7 +327,7 @@ export default function LoginPage() {
           <span>Chưa có tài khoản học viên?</span>{" "}
           <Link
             href="/register"
-            className="font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors inline-flex items-center gap-1"
+            className="font-bold text-[#3862e6] dark:text-[#8aa9ff] hover:text-[#3862e6] dark:hover:text-[#8aa9ff] transition-colors inline-flex items-center gap-1"
           >
             Đăng ký →
           </Link>

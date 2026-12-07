@@ -1,46 +1,83 @@
 import Image from 'next/image';
+import { BarChart3, CalendarCheck, Flame, ListChecks } from 'lucide-react';
 
 const SHOTS = [
   {
-    src: '/screens/dashboard.png',
+    name: 'dashboard',
+    path: 'studyforward/dashboard',
     alt: 'Trang chủ StudyForward: chuỗi ngày học, mục tiêu hôm nay, danh sách từ đến hạn ôn như itinerary, deadline, quarterly',
-    title: 'Trang chủ',
-    note: 'Từ đến hạn ôn, mục tiêu trong ngày và chuỗi ngày học.',
+    step: '01',
+    title: 'Mở ra là biết hôm nay học gì',
+    points: [
+      { icon: Flame, text: 'Chuỗi ngày học' },
+      { icon: CalendarCheck, text: 'Từ đến hạn ôn' },
+    ],
   },
   {
-    src: '/screens/dictation.png',
+    name: 'dictation',
+    path: 'studyforward/dictation',
     alt: 'Trang chọn đề nghe chép TOEIC: mỗi đề có thanh tiến độ và điểm trung bình',
-    title: 'Chọn đề nghe chép',
-    note: 'Mỗi đề cho biết bạn đã luyện bao nhiêu mục và điểm trung bình.',
+    step: '02',
+    title: 'Chọn đề, thấy ngay mình đang ở đâu',
+    points: [
+      { icon: ListChecks, text: 'Tiến độ từng đề' },
+      { icon: BarChart3, text: 'Điểm trung bình' },
+    ],
   },
 ];
 
-/** Screenshots of the real interface. The learner and the words in them are sample data. */
+/**
+ * Screenshots of the real interface (sample data) inside a browser frame. Each exists in a light and a dark
+ * version; the one matching the visitor's theme is shown and the other stays display:none (never downloaded).
+ */
 export default function ProductShots() {
   return (
-    <section aria-labelledby="shots-title" className="border-t border-[var(--lp-line)] py-24 md:py-32">
+    <section aria-labelledby="shots-title" className="relative isolate py-8 md:py-10">
+      <div aria-hidden className="lp-mesh absolute inset-0 -z-10" />
       <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
-        <div className="mb-12 max-w-3xl">
-          <p className="lp-eyebrow mb-4">Bên trong StudyForward</p>
-          <h2 id="shots-title" className="lp-h2">Giao diện thật, gọn và rõ việc cần làm.</h2>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-[var(--lp-ink2)]">
-            Ảnh chụp từ ứng dụng. Tên người học và danh sách từ trong ảnh là dữ liệu mẫu.
-          </p>
+        <div className="mb-10 md:mb-14">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between md:gap-10">
+            <h2 id="shots-title" className="lp-h2 md:whitespace-nowrap">Giao diện thật, gọn và rõ việc cần làm.</h2>
+            <p className="max-w-md text-lg leading-relaxed text-[var(--lp-ink2)] md:pb-2">
+              Ảnh chụp từ ứng dụng. Tên người học và danh sách từ trong ảnh là dữ liệu mẫu.
+            </p>
+          </div>
         </div>
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div
+          role="region"
+          aria-label="Ảnh chụp ứng dụng, vuốt ngang để xem thêm"
+          tabIndex={0}
+          className="-mx-5 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-10 lg:overflow-visible lg:px-0 lg:pb-0"
+        >
           {SHOTS.map((s) => (
-            <figure key={s.src}>
-              <div className="overflow-hidden rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] shadow-sm">
-                <div className="flex items-center gap-1.5 border-b border-[var(--lp-line)] px-4 py-3" aria-hidden>
-                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--lp-line)]" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--lp-line)]" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--lp-line)]" />
+            <figure key={s.name} className={`w-[90%] shrink-0 snap-center lg:w-auto lg:shrink`}>
+              <div className="overflow-hidden rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] shadow-[0_24px_60px_-28px_rgba(14,26,69,0.45)]">
+                <div className="flex items-center gap-3 border-b border-[var(--lp-line)] bg-[var(--lp-paper)] px-4 py-2.5" aria-hidden>
+                  <span className="flex gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+                  </span>
+                  <span className="mx-auto w-full max-w-[16rem] truncate rounded-md bg-[var(--lp-card)] px-3 py-1 text-center text-xs font-semibold text-[var(--lp-ink2)]">
+                    {s.path}
+                  </span>
+                  <span className="w-9" />
                 </div>
-                <Image src={s.src} alt={s.alt} width={1440} height={900} sizes="(min-width: 1024px) 50vw, 100vw" className="h-auto w-full" />
+                <Image src={`/screens/${s.name}-light.png`} alt={s.alt} width={960} height={700} sizes="(min-width: 1024px) 50vw, 90vw" className="h-auto w-full dark:hidden" />
+                <Image src={`/screens/${s.name}-dark.png`} alt={s.alt} width={960} height={700} sizes="(min-width: 1024px) 50vw, 90vw" className="hidden h-auto w-full dark:block" />
               </div>
-              <figcaption className="mt-4">
-                <p className="lp-display text-xl font-bold">{s.title}</p>
-                <p className="mt-1 text-base text-[var(--lp-ink2)]">{s.note}</p>
+              <figcaption className="mt-6 flex gap-4">
+                <span aria-hidden className="lp-display text-4xl font-extrabold leading-none text-[var(--lp-mark)]">{s.step}</span>
+                <div>
+                  <p className="lp-display text-xl font-bold">{s.title}</p>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {s.points.map((p) => (
+                      <li key={p.text} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lp-line)] bg-[var(--lp-card)] px-3 py-1.5 text-sm font-semibold text-[var(--lp-ink2)]">
+                        <p.icon className="h-4 w-4 text-[var(--lp-brand)]" aria-hidden /> {p.text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </figcaption>
             </figure>
           ))}

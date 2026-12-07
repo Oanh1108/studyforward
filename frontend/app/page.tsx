@@ -2,17 +2,19 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, ChevronDown } from 'lucide-react';
 import { siteUrl } from '@/lib/siteUrl';
+import { contactEmail } from '@/lib/siteConfig';
 import { TOEIC_TESTS } from '@/lib/dictation/toeic';
 import { landingFontClasses } from '@/components/landing/fonts';
 import LandingHeader from '@/components/landing/LandingHeader';
-import LandingLogo from '@/components/landing/LandingLogo';
 import AuthRedirect from '@/components/landing/AuthRedirect';
 import StartLink from '@/components/landing/StartLink';
 import HeroSheet from '@/components/landing/HeroSheet';
+import WordRail from '@/components/landing/WordRail';
 import DictationDemo from '@/components/landing/DictationDemo';
-import FeaturePreviews from '@/components/landing/FeaturePreviews';
+import FeatureRing from '@/components/landing/FeatureRing';
 import ProductShots from '@/components/landing/ProductShots';
 import CountStat from '@/components/landing/CountStat';
+import Testimonials from '@/components/landing/Testimonials';
 
 const TITLE = 'Học tiếng Anh và luyện nghe TOEIC bằng nghe chép | StudyForward';
 const DESCRIPTION =
@@ -33,8 +35,6 @@ export const metadata: Metadata = {
   },
   twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: ['/og-image.png'] },
 };
-
-const WORDS = ['negotiate', 'invoice', 'deadline', 'reservation', 'merchandise', 'itinerary', 'quarterly', 'colleague', 'renovation', 'registration', 'itemize', 'subsidiary'];
 
 // Real figures, computed from the data the app ships with.
 const TEST_COUNT = TOEIC_TESTS.length;
@@ -68,12 +68,6 @@ const FAQS = [
   { q: 'Làm sao để AI bổ sung từ vựng tự động?', a: 'Khi bạn dán một danh sách từ (hoặc nhập file Excel), chỉ cần chọn dùng AI để dịch và điền tự động. Hệ thống sẽ tìm nghĩa tiếng Việt, phiên âm và ví dụ phù hợp.' },
   { q: 'Hệ thống gợi ý ôn tập (SRS) hoạt động thế nào?', a: 'Mỗi khi học hoặc ôn một từ, bạn tự đánh giá mức độ nhớ (Dễ, Tốt, Khó, Cần học lại). Thuật toán sẽ đưa từ đó vào danh sách đến hạn ôn sau một khoảng thời gian phù hợp.' },
   { q: 'Tôi có thể dùng trên điện thoại không?', a: 'Có. Giao diện responsive và hiển thị tốt trên thiết bị di động, bạn có thể ôn từ vựng mọi lúc ngay trên trình duyệt.' },
-];
-
-const NAV = [
-  { href: '#features', label: 'Tính năng' },
-  { href: '#how', label: 'Cách học' },
-  { href: '#faq', label: 'Hỏi đáp' },
 ];
 
 const structuredData = [
@@ -114,13 +108,13 @@ export default function LandingPage() {
         {/* HERO */}
         <div className="relative isolate">
         <div aria-hidden className="lp-mesh absolute inset-0 -z-10" />
-        <section className="mx-auto grid w-full max-w-[1920px] items-center gap-14 px-5 pb-20 pt-32 sm:px-8 md:pt-40 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:px-10 lg:pb-28">
+        <section className="mx-auto grid w-full max-w-[1920px] items-center gap-14 px-5 pb-10 pt-28 sm:px-8 md:pt-32 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:pb-12">
           <div>
             <p className="lp-shine mb-7 inline-block text-sm font-semibold">Nghe chép TOEIC · Ôn tập SRS · Luyện nói với AI</p>
 
             <h1 className="lp-h1">
               <span className="sr-only">Học tiếng Anh và luyện nghe TOEIC bằng nghe chép: </span>
-              <span aria-hidden className="block">
+              <span aria-hidden className="flex flex-nowrap items-end gap-x-[0.3em] whitespace-nowrap">
                 <span className="flex items-end gap-3">
                   Nghe.
                   <span className="mb-[0.14em] flex h-[0.5em] items-end gap-[0.045em]">
@@ -139,12 +133,12 @@ export default function LandingPage() {
               </span>
             </h1>
 
-            <p className="mt-9 max-w-[34rem] text-lg leading-relaxed text-[var(--lp-ink2)] md:text-xl">
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-[var(--lp-ink2)] md:text-xl">
               <AnimatedWords text="Học tiếng Anh bằng cách nghe từng câu TOEIC, gõ lại từng từ, rồi ôn đúng lúc sắp quên." />
             </p>
 
-            <div className="mt-9 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-              <StartLink className={primaryBtn}>
+            <div className="mt-7 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+              <StartLink source="hero" className={primaryBtn}>
                 Bắt đầu học miễn phí
                 <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" aria-hidden />
               </StartLink>
@@ -154,29 +148,17 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="lg:pl-4">
+          {/* on wide screens the worksheet is scaled up so it fills the space beside the headline */}
+          <div className="relative lg:pl-4 min-[1300px]:[zoom:1.15] min-[1500px]:[zoom:1.3] min-[1800px]:[zoom:1.5]">
             <HeroSheet />
           </div>
         </section>
         </div>
 
-        {/* WORD TICKER */}
-        <section aria-label="Từ vựng TOEIC thường gặp" className="lp-ticker-wrap overflow-hidden border-y border-[var(--lp-line)] py-4">
-          <div className="lp-ticker flex w-max gap-12" aria-hidden>
-            {[...WORDS, ...WORDS].map((w, i) => (
-              <span key={i} className="lp-display flex items-center gap-12 whitespace-nowrap text-2xl font-semibold text-[var(--lp-ink2)]">
-                {w}
-                <span className="h-2 w-2 rotate-45 bg-[var(--lp-mark)]" />
-              </span>
-            ))}
-          </div>
-        </section>
-
         {/* TRY IT */}
-        <section id="demo" className="mx-auto w-full max-w-[1920px] px-5 py-24 sm:px-8 md:py-32 lg:px-10">
+        <section id="demo" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
           <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
             <div>
-              <p className="lp-eyebrow mb-4">Thử ngay, không cần đăng ký</p>
               <h2 className="lp-h2">Nghe một câu. Gõ lại. Xem mình sai ở đâu.</h2>
               <p className="mt-5 max-w-md text-lg leading-relaxed text-[var(--lp-ink2)]">
                 Đây chính là cách bạn luyện mỗi ngày trong StudyForward, thu nhỏ vào một câu. Giọng đọc do trình duyệt của bạn tạo ra.
@@ -188,13 +170,15 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* WORD RAIL */}
+        <WordRail />
+
         <ProductShots />
 
         {/* METHOD */}
-        <section id="how" className="mx-auto w-full max-w-[1920px] border-t border-[var(--lp-line)] px-5 py-24 sm:px-8 md:py-32 lg:px-10">
+        <section id="how" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
           <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <p className="lp-eyebrow mb-4">Cách học</p>
               <h2 className="lp-h2">Mỗi ngày 15 phút, ba việc nhỏ.</h2>
               <p className="mt-5 max-w-md text-lg leading-relaxed text-[var(--lp-ink2)]">
                 Một vòng học đủ gọn để duy trì, và đủ rõ để bạn thấy mình nghe được nhiều hơn mỗi tuần.
@@ -202,11 +186,11 @@ export default function LandingPage() {
             </div>
             <ol className="divide-y divide-[var(--lp-line)] border-y border-[var(--lp-line)]">
               {METHOD.map((m) => (
-                <li key={m.n} className="grid gap-4 py-9 sm:grid-cols-[5.5rem_1fr] sm:gap-8">
-                  <span className="lp-display text-5xl font-extrabold tabular-nums text-[var(--lp-brand)]">{m.n}</span>
+                <li key={m.n} className="grid grid-cols-[3.25rem_1fr] gap-4 py-5 sm:grid-cols-[5.5rem_1fr] sm:gap-8 sm:py-7">
+                  <span className="lp-display text-3xl font-extrabold tabular-nums text-[var(--lp-brand)] sm:text-5xl">{m.n}</span>
                   <div>
-                    <h3 className="lp-display text-3xl font-bold">{m.title}</h3>
-                    <p className="mt-2 max-w-lg text-lg leading-relaxed text-[var(--lp-ink2)]">{m.text}</p>
+                    <h3 className="lp-display text-2xl font-bold sm:text-3xl">{m.title}</h3>
+                    <p className="mt-2 max-w-lg text-base leading-relaxed text-[var(--lp-ink2)] sm:text-lg">{m.text}</p>
                   </div>
                 </li>
               ))}
@@ -215,30 +199,16 @@ export default function LandingPage() {
         </section>
 
         {/* FEATURES */}
-        <section id="features" className="border-y border-[var(--lp-line)] py-24 md:py-32">
+        <section id="features" className="overflow-hidden py-8 md:py-10">
           <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
-            <div className="mb-14 max-w-3xl">
-              <p className="lp-eyebrow mb-4">Tính năng</p>
-              <h2 className="lp-h2">Sáu công cụ cho một mục tiêu: nghe được và nhớ lâu.</h2>
-            </div>
-            <ul className="border-t border-[var(--lp-line)]">
-              {FEATURES.map((f) => (
-                <li key={f.n} className="lp-row grid items-baseline gap-x-8 gap-y-2 border-b border-[var(--lp-line)] px-2 py-7 sm:grid-cols-[4rem_1.1fr_1.4fr_7rem] sm:px-4">
-                  <span className="text-sm font-bold tabular-nums text-[var(--lp-ink2)]">{f.n}</span>
-                  <h3 className="lp-display text-2xl font-bold md:text-3xl"><span className="lp-row-title">{f.title}</span></h3>
-                  <p className="text-base leading-relaxed text-[var(--lp-ink2)]">{f.text}</p>
-                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--lp-ink2)] sm:text-right">{f.tag}</span>
-                </li>
-              ))}
-            </ul>
-            <FeaturePreviews />
+            <h2 className="lp-h2 mb-6 text-center">Một nơi, sáu cách học.</h2>
+            <FeatureRing features={FEATURES} />
           </div>
         </section>
 
         {/* NUMBERS */}
-        <section className="bg-[var(--lp-band)] py-20 md:py-24">
+        <section className="bg-[var(--lp-band)] py-10 md:py-14">
           <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
-            <p className="lp-eyebrow mb-10 !text-slate-300">Có sẵn khi bạn đăng ký</p>
             <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-4 md:gap-x-10">
               {STATS.map((s) => (
                 <CountStat key={s.label} value={s.value} label={s.label} note={s.note} />
@@ -247,11 +217,12 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <Testimonials />
+
         {/* FAQ */}
-        <section id="faq" className="mx-auto w-full max-w-[1920px] px-5 py-24 sm:px-8 md:py-32 lg:px-10">
+        <section id="faq" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
           <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
             <div>
-              <p className="lp-eyebrow mb-4">Hỏi đáp</p>
               <h2 className="lp-h2">Những điều bạn hay hỏi.</h2>
             </div>
             <div className="divide-y divide-[var(--lp-line)] border-y border-[var(--lp-line)]">
@@ -271,24 +242,42 @@ export default function LandingPage() {
 
       {/* FINAL CTA + FOOTER */}
       <footer className="bg-[var(--lp-band)] text-slate-300">
-        <div className="mx-auto w-full max-w-[1920px] px-5 pb-10 pt-24 sm:px-8 md:pt-32 lg:px-10">
-          <h2 className="lp-h1 max-w-4xl text-white !text-[clamp(3rem,7vw,6.5rem)]">
-            Nghe câu <span className="lp-swipe [--lp-swipe-from:#fff]">đầu tiên.</span>
-          </h2>
-          <p className="mt-7 max-w-lg text-lg leading-relaxed">Tạo tài khoản miễn phí và bắt đầu một lượt nghe chép ngay hôm nay.</p>
-          <StartLink className="group mt-9 inline-flex items-center gap-2 rounded-full bg-[var(--lp-brand)] px-8 py-4 text-lg font-bold text-[var(--lp-on-brand)] transition-transform hover:-translate-y-0.5">
-            Tạo tài khoản miễn phí <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" aria-hidden />
-          </StartLink>
+        <div className="mx-auto w-full max-w-[1920px] px-5 pb-8 pt-12 sm:px-8 md:pt-16 lg:px-10">
+          <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
+            <div>
+              <h2 className="lp-h1 max-w-4xl text-white !text-[clamp(2.2rem,3.4vw,3.25rem)] !leading-[1.1]">
+                Nghe câu <span className="lp-swipe [--lp-swipe-from:#fff]">đầu tiên.</span>
+              </h2>
+              <p className="mt-7 max-w-lg text-lg leading-relaxed">Tạo tài khoản miễn phí và bắt đầu một lượt nghe chép ngay hôm nay.</p>
+              <StartLink source="footer" className="group mt-9 inline-flex items-center gap-2 rounded-full bg-[var(--lp-brand)] px-8 py-4 text-lg font-bold text-[var(--lp-on-brand)] transition-transform hover:-translate-y-0.5">
+                Tạo tài khoản miễn phí <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" aria-hidden />
+              </StartLink>
+            </div>
 
-          <div className="mt-20 flex flex-col items-start justify-between gap-5 border-t border-white/10 pt-8 text-sm md:flex-row md:items-center">
-            <LandingLogo onDark size={36} />
-            <nav aria-label="Liên kết chân trang" className="flex gap-6">
-              {NAV.map((n) => (
-                <a key={n.href} href={n.href} className="transition-colors hover:text-white">{n.label}</a>
-              ))}
-              <Link href="/login" className="transition-colors hover:text-white">Đăng nhập</Link>
-            </nav>
+            {/* small example card: what the first sentence looks like */}
+            <div aria-hidden className="hidden rotate-[2deg] rounded-2xl border border-white/10 bg-white/[0.06] p-7 backdrop-blur-sm lg:block">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
+                <span>Câu 1 · Part 2</span>
+                <span className="flex h-5 items-end gap-1">
+                  {[0.5, 1, 0.65, 0.9, 0.4].map((s, i) => (
+                    <span key={i} className="lp-eq-bar block w-1 rounded-full bg-[var(--lp-brand)]" style={{ height: `${s * 100}%`, animationDelay: `${i * 130}ms` }} />
+                  ))}
+                </span>
+              </div>
+              <p className="lp-display mt-6 text-3xl font-bold leading-snug text-white">
+                Where can I find the <span className="inline-block w-28 border-b-4 border-dashed border-[var(--lp-brand)] align-baseline">&nbsp;</span> report?
+              </p>
+              <p className="mt-6 text-sm text-slate-400">Nghe, gõ lại những gì bạn nghe được, rồi xem mình sai ở đâu.</p>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-sm text-slate-400 md:flex-row md:items-center md:justify-between">
             <p>&copy; {new Date().getFullYear()} StudyForward</p>
+            <nav aria-label="Pháp lý" className="flex flex-wrap gap-x-6 gap-y-2">
+              <Link href="/privacy" className="transition-colors hover:text-white">Chính sách bảo mật</Link>
+              <Link href="/terms" className="transition-colors hover:text-white">Điều khoản</Link>
+              {contactEmail && <a href={`mailto:${contactEmail}`} className="transition-colors hover:text-white">Liên hệ</a>}
+            </nav>
           </div>
         </div>
       </footer>

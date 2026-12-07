@@ -3,6 +3,7 @@
 import { useId, useState, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, RotateCcw, Snail, Volume2, X } from 'lucide-react';
 import { checkDictation, type CheckResult } from '@/lib/landing/dictationCheck';
+import { track } from '@/lib/analytics';
 import StartLink from './StartLink';
 
 interface DemoSentence {
@@ -25,24 +26,38 @@ const SENTENCES: DemoSentence[] = [
   { text: 'How long does the shipment usually take?', kind: 'Part 2 · hỏi đáp' },
 ];
 
-/** Simple flat picture for the Part 1 style item: a woman typing at a desk. Decorative, so hidden from screen readers. */
+/** Flat illustration for the Part 1 style item: a woman typing on a laptop at her desk. Decorative, so hidden from screen readers. */
 function DeskScene() {
   return (
-    <svg viewBox="0 0 320 170" aria-hidden className="h-auto w-full max-w-[320px] rounded-xl border border-[var(--lp-line)] bg-[var(--lp-soft)]">
-      <rect x="0" y="128" width="320" height="42" fill="var(--lp-line)" />
-      <rect x="20" y="124" width="280" height="8" rx="3" fill="var(--lp-ink2)" opacity=".55" />
-      {/* woman */}
-      <circle cx="104" cy="60" r="18" fill="#f2c4a0" />
-      <path d="M86 58c0-16 10-24 22-24 11 0 19 7 19 17-8-2-14-6-18-12-4 9-12 15-23 19z" fill="#3b2a24" />
-      <path d="M78 124c0-26 10-42 26-42s26 16 26 42z" fill="var(--lp-brand)" />
-      <path d="M118 96c10 4 22 6 34 6" stroke="#f2c4a0" strokeWidth="8" strokeLinecap="round" fill="none" />
+    <svg viewBox="0 0 320 180" aria-hidden className="h-auto w-full max-w-[360px] rounded-xl border border-[var(--lp-line)] bg-[var(--lp-soft)]">
+      {/* window */}
+      <rect x="214" y="18" width="86" height="62" rx="6" fill="var(--lp-card)" opacity=".85" />
+      <path d="M257 18v62M214 49h86" stroke="var(--lp-line)" strokeWidth="3" />
+      <circle cx="236" cy="34" r="7" fill="#ffd84d" />
+      {/* plant */}
+      <path d="M30 112c-8-12-6-26 2-34 4 12 4 22-2 34zM36 112c2-16 12-26 24-28-2 14-10 24-24 28z" fill="#3f9a6e" />
+      <path d="M24 110h24l-3 18H27z" fill="#c9784f" />
+      {/* chair back */}
+      <rect x="58" y="72" width="20" height="66" rx="9" fill="var(--lp-ink2)" opacity=".5" />
+      {/* torso */}
+      <path d="M78 134c-4-26 2-48 22-52 18-2 28 10 28 30v22z" fill="var(--lp-brand)" />
+      {/* head, hair */}
+      <circle cx="108" cy="62" r="16" fill="#f1c4a0" />
+      <path d="M91 64c-3-17 8-28 21-26 9 1 14 8 13 15-7-1-12-5-15-10-3 7-9 12-19 21z" fill="#2f211d" />
+      <circle cx="90" cy="72" r="8" fill="#2f211d" />
+      {/* arm to keyboard */}
+      <path d="M118 90l18 20 12 6" stroke="var(--lp-brand)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M136 110l14 7" stroke="#f1c4a0" strokeWidth="9" strokeLinecap="round" fill="none" />
       {/* laptop */}
-      <path d="M150 124l8-40h86l8 40z" fill="var(--lp-card)" stroke="var(--lp-ink2)" strokeWidth="3" strokeLinejoin="round" />
-      <rect x="166" y="94" width="54" height="5" rx="2" fill="var(--lp-brand)" opacity=".7" />
-      <rect x="166" y="104" width="38" height="5" rx="2" fill="var(--lp-line)" />
+      <path d="M150 118l10-44h54l-8 44z" fill="var(--lp-card)" stroke="var(--lp-ink2)" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M170 88h30M168 98h22M166 108h26" stroke="var(--lp-brand)" strokeWidth="4" strokeLinecap="round" opacity=".75" />
+      <rect x="140" y="118" width="84" height="7" rx="3" fill="var(--lp-ink2)" />
+      {/* desk */}
+      <rect x="14" y="124" width="292" height="11" rx="4" fill="#b98a5e" />
+      <rect x="26" y="135" width="268" height="40" fill="#9c7249" />
       {/* mug */}
-      <rect x="262" y="104" width="22" height="20" rx="4" fill="var(--lp-red)" opacity=".85" />
-      <path d="M284 109h5a5 5 0 010 10h-5" stroke="var(--lp-red)" strokeWidth="3" fill="none" opacity=".85" />
+      <rect x="256" y="104" width="20" height="20" rx="4" fill="var(--lp-red)" />
+      <path d="M276 109h5a5 5 0 010 10h-5" stroke="var(--lp-red)" strokeWidth="3" fill="none" />
     </svg>
   );
 }
@@ -90,6 +105,7 @@ export default function DictationDemo() {
     u.onend = () => setPlaying(false);
     u.onerror = () => setPlaying(false);
     setHasPlayed(true);
+    track('demo_play', { slow });
     synth.speak(u);
   };
 
@@ -105,7 +121,9 @@ export default function DictationDemo() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
-    setResult(checkDictation(item.text, text));
+    const checked = checkDictation(item.text, text);
+    setResult(checked);
+    track('demo_check', { correct: checked.correct, total: checked.cells.length });
   };
 
   const perfect = result && result.correct === result.cells.length && result.extra.length === 0;
@@ -219,7 +237,7 @@ export default function DictationDemo() {
             </p>
             {result.extra.length > 0 && <p className="mt-3 text-sm text-[var(--lp-ink2)]">Từ thừa: {result.extra.join(', ')}</p>}
             <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-[var(--lp-line)] pt-5">
-              <StartLink className="group inline-flex items-center gap-2 rounded-full bg-[var(--lp-brand)] px-6 py-3 text-base font-bold text-[var(--lp-on-brand)] transition-colors hover:bg-[var(--lp-brand-hover)]">
+              <StartLink source="demo_result" className="group inline-flex items-center gap-2 rounded-full bg-[var(--lp-brand)] px-6 py-3 text-base font-bold text-[var(--lp-on-brand)] transition-colors hover:bg-[var(--lp-brand-hover)]">
                 Làm tiếp với 30 đề TOEIC <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
               </StartLink>
               <button type="button" onClick={next} className="text-sm font-bold text-[var(--lp-ink)] underline decoration-[var(--lp-brand)] decoration-2 underline-offset-4">
