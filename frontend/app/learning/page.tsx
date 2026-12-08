@@ -1,7 +1,5 @@
-"use client";
-
-import { LearningPlatformApp } from "@/components/learning/LearningPlatformApp";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <LearningPlatformApp initialTab="overview" />;
+  redirect("/dashboard");
 }

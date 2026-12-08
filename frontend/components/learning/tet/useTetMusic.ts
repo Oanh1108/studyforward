@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
 import { tetSeason } from '@/lib/tet';
+import { TetAtmosphere } from './TetDecor';
 
 const MUSIC_KEY = 'dashboard:tet-music';
 const THEME_KEY = 'dashboard:tet-theme';
@@ -132,7 +133,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
 
   const track = TET_TRACKS[trackIndex];
 
-  // Mount YouTube player whenever user is logged in & Tết music theme is active
+  // Petals, colours and music are for signed-in pages: the public pages keep their own, readable palette
   const mountAllowed = Boolean(isAuthenticated && tetSeason(new Date()) && themeOn);
   useEffect(() => {
     if (!mountAllowed || !hostRef.current) return;
@@ -149,6 +150,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
             autoplay: shouldPlayRef.current ? 1 : 0,
             controls: 0,
             playsinline: 1,
+            origin: window.location.origin,
           },
           events: {
             onReady: (e) => {
@@ -235,6 +237,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
   return React.createElement(
     TetMusicContext.Provider,
     { value: { enabled, playing, track, toggle, nextTrack, addSuppression } },
+    mountAllowed ? React.createElement(TetAtmosphere, null) : null,
     children,
     mountAllowed
       ? React.createElement('div', {

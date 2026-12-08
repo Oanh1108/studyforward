@@ -1,12 +1,11 @@
 "use client";
 
 import React from 'react';
-import { LayoutDashboard, Route, BookOpen, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, RotateCcw, StickyNote, ListChecks, Plane } from 'lucide-react';
+import { Route, BookOpen, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, RotateCcw, StickyNote, ListChecks, Plane } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { SideTab, SideTabs } from './SideTabs';
 
 export const LEARNING_TABS: SideTab[] = [
-  { id: 'overview', label: 'Tổng quan', href: '/learning', icon: LayoutDashboard },
   { id: 'paths', label: 'Lộ trình', href: '/paths', icon: Route },
   { id: 'courses', label: 'Khóa học', href: '/courses', icon: BookOpen },
   { id: 'dictation', label: 'Nghe chép', href: '/dictation', icon: Headphones },

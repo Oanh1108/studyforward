@@ -86,7 +86,7 @@ interface FolderListProps {
   onQuickCreateFolder?: (pack: { name: string; description: string; color: string }) => Promise<void>;
 }
 
-const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
 const card = 'rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)]';
 
 export function FolderList({
@@ -146,7 +146,7 @@ export function FolderList({
       {/* ================= EDITORIAL VOCABULARY LIBRARY HEADER ================= */}
       <header className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-5 md:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--brand-light)] border border-red-500/20 text-[var(--brand-text)] flex items-center justify-center shrink-0">
             <BookMarked className="w-6 h-6" />
           </div>
           <div>
@@ -167,7 +167,7 @@ export function FolderList({
               onClick={onImportExcel}
               className={`inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-muted)] px-3.5 text-xs sm:text-sm font-bold text-[var(--text-primary)] transition-colors cursor-pointer ${focusRing}`}
             >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+              <FileSpreadsheet className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               Nhập Excel
             </button>
           )}
@@ -175,16 +175,16 @@ export function FolderList({
             <button
               type="button"
               onClick={onStudy}
-              className={`inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-600 px-4 text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer ${focusRing}`}
+              className={`inline-flex h-10 items-center gap-2 rounded-xl border border-amber-500/50 bg-amber-400/15 px-4 text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-200 hover:bg-amber-400/25 cursor-pointer ${focusRing}`}
             >
-              <Target className="h-4 w-4" />
+              <Target className="h-4 w-4 text-amber-600 dark:text-amber-300" />
               Học từ vựng
             </button>
           )}
           <button
             type="button"
             onClick={onCreate}
-            className={`inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 text-xs sm:text-sm font-bold text-white shadow-sm transition-colors cursor-pointer ${focusRing}`}
+            className={`inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] px-4 text-xs sm:text-sm font-bold text-white shadow-sm transition-colors cursor-pointer ${focusRing}`}
           >
             <FolderPlus className="h-4 w-4" />
             Tạo thư mục
@@ -218,7 +218,7 @@ export function FolderList({
                 onChange={(e) => onQueryChange(e.target.value)}
                 placeholder="Tìm theo tên thư mục..."
                 aria-label="Tìm theo tên thư mục"
-                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-card)] pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/15"
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-card)] pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand-light)]"
               />
               {searching && (
                 <button

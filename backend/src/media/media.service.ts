@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { geminiFetch } from '../common/gemini.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserVideoLesson, YoutubeTranscriptCache } from './media.entity.js';
@@ -196,5 +197,90 @@ export class MediaService {
       if (!items || items.length === 0) throw new BadRequestException(problem);
     }
     return groupIntoSegments(cleanCaptions(items));
+  }
+
+  /** Evaluates how well a learner's summary (Vietnamese or English) captures a video or audio transcript. */
+  async evaluateSummary(input: {
+    transcript: string;
+    summary: string;
+    language?: 'vi' | 'en';
+    title?: string;
+  }): Promise<{
+    score: number;
+    verdict: string;
+    coveredPoints: string[];
+    missedPoints: string[];
+    idealSummary: string;
+  }> {
+    // the body is not validated before this point: anything but text counts as empty
+    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+    const transcript = text(input.transcript).slice(0, 24000);
+    const summary = text(input.summary).slice(0, 4000);
+    const language = input.language === 'en' ? 'en' : 'vi';
+    const title = text(input.title).slice(0, 160);
+
+    if (!transcript) {
+      throw new BadRequestException('Chưa có nội dung/phụ đề gốc của video hoặc audio để đối chiếu.');
+    }
+    if (summary.length < 5) {
+      throw new BadRequestException('Hãy viết hoặc nói tóm tắt ngắn gọn nội dung bạn nghe được trước khi chấm điểm.');
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new ServiceUnavailableException('Máy chủ chưa cấu hình AI để chấm điểm tóm tắt.');
+    }
+
+    const langLabel = language === 'en' ? 'tiếng Anh (English)' : 'tiếng Việt';
+    const prompt = `Bạn là giáo viên tiếng Anh chấm bài nghe-hiểu cho người học Việt Nam.
+${title ? `Tiêu đề bài nghe: ${JSON.stringify(title)}\n` : ''}Nội dung gốc (transcript):
+"""
+${transcript}
+"""
+
+Bản tóm tắt của học viên (viết hoặc nói bằng ${langLabel}, có thể có lỗi chính tả nhẹ nếu nhập từ giọng nói):
+"""
+${summary}
+"""
+
+Hãy đánh giá học viên hiểu được bao nhiêu phần trăm nội dung chính của bài nghe (tập trung vào ý nghĩa và thông tin cốt lõi, không trừ điểm lỗi ngữ pháp hay lỗi nhận diện giọng nói nhỏ).
+Trả về JSON đúng cấu trúc:
+{
+  "score": <số nguyên từ 0 đến 100 thể hiện % mức độ hiểu bài>,
+  "verdict": "<1-2 câu nhận xét ngắn gọn, khích lệ bằng tiếng Việt>",
+  "coveredPoints": ["<ý chính học viên đã nắm được (tiếng Việt)>", "..."],
+  "missedPoints": ["<ý quan trọng còn thiếu hoặc hiểu nhầm (tiếng Việt)>", "..."],
+  "idealSummary": "<tóm tắt chuẩn ngắn gọn 2-4 câu bằng ${langLabel}>"
+}`;
+
+    try {
+      const response = await geminiFetch(apiKey, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+        }),
+      });
+      if (!response.ok) throw new Error(`Gemini answered ${response.status}`);
+      const data: any = await response.json();
+      const raw = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text ?? 'null');
+      const rawScore = Number(raw?.score);
+      const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
+      const cleanList = (arr: unknown) =>
+        Array.isArray(arr)
+          ? arr.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim()).slice(0, 6)
+          : [];
+      return {
+        score,
+        verdict: typeof raw?.verdict === 'string' && raw.verdict.trim() ? raw.verdict.trim() : 'Đã hoàn thành đánh giá bản tóm tắt.',
+        coveredPoints: cleanList(raw?.coveredPoints),
+        missedPoints: cleanList(raw?.missedPoints),
+        idealSummary: typeof raw?.idealSummary === 'string' ? raw.idealSummary.trim() : '',
+      };
+    } catch (error) {
+      if (error instanceof BadRequestException || error instanceof ServiceUnavailableException) throw error;
+      throw new ServiceUnavailableException('AI đang bận, chưa chấm điểm tóm tắt được. Hãy thử lại sau ít phút.');
+    }
   }
 }

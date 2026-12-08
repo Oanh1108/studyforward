@@ -5,7 +5,7 @@ import { isDue, isNew } from "@/lib/vocabulary/srs";
 import React, { useState, useEffect } from "react";
 import { UserStats, Lesson } from "./types";
 import { IconFire, IconStar, IconCards, IconBook } from "./icons";
-import { ArrowRight, ChevronRight, Headphones, Mic, Compass, Plus, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, ChevronRight, Headphones, MessagesSquare, Mic, Compass, Plus, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { getLanguageInfo } from "@/lib/languages";
 import { learningPathsApi, LearningPath, LearningPathItem } from "@/lib/learningPathsApi";
@@ -13,7 +13,7 @@ import { myVocabApi, MyVocabularyWord, StudySessionRecord } from "@/lib/myVocabA
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
 import { tetCountdown, tetSeason } from "@/lib/tet";
-import { Sparks, TetAtmosphere, TetLuck } from "./tet/TetDecor";
+import { Sparks, TetLuck } from "./tet/TetDecor";
 import { useCountUp } from "./tet/useCountUp";
 import { useTetMusicContext } from "./tet/useTetMusic";
 import { pathItemLabel, pathItemTarget } from "@/lib/learningPathItem";
@@ -23,7 +23,7 @@ interface DashboardViewProps {
   nextLesson?: Lesson | null;
   onStartLesson: (lesson: Lesson) => void;
   onNavigateTab: (
-    tab: "courses" | "vocabulary" | "speaking" | "profile" | "paths" | "dictation" | "todos" | "srs",
+    tab: "courses" | "vocabulary" | "speaking" | "communication" | "profile" | "paths" | "dictation" | "todos" | "srs",
   ) => void;
   onOpenVocabStudy?: (resume?: boolean, folderId?: number | null, sessionId?: string) => void;
 }
@@ -242,6 +242,7 @@ export function DashboardView({
     { tab: "dictation", name: "Nghe chép", Icon: Headphones, festive: ["border-t-amber-500", "bg-amber-500/15 text-amber-700 dark:text-amber-300"] },
     { tab: "speaking", name: "Luyện nói", Icon: Mic, festive: ["border-t-emerald-500", "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"] },
     { tab: "paths", name: "Lộ trình", Icon: Compass, festive: ["border-t-pink-500", "bg-pink-500/12 text-pink-600 dark:text-pink-300"] },
+    { tab: "communication", name: "Giao tiếp", Icon: MessagesSquare, festive: ["border-t-orange-500", "bg-orange-500/12 text-orange-600 dark:text-orange-300"] },
   ] as const;
 
   // Dressed for Tet in the weeks around it, plain the rest of the year (or when toggled off)
@@ -281,8 +282,7 @@ export function DashboardView({
 
   return (
     <>
-    {tet && <TetAtmosphere />}
-    <div className="w-full animate-fade-up pb-20 md:pb-0">
+    <div className="relative z-10 w-full animate-fade-up pb-20 md:pb-0">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5">
         <div className="min-w-0 space-y-3">
           <section aria-label="Việc tiếp theo" className={hero.card}>
@@ -295,36 +295,36 @@ export function DashboardView({
                 <img src="/tet/goat.svg" alt="" width={150} height={150} className="absolute right-1 top-1 h-20 w-20 motion-safe:animate-[tet-bob_3.4s_ease-in-out_infinite] xl:bottom-1 xl:right-[15.5rem] xl:top-auto xl:h-36 xl:w-36" />
               </div>
             )}
-            <div className={tet ? "relative xl:mr-[29rem]" : undefined}>
+            {tet && (tetMusic || isAdmin) && (
+              <div className="relative z-10 mb-2 flex flex-wrap items-center justify-end gap-1.5 xl:absolute xl:right-5 xl:top-4 xl:mb-0">
+                {tetMusic && (
+                  <button
+                    type="button"
+                    onClick={tetMusic.toggle}
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-amber-300/95 px-3 text-xs font-extrabold text-red-900 shadow-sm backdrop-blur-xs transition-colors hover:bg-amber-200 cursor-pointer"
+                    title={tetMusic.enabled ? `Đang chọn: ${tetMusic.track.title} (bấm để tắt)` : "Bật nhạc Tết từ YouTube"}
+                  >
+                    {tetMusic.enabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                    <span>{tetMusic.enabled ? "Tắt nhạc" : "Bật nhạc"}</span>
+                  </button>
+                )}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={toggleTetTheme}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-bold text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
+                    title="Chuyển về giao diện mặc định"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>Tắt Tết</span>
+                  </button>
+                )}
+              </div>
+            )}
+            <div className={tet ? "relative xl:mr-[23rem] 2xl:mr-[27rem]" : undefined}>
               {tet ? (
                 <div className="mb-3 border-b border-white/15 pb-3 pr-20 xl:pr-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h1 className="text-xl font-extrabold tracking-tight">Chào {stats.name || "bạn"}</h1>
-                    <div className="flex items-center gap-1.5">
-                      {tetMusic && (
-                        <button
-                          type="button"
-                          onClick={tetMusic.toggle}
-                          className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-amber-300 px-3 text-xs font-extrabold text-red-900 shadow-sm transition-colors hover:bg-amber-200 cursor-pointer"
-                          title={tetMusic.enabled ? `Đang chọn: ${tetMusic.track.title} (bấm để tắt)` : "Bật nhạc Tết từ YouTube"}
-                        >
-                          {tetMusic.enabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                          <span>{tetMusic.enabled ? "Tắt nhạc" : "Bật nhạc"}</span>
-                        </button>
-                      )}
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={toggleTetTheme}
-                          className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-amber-50 transition-colors hover:bg-white/20 cursor-pointer"
-                          title="Chuyển về giao diện mặc định"
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          <span>Tắt Tết</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                  <h1 className="text-xl font-extrabold tracking-tight">Chào {stats.name || "bạn"}</h1>
                   <p className="tet-shine mt-0.5 w-fit text-sm font-extrabold">✦ {tetCountdown(tet)}</p>
                 </div>
               ) : (
@@ -403,7 +403,7 @@ export function DashboardView({
 
           <section aria-labelledby="shortcuts-title">
             <h2 id="shortcuts-title" className="sr-only">Lối tắt học tập</h2>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               {SHORTCUTS.map(({ tab, name, Icon, festive }) => (
                 <button
                   key={tab}
@@ -440,7 +440,13 @@ export function DashboardView({
               <p className="text-2xl font-extrabold text-[var(--text-primary)]">
                 {stats.todayMinutes} <span className="text-sm font-semibold text-[var(--text-muted)]">/ {stats.dailyGoalMinutes} phút</span>
               </p>
-              <p className="text-xs font-bold text-[var(--text-muted)]">{progressPercent}%</p>
+              {progressPercent >= 100 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                  ✓ Hoàn thành
+                </span>
+              ) : (
+                <p className="text-xs font-bold text-[var(--text-muted)]">{progressPercent}%</p>
+              )}
             </div>
             <div role="progressbar" aria-label="Mục tiêu hôm nay" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
               <div className={`h-full rounded-full transition-all duration-500 ${tet ? "bg-gradient-to-r from-red-600 to-amber-400" : "bg-[var(--brand)]"}`} style={{ width: `${progressPercent}%` }} />

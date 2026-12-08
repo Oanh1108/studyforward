@@ -17,7 +17,7 @@ export function ProgressBar({ value, label }: { value: number; label?: string })
       aria-label={label}
       className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]"
     >
-      <div className="h-full rounded-full bg-indigo-600 dark:bg-indigo-400 transition-all" style={{ width: `${pct}%` }} />
+      <div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -33,7 +33,7 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="mx-auto flex w-full max-w-[520px] flex-col items-center rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)] px-6 py-8 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--brand-text)]">
         {icon}
       </div>
       <h3 className="text-base font-bold text-[var(--text-primary)]">{title}</h3>

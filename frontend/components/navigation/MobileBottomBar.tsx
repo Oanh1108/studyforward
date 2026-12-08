@@ -6,7 +6,6 @@ import { useAuth } from '@/lib/authContext';
 import { ActiveTab } from '@/components/learning/types';
 import {
   IconHome,
-  IconBook,
   IconCards,
   IconPlay,
   IconFire,
@@ -21,7 +20,6 @@ interface MobileBottomBarProps {
 
 const navItems: { id: ActiveTab | string; label: string; icon: React.ComponentType<{ className?: string }>; href: string }[] = [
   { id: 'dashboard', label: 'Trang chủ', icon: IconHome, href: '/dashboard' },
-  { id: 'learning', label: 'Học tập', icon: IconBook, href: '/learning' },
   { id: 'vocabulary_hub', label: 'Từ vựng', icon: IconCards, href: '/vocabulary' },
   { id: 'tools', label: 'Công cụ', icon: IconPlay, href: '/notes' },
   { id: 'analytics', label: 'Tiến độ', icon: IconFire, href: '/analytics' },
@@ -44,7 +42,6 @@ export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps
         const isActive = getTabGroup(activeTab) === item.id;
 
         let targetTab = item.id as ActiveTab;
-        if (item.id === 'learning') targetTab = 'overview';
         if (item.id === 'vocabulary_hub') targetTab = 'vocabulary';
         if (item.id === 'tools') targetTab = 'notes';
 
@@ -55,11 +52,11 @@ export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps
             onClick={() => onSelectTab(targetTab)}
             className={`flex-shrink-0 snap-center flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all relative ${
               isActive
-                ? 'text-indigo-600 dark:text-indigo-400 font-bold scale-105'
+                ? 'text-[var(--brand-text)] font-bold scale-105'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
             }`}
           >
-            <div className={`p-1 rounded-xl ${isActive ? 'bg-indigo-50 dark:bg-indigo-950/60' : ''}`}>
+            <div className={`p-1 rounded-xl ${isActive ? 'bg-[var(--brand-light)]' : ''}`}>
               <Icon className="w-5 h-5" />
             </div>
             <span className="text-[10px] tracking-tight mt-0.5">

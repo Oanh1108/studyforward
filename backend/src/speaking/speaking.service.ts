@@ -496,7 +496,7 @@ Trả về JSON Array đúng định dạng sau, không kèm markdown:
     if (audioBase64.length > 14_000_000) throw new BadRequestException('Bản ghi âm quá dài.');
 
     const languageNames: Record<string, string> = {
-      en: 'English', ko: 'Korean', ja: 'Japanese', zh: 'Chinese', th: 'Thai',
+      en: 'English', ko: 'Korean', ja: 'Japanese', zh: 'Chinese', th: 'Thai', vi: 'Vietnamese',
     };
     const prompt = `Transcribe the speech in this audio exactly as spoken, in ${languageNames[language] || 'English'}. ` +
       'Return only the transcript text. If there is no intelligible speech, return an empty string.';
