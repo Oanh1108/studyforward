@@ -11,6 +11,7 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { UsersService, UpdateUserProfileDto } from './users.service.js';
 import { PresenceService } from './presence.service.js';
+import { LeaderboardService } from './leaderboard.service.js';
 import { RateLimit } from '../common/rate-limit.js';
 
 @Controller('users')
@@ -18,7 +19,21 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly presenceService: PresenceService,
+    private readonly leaderboardService: LeaderboardService,
   ) {}
+
+  /** The study race: names, avatars and points of learners who have not opted out. */
+  @Get('leaderboard')
+  @UseGuards(JwtAuthGuard)
+  async leaderboard(@Request() req: any, @Query('period') period?: string) {
+    return this.leaderboardService.board(req.user.id, period === 'month' || period === 'all' ? period : 'week');
+  }
+
+  @Put('me/leaderboard')
+  @UseGuards(JwtAuthGuard)
+  async setLeaderboardVisibility(@Request() req: any, @Body() body: { hidden?: boolean }) {
+    return this.leaderboardService.setHidden(req.user.id, body?.hidden === true);
+  }
 
   /** The open app checks in. Only an admin is told how many people are around. */
   @Post('me/presence')

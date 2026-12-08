@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Trophy } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { ActiveTab } from '@/components/learning/types';
 import { IconHome, IconFire, IconShield } from '@/components/learning/icons';
@@ -75,6 +75,16 @@ export function DesktopSidebar({ activeTab, onSelectTab, collapsed, onToggleColl
           >
             <IconFire className={iconClass(activeTab === 'analytics')} />
             {!collapsed && <span>Tiến độ</span>}
+          </Link>
+          <Link
+            href="/leaderboard"
+            onClick={() => onSelectTab('leaderboard')}
+            aria-current={activeTab === 'leaderboard' ? 'page' : undefined}
+            title="Đua top"
+            className={itemClass(activeTab === 'leaderboard')}
+          >
+            <Trophy className={iconClass(activeTab === 'leaderboard')} />
+            {!collapsed && <span>Đua top</span>}
           </Link>
           {isAdmin && (
             <Link

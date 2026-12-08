@@ -15,6 +15,8 @@ interface PracticeSummaryProps {
   onRestartWeak: (weak: PracticeSegment[]) => void;
   /** Shadowing: the learner marks each sentence good or hard, so nothing here is a measured accuracy. */
   selfRated?: boolean;
+  /** Extra material about this lesson, shown before the buttons. */
+  children?: React.ReactNode;
 }
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
@@ -28,7 +30,7 @@ function verdict(average: number) {
 
 const buttonBase = `inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold sm:w-auto ${focusRing}`;
 
-export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRestartAll, onRestartWeak, selfRated }: PracticeSummaryProps) {
+export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRestartAll, onRestartWeak, selfRated, children }: PracticeSummaryProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Move focus to the result so a screen reader announces it and Tab continues from the actions.
   useEffect(() => headingRef.current?.focus(), []);
@@ -96,6 +98,8 @@ export function PracticeSummary({ title, subtitle, queue, outcomes, onExit, onRe
           </ul>
         </div>
       )}
+
+      {children && <div className="border-t border-[var(--border)] px-5 py-4 md:px-8">{children}</div>}
 
       <footer className="flex flex-col-reverse gap-3 border-t border-[var(--border)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-8">
         <button type="button" onClick={onExit} className={`${buttonBase} text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] sm:justify-start`}>

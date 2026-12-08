@@ -24,6 +24,7 @@ import { AdminView } from './admin/AdminView';
 import { DictationView } from './listening/DictationView';
 import { LearningPathsView } from './paths/LearningPathsView';
 import { ProgressTrackerView } from './analytics/ProgressTrackerView';
+import { LeaderboardView } from './leaderboard/LeaderboardView';
 import { NotesView } from './notes/NotesView';
 import { TodoListView } from './todos/TodoListView';
 import { FocusTimerView } from './focus/FocusTimerView';
@@ -54,6 +55,7 @@ const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>>
   todos: { group: 'Công cụ', title: 'To-do' },
   focus: { group: 'Công cụ', title: 'Chuyến bay' },
   analytics: { title: 'Tiến độ' },
+  leaderboard: { title: 'Đua top' },
   admin: { title: 'Quản trị' },
   profile: { title: 'Hồ sơ cá nhân' },
 };
@@ -62,7 +64,7 @@ const TAB_ROUTES: Partial<Record<ActiveTab, string>> = {
   dashboard: '/dashboard', overview: '/dashboard', paths: '/paths', courses: '/courses', dictation: '/dictation',
   speaking: '/speaking', communication: '/communication', vocabulary: '/vocabulary', study_board: '/study-board',
   srs: '/vocabulary/srs', notes: '/notes', todos: '/todos', focus: '/flights', profile: '/profile',
-  analytics: '/analytics', admin: '/admin',
+  analytics: '/analytics', admin: '/admin', leaderboard: '/leaderboard',
 };
 
 export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatformAppProps) {
@@ -325,6 +327,8 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
         return <SrsView />;
       case 'analytics':
         return <ProgressTrackerView onNavigate={goToTab} />;
+      case 'leaderboard':
+        return <LeaderboardView />;
       case 'notes':
         return <NotesView onNavigate={goToTab} />;
       case 'todos':

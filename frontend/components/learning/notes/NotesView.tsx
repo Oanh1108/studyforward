@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { jumpFor, requestJump } from '@/lib/dictation/noteJump';
 import { notesApi, StudyNote } from '@/lib/notesApi';
+import { AUDIO_NOTE, NotedWords } from './NoteAudio';
+import { SavedAudio } from './SavedAudio';
 import { ActiveTab } from '../types';
 
 type NoteCategory = 'all' | 'vocab' | 'video' | 'lesson' | 'general';
@@ -93,6 +95,8 @@ export function NotesView({
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<NoteCategory>('all');
+  // written notes, or the saved word lists to listen to
+  const [tab, setTab] = useState<'notes' | 'audio'>('notes');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [isEditing, setIsEditing] = useState<number | null>(null);
@@ -105,6 +109,10 @@ export function NotesView({
   const [submitting, setSubmitting] = useState(false);
 
   const searchTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // the saved word lists are kept as notes of their own type, and shown only under their tab
+  const written = useMemo(() => notes.filter((n) => (n.targetType as string) !== AUDIO_NOTE), [notes]);
+  const audioSets = useMemo(() => notes.filter((n) => (n.targetType as string) === AUDIO_NOTE), [notes]);
 
   const fetchNotes = useCallback(async (q: string = '') => {
     try {
@@ -229,20 +237,20 @@ export function NotesView({
     let video = 0;
     let lesson = 0;
     let general = 0;
-    for (const n of notes) {
+    for (const n of written) {
       const cat = normalizeCategory(n.targetType);
       if (cat === 'vocab') vocab++;
       else if (cat === 'video') video++;
       else if (cat === 'lesson') lesson++;
       else general++;
     }
-    return { total: notes.length, vocab, video, lesson, general };
-  }, [notes]);
+    return { total: written.length, vocab, video, lesson, general };
+  }, [written]);
 
   const filteredNotes = useMemo(() => {
-    if (categoryFilter === 'all') return notes;
-    return notes.filter((n) => normalizeCategory(n.targetType) === categoryFilter);
-  }, [notes, categoryFilter]);
+    if (categoryFilter === 'all') return written;
+    return written.filter((n) => normalizeCategory(n.targetType) === categoryFilter);
+  }, [written, categoryFilter]);
 
   return (
     <div className="w-full space-y-5 animate-fade-up pb-10">
@@ -285,8 +293,23 @@ export function NotesView({
         </div>
       )}
 
+      <div role="group" aria-label="Chọn mục" className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1">
+        {([['notes', 'Ghi chú'], ['audio', `Nghe lại (${audioSets.length})`]] as const).map(([id, name]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`min-h-9 rounded-full px-4 text-sm font-bold cursor-pointer ${tab === id ? 'bg-[var(--brand)] text-white' : 'text-[var(--text-secondary)]'}`}>
+            {name}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'audio' && (
+        <div className="space-y-4">
+          <NotedWords name="Tất cả từ đã ghi chú" onSaved={() => fetchNotes()} />
+          <SavedAudio sets={audioSets} onDelete={handleDeleteNote} />
+        </div>
+      )}
+
       {/* ================= 2-COLUMN NOTEBOOK WORKSPACE ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-[max-content_minmax(0,1fr)] gap-5 items-start">
+      <div className={tab !== 'notes' ? 'hidden' : 'grid grid-cols-1 lg:grid-cols-[max-content_minmax(0,1fr)] gap-5 items-start'}>
         {/* LEFT SIDEBAR: Width fits content */}
         <aside className="space-y-4">
           {/* Notebook Folders */}

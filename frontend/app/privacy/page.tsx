@@ -18,6 +18,7 @@ const SECTIONS: LegalSection[] = [
       'Dữ liệu học tập: sổ từ vựng và thư mục, ghi chú, việc cần làm, bảng học tập, kết quả và tiến độ nghe chép, lịch sử ôn tập, lộ trình, mục tiêu và giờ nhắc học.',
       'Thống kê hoạt động: số phút học mỗi ngày, chuỗi ngày học, điểm XP, tổng thời gian học.',
       'Nhật ký thao tác của quản trị viên, chỉ liên quan đến việc quản lý hệ thống.',
+      'Bảng đua top: tên hiển thị, ảnh đại diện, điểm XP, số phút học và chuỗi ngày học của bạn được người học khác đã đăng nhập nhìn thấy. Email không bao giờ hiện. Bạn có thể ẩn mình bất cứ lúc nào ngay trên trang Đua top.',
     ],
   },
   {
@@ -32,7 +33,7 @@ const SECTIONS: LegalSection[] = [
     title: 'Dịch vụ bên thứ ba nhận dữ liệu của bạn',
     paragraphs: ['Một số tính năng gửi dữ liệu tới bên thứ ba để hoạt động. Chỉ những tính năng bạn dùng mới gửi dữ liệu:'],
     bullets: [
-      'Google Gemini (trí tuệ nhân tạo): văn bản bạn nhập khi dùng AI điền nghĩa từ vựng, hội thoại với AI và luyện nói được gửi tới Google để tạo phản hồi. Đừng nhập thông tin nhạy cảm vào các ô này.',
+      'Google Gemini (trí tuệ nhân tạo): văn bản bạn nhập khi dùng AI điền nghĩa từ vựng, hội thoại với AI, luyện nói, chấm tóm tắt và tạo file nghe từ các từ trong ghi chú được gửi tới Google để tạo phản hồi. Đừng nhập thông tin nhạy cảm vào các ô này.',
       'Đăng nhập bằng Google: nếu bạn chọn cách này, Google cung cấp cho dịch vụ tên, email và mã định danh tài khoản.',
       'Nhận diện giọng nói: màn hình hội thoại dùng chức năng nhận diện giọng nói có sẵn của trình duyệt; trên một số trình duyệt, âm thanh được gửi tới nhà cung cấp trình duyệt để xử lý. Chức năng luyện phát âm khác chuyển giọng nói thành chữ ngay trên thiết bị, âm thanh không rời khỏi máy; mô hình được tải về từ Hugging Face.',
       'Phụ đề YouTube: khi bạn dán liên kết YouTube để học theo video, liên kết được gửi tới dịch vụ lấy phụ đề Supadata.',

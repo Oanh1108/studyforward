@@ -1,4 +1,4 @@
-export type ActiveTab = 'dashboard' | 'overview' | 'communication' | 'courses' | 'paths' | 'vocabulary' | 'speaking' | 'dictation' | 'analytics' | 'notes' | 'todos' | 'focus' | 'profile' | 'admin' | 'srs' | 'my-vocab' | 'vocabulary_study' | 'discover' | 'study_board';
+export type ActiveTab = 'dashboard' | 'overview' | 'communication' | 'courses' | 'paths' | 'vocabulary' | 'speaking' | 'dictation' | 'analytics' | 'notes' | 'todos' | 'focus' | 'profile' | 'admin' | 'srs' | 'my-vocab' | 'vocabulary_study' | 'discover' | 'study_board' | 'leaderboard';
 
 export type SkillType = 'all' | 'vocab' | 'grammar' | 'listening' | 'speaking' | 'reading' | 'writing';
 

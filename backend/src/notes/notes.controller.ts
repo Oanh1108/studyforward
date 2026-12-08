@@ -1,10 +1,24 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
 import { NotesService } from './notes.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { RateLimit } from '../common/rate-limit.js';
+import { cleanItems, readAloud } from './note-audio.js';
 
 @Controller('notes')
 export class NotesController {
+  // each file spends the shared AI voice quota
+  private readonly audioLimit = new RateLimit(8, 10 * 60_000, 'Bạn tạo file hơi nhiều. Nghỉ vài phút rồi thử lại nhé.');
+
   constructor(private readonly notesService: NotesService) {}
+
+  /** An audio file reading the given English words, for listening later. */
+  @UseGuards(JwtAuthGuard)
+  @Post('audio')
+  async audio(@Request() req: any, @Body() body: { words?: unknown }) {
+    const words = cleanItems(body?.words);
+    this.audioLimit.take(req.user.id);
+    return { audio: await readAloud(words, process.env.GEMINI_API_KEY) };
+  }
 
   @UseGuards(JwtAuthGuard)
   @Post()
