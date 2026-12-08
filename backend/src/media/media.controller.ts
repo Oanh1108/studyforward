@@ -1,9 +1,13 @@
 import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request } from '@nestjs/common';
 import { MediaService } from './media.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { RateLimit } from '../common/rate-limit.js';
 
 @Controller('media')
 export class MediaController {
+  // each grading spends the shared AI quota
+  private readonly gradings = new RateLimit(15, 5 * 60_000, 'Bạn chấm hơi nhiều bài liền. Nghỉ vài phút rồi thử lại nhé.');
+
   constructor(private readonly mediaService: MediaService) {}
 
   @UseGuards(JwtAuthGuard)
@@ -24,6 +28,16 @@ export class MediaController {
   @Post('youtube/fetch-transcript')
   fetchTranscript(@Body() body: { videoId: string }) {
     return this.mediaService.fetchTranscript(body.videoId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('evaluate-summary')
+  evaluateSummary(
+    @Request() req: any,
+    @Body() body: { transcript: string; summary: string; language?: 'vi' | 'en'; title?: string },
+  ) {
+    this.gradings.take(req.user.id);
+    return this.mediaService.evaluateSummary(body);
   }
 
   @UseGuards(JwtAuthGuard)

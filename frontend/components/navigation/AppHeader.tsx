@@ -6,7 +6,6 @@ import { useAuth } from '@/lib/authContext';
 import { ActiveTab, UserStats } from '@/components/learning/types';
 import {
   IconHome,
-  IconBook,
   IconCards,
   IconPlay,
   IconFire,
@@ -28,7 +27,6 @@ export interface AppHeaderProps {
 
 const navItems: { id: ActiveTab | string; label: string; icon: React.ComponentType<{ className?: string }>; href: string }[] = [
   { id: 'dashboard', label: 'Trang chủ', icon: IconHome, href: '/dashboard' },
-  { id: 'learning', label: 'Học tập', icon: IconBook, href: '/learning' },
   { id: 'vocabulary_hub', label: 'Từ vựng', icon: IconCards, href: '/vocabulary' },
   { id: 'tools', label: 'Công cụ', icon: IconPlay, href: '/notes' },
   { id: 'analytics', label: 'Tiến độ', icon: IconFire, href: '/analytics' },
@@ -67,7 +65,6 @@ export function AppHeader({
               const isActive = getTabGroup(activeTab) === item.id;
 
               let targetTab = item.id as ActiveTab;
-              if (item.id === 'learning') targetTab = 'overview';
               if (item.id === 'vocabulary_hub') targetTab = 'vocabulary';
               if (item.id === 'tools') targetTab = 'notes';
 
@@ -79,13 +76,13 @@ export function AppHeader({
                   aria-label={item.label}
                   title={item.label}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex items-center gap-1.5 px-2.5 py-2 lg:px-3.5 xl:gap-2 xl:px-4 rounded-xl text-[13px] lg:text-sm font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-indigo-500 ${
+                  className={`relative flex items-center gap-1.5 px-2.5 py-2 lg:px-3.5 xl:gap-2 xl:px-4 rounded-xl text-[13px] lg:text-sm font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
                     isActive
-                      ? 'text-indigo-600 dark:text-indigo-400 font-bold'
+                      ? 'text-[var(--brand-text)] bg-[var(--brand-light)] font-bold'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 xl:w-4.5 xl:h-4.5 shrink-0 ${isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-[var(--text-muted)]'}`} />
+                  <Icon className={`w-4 h-4 xl:w-4.5 xl:h-4.5 shrink-0 ${isActive ? 'text-[var(--brand-text)]' : 'text-[var(--text-muted)]'}`} />
                   <span className={isActive ? "" : "hidden lg:inline"}>{item.label}</span>
                 </Link>
               );

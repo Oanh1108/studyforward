@@ -109,7 +109,7 @@ const EMPTY_STATS: UserStats = {
 };
 const TAB_ROUTE: Partial<Record<ActiveTab, string>> = {
   dashboard: "/dashboard",
-  overview: "/learning",
+  overview: "/dashboard",
   vocabulary: "/vocabulary",
   notes: "/notes",
   analytics: "/analytics",

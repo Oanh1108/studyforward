@@ -19,6 +19,7 @@ const WHISPER_LANGUAGES: Record<string, string> = {
   ja: 'japanese',
   zh: 'chinese',
   th: 'thai',
+  vi: 'vietnamese',
 };
 const TARGET_SAMPLE_RATE = 16000;
 

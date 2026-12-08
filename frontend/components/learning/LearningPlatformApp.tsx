@@ -7,7 +7,11 @@ import { coursesApi } from '@/lib/coursesApi';
 import { getTabGroup } from './Navigation';
 import { TopHeader } from './TopHeader';
 import { AppHeader } from '@/components/navigation/AppHeader';
+import { DesktopSidebar } from '@/components/navigation/DesktopSidebar';
 import { MobileBottomBar } from '@/components/navigation/MobileBottomBar';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { UserMenu } from '@/components/navigation/UserMenu';
+import { OnlineBadge } from '@/components/presence/Presence';
 import Link from 'next/link';
 import { DashboardView } from './DashboardView';
 import { CoursesHub } from './courses/CoursesHub';
@@ -25,7 +29,6 @@ import { TodoListView } from './todos/TodoListView';
 import { FocusTimerView } from './focus/FocusTimerView';
 import { LearningTabs, SECTION_NAV } from './hub/LearningTabs';
 import { SideTabs } from './hub/SideTabs';
-import { LearningOverview } from './hub/LearningOverview';
 import { CommunicationView } from './communication/CommunicationView';
 import { SrsView } from './srs/SrsView';
 import { IconPhone } from './icons';
@@ -36,8 +39,27 @@ interface LearningPlatformAppProps {
   initialTab?: ActiveTab;
 }
 
+const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>> = {
+  dashboard: { title: 'Trang chủ' },
+  overview: { title: 'Trang chủ' },
+  paths: { group: 'Học tập', title: 'Lộ trình' },
+  courses: { group: 'Học tập', title: 'Khóa học' },
+  dictation: { group: 'Học tập', title: 'Nghe chép' },
+  speaking: { group: 'Học tập', title: 'Luyện nói' },
+  communication: { group: 'Học tập', title: 'Giao tiếp' },
+  vocabulary: { group: 'Từ vựng', title: 'Thư mục' },
+  study_board: { group: 'Từ vựng', title: 'Bảng học từ' },
+  srs: { group: 'Từ vựng', title: 'Ôn tập ngắt quãng' },
+  notes: { group: 'Công cụ', title: 'Ghi chú' },
+  todos: { group: 'Công cụ', title: 'To-do' },
+  focus: { group: 'Công cụ', title: 'Chuyến bay' },
+  analytics: { title: 'Tiến độ' },
+  admin: { title: 'Quản trị' },
+  profile: { title: 'Hồ sơ cá nhân' },
+};
+
 const TAB_ROUTES: Partial<Record<ActiveTab, string>> = {
-  dashboard: '/dashboard', overview: '/learning', paths: '/paths', courses: '/courses', dictation: '/dictation',
+  dashboard: '/dashboard', overview: '/dashboard', paths: '/paths', courses: '/courses', dictation: '/dictation',
   speaking: '/speaking', communication: '/communication', vocabulary: '/vocabulary', study_board: '/study-board',
   srs: '/vocabulary/srs', notes: '/notes', todos: '/todos', focus: '/flights', profile: '/profile',
   analytics: '/analytics', admin: '/admin',
@@ -76,6 +98,29 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
   const [isMobileDeviceFrame, setIsMobileDeviceFrame] = useState<boolean>(false);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('sf-sidebar-collapsed') === '1') {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('sf-sidebar-collapsed', next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
 
   const handleOpenVocabStudy = useCallback((resume = false, folderId?: number | null, sessionId?: string) => {
     let url = '/vocabulary/study';
@@ -232,6 +277,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
     }
 
     switch (activeTab) {
+      case 'overview':
       case 'dashboard':
         return (
           <DashboardView
@@ -242,8 +288,6 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
             onOpenVocabStudy={handleOpenVocabStudy}
           />
         );
-      case 'overview':
-        return <LearningOverview stats={stats} lessons={lessons} isLoadingData={isLoadingData} onStartLesson={handleStartLesson} />;
       case 'communication':
         return <CommunicationView />;
       case 'courses':
@@ -387,31 +431,63 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
   // FULL WEB / MOBILE RESPONSIVE LAYOUT
   // ==========================================
   const sectionNav = SECTION_NAV[getTabGroup(activeTab)];
+  const pageInfo = PAGE_LABELS[activeTab];
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] flex flex-col transition-colors">
-      {/* Desktop / Mobile Top Navigation Header */}
-      <AppHeader
-        activeTab={activeTab}
-        onSelectTab={goToTab}
-        stats={stats}
-        onQuickStart={() => handleStartLesson(nextLesson)}
-        onAvatarClick={() => goToTab('profile')}
-      />
+    <div className="min-h-screen bg-[var(--bg-base)] flex flex-col md:flex-row transition-colors">
+      {/* Desktop Fixed Left Sidebar (Hướng 2) */}
+      <DesktopSidebar activeTab={activeTab} onSelectTab={goToTab} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
 
-      {/* Main Content Area - Expands to full screen width */}
-      <main className="flex-1 w-full p-4 md:p-6 lg:p-8 flex flex-col pb-24 md:pb-10">
-        {sectionNav ? (
-          <div className="flex min-w-0 flex-1 flex-col md:pl-8">
-            <SideTabs title={sectionNav.title} ariaLabel={sectionNav.ariaLabel} tabs={sectionNav.tabs} activeTab={activeTab} variant="side" />
-            {renderTabContent()}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile Top Header */}
+        <div className="md:hidden">
+          <AppHeader
+            activeTab={activeTab}
+            onSelectTab={goToTab}
+            stats={stats}
+            onQuickStart={() => handleStartLesson(nextLesson)}
+            onAvatarClick={() => goToTab('profile')}
+          />
+          {sectionNav && (
+            <SideTabs title={sectionNav.title} ariaLabel={sectionNav.ariaLabel} tabs={sectionNav.tabs} activeTab={activeTab} variant="top" />
+          )}
+        </div>
+
+        {/* Desktop Minimal Utility Bar */}
+        <div className="hidden md:flex sticky top-0 z-30 h-14 w-full items-center justify-between gap-4 bg-[var(--bg-base)]/80 px-6 backdrop-blur-md">
+          <div className="flex items-center gap-2 text-sm min-w-0">
+            {pageInfo?.group ? (
+              <>
+                <span className="font-medium text-[var(--text-muted)]">{pageInfo.group}</span>
+                <span aria-hidden="true" className="text-[var(--text-muted)]/60">›</span>
+                <span className="truncate font-bold text-[var(--text-primary)]">{pageInfo.title}</span>
+              </>
+            ) : null}
           </div>
-        ) : (
-          <>
-            {renderGroupTabs()}
-            {renderTabContent()}
-          </>
-        )}
-      </main>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <OnlineBadge />
+            <ThemeToggle />
+            <UserMenu
+              stats={stats}
+              onAvatarClick={() => goToTab('profile')}
+              onNavigateTab={goToTab}
+            />
+          </div>
+        </div>
+
+        {/* Main Content Area */}
+        <main className="relative z-10 flex-1 w-full p-4 md:p-6 lg:p-8 flex flex-col pb-24 md:pb-10">
+          {sectionNav ? (
+            <div className="flex min-w-0 flex-1 flex-col">
+              {renderTabContent()}
+            </div>
+          ) : (
+            <>
+              {renderGroupTabs()}
+              {renderTabContent()}
+            </>
+          )}
+        </main>
+      </div>
 
       {/* Mobile Bottom Bar (visible on screen < md) */}
       <MobileBottomBar

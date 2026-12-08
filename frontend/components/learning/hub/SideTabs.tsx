@@ -23,7 +23,7 @@ interface SideTabsProps {
 }
 
 const TOGGLE_POS_KEY = 'sf-side-toggle-top';
-const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
 
 /** Section navigation: a slide-out drawer (edge toggle) or an underlined tab row. */
 export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }: SideTabsProps) {
@@ -109,7 +109,7 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
           aria-label={`Mở menu ${title}. Kéo hoặc dùng phím mũi tên lên xuống để đổi vị trí`}
           aria-expanded={open}
           style={toggleTop === null ? { top: '50%', transform: 'translateY(-50%)' } : { top: toggleTop }}
-          className={`group fixed left-0 z-40 flex h-12 cursor-grab touch-none items-center gap-0.5 rounded-r-2xl active:cursor-grabbing border border-l-0 border-[var(--border)] bg-[var(--bg-card)] px-0 text-indigo-600 shadow-[var(--shadow-md)] transition-[padding,background-color] md:pl-2.5 md:pr-1.5 md:hover:pl-3.5 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/15 ${focusRing}`}
+          className={`group fixed left-0 z-40 flex h-12 cursor-grab touch-none items-center gap-0.5 rounded-r-2xl active:cursor-grabbing border border-l-0 border-[var(--border)] bg-[var(--bg-card)] px-0 text-[var(--brand-text)] shadow-[var(--shadow-md)] transition-[padding,background-color] md:pl-2.5 md:pr-1.5 md:hover:pl-3.5 hover:bg-[var(--bg-subtle)] ${focusRing}`}
         >
           <ActiveIcon className="hidden h-[18px] w-[18px] md:block" />
           <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -156,7 +156,7 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
                     aria-current={active ? 'page' : undefined}
                     className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${focusRing} ${
                       active
-                        ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                        ? 'bg-[var(--brand-light)] font-semibold text-[var(--brand-text)]'
                         : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-overlay)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -173,28 +173,30 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
   }
 
   return (
-    <nav aria-label={ariaLabel} className="mb-6 overflow-x-auto hide-scrollbar border-b border-[var(--border)]">
-      <div className="flex min-w-max gap-1 sm:gap-3">
-        {tabs.map(({ id, label, href, icon: Icon }) => {
-          const active = id === activeTab;
-          return (
-            <Link
-              key={id}
-              href={href}
-              ref={active ? activeRef : undefined}
-              aria-current={active ? 'page' : undefined}
-              className={`relative -mb-px flex flex-shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${
-                active
-                  ? 'border-indigo-600 font-semibold text-indigo-700 dark:border-indigo-400 dark:text-indigo-300'
-                  : 'border-transparent font-medium text-[var(--text-secondary)] hover:border-[var(--border)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+    <div className="relative z-30 w-full border-b border-[var(--border)] bg-[var(--bg-card)]/90 backdrop-blur-xl px-3 sm:px-6 lg:px-8">
+      <nav aria-label={ariaLabel} className="overflow-x-auto hide-scrollbar">
+        <div className="flex min-w-max items-center justify-start md:justify-center gap-1 sm:gap-4">
+          {tabs.map(({ id, label, href, icon: Icon }) => {
+            const active = id === activeTab;
+            return (
+              <Link
+                key={id}
+                href={href}
+                ref={active ? activeRef : undefined}
+                aria-current={active ? 'page' : undefined}
+                className={`relative -mb-px flex flex-shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
+                  active
+                    ? 'border-[var(--brand)] font-bold text-[var(--brand-text)]'
+                    : 'border-transparent font-medium text-[var(--text-secondary)] hover:border-[var(--border)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
   );
 }

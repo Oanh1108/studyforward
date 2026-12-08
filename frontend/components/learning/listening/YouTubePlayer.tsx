@@ -94,7 +94,7 @@ export function YouTubePlayer({ videoId, onReady, onError }: YouTubePlayerProps)
         host.replaceChildren(slot);
         player = new YT.Player(slot, {
           videoId,
-          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3 },
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3, origin: window.location.origin },
           events: {
             onReady: (event) => {
               if (gone) return;

@@ -187,7 +187,7 @@ test.describe('accessibility', () => {
 });
 
 test.describe('conversion tracking and sign-in redirect', () => {
-  test('the hero button emits a cta_click event naming its position', async ({ page }) => {
+  test('the header button emits a cta_click event naming its position', async ({ page }) => {
     await page.addInitScript(() => {
       window.addEventListener('sf:track', (e) => {
         const prev = JSON.parse(sessionStorage.getItem('events') ?? '[]');
@@ -196,10 +196,13 @@ test.describe('conversion tracking and sign-in redirect', () => {
       });
     });
     await page.goto('/');
-    await page.getByRole('link', { name: /Bắt đầu học miễn phí/ }).click();
+    const menuButton = page.getByRole('button', { name: 'Mở menu' });
+    const mobile = await menuButton.isVisible();
+    if (mobile) await menuButton.click();
+    await page.getByRole('link', { name: 'Bắt đầu học', exact: true }).click();
     await page.waitForURL('**/register');
     const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('events') ?? '[]'));
-    expect(events).toContainEqual({ event: 'cta_click', props: { source: 'hero' } });
+    expect(events).toContainEqual({ event: 'cta_click', props: { source: mobile ? 'header_mobile' : 'header' } });
   });
 
   test('a signed-in visitor is sent to the dashboard without the landing page showing', async ({ page }) => {

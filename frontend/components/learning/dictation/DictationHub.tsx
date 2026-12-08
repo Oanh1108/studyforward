@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Headphones, MonitorPlay, Play, X } from 'lucide-react';
+import { Headphones, MonitorPlay, Play, Sparkles, X } from 'lucide-react';
 import { clearResume, loadResume, type ResumablePractice } from '@/lib/dictation/session';
 import { clearJump, lessonSentence, pendingJump } from '@/lib/dictation/noteJump';
 import { currentOwner } from '@/lib/dictation/owner';
@@ -10,20 +10,23 @@ import { practiceStorageKey, restorePracticeProgress, sanitizeActivePractice, sa
 import { clearSession, readSession, useSessionState, writeSession } from '@/lib/sessionState';
 import { YouTubeLesson } from '../listening/YouTubeLesson';
 import { PracticeSession } from './PracticeSession';
+import { SummaryPractice } from './SummaryPractice';
 import { focusRing } from './PracticeParts';
 import { ToeicBrowser, type ToeicNav } from './ToeicBrowser';
 import { usePracticeProgress } from './usePracticeProgress';
 import { useSuppressTetMusic } from '../tet/useTetMusic';
 import type { PracticeSpec } from './types';
 
-type Section = 'toeic' | 'youtube';
+type Section = 'toeic' | 'youtube' | 'summary';
 
 const SECTIONS: { id: Section; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'toeic', label: 'Đề TOEIC', icon: Headphones },
   { id: 'youtube', label: 'YouTube', icon: MonitorPlay },
+  { id: 'summary', label: 'Nghe & Tóm tắt', icon: Sparkles },
 ];
 
-const sanitizeSection = (raw: unknown): Section | undefined => (raw === 'toeic' || raw === 'youtube' ? raw : undefined);
+const sanitizeSection = (raw: unknown): Section | undefined =>
+  raw === 'toeic' || raw === 'youtube' || raw === 'summary' ? raw : undefined;
 
 function ResumeCard({ saved, onContinue, onForget }: { saved: ResumablePractice; onContinue: () => void; onForget: () => void }) {
   const total = saved.state.queueIds.length;
@@ -153,6 +156,7 @@ export function DictationHub() {
           </div>
         )}
         {section === 'youtube' && <YouTubeLesson onPracticingChange={setYoutubePracticing} />}
+        {section === 'summary' && <SummaryPractice />}
       </div>
     </div>
   );

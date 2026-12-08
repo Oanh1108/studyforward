@@ -6,6 +6,14 @@ function getAuthHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export interface SummaryEvaluation {
+  score: number;
+  verdict: string;
+  coveredPoints: string[];
+  missedPoints: string[];
+  idealSummary: string;
+}
+
 export const mediaApi = {
   async getUserVideos() {
     const res = await fetch(`${API_BASE}/api/media/youtube`, { headers: getAuthHeader() });
@@ -44,5 +52,23 @@ export const mediaApi = {
     });
     if (!res.ok) throw new Error('Failed to delete video lesson');
     return res.json();
-  }
+  },
+
+  async evaluateSummary(data: {
+    transcript: string;
+    summary: string;
+    language: 'vi' | 'en';
+    title?: string;
+  }): Promise<SummaryEvaluation> {
+    const res = await fetch(`${API_BASE}/api/media/evaluate-summary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+      body: JSON.stringify(data),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(body?.message || 'Chưa chấm điểm tóm tắt được, hãy thử lại.');
+    }
+    return body;
+  },
 };

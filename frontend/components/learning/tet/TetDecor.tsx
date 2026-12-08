@@ -11,9 +11,9 @@ import { folderNamed } from '@/lib/vocabulary/namedFolder';
  * rest of the site keeps its usual look.
  */
 const STYLES = `
-:root:not(.dark){--bg-base:#fff6ef;--bg-subtle:#fff0e7;--bg-muted:#ffe5d8;--border:#f3dbcd;--brand:#c81e2c;--brand-hover:#a8141f;--brand-text:#b0121f;--brand-light:rgba(200,30,44,.1)}
+:root:not(.dark){--bg-base:#fff6ef;--bg-subtle:#fff0e7;--bg-muted:#ffe5d8;--border:#f3dbcd;--border-subtle:#fbe9df;--brand:#c81e2c;--brand-hover:#a8141f;--brand-text:#b0121f;--brand-light:rgba(200,30,44,.1)}
 .dark{--bg-base:#160a0e;--brand-text:#fca5a5}
-@keyframes tet-petal{0%{transform:translate3d(0,-8vh,0) rotate(0) rotateY(0);opacity:0}8%{opacity:.95}35%{transform:translate3d(48px,32vh,0) rotate(130deg) rotateY(160deg)}65%{transform:translate3d(-22px,66vh,0) rotate(250deg) rotateY(300deg)}92%{opacity:.85}100%{transform:translate3d(30px,108vh,0) rotate(400deg) rotateY(430deg);opacity:0}}
+@keyframes tet-petal{0%{transform:translate3d(0,-8vh,0) rotate(0) rotateY(0);opacity:0}8%{opacity:.72}35%{transform:translate3d(48px,32vh,0) rotate(130deg) rotateY(160deg)}65%{transform:translate3d(-22px,66vh,0) rotate(250deg) rotateY(300deg)}92%{opacity:.62}100%{transform:translate3d(30px,108vh,0) rotate(400deg) rotateY(430deg);opacity:0}}
 @keyframes tet-pop{0%{transform:translateY(10px) scale(.92);opacity:0}100%{transform:none;opacity:1}}
 @keyframes tet-wiggle{0%,72%,100%{transform:rotate(0)}76%{transform:rotate(-9deg) scale(1.04)}82%{transform:rotate(8deg) scale(1.04)}88%{transform:rotate(-5deg)}94%{transform:rotate(3deg)}}
 @keyframes tet-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
@@ -36,7 +36,7 @@ export function TetAtmosphere() {
   return (
     <>
       <style>{STYLES}</style>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-10 overflow-hidden motion-reduce:hidden">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden motion-reduce:hidden">
         {PETALS.map(([left, size, seconds, delay, color, blossom]) => (
           <svg key={left} width={size} height={size} viewBox="0 0 24 24" className="absolute top-0 drop-shadow-sm" style={{ left: `${left}%`, opacity: 0, animation: `tet-petal ${seconds}s linear ${delay}s infinite` }}>
             {blossom ? (
@@ -150,12 +150,15 @@ export function TetLuck() {
               <span className="text-sm font-bold text-[var(--text-primary)]">{meaning}</span>
             </p>
           ) : (
-            <div className="mt-1 flex flex-wrap items-center gap-3">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">Mở lì xì để nhận một từ may mắn.</p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[var(--text-primary)]">Hái lộc đầu xuân · Nhận một từ may mắn</p>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)]">Mở lì xì để học từ Tết, nghe phát âm và lưu vào sổ từ.</p>
+              </div>
               <button
                 type="button"
                 onClick={() => open(index)}
-                className={`inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-red-600 to-amber-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs transition-transform hover:scale-[1.02] cursor-pointer ${focus}`}
+                className={`inline-flex shrink-0 self-start sm:self-center items-center gap-1.5 rounded-xl bg-gradient-to-r from-red-600 to-amber-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition-transform hover:scale-[1.02] cursor-pointer ${focus}`}
               >
                 Mở lì xì →
               </button>
