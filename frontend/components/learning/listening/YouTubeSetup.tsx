@@ -11,9 +11,7 @@ import {
   Loader2,
   Mic,
   PlayCircle,
-  Plus,
   Sparkles,
-  Trash2,
   X,
 } from 'lucide-react';
 import { ModalDialog } from '@/components/ui/ModalDialog';
@@ -50,6 +48,7 @@ interface YouTubeSetupProps {
   /** Sentences answered in a run left unfinished, and how many the lesson has. */
   runCount: (lesson: VideoLessonData) => number;
   segmentCount: (lesson: VideoLessonData) => number;
+  lastOpened: string | null;
 }
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
@@ -66,11 +65,6 @@ const QUICK_TOPICS = [
   { label: 'Daily Conversation', query: 'English conversation practice with subtitles' },
   { label: 'Podcast / Interview', query: 'English podcast interview with subtitles' },
 ];
-
-/** The saved list folds to one row: how many cards fit grows with the grid (1, 2, 3, then 4 columns). */
-const FOLDED_CARD = ['', 'hidden sm:block', 'hidden lg:block', 'hidden xl:block'];
-/** "Show more" is only offered while the folded row hides something, by number of saved lessons. */
-const MORE_BUTTON = ['hidden', 'hidden', 'sm:hidden', 'lg:hidden', 'xl:hidden'];
 
 function VideoPreview({ videoId, title }: { videoId: string | null; title: string }) {
   if (!videoId) {
@@ -144,14 +138,12 @@ export function YouTubeSetup({
   onDeleteSaved,
   runCount,
   segmentCount,
+  lastOpened,
 }: YouTubeSetupProps) {
-  // Deleting takes two clicks: the first one arms the button.
-  const [armed, setArmed] = useState<number | null>(null);
   const videoId = extractYouTubeId(videoUrl);
   const typed = videoUrl.trim().length > 0;
   const invalid = typed && !videoId;
   const [creating, setCreating] = useState(false);
-  const [showAllSaved, setShowAllSaved] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
   const closeForm = useCallback(() => {
     setCreating(false);
@@ -160,86 +152,27 @@ export function YouTubeSetup({
   }, [onCancelFetch]);
 
   return (
-    <div className="w-full space-y-6 animate-fade-up">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-xs md:px-7">
-        <div className="min-w-0">
-          <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Tạo bài luyện tập từ YouTube</h2>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">Biến bất kỳ video tiếng Anh yêu thích nào thành bài nghe chép hoặc shadowing chỉ trong vài giây.</p>
-        </div>
-        <button
-          ref={openerRef}
-          type="button"
-          onClick={() => setCreating(true)}
-          aria-haspopup="dialog"
-          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 text-base font-bold text-[var(--text-inverse)] transition hover:brightness-95 ${focusRing}`}
-        >
-          <Plus className="h-5 w-5" aria-hidden="true" />
-          Tạo bài mới
-        </button>
-      </div>
-
+    <div className="w-full space-y-4 animate-fade-up">
       {/* Errors from the saved list; while the form is open it shows them itself. */}
       {fetchError && !creating && (
         <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-semibold text-[var(--text-primary)]">{fetchError}</p>
       )}
 
-      {savedLessons.length > 0 && (
-        <section aria-labelledby="yt-saved-title">
-          <h3 id="yt-saved-title" className="mb-3 text-lg font-bold text-[var(--text-primary)]">
-            Bài học đã lưu <span className="text-sm font-medium text-[var(--text-muted)]">({savedLessons.length})</span>
-          </h3>
-          <ul id="yt-saved-list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {savedLessons.map((lesson, index) => {
-              const running = runCount(lesson);
-              const sentences = segmentCount(lesson);
-              const total = lesson.scoreTotal ?? 0;
-              const best = total > 0 ? Math.round(((lesson.scoreCorrect ?? 0) / total) * 100) : 0;
-              const status = running > 0 ? `${running}/${sentences} đoạn đang dở` : total > 0 ? `Lần trước đúng ${lesson.scoreCorrect ?? 0}/${total} đoạn` : `${sentences} đoạn · chưa luyện`;
-              const fill = running > 0 ? (running / Math.max(1, sentences)) * 100 : best;
-              const confirming = armed === lesson.id;
-              return (
-                <li key={lesson.id} className={`${showAllSaved ? '' : (FOLDED_CARD[index] ?? 'hidden')} overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] transition-colors hover:border-[var(--brand)]`}>
-                  <button type="button" onClick={() => onSelectSaved(lesson)} className={`block w-full text-left ${focusRing}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`https://img.youtube.com/vi/${lesson.youtubeVideoId}/mqdefault.jpg`} alt="" className="aspect-video w-full bg-[var(--bg-muted)] object-cover" />
-                    <span className="block px-4 pt-3">
-                      <span className="line-clamp-2 min-h-10 text-sm font-bold text-[var(--text-primary)]">{lesson.title}</span>
-                    </span>
-                  </button>
-                  <div className="flex items-end gap-2 px-4 pb-3">
-                    <div className="min-w-0 flex-1">
-                      <p className={`mb-1.5 truncate text-xs ${running > 0 ? 'font-semibold text-[var(--brand-text)]' : 'text-[var(--text-secondary)]'}`}>{status}</p>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]" aria-hidden="true">
-                        <div className={`h-full rounded-full ${running > 0 ? 'bg-[var(--brand)]' : 'bg-emerald-500'}`} style={{ width: `${fill}%` }} />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (confirming) onDeleteSaved(lesson);
-                        setArmed(confirming ? null : lesson.id ?? null);
-                      }}
-                      onBlur={() => setArmed(null)}
-                      aria-label={confirming ? `Bấm lần nữa để xóa ${lesson.title}` : `Xóa ${lesson.title}`}
-                      className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full text-xs font-bold ${focusRing} ${confirming ? 'bg-rose-600 px-3 text-white' : 'w-9 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-rose-600'}`}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      {confirming && 'Xóa?'}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <div className={`mt-3 flex justify-end ${MORE_BUTTON[savedLessons.length] ?? ''}`}>
-            <button type="button" aria-expanded={showAllSaved} aria-controls="yt-saved-list" onClick={() => setShowAllSaved((v) => !v)} className={`min-h-9 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 text-sm font-bold text-[var(--brand-text)] hover:border-[var(--brand)] ${focusRing}`}>
-              {showAllSaved ? 'Thu gọn' : 'Xem thêm'}
-            </button>
-          </div>
-        </section>
-      )}
-
-      <VideoLibrary practiceType={practiceType} onPracticeTypeChange={onPracticeTypeChange} opening={openingVideo} error={libraryError} onOpen={onOpenLibraryVideo} />
+      <VideoLibrary
+        practiceType={practiceType}
+        onPracticeTypeChange={onPracticeTypeChange}
+        opening={openingVideo}
+        error={libraryError}
+        onOpen={onOpenLibraryVideo}
+        savedLessons={savedLessons}
+        onSelectSaved={onSelectSaved}
+        onDeleteSaved={onDeleteSaved}
+        runCount={runCount}
+        segmentCount={segmentCount}
+        lastOpened={lastOpened}
+        onOpenCreate={() => setCreating(true)}
+        createButtonRef={openerRef}
+      />
 
       <ModalDialog isOpen={creating} onClose={closeForm} maxWidth="max-w-5xl">
       <div role="dialog" aria-modal="true" aria-labelledby="yt-setup-title" className="min-h-0 overflow-y-auto p-5 md:p-7">

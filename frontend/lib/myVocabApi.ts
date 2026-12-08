@@ -344,6 +344,11 @@ export const myVocabApi = {
     });
   },
 
+  // Words and phrases of one practised sentence, with reading and meaning
+  async sentenceVocabulary(sentence: string): Promise<{ items: Array<{ text: string; kind: 'word' | 'phrase'; ipa: string; meaning: string }> }> {
+    return requestApi('/api/vocabulary/ai/sentence', { method: 'POST', body: JSON.stringify({ sentence }) });
+  },
+
   // AI & Dictionary suggestions
   async suggestMeanings(word: string, language?: string, context?: string): Promise<SuggestResponse> {
     const raw = await requestApi<SuggestResponse | MeaningSuggestion[]>('/api/vocabulary/ai/suggest', {

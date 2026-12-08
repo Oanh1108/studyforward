@@ -45,10 +45,10 @@ export function yearsOf(history: ActivityDay[], now: Date): number[] {
 }
 
 /**
- * Weeks (Sunday first) covering a calendar year, or with `period` "last" the 53 weeks ending today.
- * Days outside the period, or still to come, are null.
+ * Weeks (Sunday first) covering a calendar year, the 53 weeks ending today ("last"), or the 53 weeks starting
+ * today ("next", for what is scheduled). Days outside the period, or still to come unless looking ahead, are null.
  */
-export function buildHeatmap(history: ActivityDay[], metric: Metric, period: number | 'last', now: Date) {
+export function buildHeatmap(history: ActivityDay[], metric: Metric, period: number | 'last' | 'next', now: Date) {
   const values = new Map<string, number>();
   for (const day of history) {
     const key = day.date.slice(0, 10);
@@ -56,8 +56,9 @@ export function buildHeatmap(history: ActivityDay[], metric: Metric, period: num
   }
 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const first = period === 'last' ? addDays(today, -today.getDay() - 52 * 7) : new Date(period, 0, 1);
-  const last = period === 'last' ? today : new Date(period, 11, 31);
+  const first = period === 'next' ? today : period === 'last' ? addDays(today, -today.getDay() - 52 * 7) : new Date(period, 0, 1);
+  const last = period === 'next' ? addDays(today, -today.getDay() + 52 * 7 + 6) : period === 'last' ? today : new Date(period, 11, 31);
+  const latest = period === 'next' ? last : today;
 
   const weeks: (Cell | null)[][] = [];
   const days: Cell[] = [];
@@ -65,7 +66,7 @@ export function buildHeatmap(history: ActivityDay[], metric: Metric, period: num
     weeks.push(
       Array.from({ length: 7 }, (_, i) => {
         const date = addDays(start, i);
-        if (date < first || date > last || date > today) return null;
+        if (date < first || date > last || date > latest) return null;
         const key = dayKey(date);
         const value = values.get(key) ?? 0;
         const cell = { date: key, value, level: levelOf(value, metric) };

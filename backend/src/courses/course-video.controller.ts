@@ -1,12 +1,12 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { UserRole } from '../users/user.entity.js';
 import { CourseVideoService } from './course-video.service.js';
-import { CourseVideoDto, WatchedDto } from './course-video.dto.js';
+import { CourseVideoDto, PlaylistAccessDto, WatchedDto } from './course-video.dto.js';
 
-/** Every learner can watch; only an admin can change the list. */
+/** A learner watches the playlists granted to them; only an admin changes videos and grants. */
 @Controller('course-videos')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CourseVideoController {
@@ -14,7 +14,19 @@ export class CourseVideoController {
 
   @Get()
   list(@Request() req: any) {
-    return this.service.list(req.user?.id ?? req.user?.sub);
+    return this.service.list(req.user?.id ?? req.user?.sub, req.user?.role === UserRole.ADMIN);
+  }
+
+  @Get('access')
+  @Roles(UserRole.ADMIN)
+  playlistAccess(@Query('testName') testName: string) {
+    return this.service.playlistAccess(testName);
+  }
+
+  @Put('access')
+  @Roles(UserRole.ADMIN)
+  setPlaylistAccess(@Body() body: PlaylistAccessDto) {
+    return this.service.setPlaylistAccess(body.testName, body.userId, body.allowed);
   }
 
   @Post()
@@ -37,6 +49,6 @@ export class CourseVideoController {
 
   @Post(':id/watched')
   setWatched(@Request() req: any, @Param('id') id: string, @Body() body: WatchedDto) {
-    return this.service.setWatched(req.user?.id ?? req.user?.sub, Number(id), body.watched);
+    return this.service.setWatched(req.user?.id ?? req.user?.sub, Number(id), body.watched, req.user?.role === UserRole.ADMIN);
   }
 }

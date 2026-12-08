@@ -33,6 +33,8 @@ export const viewport: Viewport = {
 };
 
 import { ToastContainer } from "@/components/ui/ToastContainer";
+import { PresenceProvider } from "@/components/presence/Presence";
+import { TetMusicProvider } from "@/components/learning/tet/useTetMusic";
 
 export default function RootLayout({
   children,
@@ -52,7 +54,9 @@ export default function RootLayout({
       <body className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-300" suppressHydrationWarning>
         <AuthProvider>
           <ThemeProvider>
-            {children}
+            <TetMusicProvider>
+              <PresenceProvider>{children}</PresenceProvider>
+            </TetMusicProvider>
             <ToastContainer />
           </ThemeProvider>
         </AuthProvider>

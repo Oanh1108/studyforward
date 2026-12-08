@@ -4,7 +4,7 @@
  */
 import { del } from '@vercel/blob';
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
-import { MAX_UPLOAD_BYTES, VIDEO_TYPES, isOwnUpload } from '@/lib/courses/videos';
+import { COVER_TYPES, MAX_COVER_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES, isOwnUpload } from '@/lib/courses/videos';
 import { errorMessage } from '@/lib/errors';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
@@ -36,6 +36,7 @@ export async function POST(request: Request) {
       request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         if (!(await isAdmin(clientPayload))) throw new Error('Chỉ quản trị viên được tải video lên.');
+        if (pathname.startsWith('course-covers/')) return { allowedContentTypes: COVER_TYPES, maximumSizeInBytes: MAX_COVER_BYTES, addRandomSuffix: true };
         if (!pathname.startsWith('course-videos/')) throw new Error('Đường dẫn không hợp lệ.');
         return { allowedContentTypes: VIDEO_TYPES, maximumSizeInBytes: MAX_UPLOAD_BYTES, addRandomSuffix: true };
       },

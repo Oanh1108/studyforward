@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Eye, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { Check, ChevronLeft, Eye, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
 import { compareWords, type WordComparison } from '@/lib/speechAudio';
 
 import type { PracticeSegment, PracticeSpec, SegmentOutcome } from './types';
 import { PracticeSummary } from './PracticeSummary';
 import { useSegmentPlayer } from './useSegmentPlayer';
+import { useStudyClock } from '../useStudyClock';
 import { Key, PracticeHeader, ProgressTrack, ResultView, focusRing, primaryButton, quietButton } from './PracticeParts';
 import { SPEEDS, usePlaybackSpeed, usePracticeKeys, useTranslation } from './usePracticeControls';
 import { clearResume, groupsCompletedBy, loadResume, saveResume } from '@/lib/dictation/session';
@@ -40,10 +41,11 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   const [input, setInput] = useState('');
   const [result, setResult] = useState<WordComparison | null>(null);
   const [outcomes, setOutcomes] = useState<SegmentOutcome[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [speed, setSpeed] = usePlaybackSpeed();
   const [finished, setFinished] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { play, stop, seek, isPlaying, notice, progress, duration, volume, setVolume } = useSegmentPlayer();
+  const { play, stop, seek, setRate, isPlaying, notice, progress, duration, volume, setVolume } = useSegmentPlayer();
   const [speedOpen, setSpeedOpen] = useState(false);
   // After a reload, carry on at the same sentence: the position is kept per browser tab
   const storageKey = practiceStorageKey(spec);
@@ -55,6 +57,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
       setIndex(saved.index);
       setInput(saved.input);
       setOutcomes(saved.outcomes);
+      setAnswers(saved.answers ?? {});
       setFinished(saved.finished);
       // the sentence on screen was already checked: show its result again
       const current = saved.queue[saved.index];
@@ -66,7 +69,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   }, []);
   useEffect(() => {
     if (!ready) return;
-    const state = { queueIds: queue.map((s) => s.id), index, input, outcomes, finished };
+    const state = { queueIds: queue.map((s) => s.id), index, input, outcomes, finished, answers };
     writeSession(storageKey, state);
     // Also kept beyond this tab, so leaving half way does not throw the work away.
     const owner = currentOwner(window.localStorage, window.sessionStorage);
@@ -76,7 +79,8 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
       const saved = loadResume(window.localStorage, owner);
       if (saved && practiceStorageKey(saved.spec) === storageKey) clearResume(window.localStorage);
     }
-  }, [ready, spec, storageKey, queue, index, input, outcomes, finished]);
+  }, [ready, spec, storageKey, queue, index, input, outcomes, finished, answers]);
+  useStudyClock(!finished);
 
   const segment = queue[index];
   const playSegment = () => segment && play({ text: segment.text, clip: segment.clip, audioSrc: spec.audioSrc, rate: speed });
@@ -100,6 +104,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     const compared = compareWords(segment.text, input);
     const score = compared.extra.length > 0 && compared.score === 100 ? 99 : compared.score;
     setResult(compared);
+    setAnswers((all) => ({ ...all, [segment.id]: input }));
     const updated = [...outcomes.filter((o) => o.segmentId !== segment.id), { segmentId: segment.id, score }];
     setOutcomes(updated);
     const done = groupsCompletedBy(spec, outcomes, updated);
@@ -108,12 +113,27 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
 
   const { translation, retry: retryTranslation } = useTranslation(segment?.id, segment?.text, !!result && !segment?.translation);
 
+  /** Shows another sentence, with its result if it was already answered. */
+  const goTo = (to: number) => {
+    stop();
+    const target = queue[to];
+    const typed = outcomes.some((o) => o.segmentId === target.id) ? answers[target.id] : undefined;
+    setIndex(to);
+    setInput(typed ?? '');
+    setResult(typed === undefined ? null : compareWords(target.text, typed));
+  };
+
+  const retypeSentence = () => {
+    setAnswers((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== segment?.id)));
+    setInput('');
+    setResult(null);
+    inputRef.current?.focus();
+  };
+
   const next = () => {
     if (!result) return;
     if (index < queue.length - 1) {
-      setIndex(index + 1);
-      setInput('');
-      setResult(null);
+      goTo(index + 1);
     } else {
       stop();
       setFinished(true);
@@ -127,6 +147,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     setResult(null);
     // results of sentences not being redone are kept, so an item can still be scored as a whole
     setOutcomes((prev) => prev.filter((o) => !segments.some((s) => s.id === o.segmentId)));
+    setAnswers((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !segments.some((s) => s.id === id))));
     setFinished(false);
   };
 
@@ -166,6 +187,12 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   const context = [tagLabel(segment.tag), speakerLabel(segment.speaker)].filter(Boolean);
 
   const words = input.trim() ? input.trim().split(/\s+/).length : 0;
+
+  // sentence ids such as p1-q1-a repeat in every test; the group id says which test
+  const noteFor = (segmentId: string) => {
+    const group = spec.groups?.find((g) => g.segmentIds.includes(segmentId));
+    return group && { type: 'lesson' as const, id: group.id + '/' + segmentId, name: spec.title, at: 0 };
+  };
 
   return (
     <div className="w-full animate-fade-up">
@@ -281,6 +308,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                       aria-pressed={speed === s}
                       onClick={() => {
                         setSpeed(s);
+                        setRate(s);
                         setSpeedOpen(false);
                       }}
                       className={`flex min-h-9 w-full items-center justify-between rounded-xl px-3 text-sm font-semibold tabular-nums ${focusRing} ${
@@ -317,17 +345,25 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
             />
           </div>
 
-          {result && <ResultView result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />}
+          {result && <ResultView note={noteFor(segment.id)} result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" onClick={playSegment} className={quietButton}>
-              <RotateCcw className="h-4 w-4" /> Nghe lại <Key>Ctrl</Key>
-            </button>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Câu trước" title="Câu trước" className={`${quietButton} !px-3`}>
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={playSegment} className={quietButton}>
+                <RotateCcw className="h-4 w-4" /> Nghe lại <Key>Ctrl</Key>
+              </button>
+            </div>
             <div className="ml-auto flex items-center gap-2">
               {result ? (
-                <button type="button" onClick={next} className={primaryButton}>
-                  {index < queue.length - 1 ? 'Câu tiếp theo' : 'Xem kết quả'} <Key onBrand>Enter</Key>
-                </button>
+                <>
+                  <button type="button" onClick={retypeSentence} className={quietButton}>Gõ lại</button>
+                  <button type="button" onClick={next} className={primaryButton}>
+                    {index < queue.length - 1 ? 'Câu tiếp theo' : 'Xem kết quả'} <Key onBrand>Enter</Key>
+                  </button>
+                </>
               ) : (
                 <>
                   <button type="button" onClick={() => check(true)} className={quietButton}>

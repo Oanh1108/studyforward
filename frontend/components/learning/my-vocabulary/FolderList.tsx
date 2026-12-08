@@ -5,7 +5,6 @@ import {
   ArrowRight,
   BookMarked,
   FileSpreadsheet,
-  FolderOpen,
   FolderPlus,
   MoreVertical,
   Pencil,
@@ -46,11 +45,11 @@ const STARTER_PACKS: StarterPack[] = [
     target: 'Thực chiến',
   },
   {
-    name: 'IELTS Academic Band 7+',
-    description: 'Từ học thuật, viết luận Task 2 và đọc hiểu',
+    name: 'TOEIC 750+ Nâng cao',
+    description: 'Từ vựng TOEIC nâng cao thường gặp ở phần nghe và đọc hiểu',
     color: '#059669',
-    tag: 'IELTS',
-    target: 'Band 7.0+',
+    tag: 'TOEIC',
+    target: '750+',
   },
   {
     name: 'Phản xạ Hằng ngày',
@@ -89,37 +88,6 @@ interface FolderListProps {
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
 const card = 'rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)]';
-
-function SummaryTile({
-  icon: Icon,
-  tone,
-  title,
-  detail,
-  onClick,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  tone: string;
-  title: string;
-  detail: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`group flex w-full items-center gap-4 ${card} p-4 text-left transition-colors hover:border-emerald-400 cursor-pointer ${focusRing}`}
-    >
-      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone}`}>
-        <Icon className="h-5 w-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-bold text-[var(--text-primary)]">{title}</span>
-        <span className="block truncate text-sm text-[var(--text-secondary)]">{detail}</span>
-      </span>
-      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
-    </button>
-  );
-}
 
 export function FolderList({
   languageName,
@@ -224,28 +192,23 @@ export function FolderList({
         </div>
       </header>
 
-      {/* Unassigned words banner (only if there are unassigned words) */}
-      {unassignedCount > 0 && (
-        <section aria-label="Xem theo nhóm">
-          <SummaryTile
-            icon={FolderOpen}
-            tone="bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300"
-            title="Chưa phân loại"
-            detail={`${unassignedCount} từ chưa xếp vào thư mục`}
-            onClick={() => onSelect('unassigned')}
-          />
-        </section>
-      )}
-
       {/* Folders */}
       <section aria-label="Thư mục" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            Bộ sưu tập thư mục{' '}
-            <span className="font-medium text-[var(--text-muted)]">
-              ({searching ? `${visibleFolders.length}/${folders.length}` : folders.length})
-            </span>
-          </h2>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              Bộ sưu tập thư mục{' '}
+              <span className="font-medium text-[var(--text-muted)]">
+                ({searching ? `${visibleFolders.length}/${folders.length}` : folders.length})
+              </span>
+            </h2>
+            {/* words in no folder would otherwise have no way in; gone once there are none */}
+            {unassignedCount > 0 && (
+              <button type="button" onClick={() => onSelect('unassigned')} className={`rounded text-xs font-semibold text-[var(--text-muted)] underline underline-offset-2 hover:text-[var(--text-primary)] ${focusRing}`}>
+                {unassignedCount} từ chưa có thư mục
+              </button>
+            )}
+          </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <div className="relative sm:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />

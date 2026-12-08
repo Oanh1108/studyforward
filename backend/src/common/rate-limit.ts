@@ -7,12 +7,13 @@ export class RateLimit {
   constructor(
     private readonly max: number,
     private readonly windowMs: number,
+    private readonly message = 'Bạn dùng gợi ý AI hơi nhiều. Thử lại sau vài phút nhé.',
   ) {}
 
   take(userId: number): void {
     const now = Date.now();
     const recent = (this.calls.get(userId) ?? []).filter((t) => now - t < this.windowMs);
-    if (recent.length >= this.max) throw new HttpException('Bạn dùng gợi ý AI hơi nhiều. Thử lại sau vài phút nhé.', 429);
+    if (recent.length >= this.max) throw new HttpException(this.message, 429);
     recent.push(now);
     this.calls.set(userId, recent);
   }

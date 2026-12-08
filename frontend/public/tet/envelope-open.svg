@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <filter id="env-open-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#3B0D11" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <style>
+    .open-burst {
+      transform-origin: 100px 76px;
+      animation: openBurst 2.8s ease-in-out infinite;
+    }
+    .open-sparkle-a {
+      transform-origin: 48px 46px;
+      animation: openSparkle 2.1s ease-in-out infinite;
+    }
+    .open-sparkle-b {
+      transform-origin: 156px 50px;
+      animation: openSparkle 2.1s ease-in-out 0.7s infinite;
+    }
+    .open-sparkle-c {
+      transform-origin: 100px 24px;
+      animation: openSparkle 2.1s ease-in-out 1.3s infinite;
+    }
+    @keyframes openBurst {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.5px); }
+    }
+    @keyframes openSparkle {
+      0%, 100% { transform: scale(0.78); opacity: 0.7; }
+      50% { transform: scale(1.15); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .open-burst, .open-sparkle-a, .open-sparkle-b, .open-sparkle-c {
+        animation: none;
+      }
+    }
+  </style>
+
+  <g filter="url(#env-open-shadow)">
+    <!-- Bursting Sparkles Around the Top -->
+    <g class="open-sparkle-a">
+      <path d="M 48 38 L 50.4 43.8 L 56 46 L 50.4 48.2 L 48 54 L 45.6 48.2 L 40 46 L 45.6 43.8 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M 48 38 L 50.4 43.8 L 56 46 L 50.4 48.2 L 48 54 L 45.6 48.2 L 40 46 L 45.6 43.8 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.3" stroke-linejoin="round"/>
+    </g>
+    <g class="open-sparkle-b">
+      <path d="M 156 42 L 158.2 47.6 L 164 50 L 158.2 52.4 L 156 58 L 153.8 52.4 L 148 50 L 153.8 47.6 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M 156 42 L 158.2 47.6 L 164 50 L 158.2 52.4 L 156 58 L 153.8 52.4 L 148 50 L 153.8 47.6 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.3" stroke-linejoin="round"/>
+    </g>
+    <g class="open-sparkle-c">
+      <path d="M 100 17 L 102 22 L 107 24 L 102 26 L 100 31 L 98 26 L 93 24 L 98 22 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M 100 17 L 102 22 L 107 24 L 102 26 L 100 31 L 98 26 L 93 24 L 98 22 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.3" stroke-linejoin="round"/>
+    </g>
+
+    <!-- White Sticker Outline Base (Tilted Gently to Match Envelope) -->
+    <g transform="rotate(-3 100 112)">
+      <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+        <!-- Raised Flap Up -->
+        <path d="M 55 82 C 68 55, 86 38, 100 38 C 114 38, 132 55, 145 82 Z"/>
+        <!-- Envelope Body -->
+        <rect x="54" y="80" width="92" height="94" rx="13"/>
+        <!-- Blossom extensions -->
+        <circle cx="56" cy="156" r="12"/>
+        <circle cx="74" cy="167" r="9"/>
+      </g>
+      <g class="open-burst" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+        <circle cx="78" cy="67" r="14"/>
+        <circle cx="102" cy="53" r="15"/>
+        <circle cx="124" cy="70" r="13.5"/>
+        <circle cx="67" cy="48" r="8.5"/>
+        <circle cx="135" cy="48" r="8.5"/>
+      </g>
+
+      <!-- Opened Flap Up (Showing Warm Gold-Cream Inner Lining) -->
+      <path d="M 55 82 C 68 55, 86 38, 100 38 C 114 38, 132 55, 145 82 Z"
+            fill="#DE2A38" stroke="#4A1A1D" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 61 81 C 72 58, 88 44, 100 44 C 112 44, 128 58, 139 81 Z"
+            fill="#FFE6A7" stroke="#E6B85C" stroke-width="1.5" stroke-linejoin="round"/>
+      <!-- Inner Dark Crimson Pocket Shadow -->
+      <path d="M 57 82 L 143 82 L 143 96 L 57 96 Z" fill="#6E0B14"/>
+
+      <!-- Gold Coins Bursting Out -->
+      <g class="open-burst">
+        <!-- Small Top-Left Gold Coin -->
+        <g transform="translate(67, 48) rotate(-18)">
+          <circle cx="0" cy="0" r="8.5" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="0" cy="0" r="6" fill="#F4B41A"/>
+          <rect x="-2.2" y="-2.2" width="4.4" height="4.4" rx="0.8" fill="#C81E2B"/>
+        </g>
+        <!-- Small Top-Right Gold Coin -->
+        <g transform="translate(135, 48) rotate(16)">
+          <circle cx="0" cy="0" r="8.5" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="0" cy="0" r="6" fill="#F4B41A"/>
+          <rect x="-2.2" y="-2.2" width="4.4" height="4.4" rx="0.8" fill="#C81E2B"/>
+        </g>
+        <!-- Back Center Big Gold Coin -->
+        <g transform="translate(102, 53) rotate(-6)">
+          <circle cx="0" cy="0" r="15" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.5"/>
+          <circle cx="0" cy="0" r="11.2" fill="#F4B41A" stroke="#D48806" stroke-width="1.4"/>
+          <path d="M -7 -5 A 9 9 0 0 1 5 -8" stroke="#FFF3B0" stroke-width="2" stroke-linecap="round"/>
+          <rect x="-4" y="-4" width="8" height="8" rx="1.5" fill="#C81E2B" stroke="#D48806" stroke-width="1.2"/>
+        </g>
+        <!-- Front-Left Gold Coin -->
+        <g transform="translate(78, 67) rotate(-14)">
+          <circle cx="0" cy="0" r="14" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.5"/>
+          <circle cx="0" cy="0" r="10.2" fill="#F4B41A" stroke="#D48806" stroke-width="1.4"/>
+          <path d="M -7 -4 A 8 8 0 0 1 4 -7" stroke="#FFF3B0" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx="1.4" fill="#C81E2B" stroke="#D48806" stroke-width="1.1"/>
+        </g>
+        <!-- Front-Right Gold Coin -->
+        <g transform="translate(124, 70) rotate(12)">
+          <circle cx="0" cy="0" r="13.5" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.5"/>
+          <circle cx="0" cy="0" r="9.8" fill="#F4B41A" stroke="#D48806" stroke-width="1.4"/>
+          <path d="M -6 -4 A 8 8 0 0 1 4 -7" stroke="#FFF3B0" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="-3.5" y="-3.5" width="7" height="7" rx="1.4" fill="#C81E2B" stroke="#D48806" stroke-width="1.1"/>
+        </g>
+        <!-- Tiny Sparkle Dots & Burst Lines -->
+        <path d="M 83 37 L 80 30 M 119 37 L 123 30 M 56 64 L 49 61 M 146 66 L 153 63"
+              stroke="#FFD15C" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="88" cy="31" r="2.3" fill="#FF8FAB"/>
+        <circle cx="115" cy="32" r="2.5" fill="#FFD15C"/>
+      </g>
+
+      <!-- Front Envelope Pocket (Same Design as envelope.svg) -->
+      <path d="M 54 81 C 72 89, 128 89, 146 81 L 146 161 C 146 168.2, 140.2 174, 133 174 L 67 174 C 59.8 174, 54 168.2, 54 161 Z"
+            fill="#C81E2B" stroke="#4A1A1D" stroke-width="2.8" stroke-linejoin="round"/>
+      <!-- Subtle Bottom Shading -->
+      <path d="M 56 154 C 72 167, 128 167, 144 154 L 144 161 C 144 167, 139 172, 132 172 L 68 172 C 61 172, 56 167, 56 161 Z"
+            fill="#9E131E" opacity="0.65"/>
+      <!-- Decorative Inner Gold Border -->
+      <path d="M 62 90 C 78 96, 122 96, 138 90 L 138 159 C 138 163.4, 134.4 167, 130 167 L 70 167 C 65.6 167, 62 163.4, 62 159 Z"
+            stroke="#FFD15C" stroke-width="2" stroke-linejoin="round"/>
+
+      <!-- Unfastened Gold Coin Emblem on Pocket -->
+      <g transform="translate(100, 127)">
+        <circle cx="0" cy="0" r="15.5" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.3"/>
+        <circle cx="0" cy="0" r="11.5" fill="#F4B41A" stroke="#D48806" stroke-width="1.4"/>
+        <rect x="-4" y="-4" width="8" height="8" rx="1.5" fill="#C81E2B" stroke="#D48806" stroke-width="1.1"/>
+      </g>
+
+      <!-- Matching Small Blossoms & Leaves (Bottom Left Cluster) -->
+      <g>
+        <path d="M 50 144 C 42 138, 41 129, 48 126 C 55 130, 56 138, 50 144 Z"
+              fill="#2D8A4E" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M 67 167 C 74 174, 83 175, 88 169 C 83 163, 74 162, 67 167 Z"
+              fill="#4BB56E" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+        <g transform="translate(56, 155)">
+          <circle cx="0" cy="-7" r="4.8" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="6.6" cy="-2.1" r="4.8" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="4.1" cy="5.6" r="4.8" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="-4.1" cy="5.6" r="4.8" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="-6.6" cy="-2.1" r="4.8" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="0" cy="0" r="3.8" fill="#FFD15C"/>
+        </g>
+        <g transform="translate(74, 167) scale(0.75)">
+          <circle cx="0" cy="-6.8" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="6.5" cy="-2.1" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="4" cy="5.5" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="-4" cy="5.5" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="-6.5" cy="-2.1" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="0" cy="0" r="3.5" fill="#FF5D8F"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

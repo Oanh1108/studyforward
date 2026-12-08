@@ -15,6 +15,7 @@ import { VocabularyService } from './vocabulary.service.js';
 import { CourseType } from './vocabulary.entity.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RateLimit } from '../common/rate-limit.js';
+import { SentenceVocabularyService } from './sentence-vocabulary.service.js';
 
 /** An Excel import asks in batches of 20, so this covers a file of a couple of thousand rows. */
 const AI_CALLS_PER_WINDOW = 150;
@@ -25,7 +26,10 @@ const short = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, m
 export class VocabularyController {
   private readonly aiLimit = new RateLimit(AI_CALLS_PER_WINDOW, AI_WINDOW_MS);
 
-  constructor(private service: VocabularyService) {}
+  constructor(
+    private service: VocabularyService,
+    private readonly sentences: SentenceVocabularyService,
+  ) {}
 
   // ==========================================
   // FOLDERS (QUẢN LÝ THƯ MỤC)
@@ -324,6 +328,17 @@ export class VocabularyController {
     if (!word) throw new BadRequestException('Từ không được để trống');
     this.aiLimit.take(req.user?.id ?? req.user?.sub);
     return this.service.suggestMeanings(word, short(body.context, 500), short(body.language, 10) || 'en');
+  }
+
+  // POST /api/vocabulary/ai/sentence (auth required): words and phrases of one practised sentence
+  @UseGuards(JwtAuthGuard)
+  @Post('ai/sentence')
+  async sentenceVocabulary(@Request() req: any, @Body() body: { sentence: string }) {
+    const sentence = short(body?.sentence, 600)?.replace(/\s+/g, ' ').trim();
+    if (!sentence) throw new BadRequestException('Thiếu câu cần giải nghĩa');
+    // an answer already known costs nothing, so it does not count against the limit
+    if (!this.sentences.cached(sentence)) this.aiLimit.take(req.user?.id ?? req.user?.sub);
+    return { items: await this.sentences.analyse(sentence) };
   }
 
   // POST /api/vocabulary/ai/enrich-batch (auth required)

@@ -1,4 +1,6 @@
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+
+import { VIDEO_KINDS, type VideoKind } from './course-video.entity.js';
 
 // Every field needs a decorator: the app's ValidationPipe uses `whitelist`, which silently removes any without one.
 
@@ -8,8 +10,12 @@ export class CourseVideoDto {
   @MaxLength(200)
   title!: string;
 
+  @IsOptional()
+  @IsIn(VIDEO_KINDS)
+  kind?: VideoKind;
+
   @IsString()
-  @IsNotEmpty({ message: 'Chưa nhập tên đề.' })
+  @IsNotEmpty({ message: 'Chưa nhập tên đề hoặc chủ đề.' })
   @MaxLength(100)
   testName!: string;
 
@@ -34,9 +40,30 @@ export class CourseVideoDto {
   @IsString()
   @MaxLength(1000)
   fileUrl?: string;
+
+  /** The https address of a cover picture; empty for none. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  coverUrl?: string;
 }
 
 export class WatchedDto {
   @IsBoolean()
   watched!: boolean;
+}
+
+export class PlaylistAccessDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  testName!: string;
+
+  /** 0 means every account (a public playlist). */
+  @IsInt()
+  @Min(0)
+  userId!: number;
+
+  @IsBoolean()
+  allowed!: boolean;
 }

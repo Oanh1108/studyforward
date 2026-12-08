@@ -31,6 +31,15 @@ const POS_OPTIONS = [
   { value: 'khác', label: 'Khác / Cụm từ (Phrase)' },
 ];
 
+type Reading = 'reading' | 'ipa' | 'pinyin' | 'kana' | 'romaji' | 'romaja' | 'thaiReading';
+type AutoField = Reading | 'meaning' | 'partOfSpeech' | 'synonyms' | 'antonyms' | 'example' | 'exampleTranslation';
+
+const READINGS: Reading[] = ['reading', 'ipa', 'pinyin', 'kana', 'romaji', 'romaja', 'thaiReading'];
+const EMPTY_VALUE: Partial<Record<AutoField, string>> = { partOfSpeech: 'danh từ' };
+
+const savedReadings = (saved: Partial<Record<Reading, string | null>>) =>
+  Object.fromEntries(READINGS.flatMap((field) => (saved[field] ? [[field, saved[field] as string]] : []))) as Partial<Record<AutoField, string>>;
+
 export function WordModal({
   isOpen,
   onClose,
@@ -75,6 +84,37 @@ export function WordModal({
   const [selectedAiIndices, setSelectedAiIndices] = useState<number[]>([]);
   const lastQueriedWordRef = useRef<string>('');
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // What was put into the fields for the word as it stands now, as opposed to typed by the learner.
+  const filledRef = useRef<Partial<Record<AutoField, string>>>({});
+  // Raised when the word changes, so an answer still on its way for the old one is dropped.
+  const lookupRef = useRef(0);
+  // Only an example the learner wrote tells the AI which meaning is meant.
+  const ownExampleRef = useRef('');
+
+  const setters: Record<AutoField, React.Dispatch<React.SetStateAction<string>>> = {
+    meaning: setMeaning, reading: setReading, ipa: setIpa, pinyin: setPinyin, kana: setKana, romaji: setRomaji, romaja: setRomaja,
+    thaiReading: setThaiReading, partOfSpeech: setPartOfSpeech, synonyms: setSynonyms, antonyms: setAntonyms, example: setExample,
+    exampleTranslation: setExampleTranslation,
+  };
+
+  /** Fills a field that is still empty (or any field with `replace`) and remembers that it was not typed. */
+  const autofill = (field: AutoField, value: string | undefined | null, replace = false) => {
+    if (!value) return;
+    setters[field]((current) => {
+      if (!replace && current.trim()) return current;
+      filledRef.current[field] = value;
+      return value;
+    });
+  };
+
+  /** Empties what was filled for the previous word; anything the learner typed or changed stays. */
+  const forgetFilled = () => {
+    const filled = filledRef.current;
+    filledRef.current = {};
+    for (const [field, value] of Object.entries(filled) as [AutoField, string][]) {
+      setters[field]((current) => (current === value ? EMPTY_VALUE[field] ?? '' : current));
+    }
+  };
 
   // Determine current active language based on folder, wordToEdit or user currentLanguage
   const selectedFolder = folders.find((f) => f.id === folderId);
@@ -109,6 +149,9 @@ export function WordModal({
       setNotes(wordToEdit.notes || '');
       setFolderId(wordToEdit.folderId ?? null);
       lastQueriedWordRef.current = wordToEdit.word.toLowerCase();
+      // How a word is read belongs to its spelling: if the spelling changes, the saved reading goes with it.
+      filledRef.current = savedReadings(wordToEdit);
+      ownExampleRef.current = wordToEdit.example || '';
     } else {
       setWord('');
       setMeaning('');
@@ -127,7 +170,11 @@ export function WordModal({
       setNotes('');
       setFolderId(activeFolderId ?? (folders[0]?.id ?? null));
       lastQueriedWordRef.current = '';
+      filledRef.current = {};
+      ownExampleRef.current = '';
     }
+    lookupRef.current++;
+    setIsAiLoading(false);
     setError(null);
     setDuplicateWarning(null);
     setLanguageWarning(null);
@@ -155,12 +202,14 @@ export function WordModal({
     }
 
     lastQueriedWordRef.current = clean.toLowerCase();
+    const lookup = ++lookupRef.current;
     setIsAiLoading(true);
     setAiNotice(null);
     setLanguageWarning(null);
 
     try {
-      const res = await myVocabApi.suggestMeanings(clean, effectiveLanguage, example || undefined);
+      const res = await myVocabApi.suggestMeanings(clean, effectiveLanguage, ownExampleRef.current || undefined);
+      if (lookup !== lookupRef.current) return;
       const suggestions = res.suggestions || [];
       if (suggestions.length === 0) setAiNotice(`AI chưa gợi ý được cho "${clean}". Bấm "Gợi ý AI" để thử lại hoặc tự nhập nghĩa.`);
       setAiSuggestions(suggestions);
@@ -177,45 +226,35 @@ export function WordModal({
         void enrichRest(clean, best.meaning);
       }
     } catch {
+      if (lookup !== lookupRef.current) return;
       setAiNotice("Không kết nối được AI lúc này. Bấm \"Gợi ý AI\" để thử lại hoặc tự nhập nghĩa.");
       setAiSuggestions([]);
     } finally {
-      setIsAiLoading(false);
+      if (lookup === lookupRef.current) setIsAiLoading(false);
     }
   };
 
   /** Puts an AI result into the form. Fields the user already filled are kept unless `replaceMeaning` is set. */
   const fillFromAi = (item: MeaningSuggestion, replaceMeaning = false) => {
-    if (item.meaning && (replaceMeaning || !meaning.trim())) setMeaning(item.meaning);
-    if (item.partOfSpeech) setPartOfSpeech(item.partOfSpeech);
-    if (item.ipa && !ipa) setIpa(item.ipa);
-    if (item.pinyin && !pinyin) setPinyin(item.pinyin);
-    if (item.kana && !kana) setKana(item.kana);
-    if (item.romaji && !romaji) setRomaji(item.romaji);
-    if (item.romaja && !romaja) setRomaja(item.romaja);
-    if (item.thaiReading && !thaiReading) setThaiReading(item.thaiReading);
-    if (item.reading && !reading) setReading(item.reading);
-    if (item.synonyms?.length && !synonyms.trim()) setSynonyms(item.synonyms.join(', '));
-    if (item.antonyms?.length && !antonyms.trim()) setAntonyms(item.antonyms.join(', '));
-    if (!example.trim() && item.example) setExample(item.example);
-    if (!exampleTranslation.trim() && item.exampleTranslation) setExampleTranslation(item.exampleTranslation);
+    autofill('meaning', item.meaning, replaceMeaning);
+    autofill('partOfSpeech', item.partOfSpeech, true);
+    for (const field of READINGS) autofill(field, item[field]);
+    autofill('synonyms', item.synonyms?.join(', '));
+    autofill('antonyms', item.antonyms?.join(', '));
+    autofill('example', item.example);
+    autofill('exampleTranslation', item.exampleTranslation);
   };
 
   /** Synonyms, antonyms and readings usually come from a second lookup; failures are silent, the form stays editable. */
   const enrichRest = async (searchWord: string, chosenMeaning: string) => {
+    const lookup = lookupRef.current;
     try {
       const [extra] = await myVocabApi.enrichBatch([{ word: searchWord, meaning: chosenMeaning }], effectiveLanguage);
       // The user may have moved on to another word while this was loading.
-      if (!extra || lastQueriedWordRef.current !== searchWord.toLowerCase()) return;
-      if (extra.synonyms?.length) setSynonyms((cur) => cur.trim() || extra.synonyms!.join(', '));
-      if (extra.antonyms?.length) setAntonyms((cur) => cur.trim() || extra.antonyms!.join(', '));
-      if (extra.ipa) setIpa((cur) => cur || extra.ipa!);
-      if (extra.pinyin) setPinyin((cur) => cur || extra.pinyin!);
-      if (extra.kana) setKana((cur) => cur || extra.kana!);
-      if (extra.romaji) setRomaji((cur) => cur || extra.romaji!);
-      if (extra.romaja) setRomaja((cur) => cur || extra.romaja!);
-      if (extra.thaiReading) setThaiReading((cur) => cur || extra.thaiReading!);
-      if (extra.reading) setReading((cur) => cur || extra.reading!);
+      if (!extra || lookup !== lookupRef.current) return;
+      autofill('synonyms', extra.synonyms?.join(', '));
+      autofill('antonyms', extra.antonyms?.join(', '));
+      for (const field of READINGS) autofill(field, extra[field]);
     } catch {
       /* optional extras */
     }
@@ -231,6 +270,22 @@ export function WordModal({
     }
 
     const clean = val.trim();
+    if (clean.toLowerCase() !== word.trim().toLowerCase()) {
+      // another word: nothing found for the old one applies any more
+      lookupRef.current++;
+      lastQueriedWordRef.current = '';
+      forgetFilled();
+      setAiSuggestions([]);
+      setSelectedAiIndices([]);
+      setAiNotice(null);
+      setLanguageWarning(null);
+      setIsAiLoading(false);
+      if (wordToEdit && clean.toLowerCase() === wordToEdit.word.trim().toLowerCase()) {
+        // typed back to the saved word: its readings return, no need to ask again
+        lastQueriedWordRef.current = clean.toLowerCase();
+        for (const [field, value] of Object.entries(savedReadings(wordToEdit)) as [AutoField, string][]) autofill(field, value);
+      }
+    }
     if (clean.length >= 1 && clean.toLowerCase() !== lastQueriedWordRef.current.toLowerCase()) {
       debounceTimerRef.current = setTimeout(() => {
         triggerAiSuggestion(clean);
@@ -261,25 +316,11 @@ export function WordModal({
     // Populate fields based on checked suggestions
     if (newIndices.length > 0) {
       const selectedMeanings = newIndices.map((i) => aiSuggestions[i].meaning);
-      setMeaning(selectedMeanings.join('; '));
-
-      if (item.partOfSpeech) {
-        setPartOfSpeech(item.partOfSpeech);
-      }
-      if (item.ipa && !ipa) setIpa(item.ipa);
-      if (item.pinyin && !pinyin) setPinyin(item.pinyin);
-      if (item.kana && !kana) setKana(item.kana);
-      if (item.romaji && !romaji) setRomaji(item.romaji);
-      if (item.romaja && !romaja) setRomaja(item.romaja);
-      if (item.thaiReading && !thaiReading) setThaiReading(item.thaiReading);
-      if (item.reading && !reading) setReading(item.reading);
-
-      if (!example.trim() && item.example) {
-        setExample(item.example);
-      }
-      if (!exampleTranslation.trim() && item.exampleTranslation) {
-        setExampleTranslation(item.exampleTranslation);
-      }
+      autofill('meaning', selectedMeanings.join('; '), true);
+      autofill('partOfSpeech', item.partOfSpeech, true);
+      for (const field of READINGS) autofill(field, item[field]);
+      autofill('example', item.example);
+      autofill('exampleTranslation', item.exampleTranslation);
     }
   };
 
@@ -844,7 +885,7 @@ export function WordModal({
                   </label>
                   <textarea
                     value={example}
-                    onChange={(e) => setExample(e.target.value)}
+                    onChange={(e) => { ownExampleRef.current = e.target.value; setExample(e.target.value); }}
                     placeholder={`Nhập câu ví dụ bằng ${langInfo.name}...`}
                     rows={2}
                     className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 resize-none font-sans"

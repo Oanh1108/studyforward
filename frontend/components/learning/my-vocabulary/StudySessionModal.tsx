@@ -796,8 +796,9 @@ export function StudySessionModal({
                 onClick={() => setExitConfirmOpen(true)}
                 className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--text-secondary)] hover:text-rose-600 hover:border-rose-400 hover:bg-rose-500/10 transition-colors"
                 title="Tạm dừng và lưu tiến độ"
+              aria-label="Thoát buổi học"
               >
-                ✕ Thoát
+                ✕
               </button>
             ) : (
               <button

@@ -30,8 +30,8 @@ export default function ExamsPage() {
               <span>🎓</span>
               <span className="font-bold text-sm" style={{ color: "var(--brand)" }}>StudyForward</span>
             </Link>
-            <Link href="/dashboard" className="text-sm" style={{ color: "var(--text-muted)" }}>
-              ← Dashboard
+            <Link href="/dashboard" className="text-sm" style={{ color: "var(--text-muted)" }} aria-label="Về trang chủ" title="Về trang chủ">
+              ←
             </Link>
           </div>
           <div className="flex items-center gap-2.5">

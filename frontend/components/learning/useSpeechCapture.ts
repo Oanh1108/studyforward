@@ -42,6 +42,11 @@ export function useSpeechCapture(language: string, preload = false) {
   const rafRef = useRef(0);
   // Bumped on every start/stop so late async steps from an abandoned attempt can bail out.
   const attemptRef = useRef(0);
+  // the last recording, to free it when the screen using it goes away
+  const urlRef = useRef<string | null>(null);
+  useEffect(() => {
+    urlRef.current = recordingUrl;
+  }, [recordingUrl]);
 
   // Warm up the on-device model while the user is on the speaking step.
   useEffect(() => {
@@ -65,6 +70,7 @@ export function useSpeechCapture(language: string, preload = false) {
     return () => {
       attemptRef.current++;
       releaseMedia();
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     };
   }, []);
 

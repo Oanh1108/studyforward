@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { systemVocabApi, SystemWord } from '@/lib/systemVocabApi';
 import { speakText } from '@/components/learning/speechHelper';
 import { IconVolume, IconPlus, IconCheck, IconSearch } from '@/components/learning/icons';
@@ -247,8 +248,8 @@ export function DiscoverVocabularyView() {
           </div>
 
           <div className="flex justify-between items-center pt-4 border-t border-[var(--border)]">
-            <button onClick={() => setPracticeMode('idle')} className="text-sm font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-              Thoát
+            <button type="button" onClick={() => setPracticeMode('idle')} aria-label="Thoát" title="Thoát" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
             {showAnswer ? (
               <button onClick={handleNextPractice} className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all">

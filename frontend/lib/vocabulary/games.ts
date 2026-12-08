@@ -102,3 +102,35 @@ export function shouldRecord(item: SpacedWordItem, correct: boolean, answeredThi
   if (earlier === undefined) return !correct || !sameDay(item.lastReviewedAt, now);
   return earlier && !correct;
 }
+
+/** How many single-letter changes turn one word into the other. */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** Whether a piece of text would tell the player how the answer is spelled: the word, a form of it, or a near spelling. */
+export function givesAway(token: string, answer: string): boolean {
+  const t = token.toLowerCase();
+  const a = answer.toLowerCase();
+  if (t === a) return true;
+  if (a.length < 4) return false;
+  return t.startsWith(a) || (a.endsWith('e') && t.startsWith(a.slice(0, -1) + 'ing')) || editDistance(t, a) <= 1;
+}
+
+/** A clue with the answer blanked out. A bracketed note that mentions the answer goes entirely. */
+export function hideAnswer(text: string, answer: string): string {
+  const mentions = (part: string) => (part.match(/[a-z]+/gi) ?? []).some((token) => givesAway(token, answer));
+  return text
+    .replace(/\s*[([][^()[\]]*[)\]]/g, (note) => (mentions(note) ? '' : note))
+    .replace(/[a-z]+/gi, (token) => (givesAway(token, answer) ? '_____' : token))
+    .trim();
+}
+
+/** Points for a word spelled correctly at the first try: longer streaks pay more, every hint costs 20. */
+export const scrambleGain = (streak: number, hints: number) => Math.max(0, 100 * streak - 20 * hints);

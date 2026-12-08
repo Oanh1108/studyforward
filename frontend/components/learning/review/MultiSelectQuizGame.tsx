@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { AlertCircle, CheckCircle2, Star, Volume2, XCircle } from "lucide-react";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { addFarmStars } from "@/lib/farmSystem";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
-import { playEffectSound } from "./shared";
+import { SHOW_FARM, playEffectSound } from "./shared";
 import { TOEIC_SYNONYM_PAIRS } from "./SynonymBlockBlastGame";
 import { ownId, wordAndSynonyms } from "@/lib/vocabulary/games";
 
@@ -443,6 +445,7 @@ export function MultiSelectQuizGame({
   }, [initQuestions]);
 
   const currentQ = questions[currentIndex];
+  const [resultOpen, setResultOpen] = useState(false);
 
   // Auto pronounce target word when switching question
   useEffect(() => {
@@ -481,6 +484,7 @@ export function MultiSelectQuizGame({
     if (isSubmitted || !currentQ || selectedIds.length === 0) return;
 
     setIsSubmitted(true);
+    setResultOpen(true);
 
     const correctOptions = currentQ.options.filter((o) => o.isCorrect);
     const correctIds = new Set(correctOptions.map((o) => o.id));
@@ -556,6 +560,8 @@ export function MultiSelectQuizGame({
           handleSubmitAnswer();
         }
       } else {
+        // a focused button handles its own press (close the dialog, replay a word, next question)
+        if ((e.target as HTMLElement | null)?.closest?.("button, a")) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           handleNextQuestion();
@@ -597,7 +603,7 @@ export function MultiSelectQuizGame({
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className={`grid grid-cols-2 gap-3 ${SHOW_FARM ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
           <div className="p-3 rounded-2xl bg-[var(--bg-muted)] border" style={{ borderColor: "var(--border)" }}>
             <div className="text-[11px] font-bold text-[var(--text-muted)]">Điểm số</div>
             <div className="text-xl font-black text-purple-600 dark:text-purple-400 mt-0.5">{score}</div>
@@ -610,10 +616,12 @@ export function MultiSelectQuizGame({
             <div className="text-[11px] font-bold text-[var(--text-muted)]">Chuỗi đỉnh cao</div>
             <div className="text-xl font-black text-rose-500 mt-0.5">🔥 x{maxStreak}</div>
           </div>
-          <div className="p-3 rounded-2xl bg-[var(--bg-muted)] border" style={{ borderColor: "var(--border)" }}>
-            <div className="text-[11px] font-bold text-[var(--text-muted)]">Sao nông trại</div>
-            <div className="text-xl font-black text-amber-500 mt-0.5">⭐ +{farmStarsEarned}</div>
-          </div>
+          {SHOW_FARM && (
+            <div className="p-3 rounded-2xl bg-[var(--bg-muted)] border" style={{ borderColor: "var(--border)" }}>
+              <div className="text-[11px] font-bold text-[var(--text-muted)]">Sao nông trại</div>
+              <div className="text-xl font-black text-amber-500 mt-0.5">⭐ +{farmStarsEarned}</div>
+            </div>
+          )}
         </div>
 
         {/* Action Buttons */}
@@ -643,124 +651,58 @@ export function MultiSelectQuizGame({
   const analysis = analyzeWordStructure(currentQ.targetWord.word);
 
   return (
-    <div className="w-full max-w-3xl mx-auto space-y-4 animate-fade-up">
-      {/* 1. TOP STATUS BAR */}
-      <div
-        className="p-3.5 sm:p-4 rounded-2xl border shadow-xs flex flex-wrap items-center justify-between gap-3"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] bg-[var(--bg-muted)] px-3 py-1 rounded-xl border" style={{ borderColor: "var(--border)" }}>
-            Câu {currentIndex + 1} / {questions.length}
+    <div className="w-full max-w-3xl mx-auto space-y-3 rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)] p-4 shadow-sm sm:p-6 animate-fade-up">
+      {/* Position, progress and score */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="rounded-full bg-[var(--bg-subtle)] px-4 py-1.5 text-sm font-bold tabular-nums text-[var(--text-primary)]">
+          Câu {currentIndex + 1}/{questions.length}
+        </span>
+        <div aria-hidden="true" className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-[var(--bg-muted)] sm:max-w-64">
+          <div className="h-full rounded-full bg-[var(--brand)] transition-all duration-300" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} />
+        </div>
+        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-4 py-1.5 text-sm font-bold tabular-nums text-[var(--text-primary)]">
+          <Star className="h-4 w-4" aria-hidden="true" /> Điểm: {score}
+        </span>
+        {streak > 1 && (
+          <span className="rounded-full bg-orange-500/10 px-3 py-1.5 text-sm font-bold text-orange-700 dark:text-orange-300">Chuỗi x{streak}</span>
+        )}
+      </div>
+
+      {/* The word being asked */}
+      <div className="rounded-2xl bg-[var(--bg-subtle)] px-5 py-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="text-3xl font-black tracking-tight text-[var(--text-primary)]">{analysis.headword}</h2>
+          {analysis.phonetic && <span className="font-mono text-sm text-[var(--text-secondary)]">{analysis.phonetic}</span>}
+          {analysis.posTags.map((tag) => (
+            <span key={tag} className="rounded-lg bg-[var(--brand-light)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-[var(--brand-text)]">{tag}</span>
+          ))}
+          <button type="button" onClick={() => onSpeech(currentQ.targetWord.word)} aria-label="Nghe phát âm từ vựng" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--brand-text)] cursor-pointer">
+            <Volume2 className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <span className="ml-auto rounded-full border border-[var(--brand)] px-3 py-1.5 text-xs font-bold text-[var(--brand-text)]">
+            Chọn {currentQ.correctAnswersCount} đáp án đúng
           </span>
         </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-amber-500">⭐ {score} pts</span>
-            {streak > 1 && (
-              <span className="text-xs font-extrabold text-rose-500 animate-pulse">🔥 x{streak}</span>
-            )}
-            {farmStarsEarned > 0 && (
-              <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full bg-amber-500/15">
-                +{farmStarsEarned} ⭐
-              </span>
-            )}
-          </div>
-
-          {onBackToSetup && (
-            <button
-              type="button"
-              onClick={onBackToSetup}
-              className="px-3 py-1.5 rounded-xl border text-xs font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer shadow-2xs"
-              style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-              title="Quay về màn hình chọn trò chơi"
-            >
-              ⚙️ Thoát
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Progress Line */}
-      <div className="w-full bg-[var(--border)] h-1.5 rounded-full overflow-hidden">
-        <div
-          className="h-full bg-gradient-to-r from-purple-500 to-indigo-600 transition-all duration-300"
-          style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
-        />
-      </div>
-
-      {/* 2. TARGET WORD CARD */}
-      <div
-        className="p-6 sm:p-7 rounded-3xl border shadow-sm text-center space-y-3 relative overflow-hidden"
-        style={{
-          background: "linear-gradient(135deg, rgba(147, 51, 234, 0.05), rgba(59, 130, 246, 0.05))",
-          borderColor: "var(--border)",
-        }}
-      >
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 text-xs font-black uppercase tracking-wide">
-          <span>🎯 CHỌN {currentQ.correctAnswersCount} ĐÁP ÁN ĐÚNG</span>
-        </div>
-
-        {/* Word Display & Audio Button */}
-        <div className="flex items-center justify-center gap-3">
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight" style={{ color: "var(--text-primary)" }}>
-            {analysis.headword}
-          </h2>
-          <button
-            type="button"
-            onClick={() => onSpeech(currentQ.targetWord.word)}
-            className="w-10 h-10 rounded-full bg-purple-500/15 hover:bg-purple-500/25 text-purple-600 dark:text-purple-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs hover:scale-110 active:scale-95"
-            title="Nghe phát âm từ vựng"
-          >
-            🔊
-          </button>
-        </div>
-
-        {/* Phonetics & Tags */}
-        <div className="flex items-center justify-center gap-2 flex-wrap text-xs">
-          {analysis.phonetic && (
-            <span className="font-mono text-[var(--text-muted)] bg-[var(--bg-muted)] px-2.5 py-0.5 rounded-lg border" style={{ borderColor: "var(--border)" }}>
-              {analysis.phonetic}
-            </span>
-          )}
-          {analysis.posTags.map((tag, idx) => (
-            <span
-              key={idx}
-              className="px-2 py-0.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold uppercase font-mono text-[11px]"
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
-
         {currentQ.targetWord.example && (
-          <p className="text-xs sm:text-sm italic opacity-75 max-w-lg mx-auto line-clamp-2 pt-1 text-[var(--text-secondary)]">
-            &ldquo;{currentQ.targetWord.example}&rdquo;
-          </p>
+          <p className="mt-1 line-clamp-2 text-sm italic text-[var(--text-secondary)]">&ldquo;{currentQ.targetWord.example}&rdquo;</p>
         )}
       </div>
 
       {/* 3. MULTI-SELECT OPTIONS LIST */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between text-xs px-1 font-bold text-[var(--text-muted)]">
-          <span>Gợi ý: Nhấn phím [1 - {currentQ.options.length}] hoặc click chuột để chọn</span>
-          <span>Đã chọn: {selectedIds.length} đáp án</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-2">
           {currentQ.options.map((opt, idx) => {
             const isSelected = selectedIds.includes(opt.id);
 
             // Styling states
-            let cardClasses = "p-3 sm:p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-1.5 text-left relative overflow-hidden ";
+            let cardClasses = "p-3 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-1.5 text-left relative overflow-hidden ";
             let indicator = null;
 
             if (!isSubmitted) {
               if (isSelected) {
-                cardClasses += "border-purple-500 bg-purple-500/10 shadow-md ring-2 ring-purple-400/30";
+                cardClasses += "border-[var(--brand)] bg-[var(--brand-light)] ring-2 ring-[var(--brand)]/20";
               } else {
-                cardClasses += "border-[var(--border)] hover:border-purple-300 dark:hover:border-purple-700 hover:bg-[var(--bg-muted)]";
+                cardClasses += "border-[var(--border)] text-[var(--text-primary)] hover:border-[var(--brand)] hover:bg-[var(--bg-subtle)]";
               }
             } else {
               // After Submit State
@@ -831,8 +773,8 @@ export function MultiSelectQuizGame({
                             ? "bg-rose-600 border-rose-600 text-white shadow-xs"
                             : "border-[var(--border)] bg-[var(--bg-subtle)] opacity-40"
                           : isSelected
-                          ? "bg-purple-600 border-purple-600 text-white shadow-xs scale-105"
-                          : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-purple-500 shadow-2xs"
+                          ? "bg-[var(--brand)] border-[var(--brand)] text-white shadow-xs"
+                          : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-2xs"
                       }`}
                       style={{ borderRadius: "4px" }}
                     >
@@ -908,76 +850,89 @@ export function MultiSelectQuizGame({
 
       {/* 4. SUBMISSION FEEDBACK & ACTION BUTTONS */}
       {!isSubmitted ? (
-        <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-[var(--text-muted)] font-medium">
-            💡 Chọn {currentQ.correctAnswersCount} đáp án đúng, sau đó bấm Xác nhận.
-          </div>
+        <div className="flex flex-col items-center justify-between gap-3 pt-1 sm:flex-row">
+          <p className="text-sm text-[var(--text-secondary)]">
+            Đã chọn <strong className="tabular-nums text-[var(--brand-text)]">{selectedIds.length}/{currentQ.correctAnswersCount}</strong> đáp án · phím 1–{currentQ.options.length} để chọn
+          </p>
           <button
             type="button"
             onClick={handleSubmitAnswer}
             disabled={selectedIds.length === 0}
-            className="w-full sm:w-auto px-8 py-3 rounded-2xl font-black text-sm text-white shadow-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 hover:scale-102 active:scale-98 ring-2 ring-purple-400/30"
+            className="w-full min-h-12 rounded-2xl bg-[var(--brand)] px-8 text-base font-bold text-[var(--text-inverse)] transition hover:brightness-95 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <span>Xác nhận đáp án ➔</span>
+            Xác nhận đáp án
           </button>
         </div>
       ) : (
-        <div
-          className="p-5 rounded-2xl border space-y-3 animate-fade-up"
-          style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-        >
-          {/* Result Banner */}
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">
-                {submissionResult === "perfect" ? "🎉" : submissionResult === "partial" ? "⚡" : "❌"}
-              </span>
-              <div>
-                <h4 className="font-black text-sm sm:text-base">
-                  {submissionResult === "perfect"
-                    ? currentQ.correctAnswersCount === 1
-                      ? "CHÍNH XÁC! (+15 ⭐)"
-                      : "CHÍNH XÁC TUYỆT ĐỐI! (+15 ⭐)"
-                    : submissionResult === "partial"
-                    ? "ĐÚNG MỘT PHẦN! (+5 ⭐)"
-                    : "CHƯA CHÍNH XÁC!"}
-                </h4>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {submissionResult === "perfect"
-                    ? currentQ.correctAnswersCount === 1
-                      ? "Bạn đã chọn chính xác đáp án đúng!"
-                      : `Bạn đã tìm đúng tất cả ${currentQ.correctAnswersCount} đáp án chính xác!`
-                    : submissionResult === "partial"
-                    ? "Bạn đã chọn đúng một số đáp án nhưng còn bỏ sót hoặc chưa đầy đủ."
-                    : "Hãy quan sát đáp án đúng được viền xanh và ghi nhớ nhé."}
-                </p>
-              </div>
-            </div>
+        <div className="flex flex-col items-center justify-end gap-3 pt-2 sm:flex-row">
+          <button type="button" onClick={() => setResultOpen(true)} className="w-full sm:w-auto px-5 py-3 rounded-2xl border font-bold text-sm cursor-pointer hover:bg-[var(--bg-muted)]" style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
+            Xem kết quả
+          </button>
+          <button type="button" onClick={handleNextQuestion} className="w-full sm:w-auto px-6 py-3 rounded-2xl font-extrabold text-sm text-[var(--text-inverse)] bg-[var(--brand)] hover:brightness-95 cursor-pointer">
+            {currentIndex + 1 < questions.length ? "Câu tiếp theo ➔" : "Xem tổng kết 🏆"}
+          </button>
+        </div>
+      )}
 
-            <button
-              type="button"
-              onClick={handleNextQuestion}
-              className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-extrabold text-sm text-white shadow-md bg-purple-600 hover:bg-purple-700 hover:scale-102 active:scale-98 transition-all cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <span>{currentIndex + 1 < questions.length ? "Câu tiếp theo ➔" : "Xem tổng kết 🏆"}</span>
-              <span className="text-xs opacity-75 font-mono">(Enter)</span>
+      <ModalDialog isOpen={isSubmitted && resultOpen} onClose={() => setResultOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-labelledby="multi-result-title" className="min-h-0 space-y-3 overflow-y-auto p-5 sm:p-6">
+          <h4
+            id="multi-result-title"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold ${
+              submissionResult === "perfect"
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : submissionResult === "partial"
+                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+            }`}
+          >
+            {submissionResult === "perfect" ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : submissionResult === "partial" ? <AlertCircle className="h-4 w-4" aria-hidden="true" /> : <XCircle className="h-4 w-4" aria-hidden="true" />}
+            {submissionResult === "perfect" ? "Chính xác" : submissionResult === "partial" ? "Đúng một phần" : "Chưa chính xác"}
+          </h4>
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+            <span className="text-2xl font-black text-[var(--text-primary)]">{analysis.headword}</span>
+            <button type="button" onClick={() => onSpeech(currentQ.targetWord.word)} aria-label="Nghe phát âm" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--brand-text)] cursor-pointer">
+              <Volume2 className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Target Word Explanation Summary */}
-          <div className="p-3.5 rounded-xl bg-[var(--bg-muted)] border text-xs space-y-1.5" style={{ borderColor: "var(--border)" }}>
-            <div className="font-bold flex items-center gap-2">
-              <span className="text-purple-600 dark:text-purple-400 font-black">Giải nghĩa đầy đủ:</span>
-              <span className="font-extrabold">{currentQ.targetWord.meaning || "Không có nghĩa"}</span>
-            </div>
-            {analysis.synonym && (
-              <div className="text-[var(--text-muted)]">
-                <b>Đồng nghĩa / tương đương:</b> {analysis.synonym}
-              </div>
-            )}
+          {/* Every right answer, and the wrong ones the learner picked */}
+          <ul className="space-y-2">
+            {currentQ.options
+              .filter((opt) => opt.isCorrect || selectedIds.includes(opt.id))
+              .map((opt) => {
+                const chosen = selectedIds.includes(opt.id);
+                const [Icon, label, tone] = !opt.isCorrect
+                  ? [XCircle, "Bạn chọn sai", "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"]
+                  : chosen
+                  ? [CheckCircle2, "Bạn chọn đúng", "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]
+                  : [AlertCircle, "Bạn bỏ sót", "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"];
+                return (
+                  <li key={opt.id} className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 ${tone}`}>
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-sm font-bold text-[var(--text-primary)]">{opt.text}</span>
+                    <span className="shrink-0 text-xs font-bold">{label}</span>
+                  </li>
+                );
+              })}
+          </ul>
+
+          <div className="rounded-2xl bg-[var(--bg-subtle)] p-3.5 text-sm">
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Nghĩa đầy đủ</p>
+            <p className="mt-1 font-bold text-[var(--text-primary)]">{currentQ.targetWord.meaning || "Không có nghĩa"}</p>
+            {analysis.synonym && <p className="mt-1 text-[var(--text-secondary)]">Đồng nghĩa: {analysis.synonym}</p>}
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setResultOpen(false)} className="min-h-11 rounded-2xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer">
+              Xem lại câu hỏi
+            </button>
+            <button type="button" autoFocus onClick={handleNextQuestion} className="min-h-11 rounded-2xl bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] hover:brightness-95 cursor-pointer">
+              {currentIndex + 1 < questions.length ? "Câu tiếp theo" : "Xem tổng kết"} <span className="opacity-75">(Enter)</span>
+            </button>
           </div>
         </div>
-      )}
+      </ModalDialog>
     </div>
   );
 }

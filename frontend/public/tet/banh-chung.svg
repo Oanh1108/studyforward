@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <filter id="bc-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#3B0D11" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <style>
+    .bc-float {
+      transform-origin: 100px 102px;
+      animation: bcFloat 3.5s ease-in-out infinite;
+    }
+    .bc-sparkle-a {
+      transform-origin: 38px 54px;
+      animation: bcSparkle 2.4s ease-in-out infinite;
+    }
+    .bc-sparkle-b {
+      transform-origin: 162px 146px;
+      animation: bcSparkle 2.4s ease-in-out 1.2s infinite;
+    }
+    @keyframes bcFloat {
+      0%, 100% { transform: rotate(-2deg) translateY(0px); }
+      50% { transform: rotate(-1deg) translateY(-2.2px); }
+    }
+    @keyframes bcSparkle {
+      0%, 100% { transform: scale(0.8); opacity: 0.72; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bc-float, .bc-sparkle-a, .bc-sparkle-b {
+        animation: none;
+      }
+      .bc-float {
+        transform: rotate(-2deg);
+      }
+    }
+  </style>
+
+  <g filter="url(#bc-shadow)">
+    <!-- Sparkles -->
+    <g class="bc-sparkle-a">
+      <path d="M 38 46 L 40.2 51.8 L 46 54 L 40.2 56.2 L 38 62 L 35.8 56.2 L 30 54 L 35.8 51.8 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M 38 46 L 40.2 51.8 L 46 54 L 40.2 56.2 L 38 62 L 35.8 56.2 L 30 54 L 35.8 51.8 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.3" stroke-linejoin="round"/>
+    </g>
+    <g class="bc-sparkle-b">
+      <path d="M 162 139 L 164 144 L 169 146 L 164 148 L 162 153 L 160 148 L 155 146 L 160 144 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M 162 139 L 164 144 L 169 146 L 164 148 L 162 153 L 160 148 L 155 146 L 160 144 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.3" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Main Square Banh Chung Sticker -->
+    <g class="bc-float">
+      <!-- Thick White Sticker Outline Silhouette -->
+      <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="44" y="46" width="112" height="114" rx="18"/>
+        <circle cx="134" cy="64" r="10"/>
+      </g>
+
+      <!-- Plump 3D Bottom Side Thickness (Wrapped Dong Leaves) -->
+      <rect x="44" y="54" width="112" height="106" rx="18"
+            fill="#1D6336" stroke="#4A1A1D" stroke-width="2.8"/>
+
+      <!-- Main Square Top Face (Wrapped Dong Leaves) -->
+      <rect x="44" y="44" width="112" height="104" rx="17"
+            fill="#2D8A4E" stroke="#4A1A1D" stroke-width="2.8"/>
+
+      <!-- Overlapping Folded Dong Leaf Panels -->
+      <path d="M 46 61 C 46 51, 52 46, 61 46 L 139 46 C 148 46, 154 51, 154 61 L 100 96 Z"
+            fill="#4BB56E" opacity="0.68"/>
+      <path d="M 46 61 L 100 96 L 46 131 Z"
+            fill="#267943" opacity="0.55"/>
+      <path d="M 154 61 L 100 96 L 154 131 Z"
+            fill="#399E5C" opacity="0.55"/>
+
+      <!-- Subtle Dong Leaf Rib & Vein Lines -->
+      <path d="M 55 56 L 145 136 M 145 56 L 55 136"
+            stroke="#1D6336" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>
+      <path d="M 62 72 Q 70 67 77 72 M 123 72 Q 130 67 138 72 M 62 120 Q 70 115 77 120 M 123 120 Q 130 115 138 120"
+            stroke="#6BCB8B" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+
+      <!-- Bamboo Strings (Lat Giang) Wrapping Around Bottom Edge & Top -->
+      <!-- Vertical Bamboo String Left -->
+      <path d="M 74 44 L 82 44 L 82 148 L 80 160 L 72 160 L 74 148 Z"
+            fill="#F4D078" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="78" y1="46" x2="78" y2="158" stroke="#D49A35" stroke-width="1.2"/>
+
+      <!-- Vertical Bamboo String Right -->
+      <path d="M 118 44 L 126 44 L 126 148 L 124 160 L 116 160 L 118 148 Z"
+            fill="#F4D078" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="122" y1="46" x2="122" y2="158" stroke="#D49A35" stroke-width="1.2"/>
+
+      <!-- Horizontal Bamboo String Top -->
+      <path d="M 44 74 L 156 74 L 156 82 L 44 82 Z"
+            fill="#F7DA8E" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="46" y1="78" x2="154" y2="78" stroke="#D49A35" stroke-width="1.2"/>
+
+      <!-- Horizontal Bamboo String Bottom -->
+      <path d="M 44 112 L 156 112 L 156 120 L 44 120 Z"
+            fill="#F7DA8E" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="46" y1="116" x2="154" y2="116" stroke="#D49A35" stroke-width="1.2"/>
+
+      <!-- Cute Twisted Bamboo Knot Detail at Bottom-Right Crossing -->
+      <g transform="translate(122, 116)">
+        <ellipse cx="0" cy="0" rx="6" ry="5" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2"/>
+        <path d="M -3 -2 L 3 2 M -3 2 L 3 -2" stroke="#B87D24" stroke-width="1.5" stroke-linecap="round"/>
+      </g>
+
+      <!-- Small Pink Peach Blossom Tucked Under Top-Right Bamboo String -->
+      <g transform="translate(133, 66)">
+        <circle cx="0" cy="-6" r="4.2" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="5.7" cy="-1.9" r="4.2" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="3.5" cy="4.9" r="4.2" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="-3.5" cy="4.9" r="4.2" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="-5.7" cy="-1.9" r="4.2" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="0" cy="0" r="3.2" fill="#FFD15C"/>
+      </g>
+    </g>
+  </g>
+</svg>

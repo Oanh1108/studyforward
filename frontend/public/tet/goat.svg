@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <filter id="goat-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#3B0D11" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <style>
+    .goat-bob {
+      transform-origin: 100px 145px;
+      animation: goatBob 3.2s ease-in-out infinite;
+    }
+    .goat-sparkle-a {
+      transform-origin: 44px 48px;
+      animation: goatSparkle 2.4s ease-in-out infinite;
+    }
+    .goat-sparkle-b {
+      transform-origin: 156px 52px;
+      animation: goatSparkle 2.4s ease-in-out 1.2s infinite;
+    }
+    @keyframes goatBob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-2.5px) rotate(0.8deg); }
+    }
+    @keyframes goatSparkle {
+      0%, 100% { transform: scale(0.82); opacity: 0.75; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .goat-bob, .goat-sparkle-a, .goat-sparkle-b {
+        animation: none;
+      }
+    }
+  </style>
+
+  <g filter="url(#goat-shadow)">
+    <!-- Sparkle A -->
+    <g class="goat-sparkle-a">
+      <path d="M 44 39 L 46.4 45.6 L 53 48 L 46.4 50.4 L 44 57 L 41.6 50.4 L 35 48 L 41.6 45.6 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 44 39 L 46.4 45.6 L 53 48 L 46.4 50.4 L 44 57 L 41.6 50.4 L 35 48 L 41.6 45.6 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Sparkle B -->
+    <g class="goat-sparkle-b">
+      <path d="M 156 44 L 158 49.6 L 163.6 51.6 L 158 53.6 L 156 59.2 L 154 53.6 L 148.4 51.6 L 154 49.6 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 156 44 L 158 49.6 L 163.6 51.6 L 158 53.6 L 156 59.2 L 154 53.6 L 148.4 51.6 L 154 49.6 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Main Mascot Sticker -->
+    <g class="goat-bob">
+      <!-- Thick White Sticker Outline Silhouette -->
+      <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+        <!-- Horns -->
+        <path d="M 78 56 C 64 49, 60 36, 67 30 C 71 27, 75 31, 75 37 C 76 43, 81 48, 88 52 Z"/>
+        <path d="M 122 56 C 136 49, 140 36, 133 30 C 129 27, 125 31, 125 37 C 124 43, 119 48, 112 52 Z"/>
+        <!-- Goat Ears -->
+        <path d="M 66 74 C 52 72, 38 77, 37 84 C 36 90, 48 94, 65 88 Z"/>
+        <path d="M 134 74 C 148 72, 162 77, 163 84 C 164 90, 152 94, 135 88 Z"/>
+        <!-- Head & Top Tuft -->
+        <path d="M 100 45 C 124 46, 138 64, 138 85 C 138 104, 123 115, 100 115 C 77 115, 62 104, 62 85 C 62 64, 76 46, 100 45 Z"/>
+        <!-- Blossom on Head -->
+        <circle cx="123" cy="56" r="10"/>
+        <!-- Body & Sleeves -->
+        <path d="M 74 115 C 60 126, 56 146, 63 163 C 66 170, 134 170, 137 163 C 144 146, 140 126, 126 115 Z"/>
+        <path d="M 67 125 C 62 135, 67 146, 80 147" fill="none" stroke-width="24"/>
+        <path d="M 133 125 C 138 135, 133 146, 120 147" fill="none" stroke-width="24"/>
+        <rect x="82" y="131" width="36" height="42" rx="6" transform="rotate(-4 100 148)"/>
+        <!-- Hooves -->
+        <ellipse cx="83" cy="171" rx="8.5" ry="5.5"/>
+        <ellipse cx="117" cy="171" rx="8.5" ry="5.5"/>
+      </g>
+
+      <!-- Horns (Behind Head) -->
+      <path d="M 78 56 C 64 49, 60 36, 67 30 C 71 27, 75 31, 75 37 C 76 43, 81 48, 88 52 Z"
+            fill="#F4C07A" stroke="#4A1A1D" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M 67 37 Q 71 39 74 36 M 71 45 Q 76 46 78 43"
+            stroke="#C78A42" stroke-width="2" stroke-linecap="round"/>
+
+      <path d="M 122 56 C 136 49, 140 36, 133 30 C 129 27, 125 31, 125 37 C 124 43, 119 48, 112 52 Z"
+            fill="#F4C07A" stroke="#4A1A1D" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M 133 37 Q 129 39 126 36 M 129 45 Q 124 46 122 43"
+            stroke="#C78A42" stroke-width="2" stroke-linecap="round"/>
+
+      <!-- Goat Ears -->
+      <path d="M 66 74 C 52 72, 38 77, 37 84 C 36 90, 48 94, 65 88 Z"
+            fill="#FFF8EE" stroke="#4A1A1D" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M 62 79 C 52 78, 44 81, 44 84 C 44 87, 52 89, 62 85 Z"
+            fill="#FFC2D1"/>
+
+      <path d="M 134 74 C 148 72, 162 77, 163 84 C 164 90, 152 94, 135 88 Z"
+            fill="#FFF8EE" stroke="#4A1A1D" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M 138 79 C 148 78, 156 81, 156 84 C 156 87, 148 89, 138 85 Z"
+            fill="#FFC2D1"/>
+
+      <!-- Cute Stubby Feet & Cloven Hooves -->
+      <ellipse cx="83" cy="171" rx="8.5" ry="5.5" fill="#7A4232" stroke="#4A1A1D" stroke-width="2.6"/>
+      <path d="M 83 172 L 83 176.5" stroke="#4A1A1D" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="117" cy="171" rx="8.5" ry="5.5" fill="#7A4232" stroke="#4A1A1D" stroke-width="2.6"/>
+      <path d="M 117 172 L 117 176.5" stroke="#4A1A1D" stroke-width="2.4" stroke-linecap="round"/>
+
+      <!-- Chubby Red Ao Dai Tunic -->
+      <path d="M 75 116 C 63 128, 59 147, 64 162 C 67 169, 133 169, 136 162 C 141 147, 137 128, 125 116 Z"
+            fill="#C81E2B" stroke="#4A1A1D" stroke-width="2.8" stroke-linejoin="round"/>
+      <!-- Soft crimson shading along tunic bottom & left edge -->
+      <path d="M 65 156 C 72 166, 128 166, 135 156 C 136 160, 135 163, 133 165 C 122 169, 78 169, 67 165 C 65 163, 64 160, 65 156 Z"
+            fill="#9E131E" opacity="0.55"/>
+      <!-- Ao Dai Gold Piping & Lapel Line -->
+      <path d="M 105 122 C 115 123, 124 128, 127 136 L 128 166"
+            stroke="#FFD15C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="116" cy="126" r="2" fill="#FFD15C"/>
+      <circle cx="124" cy="133" r="2" fill="#FFD15C"/>
+      <!-- Subtle Gold Blossom Motif on Tunic -->
+      <g transform="translate(75, 154) scale(0.85)">
+        <circle cx="0" cy="-4.5" r="2.8" fill="#FFD15C"/>
+        <circle cx="4.3" cy="-1.4" r="2.8" fill="#FFD15C"/>
+        <circle cx="2.7" cy="3.6" r="2.8" fill="#FFD15C"/>
+        <circle cx="-2.7" cy="3.6" r="2.8" fill="#FFD15C"/>
+        <circle cx="-4.3" cy="-1.4" r="2.8" fill="#FFD15C"/>
+        <circle cx="0" cy="0" r="2.2" fill="#E63946"/>
+      </g>
+
+      <!-- Red Ao Dai Standing Collar -->
+      <path d="M 78 110 C 86 116, 114 116, 122 110 L 125 121 C 114 126, 86 126, 75 121 Z"
+            fill="#C81E2B" stroke="#4A1A1D" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 78.5 112.5 C 88 117.5, 112 117.5, 121.5 112.5"
+            stroke="#FFD15C" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M 76.5 120.5 C 88 125, 112 125, 123.5 120.5"
+            stroke="#FFD15C" stroke-width="2" stroke-linecap="round"/>
+
+      <!-- Red Lucky Envelope Held in Front -->
+      <g transform="rotate(-4 100 148)">
+        <rect x="82" y="131" width="36" height="42" rx="6"
+              fill="#D92332" stroke="#4A1A1D" stroke-width="2.5"/>
+        <rect x="85.5" y="134.5" width="29" height="35" rx="3.5"
+              stroke="#FFD15C" stroke-width="1.3"/>
+        <path d="M 83 135 Q 100 149 117 135"
+              fill="#E63946" stroke="#FFD15C" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Gold Coin Seal on Envelope -->
+        <circle cx="100" cy="147" r="7.2" fill="#FFD15C" stroke="#D48806" stroke-width="1.5"/>
+        <rect x="97.8" y="144.8" width="4.4" height="4.4" rx="0.8" fill="#C81E2B"/>
+      </g>
+
+      <!-- Chubby Arms & Cream Paws Holding Envelope -->
+      <path d="M 67 125 C 62 135, 67 146, 80 147"
+            stroke="#4A1A1D" stroke-width="12" stroke-linecap="round"/>
+      <path d="M 67 125 C 62 135, 67 146, 80 147"
+            stroke="#C81E2B" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="83" cy="147" rx="6.5" ry="5.5"
+               fill="#FFF8EE" stroke="#4A1A1D" stroke-width="2.5"/>
+
+      <path d="M 133 125 C 138 135, 133 146, 120 147"
+            stroke="#4A1A1D" stroke-width="12" stroke-linecap="round"/>
+      <path d="M 133 125 C 138 135, 133 146, 120 147"
+            stroke="#C81E2B" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="117" cy="147" rx="6.5" ry="5.5"
+               fill="#FFF8EE" stroke="#4A1A1D" stroke-width="2.5"/>
+
+      <!-- Cute Goat Head -->
+      <path d="M 100 50 C 124 50, 138 64, 138 85 C 138 104, 123 115, 100 115 C 77 115, 62 104, 62 85 C 62 64, 76 50, 100 50 Z"
+            fill="#FFF8EE" stroke="#4A1A1D" stroke-width="2.8" stroke-linejoin="round"/>
+      <!-- Soft Cheek Shading -->
+      <path d="M 135 84 C 135 101, 121 112, 100 112 C 88 112, 78 109, 71 103 C 79 111, 90 114, 102 114 C 123 114, 137 103, 137 85 Z"
+            fill="#F3E2CE"/>
+      <!-- Fluffy Top Forehead Tuft -->
+      <path d="M 90 52 C 92 45, 97 44, 99 49 C 102 43, 108 45, 109 52"
+            fill="#FFF8EE" stroke="#4A1A1D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Cute Little Goat Goatee Tuft -->
+      <path d="M 94 114 C 94 120, 98 124, 100 125 C 102 124, 106 120, 106 114"
+            fill="#FFF8EE" stroke="#4A1A1D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Soft Peach Muzzle -->
+      <ellipse cx="100" cy="98" rx="14" ry="9" fill="#FCE9D5"/>
+
+      <!-- Rosy Pink Cheeks -->
+      <ellipse cx="73" cy="92" rx="6.5" ry="4" fill="#FF8FAB" opacity="0.75"/>
+      <ellipse cx="127" cy="92" rx="6.5" ry="4" fill="#FF8FAB" opacity="0.75"/>
+
+      <!-- Glossy Cute Eyes -->
+      <circle cx="82" cy="82" r="5.6" fill="#4A1A1D"/>
+      <circle cx="80.2" cy="80" r="2.1" fill="#FFFFFF"/>
+      <circle cx="84.2" cy="84" r="1" fill="#FFFFFF"/>
+
+      <circle cx="118" cy="82" r="5.6" fill="#4A1A1D"/>
+      <circle cx="116.2" cy="80" r="2.1" fill="#FFFFFF"/>
+      <circle cx="120.2" cy="84" r="1" fill="#FFFFFF"/>
+
+      <!-- Cute Nose & Smiling Goat Mouth -->
+      <path d="M 96 90 C 96 87.5, 104 87.5, 104 90 C 104 92.8, 101.2 94, 100 94 C 98.8 94, 96 92.8, 96 90 Z"
+            fill="#FF5D8F"/>
+      <path d="M 100 94 L 100 98" stroke="#4A1A1D" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M 95.5 100 C 96.5 105.5, 103.5 105.5, 104.5 100 Z"
+            fill="#FF758F"/>
+      <path d="M 91.5 97.5 Q 95.5 102 100 98 Q 104.5 102 108.5 97.5"
+            stroke="#4A1A1D" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Cute Pink Hoa Dao Blossom Near Right Horn -->
+      <g transform="translate(123, 56)">
+        <circle cx="0" cy="-5.2" r="3.6" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="5" cy="-1.6" r="3.6" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="3.1" cy="4.2" r="3.6" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="-3.1" cy="4.2" r="3.6" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="-5" cy="-1.6" r="3.6" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="1.8"/>
+        <circle cx="0" cy="0" r="2.8" fill="#FFD15C"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -66,6 +66,15 @@ export function useSegmentPlayer() {
     setProgress(0);
   }, []);
 
+  /** Changes the speed of the recording being played, without starting it again. */
+  const setRate = useCallback((rate: number) => {
+    const audio = audioRef.current;
+    const clip = clipRef.current;
+    if (!audio || !clip) return;
+    audio.playbackRate = rate;
+    setDuration((clip.end - clip.start) / rate);
+  }, []);
+
   const startPolling = useCallback(
     (audio: HTMLAudioElement, clip: AudioClip) => {
       window.clearInterval(timerRef.current);
@@ -144,5 +153,5 @@ export function useSegmentPlayer() {
     [stop, startPolling],
   );
 
-  return { play, stop, seek, isPlaying, notice, progress, duration, volume, setVolume };
+  return { play, stop, seek, setRate, isPlaying, notice, progress, duration, volume, setVolume };
 }

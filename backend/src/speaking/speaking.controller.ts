@@ -12,9 +12,13 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { SpeakingService } from './speaking.service.js';
+import { RateLimit } from '../common/rate-limit.js';
 
 @Controller('speaking')
 export class SpeakingController {
+  private readonly evaluations = new RateLimit(30, 5 * 60_000, 'Bạn chấm hơi nhiều câu liền. Nghỉ vài phút rồi thử lại nhé.');
+  private readonly transcriptions = new RateLimit(30, 5 * 60_000, 'Bạn ghi âm hơi nhiều. Nghỉ vài phút rồi thử lại nhé.');
+
   constructor(private readonly speakingService: SpeakingService) {}
 
   @Get('prompts')
@@ -87,6 +91,7 @@ export class SpeakingController {
   @Post('evaluate')
   @UseGuards(JwtAuthGuard)
   async evaluateTranscript(
+    @Request() req: any,
     @Body()
     body: {
       transcript: string;
@@ -96,6 +101,7 @@ export class SpeakingController {
       mode: string;
     },
   ) {
+    this.evaluations.take(req.user.id);
     return this.speakingService.evaluateTranscript(
       body.transcript,
       body.targetSentence,
@@ -108,8 +114,10 @@ export class SpeakingController {
   @Post('transcribe')
   @UseGuards(JwtAuthGuard)
   async transcribeAudio(
+    @Request() req: any,
     @Body() body: { audioBase64: string; mimeType: string; language?: string },
   ) {
+    this.transcriptions.take(req.user.id);
     return this.speakingService.transcribeAudio(body.audioBase64, body.mimeType, body.language || 'en');
   }
 

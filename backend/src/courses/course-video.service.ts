@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CourseVideo, CourseVideoWatch } from './course-video.entity.js';
+import { CoursePlaylistAccess, CourseVideo, CourseVideoWatch, EVERYONE } from './course-video.entity.js';
 import type { CourseVideoDto } from './course-video.dto.js';
 
 /** The id inside a YouTube link (watch, youtu.be, shorts, live, embed) or a bare id; null for anything else. */
@@ -36,10 +36,12 @@ export function toVideo(dto: CourseVideoDto) {
   } else if (!/^https:\/\/[^\s"'<>]+$/i.test(fileUrl!)) {
     throw new BadRequestException('Link file video phải bắt đầu bằng https://');
   }
+  const coverUrl = dto.coverUrl?.trim() || null;
+  if (coverUrl && !/^https:\/\/[^\s"'<>]+$/i.test(coverUrl)) throw new BadRequestException('Link ảnh bìa phải bắt đầu bằng https://');
   const title = dto.title.trim();
   const testName = dto.testName.trim();
-  if (!title || !testName) throw new BadRequestException('Tên video và tên đề không được để trống.');
-  return { title, testName, part: dto.part, description: dto.description?.trim() ?? '', youtubeId, fileUrl: youtube ? null : fileUrl! };
+  if (!title || !testName) throw new BadRequestException('Tên video và tên đề (hoặc chủ đề) không được để trống.');
+  return { kind: dto.kind ?? 'test', title, testName, part: dto.part, description: dto.description?.trim() ?? '', youtubeId, fileUrl: youtube ? null : fileUrl!, coverUrl };
 }
 
 @Injectable()
@@ -49,16 +51,26 @@ export class CourseVideoService {
     private readonly videos: Repository<CourseVideo>,
     @InjectRepository(CourseVideoWatch)
     private readonly watches: Repository<CourseVideoWatch>,
+    @InjectRepository(CoursePlaylistAccess)
+    private readonly access: Repository<CoursePlaylistAccess>,
   ) {}
 
-  async list(userId: number) {
-    const [videos, watched] = await Promise.all([this.videos.find(), this.watches.find({ where: { userId } })]);
+  /** An admin sees everything; anybody else the public playlists and those granted to them. */
+  async list(userId: number, isAdmin = false) {
+    const [all, watched, allowed, shared] = await Promise.all([
+      this.videos.find(),
+      this.watches.find({ where: { userId } }),
+      isAdmin ? null : this.allowedTests(userId),
+      this.access.find({ where: { userId: EVERYONE } }),
+    ]);
+    const open = new Set(shared.map((r) => r.testName));
+    const videos = allowed ? all.filter((v) => allowed.has(v.testName)) : all;
     const seen = new Set(watched.map((w) => w.videoId));
     // "Test 2" before "Test 10"
     const order = new Intl.Collator('vi', { numeric: true });
     return videos
       .sort((a, b) => order.compare(a.testName, b.testName) || a.part - b.part || order.compare(a.title, b.title) || a.id - b.id)
-      .map((v) => ({ ...v, watched: seen.has(v.id) }));
+      .map((v) => ({ ...v, watched: seen.has(v.id), isPublic: open.has(v.testName) }));
   }
 
   create(dto: CourseVideoDto) {
@@ -77,8 +89,29 @@ export class CourseVideoService {
     return { success: true };
   }
 
-  async setWatched(userId: number, videoId: number, watched: boolean) {
-    await this.find(videoId);
+  /** Whether a playlist is public, and the ids of the accounts granted it one by one. */
+  async playlistAccess(testName: string) {
+    // an empty filter would be dropped from the query and return every grant
+    const rows = testName ? await this.access.find({ where: { testName } }) : [];
+    return { isPublic: rows.some((r) => r.userId === EVERYONE), userIds: rows.map((r) => r.userId).filter((id) => id !== EVERYONE) };
+  }
+
+  async setPlaylistAccess(testName: string, userId: number, allowed: boolean) {
+    if (allowed) await this.access.upsert({ testName, userId }, ['userId', 'testName']);
+    else await this.access.delete({ testName, userId });
+    return { success: true, allowed };
+  }
+
+  private async allowedTests(userId: number) {
+    // without a user id the filter would match every row
+    const mine = Number.isInteger(userId) ? [{ userId }] : [];
+    const rows = await this.access.find({ where: [...mine, { userId: EVERYONE }] });
+    return new Set(rows.map((r) => r.testName));
+  }
+
+  async setWatched(userId: number, videoId: number, watched: boolean, isAdmin = false) {
+    const video = await this.find(videoId);
+    if (!isAdmin && !(await this.allowedTests(userId)).has(video.testName)) throw new NotFoundException('Không tìm thấy video.');
     if (watched) await this.watches.upsert({ userId, videoId }, ['userId', 'videoId']);
     else await this.watches.delete({ userId, videoId });
     return { success: true, watched };

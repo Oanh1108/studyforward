@@ -421,8 +421,8 @@ export default function ListeningPracticePage() {
               href="/dashboard"
               className="text-sm transition-colors hover:text-blue-500"
               style={{ color: "var(--text-muted)" }}
-            >
-              ← Dashboard
+             aria-label="Về trang chủ" title="Về trang chủ">
+              ←
             </Link>
             <Link
               href="/vocabulary"

@@ -6,7 +6,7 @@ import { UsersModule } from './users/users.module.js';
 import { VocabularyModule } from './vocabulary/vocabulary.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { CoursesModule } from './courses/courses.module.js';
-import { CourseVideo, CourseVideoWatch } from './courses/course-video.entity.js';
+import { CourseVideo, CourseVideoWatch, CoursePlaylistAccess } from './courses/course-video.entity.js';
 import { SpeakingModule } from './speaking/speaking.module.js';
 import { User } from './users/user.entity.js';
 import { UserActivityLog } from './users/user-activity-log.entity.js';
@@ -38,6 +38,7 @@ import { FocusModule } from './focus/focus.module.js';
 import { FocusSession } from './focus/focus.entity.js';
 import { StudyBoardsModule } from './study-boards/study-boards.module.js';
 import { StudyBoard } from './study-boards/study-board.entity.js';
+import { UserPresence } from './users/user-presence.entity.js';
 import { CommunicationModule } from './communication/communication.module.js';
 
 @Module({
@@ -64,6 +65,7 @@ import { CommunicationModule } from './communication/communication.module.js';
           entities: [
             User,
             UserActivityLog,
+            UserPresence,
             Vocabulary,
             UserVocabulary,
             CustomVocabulary,
@@ -74,6 +76,8 @@ import { CommunicationModule } from './communication/communication.module.js';
             UserLessonProgress,
             CourseVideo,
             CourseVideoWatch,
+
+            CoursePlaylistAccess,
             SpeakingPrompt,
             SpeakingHistory,
             SpeakingSession,

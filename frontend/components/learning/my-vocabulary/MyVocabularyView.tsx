@@ -551,15 +551,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                   FOLDER HEADER, ACTIONS AND FILTER TOOLBAR
                  ======================================================== */}
               <div className="space-y-5">
-                <button
-                  type="button"
-                  onClick={handleBackToFolders}
-                  className="group -ml-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-                  title="Quay lại danh sách thư mục"
-                  aria-label="Quay lại danh sách thư mục"
-                >
-                  <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
-                  <span>Quay lại thư mục</span>
+                <button type="button" onClick={handleBackToFolders} aria-label="Quay lại danh sách thư mục" title="Quay lại danh sách thư mục" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+                  <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
 
                 <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">

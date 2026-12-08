@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Blocks, Headphones, Info, LayoutGrid, ListChecks, Loader2, Volume2, VolumeX, Zap, Columns2,
 } from "lucide-react";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { AppHeader } from "@/components/navigation/AppHeader";
 import { Select } from "@/components/ui/Select";
+import type { ActiveTab, UserStats } from "@/components/learning/types";
 import { myVocabApi, type MyVocabularyWord } from "@/lib/myVocabApi";
 import { SPACED_REPETITION_PRESET_WORDS, analyzeWordStructure, type SpacedWordItem } from "@/lib/spacedRepetition";
 import { eligible, ownId, shouldRecord, toGameWords, unavailable, type GameId } from "@/lib/vocabulary/games";
@@ -15,7 +16,7 @@ import { isDue } from "@/lib/vocabulary/srs";
 import { shuffle } from "@/lib/shuffle";
 import { timeId } from "@/lib/ids";
 import { speakText, stopSpeech } from "@/components/learning/speechHelper";
-import { focusRing, quietButton } from "@/components/learning/dictation/PracticeParts";
+import { focusRing } from "@/components/learning/dictation/PracticeParts";
 import { MatchPairsGame } from "@/components/learning/review/MatchPairsGame";
 import { SpeedQuizGame } from "@/components/learning/review/SpeedQuizGame";
 import { WordScrambleGame } from "@/components/learning/review/WordScrambleGame";
@@ -23,29 +24,118 @@ import { ListeningVocabGame } from "@/components/learning/review/ListeningVocabG
 import { SynonymBlockBlastGame } from "@/components/learning/review/SynonymBlockBlastGame";
 import { MultiSelectQuizGame } from "@/components/learning/review/MultiSelectQuizGame";
 
-const GAMES: { id: GameId; name: string; hint: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: "match", name: "Ghép cặp", hint: "Nối từng từ tiếng Anh với nghĩa của nó.", icon: Columns2 },
-  { id: "quiz", name: "Trắc nghiệm nhanh", hint: "Chọn đúng nghĩa trong 10 giây.", icon: Zap },
-  { id: "scramble", name: "Xếp chữ", hint: "Xếp các chữ cái bị xáo thành từ đúng.", icon: LayoutGrid },
-  { id: "listen", name: "Nghe và gõ", hint: "Nghe phát âm rồi gõ lại đúng chính tả.", icon: Headphones },
-  { id: "blockblast", name: "Nổ khối đồng nghĩa", hint: "Ghép hai khối cùng nghĩa để phá chúng.", icon: Blocks },
-  { id: "multichoice", name: "Chọn nhiều đáp án", hint: "Tìm đủ các nghĩa và từ đồng nghĩa.", icon: ListChecks },
+const GAMES: {
+  id: GameId;
+  name: string;
+  hint: string;
+  tag: string;
+  accent: string;
+  hoverBorder: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    id: "match",
+    name: "Ghép cặp",
+    hint: "Nối từng từ tiếng Anh với nghĩa của nó.",
+    tag: "Phản xạ nhanh",
+    accent: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400",
+    hoverBorder: "hover:border-indigo-500/50",
+    icon: Columns2,
+  },
+  {
+    id: "quiz",
+    name: "Trắc nghiệm nhanh",
+    hint: "Chọn đúng nghĩa trong 10 giây.",
+    tag: "Tốc độ 10s",
+    accent: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
+    hoverBorder: "hover:border-amber-500/50",
+    icon: Zap,
+  },
+  {
+    id: "scramble",
+    name: "Xếp chữ",
+    hint: "Xếp các chữ cái bị xáo thành từ đúng.",
+    tag: "Ghi nhớ mặt chữ",
+    accent: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+    hoverBorder: "hover:border-emerald-500/50",
+    icon: LayoutGrid,
+  },
+  {
+    id: "listen",
+    name: "Nghe và gõ",
+    hint: "Nghe phát âm rồi gõ lại đúng chính tả.",
+    tag: "Nghe & Chính tả",
+    accent: "bg-sky-500/12 text-sky-600 dark:text-sky-400",
+    hoverBorder: "hover:border-sky-500/50",
+    icon: Headphones,
+  },
+  {
+    id: "blockblast",
+    name: "Nổ khối đồng nghĩa",
+    hint: "Ghép hai khối cùng nghĩa để phá chúng.",
+    tag: "Mở rộng vốn từ",
+    accent: "bg-purple-500/12 text-purple-600 dark:text-purple-400",
+    hoverBorder: "hover:border-purple-500/50",
+    icon: Blocks,
+  },
+  {
+    id: "multichoice",
+    name: "Chọn nhiều đáp án",
+    hint: "Tìm đủ các nghĩa và từ đồng nghĩa.",
+    tag: "Thử thách sâu",
+    accent: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+    hoverBorder: "hover:border-rose-500/50",
+    icon: ListChecks,
+  },
 ];
 const SIZES = [10, 20, 50, 0];
 const clock = () => Date.now();
 const card = "rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]";
+const EMPTY_STATS: UserStats = {
+  name: "",
+  avatar: "",
+  currentLevel: "B1",
+  streakDays: 0,
+  todayMinutes: 0,
+  dailyGoalMinutes: 25,
+  totalHours: 0,
+  wordsLearned: 0,
+  totalWordsGoal: 600,
+  xpPoints: 0,
+  weeklyTargetDays: 7,
+  weeklyCompletedDays: 0,
+  reminderEnabled: false,
+  reminderTime: "20:00",
+};
+const TAB_ROUTE: Partial<Record<ActiveTab, string>> = {
+  dashboard: "/dashboard",
+  overview: "/learning",
+  vocabulary: "/vocabulary",
+  notes: "/notes",
+  analytics: "/analytics",
+  profile: "/profile",
+  admin: "/admin",
+};
 
-function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+function Choice<T extends string | number>({ label, showLabel, value, options, onChange }: { label: string; showLabel?: boolean; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div>
-      <p className="mb-2 text-sm font-bold text-[var(--text-primary)]">{label}</p>
-      <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-        {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={`min-h-10 rounded-full px-4 text-sm font-bold ${focusRing} ${value === o.value ? "bg-[var(--brand)] text-[var(--text-inverse)]" : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"}`}>
-            {o.label}
-          </button>
-        ))}
-      </div>
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-0.5 rounded-full bg-[var(--bg-subtle)] p-0.5">
+      {showLabel && <span aria-hidden="true" className="pl-3 pr-1 text-xs font-semibold text-[var(--text-muted)]">{label}:</span>}
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`min-h-8 rounded-full px-3 text-xs font-bold transition-colors ${focusRing} ${
+            value === o.value
+              ? "bg-[var(--brand)] text-[var(--text-inverse)] shadow-xs"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -175,12 +265,12 @@ function Games() {
     return (
       <main className="mx-auto w-full max-w-[1440px] space-y-4 px-4 py-4 sm:px-6">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={leave} className={`${quietButton} !min-h-10`}>
-            <ArrowLeft className="h-4 w-4" /> Chọn trò khác
+          <button type="button" onClick={leave} aria-label="Chọn trò khác" title="Chọn trò khác" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <p className="truncate text-sm font-bold text-[var(--text-primary)]">
             {meta.name}
-            <span className="ml-2 font-medium text-[var(--text-muted)]">{source === "sample" ? "Chơi thử, không lưu" : `${playing.deck.length} từ`}</span>
+            {source === "sample" && <span className="ml-2 font-medium text-[var(--text-muted)]">Chơi thử, không lưu</span>}
           </p>
           <button type="button" onClick={() => setSound(!sound)} aria-pressed={sound} aria-label="Âm thanh hiệu ứng" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)] ${focusRing}`}>
             {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
@@ -200,19 +290,28 @@ function Games() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Ôn bằng trò chơi</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">Luyện phản xạ từ vựng · Tiếng Anh</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/vocabulary/srs" className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-text)] ${focusRing}`}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Quay lại ôn tập
+    <>
+      <AppHeader
+        activeTab="srs"
+        onSelectTab={(tab) => router.push(TAB_ROUTE[tab] ?? "/vocabulary")}
+        stats={EMPTY_STATS}
+        onAvatarClick={() => router.push("/profile")}
+      />
+      <main className="w-full space-y-5 px-3 py-6 sm:px-6 lg:px-8">
+        <header className="flex items-center gap-3.5">
+          <Link
+            href="/vocabulary/srs"
+            aria-label="Quay lại ôn tập"
+            title="Quay lại ôn tập"
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] shadow-xs transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)] ${focusRing}`}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <ThemeToggle />
-        </div>
-      </header>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Ôn bằng trò chơi</h1>
+            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">Luyện phản xạ từ vựng · Tiếng Anh</p>
+          </div>
+        </header>
 
       {words === null ? (
         <div role="status" aria-label="Đang tải" className={`${card} flex justify-center p-16`}>
@@ -226,37 +325,33 @@ function Games() {
               <button type="button" onClick={() => { setWords(null); setSource("own"); load(); }} className="font-bold underline">Thử lại</button>
             </p>
           )}
-          <section aria-label="Thiết lập" className={`${card} space-y-4 p-5 md:p-6`}>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Choice
-                label="Nguồn từ"
-                value={source}
-                onChange={(v) => { setSource(v); setFolder("all"); setScope("all"); }}
-                options={[
-                  { value: "own", label: `Từ của tôi (${ownWords.length})` },
-                  { value: "sample", label: `Từ mẫu (${SPACED_REPETITION_PRESET_WORDS.length})` },
-                ]}
-              />
-              <div>
-                <p className="mb-2 text-sm font-bold text-[var(--text-primary)]">Thư mục</p>
-                <Select
-                  value={folderShown}
-                  onChange={(v) => setFolder(String(v))}
-                  options={[{ value: "all", label: "Tất cả thư mục" }, ...folders.map((f) => ({ value: f, label: f }))]}
-                  ariaLabel="Chọn thư mục"
-                  variant="filter"
-                  className="w-full"
-                />
-              </div>
-              {source === "own" && (
-                <Choice label="Phạm vi" value={scope} onChange={setScope} options={[{ value: "all", label: "Tất cả" }, { value: "due", label: `Đến hạn (${dueCount})` }]} />
-              )}
-              <Choice label="Số từ" value={size} onChange={setSize} options={SIZES.map((s) => ({ value: s, label: s === 0 ? "Tất cả" : String(s) }))} />
-            </div>
-            <p className="flex items-center gap-2 border-t border-[var(--border)] pt-3 text-sm text-[var(--text-muted)]">
-              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {source === "own" ? "Kết quả với từ của bạn được tính vào lịch ôn." : "Chơi thử, không lưu vào sổ từ."}
-            </p>
+          <section aria-label="Thiết lập" className="flex flex-wrap items-center gap-2 rounded-[26px] border border-[var(--border)] bg-[var(--bg-card)] p-1.5 shadow-xs">
+            <Choice
+              label="Nguồn từ"
+              value={source}
+              onChange={(v) => { setSource(v); setFolder("all"); setScope("all"); }}
+              options={[
+                { value: "own", label: `Từ của tôi (${ownWords.length})` },
+                { value: "sample", label: `Từ mẫu (${SPACED_REPETITION_PRESET_WORDS.length})` },
+              ]}
+            />
+            <Select
+              value={folderShown}
+              onChange={(v) => setFolder(String(v))}
+              options={[{ value: "all", label: "Tất cả thư mục" }, ...folders.map((f) => ({ value: f, label: f }))]}
+              ariaLabel="Chọn thư mục"
+              className="w-44"
+            />
+            {source === "own" && (
+              <Choice label="Phạm vi" value={scope} onChange={setScope} options={[{ value: "all", label: "Tất cả" }, { value: "due", label: `Đến hạn (${dueCount})` }]} />
+            )}
+            <Choice label="Số từ" showLabel value={size} onChange={setSize} options={SIZES.map((s) => ({ value: s, label: s === 0 ? "Tất cả" : String(s) }))} />
+            <span
+              title={source === "own" ? "Kết quả với từ của bạn được tính vào lịch ôn." : "Chơi thử với bộ từ mẫu, không lưu vào sổ từ."}
+              className="ml-auto rounded-full bg-[var(--brand-light)] px-3 py-1.5 text-xs font-bold tabular-nums text-[var(--brand-text)]"
+            >
+              {pool.length} từ sẵn sàng
+            </span>
           </section>
 
           {source === "own" && ownWords.length === 0 ? (
@@ -268,25 +363,45 @@ function Games() {
             </div>
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {GAMES.map(({ id, name, hint, icon: Icon }) => {
+              {GAMES.map(({ id, name, hint, tag, accent, hoverBorder, icon: Icon }) => {
                 const reason = unavailable(id, pool);
+                const readyCount = Math.min(eligible(id, pool).length, size || eligible(id, pool).length);
                 return (
                   <li key={id}>
                     <button
                       type="button"
                       onClick={() => start(id)}
                       disabled={!!reason}
-                      className={`group flex h-full w-full flex-col rounded-[24px] border bg-[var(--bg-card)] p-5 text-left transition-colors ${focusRing} ${reason ? "cursor-not-allowed border-dashed border-[var(--border)] opacity-60" : "border-[var(--border)] hover:border-[var(--brand)]"}`}
+                      className={`group flex h-full w-full flex-col rounded-[24px] border bg-[var(--bg-card)] p-5 text-left shadow-xs transition-all duration-200 ${focusRing} ${
+                        reason
+                          ? "cursor-not-allowed border-dashed border-[var(--border)] opacity-60"
+                          : `border-[var(--border)] hover:-translate-y-1 hover:shadow-md ${hoverBorder}`
+                      }`}
                     >
-                      <span className="flex w-full items-start justify-between">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
+                      <span className="flex w-full items-start justify-between gap-2">
+                        <span className={`flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110 ${accent}`}>
                           <Icon className="h-5 w-5" />
                         </span>
-                        {!reason && <ArrowRight className="h-4 w-4 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${accent}`}>
+                          {tag}
+                        </span>
                       </span>
-                      <span className="mt-4 text-base font-bold text-[var(--text-primary)]">{name}</span>
+                      <span className="mt-4 text-lg font-extrabold tracking-tight text-[var(--text-primary)]">{name}</span>
                       <span className="mt-1 text-sm text-[var(--text-secondary)]">{hint}</span>
-                      {reason && <span className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]"><Info className="h-3.5 w-3.5" aria-hidden="true" /> {reason}</span>}
+                      <span className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs font-bold">
+                        {reason ? (
+                          <span className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {reason}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-[var(--text-muted)] tabular-nums">{readyCount} từ trong lượt</span>
+                            <span className="inline-flex items-center gap-1 text-[var(--brand-text)] transition-transform group-hover:translate-x-0.5">
+                              Chơi ngay <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                          </>
+                        )}
+                      </span>
                     </button>
                   </li>
                 );
@@ -295,7 +410,8 @@ function Games() {
           )}
         </>
       )}
-    </main>
+      </main>
+    </>
   );
 }
 

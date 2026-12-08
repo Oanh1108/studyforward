@@ -44,3 +44,11 @@ test('streaks survive a day that is not over yet', () => {
 test('offers the years that have study in them', () => {
   assert.deepEqual(yearsOf([day('2024-03-01', 1), day('2026-01-01', 1)], now), [2026, 2024]);
 });
+
+test('looking ahead starts today and keeps the days to come', () => {
+  const h = buildHeatmap([day('2026-12-07', 4), day('2027-03-01', 9), day('2026-12-06', 50)], 'minutes', 'next', now);
+  assert.equal(h.weeks.length, 53);
+  assert.equal(all(h)[0].date, '2026-12-07');
+  assert.equal(all(h).at(-1)?.date, '2027-12-11');
+  assert.equal(h.total, 13); // yesterday is not part of what is coming
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { PresenceCards } from '@/components/presence/Presence';
 import {
   adminApi,
   AdminStats,
@@ -411,6 +412,8 @@ export function AdminView() {
             </div>
           ) : stats ? (
             <>
+              <PresenceCards />
+
               {/* KPI Cards Grid */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
@@ -651,7 +654,7 @@ export function AdminView() {
                           <button
                             type="button"
                             onClick={() => handleToggleLock(u)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                            className={`w-24 shrink-0 inline-flex items-center justify-center whitespace-nowrap px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${
                               u.isLocked
                                 ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600'
                                 : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600'
@@ -665,7 +668,7 @@ export function AdminView() {
                           <button
                             type="button"
                             onClick={() => handleChangeRole(u)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--bg-subtle)] hover:bg-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all"
+                            className="w-28 shrink-0 inline-flex items-center justify-center whitespace-nowrap px-2 py-1 rounded-lg text-[11px] font-bold bg-[var(--bg-subtle)] hover:bg-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all"
                             title="Đổi vai trò USER ↔ ADMIN"
                           >
                             {u.role === 'admin' ? 'Hạ quyền USER' : 'Nâng ADMIN'}

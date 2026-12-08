@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CheckCircle2, Compass, Layers, Loader2, Sparkles, Target, TrendingUp } from 'lucide-react';
+import { pathItemTarget } from '@/lib/learningPathItem';
+import { ArrowRight, CheckCircle2, Compass, Layers, Loader2, Sparkles, Target, TrendingUp, ArrowLeft } from 'lucide-react';
 import { learningPathsApi, LearningPath, LearningPathItem } from '@/lib/learningPathsApi';
 import { Skeleton } from '../hub/primitives';
 import { IconPlus, IconClose, IconBook, IconCheck, IconPlay, IconLock } from '../icons';
@@ -36,11 +37,11 @@ const PATH_TEMPLATES = [
     icon: Compass,
   },
   {
-    title: 'Bứt phá IELTS Academic Band 7.0+',
-    description: 'Tăng vốn từ học thuật, nghe chép chuyên sâu và cấu trúc câu ăn điểm.',
-    goal: 'IELTS 7.0+',
-    expectedLevel: 'B2 - C1',
-    tag: 'IELTS',
+    title: 'Chinh phục TOEIC 750+',
+    description: 'Luyện nghe và đọc hiểu TOEIC chuyên sâu, bứt phá kỹ năng xử lý đề thi.',
+    goal: 'TOEIC 750+',
+    expectedLevel: 'B1 - B2',
+    tag: 'TOEIC',
     accent: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
     icon: TrendingUp,
   },
@@ -155,6 +156,16 @@ export function LearningPathsView() {
         expectedLevel: tpl.expectedLevel,
         isPrivate: true,
       });
+      if (created?.id) {
+        for (const sec of STARTER_SECTIONS) {
+          const createdSection = await learningPathsApi.createSection(created.id, sec.title);
+          if (createdSection?.id) {
+            for (const item of sec.items) {
+              await learningPathsApi.createItem(createdSection.id, item);
+            }
+          }
+        }
+      }
       await loadPaths();
       if (created?.id) {
         await loadPathDetails(created.id);
@@ -199,17 +210,9 @@ export function LearningPathsView() {
   };
 
   const handleOpenItem = (item: LearningPathItem) => {
-    if (item.referenceId && /^https?:\/\//i.test(item.referenceId)) {
-      window.open(item.referenceId, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (item.type === 'vocab') {
-      router.push('/vocabulary');
-    } else if (item.type === 'dictation' || item.type === 'shadowing') {
-      router.push('/dictation');
-    } else {
-      router.push('/courses');
-    }
+    const target = pathItemTarget(item);
+    if ('url' in target) window.open(target.url, '_blank', 'noopener,noreferrer');
+    else router.push(`/${target.tab}`);
   };
 
   const handleCreateItem = async (sectionId: number) => {
@@ -346,14 +349,8 @@ export function LearningPathsView() {
         {/* Unified Hero Roadmap Card */}
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-xs md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              onClick={() => {
-                setAddingSection(false);
-                setMode('list');
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-1.5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)]"
-            >
-              ← Quay lại
+            <button type="button" onClick={() => { setAddingSection(false); setMode('list'); }} aria-label="Quay lại" title="Quay lại" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <button
@@ -473,186 +470,192 @@ export function LearningPathsView() {
             </div>
           )}
 
-          {sections.map((section, idx) => {
-            const secItems = section.items ?? [];
-            const secDone = secItems.filter((i) => i.completed).length;
-            const secTotal = secItems.length;
-            const secPct = secTotal === 0 ? 0 : Math.round((secDone / secTotal) * 100);
-            const stageNum = String(idx + 1).padStart(2, '0');
-            const isSecDone = secTotal > 0 && secDone === secTotal;
-            const isSecActive = section.id === firstIncompleteSectionId;
+          {sections.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+              {sections.map((section, idx) => {
+                const secItems = section.items ?? [];
+                const secDone = secItems.filter((i) => i.completed).length;
+                const secTotal = secItems.length;
+                const secPct = secTotal === 0 ? 0 : Math.round((secDone / secTotal) * 100);
+                const stageNum = String(idx + 1).padStart(2, '0');
+                const isSecDone = secTotal > 0 && secDone === secTotal;
+                const isSecActive = section.id === firstIncompleteSectionId;
 
-            return (
-              <div
-                key={section.id}
-                className={`overflow-hidden rounded-2xl border bg-[var(--bg-card)] shadow-xs transition-colors ${
-                  isSecActive
-                    ? 'border-[var(--brand)]/50'
-                    : isSecDone
-                      ? 'border-emerald-500/40'
-                      : 'border-[var(--border)]'
-                }`}
-              >
-                <div className="border-b border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
-                          isSecActive
-                            ? 'bg-[var(--brand)] text-[var(--text-inverse)]'
-                            : isSecDone
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {stageNum}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="truncate text-base font-extrabold text-[var(--text-primary)]">{section.title}</h3>
-                          {isSecActive && (
-                            <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">
-                              Đang học
-                            </span>
-                          )}
-                          {isSecDone && (
-                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                              Hoàn thành
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          {secTotal === 0 ? 'Chưa có bài học' : `${secDone}/${secTotal} bài hoàn thành (${secPct}%)`}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => {
-                        if (armedSectionId === section.id) {
-                          handleDeleteSection(section.id);
-                        } else {
-                          setArmedSectionId(section.id);
-                        }
-                      }}
-                      onBlur={() => setArmedSectionId(null)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
-                        armedSectionId === section.id
-                          ? 'bg-rose-600 text-white'
-                          : 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20'
-                      }`}
-                    >
-                      {armedSectionId === section.id ? 'Xác nhận xóa?' : 'Xóa phần'}
-                    </button>
-                  </div>
-                  {secTotal > 0 && (
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${isSecDone ? 'bg-emerald-500' : 'bg-[var(--brand)]'}`}
-                        style={{ width: `${secPct}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-                <div className="divide-y divide-[var(--border)]">
-                  {secItems.map((item) => {
-                    const isNext = nextItem?.id === item.id;
-                    return (
-                      <div
-                        key={item.id}
-                        className={`flex items-center justify-between gap-3 p-4 transition-colors ${
-                          item.completed
-                            ? 'bg-emerald-50/50 dark:bg-emerald-950/20'
-                            : isNext
-                              ? 'bg-[var(--brand-light)]/25'
-                              : 'hover:bg-[var(--bg-subtle)]'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <button
-                            onClick={() => toggleItemCompletion(item)}
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${item.completed ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent hover:border-indigo-400 dark:border-slate-600'}`}
+                return (
+                  <div
+                    key={section.id}
+                    className={`flex flex-col overflow-hidden rounded-2xl border bg-[var(--bg-card)] shadow-xs transition-colors ${
+                      isSecActive
+                        ? 'border-[var(--brand)]/50'
+                        : isSecDone
+                          ? 'border-emerald-500/40'
+                          : 'border-[var(--border)]'
+                    }`}
+                  >
+                    <div className="border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
+                              isSecActive
+                                ? 'bg-[var(--brand)] text-[var(--text-inverse)]'
+                                : isSecDone
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
+                            }`}
                           >
-                            <IconCheck className="h-3.5 w-3.5" />
-                          </button>
+                            {stageNum}
+                          </span>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`truncate font-bold ${item.completed ? 'text-emerald-700 line-through opacity-70 dark:text-emerald-400' : 'text-[var(--text-primary)]'}`}>
-                                {item.title}
-                              </span>
-                              {isNext && (
-                                <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--text-inverse)]">
-                                  Tiếp theo
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="truncate text-sm font-extrabold text-[var(--text-primary)]">{section.title}</h3>
+                              {isSecActive && (
+                                <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-text)]">
+                                  Đang học
+                                </span>
+                              )}
+                              {isSecDone && (
+                                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                  Hoàn thành
                                 </span>
                               )}
                             </div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                              {renderIconForType(item.type)} {renderTypeLabel(item.type)} {item.referenceId && `(Nguồn: ${item.referenceId})`}
-                            </div>
+                            <p className="text-xs text-[var(--text-secondary)]">
+                              {secTotal === 0 ? 'Chưa có bài học' : `${secDone}/${secTotal} bài (${secPct}%)`}
+                            </p>
                           </div>
                         </div>
-                        <div className="flex shrink-0 gap-2">
-                          {!item.completed && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenItem(item)}
-                              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                                isNext
-                                  ? 'bg-[var(--brand)] text-[var(--text-inverse)] hover:bg-[var(--brand-hover)]'
-                                  : 'bg-[var(--brand-light)] text-[var(--brand-text)] hover:bg-[var(--brand)] hover:text-[var(--text-inverse)]'
-                              }`}
-                            >
-                              Học ngay
-                            </button>
-                          )}
-                          <button
-                            onClick={() => {
-                              if (armedItemId === item.id) {
-                                handleDeleteItem(item.id);
-                              } else {
-                                setArmedItemId(item.id);
-                              }
-                            }}
-                            onBlur={() => setArmedItemId(null)}
-                            className={`rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
-                              armedItemId === item.id
-                                ? 'bg-rose-600 text-white'
-                                : 'text-[var(--text-muted)] hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-900/20'
+                        <button
+                          onClick={() => {
+                            if (armedSectionId === section.id) {
+                              handleDeleteSection(section.id);
+                            } else {
+                              setArmedSectionId(section.id);
+                            }
+                          }}
+                          onBlur={() => setArmedSectionId(null)}
+                          className={`shrink-0 rounded-lg px-2 py-1 text-xs font-bold transition-colors ${
+                            armedSectionId === section.id
+                              ? 'bg-rose-600 text-white'
+                              : 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20'
+                          }`}
+                        >
+                          {armedSectionId === section.id ? 'Xóa?' : 'Xóa phần'}
+                        </button>
+                      </div>
+                      {secTotal > 0 && (
+                        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${isSecDone ? 'bg-emerald-500' : 'bg-[var(--brand)]'}`}
+                            style={{ width: `${secPct}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col divide-y divide-[var(--border)]">
+                      {secItems.map((item) => {
+                        const isNext = nextItem?.id === item.id;
+                        return (
+                          <div
+                            key={item.id}
+                            className={`flex items-center justify-between gap-2.5 px-4 py-3 transition-colors ${
+                              item.completed
+                                ? 'bg-emerald-50/50 dark:bg-emerald-950/20'
+                                : isNext
+                                  ? 'bg-[var(--brand-light)]/25'
+                                  : 'hover:bg-[var(--bg-subtle)]'
                             }`}
                           >
-                            {armedItemId === item.id ? 'Xóa?' : <IconClose className="h-4 w-4" />}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <button
+                                onClick={() => toggleItemCompletion(item)}
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${item.completed ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent hover:border-indigo-400 dark:border-slate-600'}`}
+                              >
+                                <IconCheck className="h-3 w-3" />
+                              </button>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className={`truncate text-sm font-bold ${item.completed ? 'text-emerald-700 line-through opacity-70 dark:text-emerald-400' : 'text-[var(--text-primary)]'}`}>
+                                    {item.title}
+                                  </span>
+                                  {isNext && (
+                                    <span className="rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--text-inverse)]">
+                                      Tiếp theo
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                                  {renderIconForType(item.type)} {renderTypeLabel(item.type)}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 gap-1.5">
+                              {!item.completed && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenItem(item)}
+                                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                                    isNext
+                                      ? 'bg-[var(--brand)] text-[var(--text-inverse)] hover:bg-[var(--brand-hover)]'
+                                      : 'bg-[var(--brand-light)] text-[var(--brand-text)] hover:bg-[var(--brand)] hover:text-[var(--text-inverse)]'
+                                  }`}
+                                >
+                                  Học
+                                </button>
+                              )}
+                              <button
+                                onClick={() => {
+                                  if (armedItemId === item.id) {
+                                    handleDeleteItem(item.id);
+                                  } else {
+                                    setArmedItemId(item.id);
+                                  }
+                                }}
+                                onBlur={() => setArmedItemId(null)}
+                                className={`rounded-lg px-1.5 py-1 text-xs font-bold transition-colors ${
+                                  armedItemId === item.id
+                                    ? 'bg-rose-600 text-white'
+                                    : 'text-[var(--text-muted)] hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-900/20'
+                                }`}
+                              >
+                                {armedItemId === item.id ? 'Xóa?' : <IconClose className="h-3.5 w-3.5" />}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
 
-                  {/* Add Item Form */}
-                  {activeSectionId === section.id ? (
-                    <div className="space-y-3 bg-[var(--bg-subtle)] p-4">
-                      <input type="text" value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} placeholder="Tên bài học (VD: Luyện nghe Unit 1)..." className="input w-full py-2 text-sm" />
-                      <div className="flex gap-2">
-                        <select value={newItemType} onChange={(e) => setNewItemType(e.target.value as LearningPathItem['type'])} className="input w-1/3 py-2 text-sm">
-                          <option value="youtube">Video YouTube</option>
-                          <option value="vocab">Từ vựng</option>
-                          <option value="dictation">Chép chính tả</option>
-                          <option value="shadowing">Shadowing</option>
-                        </select>
-                        <input type="text" value={newItemRef} onChange={(e) => setNewItemRef(e.target.value)} placeholder="ID video hoặc Link liên kết..." className="input flex-1 py-2 text-sm" />
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => setActiveSectionId(null)} className="rounded-lg px-4 py-2 text-sm font-bold text-[var(--text-secondary)] hover:bg-[var(--border)]">Hủy</button>
-                        <button onClick={() => handleCreateItem(section.id)} disabled={!newItemTitle.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm">Thêm bài</button>
+                      {/* Add Item Form */}
+                      <div className="mt-auto">
+                        {activeSectionId === section.id ? (
+                          <div className="space-y-2.5 bg-[var(--bg-subtle)] p-3.5">
+                            <input type="text" value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} placeholder="Tên bài học..." className="input w-full py-1.5 text-sm" />
+                            <div className="flex gap-2">
+                              <select value={newItemType} onChange={(e) => setNewItemType(e.target.value as LearningPathItem['type'])} className="input w-1/2 py-1.5 text-xs">
+                                <option value="youtube">Video YouTube</option>
+                                <option value="vocab">Từ vựng</option>
+                                <option value="dictation">Chép chính tả</option>
+                                <option value="shadowing">Shadowing</option>
+                              </select>
+                              <input type="text" value={newItemRef} onChange={(e) => setNewItemRef(e.target.value)} placeholder="Link / ID..." className="input flex-1 py-1.5 text-xs" />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button onClick={() => setActiveSectionId(null)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--border)]">Hủy</button>
+                              <button onClick={() => handleCreateItem(section.id)} disabled={!newItemTitle.trim()} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm">Thêm bài</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button onClick={() => setActiveSectionId(section.id)} className="flex w-full items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20">
+                            <IconPlus className="h-3.5 w-3.5" /> Thêm bài học mới
+                          </button>
+                        )}
                       </div>
                     </div>
-                  ) : (
-                    <button onClick={() => setActiveSectionId(section.id)} className="flex w-full items-center justify-center gap-2 p-4 text-sm font-bold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20">
-                      <IconPlus className="h-4 w-4" /> Thêm bài học mới
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {addingSection ? (
             <div className="space-y-3 rounded-2xl border border-[var(--brand)]/40 bg-[var(--bg-card)] p-4 shadow-xs">
@@ -788,21 +791,74 @@ export function LearningPathsView() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {paths.map(path => (
-            <div key={path.id} onClick={() => loadPathDetails(path.id)} className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl p-5 hover:border-indigo-400 hover:shadow-md transition-all cursor-pointer group flex flex-col">
-              <div className="flex items-start justify-between mb-2">
-                <h3 className="text-lg font-bold group-hover:text-indigo-600 transition-colors line-clamp-1">{path.title}</h3>
-                {path.isPrivate && <IconLock className="w-4 h-4 text-slate-400 shrink-0 ml-2" />}
+        <div className="space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {paths.map(path => (
+              <div key={path.id} onClick={() => loadPathDetails(path.id)} className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl p-5 hover:border-indigo-400 hover:shadow-md transition-all cursor-pointer group flex flex-col">
+                <div className="flex items-start justify-between mb-2">
+                  <h3 className="text-lg font-bold group-hover:text-indigo-600 transition-colors line-clamp-1">{path.title}</h3>
+                  {path.isPrivate && <IconLock className="w-4 h-4 text-slate-400 shrink-0 ml-2" />}
+                </div>
+                <p className="text-sm text-[var(--text-secondary)] line-clamp-2 mb-4 flex-1">{path.description || 'Không có mô tả'}</p>
+
+                <div className="flex gap-2">
+                  {path.goal && <span className="px-2 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded text-xs font-bold">Mục tiêu: {path.goal}</span>}
+                  {path.expectedLevel && <span className="px-2 py-1 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded text-xs font-bold">Trình độ: {path.expectedLevel}</span>}
+                </div>
               </div>
-              <p className="text-sm text-[var(--text-secondary)] line-clamp-2 mb-4 flex-1">{path.description || 'Không có mô tả'}</p>
-              
-              <div className="flex gap-2">
-                {path.goal && <span className="px-2 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded text-xs font-bold">Mục tiêu: {path.goal}</span>}
-                {path.expectedLevel && <span className="px-2 py-1 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded text-xs font-bold">Trình độ: {path.expectedLevel}</span>}
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
+
+          {(() => {
+            const existingTitles = new Set(paths.map((p) => p.title.trim().toLowerCase()));
+            const remainingTemplates = PATH_TEMPLATES.filter((t) => !existingTitles.has(t.title.trim().toLowerCase()));
+            if (remainingTemplates.length === 0) return null;
+            return (
+              <section className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 space-y-4">
+                <div>
+                  <h3 className="text-lg font-extrabold text-[var(--text-primary)]">Khám phá thêm lộ trình gợi ý</h3>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
+                    Thêm nhanh lộ trình có sẵn kèm 3 chặng học chuẩn để mở rộng mục tiêu của bạn.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {remainingTemplates.map((tpl) => {
+                    const Icon = tpl.icon;
+                    const isBusy = creatingTemplate === tpl.title;
+                    return (
+                      <button
+                        key={tpl.title}
+                        type="button"
+                        disabled={Boolean(creatingTemplate)}
+                        onClick={() => void handleCreateFromTemplate(tpl)}
+                        className="group text-left p-4 rounded-2xl bg-[var(--bg-subtle)] hover:bg-indigo-500/5 border border-[var(--border)] hover:border-indigo-400/50 transition-all flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-60"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-2.5">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${tpl.accent}`}>
+                              <Icon className="w-3.5 h-3.5" />
+                              {tpl.tag}
+                            </span>
+                            <span className="text-[11px] font-bold text-[var(--text-muted)]">{tpl.expectedLevel}</span>
+                          </div>
+                          <h4 className="font-bold text-sm text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                            {tpl.title}
+                          </h4>
+                          <p className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2">{tpl.description}</p>
+                        </div>
+                        <div className="pt-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs font-bold">
+                          <span className="text-indigo-600 dark:text-indigo-400">{tpl.goal}</span>
+                          <span className="inline-flex items-center gap-1 text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                            {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <>Thêm lộ trình <ArrowRight className="w-3.5 h-3.5" /></>}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })()}
         </div>
       )}
     </div>

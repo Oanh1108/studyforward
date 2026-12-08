@@ -1,6 +1,9 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
-/** A video correcting a TOEIC test, added by an admin. It is either on YouTube or a video file at an address. */
+export const VIDEO_KINDS = ['test', 'theory'] as const;
+export type VideoKind = (typeof VIDEO_KINDS)[number];
+
+/** A video correcting a TOEIC test, or teaching a topic, added by an admin. It is either on YouTube or a video file at an address. */
 @Entity('course_videos')
 export class CourseVideo {
   @PrimaryGeneratedColumn()
@@ -9,7 +12,11 @@ export class CourseVideo {
   @Column({ type: 'varchar', length: 200 })
   title: string;
 
-  /** Groups the playlist, e.g. "ETS 2024 Test 1". */
+  /** "test" corrects a test; "theory" is a lesson on a topic. */
+  @Column({ type: 'varchar', length: 10, default: 'test' })
+  kind: VideoKind;
+
+  /** Groups the playlist: the test ("ETS 2024 Test 1"), or for theory the topic ("Ngữ pháp"). */
   @Column({ type: 'varchar', length: 100 })
   testName: string;
 
@@ -25,6 +32,10 @@ export class CourseVideo {
 
   @Column({ type: 'text', nullable: true })
   fileUrl: string | null;
+
+  /** A picture chosen for the grid; without one the video's own is shown. */
+  @Column({ type: 'text', nullable: true })
+  coverUrl: string | null;
 
   @CreateDateColumn()
   createdAt: Date;
@@ -45,4 +56,17 @@ export class CourseVideoWatch {
 
   @Column()
   videoId: number;
+}
+
+/** The user id that stands for every account: a playlist granted to it is public. */
+export const EVERYONE = 0;
+
+/** Who may watch a playlist (the videos sharing one testName). Admins need no row. */
+@Entity('course_playlist_access')
+export class CoursePlaylistAccess {
+  @PrimaryColumn({ type: 'int' })
+  userId: number;
+
+  @PrimaryColumn({ type: 'varchar', length: 100 })
+  testName: string;
 }

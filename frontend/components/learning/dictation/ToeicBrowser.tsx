@@ -280,12 +280,8 @@ export function ToeicBrowser({
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => onNavChange({ testId: null, part: 1, year })}
-          className={`group -ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focusRing}`}
-        >
-          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" /> Tất cả đề
+        <button type="button" onClick={() => onNavChange({ testId: null, part: 1, year })} aria-label="Tất cả đề" title="Tất cả đề" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
 
         <section aria-label="Tổng quan đề">

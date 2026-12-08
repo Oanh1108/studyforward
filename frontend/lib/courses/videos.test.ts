@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byTest, emptyForm, formProblem, isOwnUpload, toPayload } from './videos.ts';
+import { byTest, emptyForm, formProblem, isOwnUpload, toPayload, coverText, partLabel } from './videos.ts';
 
 test('says what is still missing', () => {
   const f = emptyForm('ETS 2024 Test 1');
@@ -27,4 +27,14 @@ test('only files in our own video folder are ours to delete', () => {
   assert.equal(isOwnUpload('https://abc123.public.blob.vercel-storage.com/audio/toeic/a.mp3'), false);
   assert.equal(isOwnUpload('https://example.com/course-videos/x.mp4'), false);
   assert.equal(isOwnUpload(null), false);
+});
+
+test('a theory video is grouped by topic and labelled its own way', () => {
+  const form = { ...emptyForm('', 'theory'), title: 'Mệnh đề quan hệ', youtube: 'https://youtu.be/eJp_i0XxeB4' };
+  assert.equal(formProblem(form), 'Chưa nhập chủ đề.');
+  assert.equal(formProblem({ ...form, testName: 'Ngữ pháp' }), null);
+  assert.equal(toPayload({ ...form, testName: 'Ngữ pháp' }).kind, 'theory');
+  assert.equal(partLabel(0, 'theory'), 'Chung');
+  assert.equal(coverText({ ...form, testName: 'Ngữ pháp' }).part, 'Lý thuyết');
+  assert.equal(coverText({ ...form, part: 5 }).part, 'Part 5');
 });
