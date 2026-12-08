@@ -20,7 +20,7 @@ interface AsrOutput {
 
 type AsrRecognizer = (
   audio: unknown,
-  options?: { language?: string; task?: string },
+  options?: { language?: string; task?: string; chunk_length_s?: number; stride_length_s?: number },
 ) => Promise<AsrOutput | AsrOutput[]>;
 
 // whisper-tiny misheard quiet or muffled speech; base is the smallest model that reads it reliably.
@@ -57,7 +57,8 @@ ctx.onmessage = async (event: MessageEvent) => {
       ctx.postMessage({ type: 'ready' });
     } else if (type === 'transcribe') {
       const asr = await load();
-      const out = await asr(audio, { language, task: 'transcribe' });
+      // the model hears 30 seconds at a time: longer recordings are read in overlapping pieces
+      const out = await asr(audio, { language, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 });
       ctx.postMessage({ type: 'result', id, text: Array.isArray(out) ? out.map((o: AsrOutput) => o.text).join(' ') : out.text });
     }
   } catch (err) {

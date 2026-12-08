@@ -265,8 +265,10 @@ Trả về JSON đúng cấu trúc:
       if (!response.ok) throw new Error(`Gemini answered ${response.status}`);
       const data: any = await response.json();
       const raw = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text ?? 'null');
-      const rawScore = Number(raw?.score);
-      const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
+      // a missing score is a failed grading, not a mark of zero
+      const rawScore = typeof raw?.score === 'number' || typeof raw?.score === 'string' ? Number.parseFloat(String(raw.score)) : NaN;
+      if (!Number.isFinite(rawScore)) throw new Error('Gemini sent no score');
+      const score = Math.max(0, Math.min(100, Math.round(rawScore)));
       const cleanList = (arr: unknown) =>
         Array.isArray(arr)
           ? arr.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim()).slice(0, 6)

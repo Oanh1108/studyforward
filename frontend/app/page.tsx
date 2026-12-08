@@ -14,7 +14,7 @@ import FeatureRing from '@/components/landing/FeatureRing';
 import ProductShots from '@/components/landing/ProductShots';
 import CountStat from '@/components/landing/CountStat';
 import Testimonials from '@/components/landing/Testimonials';
-import { DailyHeroSlogan, TetBentoGallery, TetHeroBadge, TetScrollProgress } from '@/components/landing/TetLandingShowcase';
+import { DailyHeroSlogan, TetBentoGallery, TetHeroBadge, TetMarqueeRibbon, TetScrollProgress } from '@/components/landing/TetLandingShowcase';
 import { tetSeason } from '@/lib/tet';
 
 const TITLE = 'Học tiếng Anh và luyện nghe TOEIC bằng nghe chép | StudyForward';
@@ -119,6 +119,7 @@ export default function LandingPage() {
         </div>
 
         {/* TRY IT */}
+        {isTet && <TetMarqueeRibbon />}
         {isTet && <TetBentoGallery />}
         <section id="demo" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
           <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">

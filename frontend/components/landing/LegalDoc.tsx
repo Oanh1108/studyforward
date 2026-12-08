@@ -117,7 +117,7 @@ export default function LegalDoc({
             <p className="mt-4 text-base leading-relaxed text-[var(--lp-ink)]">
               {contactEmail ? (
                 <>Mọi câu hỏi hoặc yêu cầu liên quan đến tài liệu này, hãy gửi tới{' '}
-                  <a href={`mailto:${contactEmail}`} className="font-bold text-[var(--lp-brand)] underline underline-offset-4">{contactEmail}</a>.</>
+                  <a href={`mailto:${contactEmail}`} className="font-bold text-[var(--lp-ink)] underline underline-offset-4">{contactEmail}</a>.</>
               ) : (
                 <>Mọi câu hỏi hoặc yêu cầu liên quan đến tài liệu này, hãy liên hệ chủ sở hữu dịch vụ qua kênh được công bố trên trang chủ.</>
               )}
