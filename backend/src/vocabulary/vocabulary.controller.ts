@@ -25,6 +25,8 @@ const short = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, m
 @Controller('vocabulary')
 export class VocabularyController {
   private readonly aiLimit = new RateLimit(AI_CALLS_PER_WINDOW, AI_WINDOW_MS);
+  // every finished session earns XP, which now ranks learners against each other
+  private readonly sessionLimit = new RateLimit(20, 5 * 60_000, 'Bạn lưu phiên học quá nhanh. Thử lại sau vài phút nhé.');
 
   constructor(
     private service: VocabularyService,
@@ -251,6 +253,7 @@ export class VocabularyController {
     },
   ) {
     const userId = req.user?.id ?? req.user?.sub;
+    this.sessionLimit.take(userId);
     return this.service.completeStudySession(userId, body);
   }
 

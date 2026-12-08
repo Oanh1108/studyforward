@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles, Flame, BookOpen, Headphones } from 'lucide-react';
+import { Sparkles, Flame, BookOpen, Headphones, Mic } from 'lucide-react';
 import { tetCountdown, tetSeason } from '@/lib/tet';
 
 const DAILY_SLOGANS: { lines: [string, string, string]; sub: string }[] = [
@@ -52,9 +52,7 @@ export function DailyHeroSlogan() {
   useEffect(() => {
     const now = new Date();
     setIdx(getDailySloganIndex(now));
-    setTodayLabel(
-      now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
-    );
+    setTodayLabel(now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }));
     setIsTet(tetSeason(now) !== null);
   }, []);
 
@@ -62,7 +60,6 @@ export function DailyHeroSlogan() {
 
   return (
     <div>
-      {/* 3-step rhythmic keyword trail */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {slogan.lines.map((word, i) => {
           const clean = word.replace(/\.$/, '');
@@ -81,21 +78,16 @@ export function DailyHeroSlogan() {
                 </span>
                 {clean}
               </span>
-              {i < 2 && (
-                <span aria-hidden="true" className="text-xs font-bold text-amber-500">→</span>
-              )}
+              {i < 2 && <span aria-hidden="true" className="text-xs font-bold text-amber-500">→</span>}
             </React.Fragment>
           );
         })}
       </div>
 
-      {/* Main editorial headline */}
       <h1 className="lp-display text-[clamp(1.9rem,3.3vw,3.15rem)] font-extrabold leading-[1.18] tracking-[-0.03em] text-[var(--lp-ink)]">
-        <span className="sr-only">Học tiếng Anh và luyện nghe TOEIC bằng nghe chép: </span>
-        {slogan.sub}
+        <span className="sr-only">Học tiếng Anh và luyện nghe TOEIC bằng nghe chép: </span>{slogan.sub}
       </h1>
 
-      {/* Traditional Tet seal + daily stamp */}
       {isTet && (
         <div className="mt-6 flex items-center gap-3.5 border-l-4 border-[#c81e2c] pl-4">
           <div
@@ -112,6 +104,63 @@ export function DailyHeroSlogan() {
       )}
     </div>
   );
+}
+
+/** Smooth 60fps canvas golden sparks & bokeh lanterns for the Tết showcase. */
+function TetParticlesCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let raf = 0;
+    const resize = () => {
+      canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+      canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const sparks = Array.from({ length: 28 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.5 + (i % 4) * 1.1,
+      vy: -(0.0004 + (i % 5) * 0.0002),
+      vx: (Math.random() - 0.5) * 0.0003,
+      gold: i % 3 !== 0,
+      phase: Math.random() * Math.PI * 2,
+    }));
+
+    const draw = (t: number) => {
+      const { width, height } = canvas;
+      ctx.clearRect(0, 0, width, height);
+      for (const s of sparks) {
+        s.y += s.vy;
+        s.x += s.vx + Math.sin(t * 0.001 + s.phase) * 0.0002;
+        if (s.y < -0.05) s.y = 1.05;
+        if (s.x < 0) s.x = 1;
+        if (s.x > 1) s.x = 0;
+
+        const alpha = 0.45 + 0.4 * Math.sin(t * 0.002 + s.phase);
+        ctx.beginPath();
+        ctx.arc(s.x * width, s.y * height, s.r * window.devicePixelRatio, 0, Math.PI * 2);
+        ctx.fillStyle = s.gold ? `rgba(251, 191, 36, ${alpha})` : `rgba(251, 113, 133, ${alpha})`;
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" />;
 }
 
 /** React Bits style Scroll Progress Bar in Tết Crimson-Gold gradient. */
@@ -154,8 +203,8 @@ export function SpotlightTiltCard({
     const rect = el.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    const rx = ((y / rect.height) - 0.5) * -6;
-    const ry = ((x / rect.width) - 0.5) * 6;
+    const rx = (y / rect.height - 0.5) * -5;
+    const ry = (x / rect.width - 0.5) * 5;
     el.style.setProperty('--mx', `${x}px`);
     el.style.setProperty('--my', `${y}px`);
     el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-2px)`;
@@ -206,86 +255,217 @@ export function TetHeroBadge() {
   );
 }
 
-const BENTO_ITEMS = [
-  {
-    src: '/tet/photo-hero.jpg',
-    alt: 'Đèn lồng đỏ và hoa đào nở rộ trong nắng sớm ngày Tết',
-    badge: 'Không khí Xuân',
-    title: 'Đón Tết rộn ràng, giữ vững chuỗi ngày học',
-    desc: 'Chỉ 15 phút mỗi sáng cùng nhạc Tết nhẹ nhàng và lộ trình học cá nhân hóa.',
-    icon: Flame,
-    span: 'lg:col-span-2 lg:row-span-2 min-h-[280px] lg:min-h-[420px]',
-  },
-  {
-    src: '/tet/photo-study.jpg',
-    alt: 'Bàn học ngày Tết với sổ từ vựng, tách trà ấm và cành hoa mai',
-    badge: 'Sổ từ vựng AI',
-    title: 'Ghi chép & nhớ sâu mỗi ngày',
-    desc: 'AI tự điền nghĩa, phiên âm IPA và ví dụ thực tế ngay khi bạn lưu từ.',
-    icon: BookOpen,
-    span: 'min-h-[200px]',
-  },
-  {
-    src: '/tet/photo-lanterns.jpg',
-    alt: 'Phố đèn lồng đỏ rực lung linh trong đêm hội Tết',
-    badge: 'Nghe chép & Shadowing',
-    title: 'Luyện nghe TOEIC & YouTube',
-    desc: 'Tự động ngắt từng câu, che phụ đề và chấm từng từ bạn gõ lại.',
-    icon: Headphones,
-    span: 'min-h-[200px]',
-  },
-  {
-    src: '/tet/photo-lifestyle.jpg',
-    alt: 'Góc bàn Tết ấm áp với bánh chưng xanh, chậu quất và máy tính học tập',
-    badge: 'Thói quen bền vững',
-    title: 'Học mọi lúc, mọi thiết bị',
-    desc: 'Đồng bộ tiến độ, SRS nhắc ôn đúng điểm rơi trước khi quên.',
-    icon: Sparkles,
-    span: 'lg:col-span-2 min-h-[210px]',
-  },
-] as const;
+const MARQUEE_TAGS = [
+  '✦ Nghe chép TOEIC chuẩn xác từng từ',
+  '✦ Tóm tắt Video & Audio chấm % hiểu bài',
+  '✦ Bật Mic nói Tiếng Việt hoặc English',
+  '✦ Ôn tập ngắt quãng SRS thông minh',
+  '✦ 6 Trò chơi từ vựng tương tác',
+  '✦ Không khí Tết Đinh Mùi 2027',
+];
 
-/** Editorial Bento Grid inspired by 21st.dev with photorealistic Tết imagery & 3D Tilt Spotlight. */
-export function TetBentoGallery() {
+/** Continuous scrolling ribbon (React Bits Velocity/Marquee style). */
+export function TetMarqueeRibbon() {
   return (
-    <section aria-label="Không khí học tập ngày Tết" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-12 lg:px-10">
+    <div aria-hidden="true" className="relative overflow-hidden border-y border-amber-300/35 bg-gradient-to-r from-[#7c0a14] via-[#b0121f] to-[#7c0a14] py-2.5 text-xs sm:text-sm font-bold text-amber-100">
+      <div className="lp-tet-marquee gap-10 whitespace-nowrap">
+        {[...MARQUEE_TAGS, ...MARQUEE_TAGS].map((tag, i) => (
+          <span key={i} className="inline-flex items-center gap-2 tracking-wide">
+            {tag}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const FLASHCARDS = [
+  { word: 'Prosperity', ipa: '/prɒsˈper.ə.ti/', vi: 'Sự thịnh vượng & phát đạt' },
+  { word: 'Perseverance', ipa: '/ˌpɜː.sɪˈvɪər.əns/', vi: 'Sự kiên trì bền bỉ' },
+  { word: 'Breakthrough', ipa: '/ˈbreɪk.θruː/', vi: 'Bước đột phá mới' },
+];
+
+const TYPING_SENTENCE = 'Where can I find the quarterly sales report?';
+
+/** Animated Bento Grid with live canvas particles, auto-typing dictation, % meter, and flipping flashcard. */
+export function TetBentoGallery() {
+  const [typedLen, setTypedLen] = useState(14);
+  const [scorePct, setScorePct] = useState(88);
+  const [cardIdx, setCardIdx] = useState(0);
+
+  // Live animations across the bento cards
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const typingTimer = setInterval(() => {
+      setTypedLen((n) => (n >= TYPING_SENTENCE.length + 8 ? 6 : n + 1));
+    }, 110);
+    const cardTimer = setInterval(() => {
+      setCardIdx((i) => (i + 1) % FLASHCARDS.length);
+      setScorePct((p) => (p === 92 ? 84 : p === 84 ? 96 : 92));
+    }, 3200);
+    return () => {
+      clearInterval(typingTimer);
+      clearInterval(cardTimer);
+    };
+  }, []);
+
+  const currentCard = FLASHCARDS[cardIdx];
+
+  return (
+    <section aria-label="Hoạt động học tập ngày Tết" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-12 lg:px-10">
       <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#c81e2c] dark:text-amber-300">
-            <Sparkles className="h-3.5 w-3.5" /> Khai Xuân 2027 · Bứt phá mục tiêu
+            <Sparkles className="h-3.5 w-3.5" /> Khai Xuân 2027 · Trải nghiệm sống động
           </p>
-          <h2 className="lp-h2 mt-2">Học tiếng Anh giữa không khí Tết ấm áp.</h2>
+          <h2 className="lp-h2 mt-2">Học tiếng Anh giữa không khí Tết chuyển động.</h2>
         </div>
         <p className="max-w-md text-sm leading-relaxed text-[var(--lp-ink2)] sm:text-base">
-          Kết hợp trải nghiệm luyện nghe chép chuẩn xác, hiệu ứng tương tác mượt mà và không gian mùa xuân đầy cảm hứng.
+          Nghe chép từng từ, tóm tắt bằng giọng nói và ôn flashcard thông minh.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-        {BENTO_ITEMS.map(({ src, alt, badge, title, desc, icon: Icon, span }) => (
-          <SpotlightTiltCard key={src} className={span}>
-            <img
-              src={src}
-              alt={alt}
-              loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#2a0408]/90 via-[#2a0408]/35 to-black/10 transition-opacity group-hover:from-[#3d060c]/95"
-            />
-            <div className="relative z-10 flex h-full flex-col justify-between p-5 text-white sm:p-6">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/35 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md">
-                <Icon className="h-3.5 w-3.5 text-amber-300" />
-                {badge}
+        {/* CARD 1: Live Canvas Fireworks / Ken Burns */}
+        <SpotlightTiltCard className="lg:col-span-2 lg:row-span-2 min-h-[320px] lg:min-h-[440px]">
+          <img
+            src="/tet/photo-hero.jpg"
+            alt="Đèn lồng đỏ và hoa đào chuyển động trong nắng xuân"
+            className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
+          />
+          <TetParticlesCanvas />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#2a0408]/92 via-[#2a0408]/35 to-black/15" />
+
+          <div className="relative z-20 flex h-full flex-col justify-between p-5 text-white sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/40 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md">
+                <Flame className="h-3.5 w-3.5 text-amber-300" /> Không khí Xuân
               </span>
-              <div className="mt-12">
-                <h3 className="text-lg font-extrabold leading-snug text-white sm:text-xl">{title}</h3>
-                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-amber-50/85 sm:text-sm">{desc}</p>
+            </div>
+
+            <div className="mt-14">
+              <h3 className="text-xl font-extrabold leading-snug text-white sm:text-2xl">
+                Đón Tết rộn ràng, giữ vững chuỗi ngày học
+              </h3>
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-amber-50/85 sm:text-sm">
+                Mỗi ngày một chút nghe chép và ôn từ, giữ chuỗi học xuyên suốt mùa Tết.
+              </p>
+            </div>
+          </div>
+        </SpotlightTiltCard>
+
+        {/* CARD 2: Live Typing Dictation & Soundwave */}
+        <SpotlightTiltCard className="min-h-[215px]">
+          <img
+            src="/tet/photo-lanterns.jpg"
+            alt="Phố đèn lồng đêm xuân"
+            loading="lazy"
+            className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#2a0408]/95 via-[#2a0408]/75 to-[#2a0408]/40" />
+          <div className="relative z-10 flex h-full flex-col justify-between p-5 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/35 px-3 py-1 text-[11px] font-bold text-amber-200">
+                <Headphones className="h-3.5 w-3.5 text-amber-300" /> Nghe chép trực tiếp
+              </span>
+              <span className="flex h-4 items-end gap-0.5" aria-hidden="true">
+                {[0.5, 0.9, 0.4, 1, 0.65].map((h, i) => (
+                  <span
+                    key={i}
+                    className="w-1 rounded-full bg-amber-300"
+                    style={{
+                      height: `${h * 100}%`,
+                      animation: 'lp-tet-eq 0.9s ease-in-out infinite',
+                      animationDelay: `${i * 120}ms`,
+                    }}
+                  />
+                ))}
+              </span>
+            </div>
+
+            <div className="my-3 rounded-xl border border-white/15 bg-black/45 p-3 font-mono text-xs text-amber-100 backdrop-blur-md">
+              <span className="text-amber-300/80">&gt; </span>
+              <span>{TYPING_SENTENCE.slice(0, Math.min(typedLen, TYPING_SENTENCE.length))}</span>
+              <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-amber-300 align-middle" />
+            </div>
+
+            <div>
+              <h3 className="text-base font-extrabold text-white">Gõ lại &amp; chấm từng từ</h3>
+              <p className="mt-0.5 text-xs text-amber-50/80">Tự động ngắt câu YouTube và TOEIC 2023–2026.</p>
+            </div>
+          </div>
+        </SpotlightTiltCard>
+
+        {/* CARD 3: Live Mic & % Comprehension Summary Meter */}
+        <SpotlightTiltCard className="min-h-[215px]">
+          <img
+            src="/tet/photo-study.jpg"
+            alt="Bàn học ngày Tết"
+            loading="lazy"
+            className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#2a0408]/95 via-[#2a0408]/75 to-[#2a0408]/40" />
+          <div className="relative z-10 flex h-full flex-col justify-between p-5 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/35 px-3 py-1 text-[11px] font-bold text-amber-200">
+                <Mic className="h-3.5 w-3.5 text-amber-300 animate-pulse" /> Mic &amp; Tóm tắt AI
+              </span>
+              <span className="rounded-full bg-emerald-500/25 border border-emerald-300/40 px-2.5 py-0.5 text-xs font-black tabular-nums text-emerald-200">
+                Hiểu {scorePct}%
+              </span>
+            </div>
+
+            <div className="my-2.5 space-y-1.5 rounded-xl border border-white/15 bg-black/40 p-3 backdrop-blur-md">
+              <div className="flex items-center justify-between text-[11px] font-bold text-amber-200">
+                <span>Tiến độ nắm ý chính</span>
+                <span className="tabular-nums">{scorePct}%</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-300 to-emerald-400 transition-all duration-700"
+                  style={{ width: `${scorePct}%` }}
+                />
               </div>
             </div>
-          </SpotlightTiltCard>
-        ))}
+
+            <div>
+              <h3 className="text-base font-extrabold text-white">Nói hoặc viết tóm tắt</h3>
+              <p className="mt-0.5 text-xs text-amber-50/80">Hỗ trợ cả Tiếng Việt &amp; English kèm gợi ý ý thiếu.</p>
+            </div>
+          </div>
+        </SpotlightTiltCard>
+
+        {/* CARD 4: Animated Rotating Tết Vocabulary Flashcard */}
+        <SpotlightTiltCard className="lg:col-span-2 min-h-[210px]">
+          <img
+            src="/tet/photo-lifestyle.jpg"
+            alt="Góc bàn Tết có cây quất, bánh chưng và máy tính"
+            loading="lazy"
+            className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#2a0408]/95 via-[#2a0408]/75 to-[#2a0408]/35" />
+          <div className="relative z-10 flex h-full flex-col justify-between gap-4 p-5 text-white sm:flex-row sm:items-center sm:p-6">
+            <div className="max-w-xs space-y-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/35 px-3 py-1 text-[11px] font-bold text-amber-200">
+                <BookOpen className="h-3.5 w-3.5 text-amber-300" /> Từ vựng &amp; SRS động
+              </span>
+              <h3 className="text-lg font-extrabold leading-snug text-white">Hái lộc từ mới mỗi ngày</h3>
+              <p className="text-xs leading-relaxed text-amber-50/85">
+                6 trò chơi ôn tập sinh động giúp biến từ mới thành phản xạ nhớ lâu.
+              </p>
+            </div>
+
+            <div
+              key={currentCard.word}
+              className="w-full sm:w-64 rounded-2xl border border-amber-300/45 bg-black/50 p-4 backdrop-blur-md animate-fade-up"
+            >
+              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Thẻ tự động · {cardIdx + 1}/{FLASHCARDS.length}</p>
+              <p className="mt-1 text-xl font-black text-white">{currentCard.word}</p>
+              <p className="text-xs font-mono text-amber-200/80">{currentCard.ipa}</p>
+              <p className="mt-2 border-t border-white/15 pt-2 text-xs font-semibold text-amber-50">{currentCard.vi}</p>
+            </div>
+          </div>
+        </SpotlightTiltCard>
       </div>
     </section>
   );
