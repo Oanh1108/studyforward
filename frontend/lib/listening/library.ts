@@ -2,8 +2,9 @@
  * Ready-made videos a learner can start without finding a link first.
  *
  * Only ids and names live here: the video plays from YouTube and the captions are fetched when it is opened.
- * Before adding one, check that it can be embedded and has English captions written by a person
- * (automatic ones have no punctuation, so sentences cannot be cut properly).
+ * Before adding one, check that it can be embedded and has English captions with punctuation, or sentences
+ * cannot be cut properly. Captions written by a person are best; automatic ones only if they are punctuated
+ * (true of many recent videos, not of older ones), and they may contain mistakes.
  */
 
 /** CEFR levels. They are an estimate from the kind of programme and how fast it is spoken, not an official grading. */
@@ -27,6 +28,7 @@ const sixMinute = video('BBC 6 Minute English');
 const weSpeak = video('BBC The English We Speak');
 const tedEd = video('TED-Ed');
 const ted = video('TED Talks');
+const american = video('Learn American English');
 
 export const LIBRARY: LibraryVideo[] = [
   conversations('A1', 'I_tRSrPru94', 152, 'How to introduce yourself'),
@@ -56,6 +58,36 @@ export const LIBRARY: LibraryVideo[] = [
   ted('C1', 'zAFcV7zuUDA', 173, 'How to tie your shoes'),
   ted('C1', 'Y6bbMQXQ180', 214, 'Secrets of success in 8 words'),
   ted('C1', 'NHopJHSlVo4', 190, 'Keep your goals to yourself'),
+
+  american('A1', 'rXidsSt9Ss0', 560, 'Animals vocabulary, part 1'),
+  american('A1', 'P0k0YkvnEYU', 543, 'Animals vocabulary, part 2'),
+  american('A2', 'FUQxqd4tH6w', 547, 'Soccer vocabulary'),
+  american('A2', 'PJwup45b0SA', 568, 'Basketball vocabulary'),
+  american('A2', 'RmTqkz--A_U', 570, 'Nature vocabulary'),
+  american('A2', 'QeDcEb-Xg00', 537, 'Ordering fast food'),
+  american('A2', 'vXHp-LOau1w', 558, 'Taking a taxi'),
+  american('A2', 'j7T5zLdgG7s', 533, 'House cleaning and chores'),
+  american('B1', 'mhDw1RRZk3E', 540, 'At the checkout counter'),
+  american('B1', 'Ov9gXUjp85c', 532, 'Hotel housekeeping'),
+  american('B1', 'lemCTOfEFCY', 534, 'Booking a hotel'),
+  american('B1', 'u9TUeUPX4dQ', 536, 'Hotel room service'),
+  american('B1', 'cGfVlUdCBZI', 530, 'Complaining at a hotel'),
+  american('B1', 'Pukc7mFi88Q', 523, 'At the nail salon'),
+  american('B1', 'bQD2by1P5Rg', 532, 'At the beauty salon'),
+  american('B1', 'p8D7jGzuVnM', 511, 'Massage and spa'),
+  american('B1', 'wBUUUlybfgw', 520, 'Renting a car'),
+  american('B1', '5P5F6wnyc5g', 520, 'Making an appointment'),
+  american('B1', 'LQ3JyRl_wcE', 511, 'At the subway station'),
+  american('B1', 'IgInI5SxODI', 526, 'Going on a cruise'),
+  american('B2', 'SB3eOrUSUZQ', 517, 'Customer service'),
+  american('B2', 'x68g4uli6cQ', 537, 'Talking to a real estate agent'),
+  american('B2', '-OtSuxqjmxo', 540, 'A client meeting'),
+  american('B2', 'WUuIn6vZ4H8', 540, 'Talking to a lawyer'),
+  american('B2', 'fVKR4S4oFIQ', 527, 'Working as a massage therapist'),
+  american('B2', 'AhFzEpqCc28', 516, 'University life'),
+  american('B2', 'o6nKsbbDJtE', 505, 'Life as twins'),
+  american('B2', '38FRdVLsmI4', 513, 'Life experiences'),
+  american('B2', '2waCD4L58dY', 537, 'Gossip and rumours'),
 ];
 
 export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;

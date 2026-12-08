@@ -9,14 +9,28 @@ import {
   type LessonResults, type SavedYouTubeLesson,
 } from '@/lib/youtubeLessonState';
 import { currentOwner } from '@/lib/dictation/owner';
+import { clearJump, pendingJump, sentenceForNote } from '@/lib/dictation/noteJump';
+import { Loader2 } from 'lucide-react';
 import { errorMessage } from '@/lib/errors';
 import { watchUrl, type LibraryVideo } from '@/lib/listening/library';
+import { SPLITS, isSplit, runId, splitSegments, type Split } from '@/lib/listening/split';
 import { PracticeSummary } from '../dictation/PracticeSummary';
 import { YouTubeSetup } from './YouTubeSetup';
 import { YouTubePractice } from './YouTubePractice';
 
 const LESSON_STORAGE_KEY = 'dictation:youtube-lesson';
+const SPLIT_KEY = 'dictation:youtube-split';
+const lastKey = (account: string) => `dictation:youtube-last:${account}`;
 const owner = () => currentOwner(window.localStorage, window.sessionStorage);
+const preferredSplit = (): Split => {
+  const saved = window.localStorage.getItem(SPLIT_KEY);
+  return isSplit(saved) ? saved : 'short';
+};
+/** Typing a sentence and saying it are different work, so each kind of practice keeps its own progress. */
+const progressKey = (videoId: string, split: Split, type: string) => runId(videoId, split) + (type === 'shadowing' ? '#shadow' : '');
+const forgetRuns = (videoId: string) => {
+  for (const s of SPLITS) for (const type of ['dictation', 'shadowing']) saveRun(window.localStorage, owner(), progressKey(videoId, s.id, type), {});
+};
 const allOf = (count: number) => Array.from({ length: count }, (_, i) => i);
 
 export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }: { initialMode?: 'dictation' | 'shadowing'; onPracticingChange?: (practicing: boolean) => void }) {
@@ -24,7 +38,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
   const update = useCallback((patch: Partial<SavedYouTubeLesson> | ((l: SavedYouTubeLesson) => Partial<SavedYouTubeLesson>)) => {
     setLesson((l) => ({ ...l, ...(typeof patch === 'function' ? patch(l) : patch) }));
   }, []);
-  const { practiceType, videoUrl, videoId, rawTranscript, segments, lessonTitle, mode, queue, position, results, answers } = lesson;
+  const { practiceType, videoUrl, videoId, rawTranscript, segments, source, split, lessonTitle, mode, queue, position, results, answers } = lesson;
   const title = lessonTitle.trim() || DEFAULT_TITLE;
 
   const [isFetching, setIsFetching] = useState(false);
@@ -92,24 +106,39 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     if (!lesson.videoId || lesson.mode === 'setup') return;
     // The run is also kept beyond this tab; once every sentence has a result there is nothing left to resume.
     const complete = Object.keys(lesson.results).length >= lesson.segments.length;
-    saveRun(window.localStorage, owner(), lesson.videoId, complete ? {} : lesson.results);
+    saveRun(window.localStorage, owner(), progressKey(lesson.videoId, lesson.split, lesson.practiceType), complete ? {} : lesson.results);
     if (lesson.mode === 'result' && scorePending.current) {
       scorePending.current = false;
-      persist(lesson.videoId, lesson.lessonTitle.trim() || DEFAULT_TITLE, lesson.segments, lesson.results);
+      // the score on the account is the dictation one
+      persist(lesson.videoId, lesson.lessonTitle.trim() || DEFAULT_TITLE, lesson.source, lesson.practiceType === 'dictation' ? lesson.results : undefined);
     }
   }, [restored, lesson, persist]);
 
-  const begin = (id: string, name: string, list: TranscriptSegment[]) => {
-    const earlier = loadRun(window.localStorage, owner(), id, list.length);
+  /** Starts a lesson where it was left, or on the sentence a note was written on (`noteAt`, in seconds). */
+  const begin = (id: string, name: string, captions: TranscriptSegment[], noteAt?: number) => {
+    try {
+      window.localStorage.setItem(lastKey(owner()), id);
+    } catch {
+      /* "học tiếp" then offers the first unfinished lesson */
+    }
+    const noted = noteAt === undefined ? null : sentenceForNote(captions, preferredSplit(), noteAt);
+    const chosen = noted?.split ?? preferredSplit();
+    const list = noted?.segments ?? splitSegments(captions, chosen);
+    const earlier = loadRun(window.localStorage, owner(), progressKey(id, chosen, noted ? 'dictation' : practiceType), list.length);
+    // what was typed is not kept from another day, so the noted sentence is typed again
+    if (noted) delete earlier[noted.index];
     update({
       videoId: id,
       lessonTitle: name,
+      source: captions,
+      split: chosen,
       segments: list,
       mode: 'practice',
       queue: allOf(list.length),
-      position: resumePosition(earlier, list.length),
+      position: noted?.index ?? resumePosition(earlier, list.length),
       results: earlier,
       answers: {},
+      ...(noted && { practiceType: 'dictation' as const }),
     });
   };
 
@@ -126,8 +155,13 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
         setFetchError('Không đọc được phụ đề bạn dán. Mỗi mốc thời gian một dòng, chữ ở dòng dưới.');
         return;
       }
+      // different subtitles mean different sentences: scores kept by sentence number would land on the wrong ones
+      const before = savedLessons.find((v) => v.youtubeVideoId === id);
+      const words = (list: TranscriptSegment[]) => list.map((s) => s.text.trim()).join('\n');
+      const replaced = !!before && words(toLessonSegments(before.transcriptData)) !== words(parsed);
+      if (replaced) forgetRuns(id);
       begin(id, lessonTitle.trim(), parsed);
-      persist(id, title, parsed);
+      persist(id, title, parsed, replaced ? {} : undefined);
       return;
     }
 
@@ -172,6 +206,64 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     }
   };
 
+  // already true when arriving from a note, so the lesson left open does not flash up first
+  const [jumping, setJumping] = useState(() => pendingJump()?.type === 'video');
+
+  /** Arriving from the Notes page: open that video on the sentence the note is about. */
+  const openNote = async (videoId: string, at: number) => {
+    // already open in this tab: only move, keeping what was typed
+    if (lesson.videoId === videoId && lesson.segments.length) {
+      const { split: cut, segments: list, index } = sentenceForNote(lesson.source, lesson.split, at);
+      const same = cut === lesson.split && lesson.practiceType === 'dictation';
+      update({
+        mode: 'practice',
+        practiceType: 'dictation',
+        split: cut,
+        segments: list,
+        queue: allOf(list.length),
+        position: index,
+        results: same ? lesson.results : loadRun(window.localStorage, owner(), progressKey(videoId, cut, 'dictation'), list.length),
+        answers: same ? lesson.answers : {},
+      });
+      setJumping(false);
+      return;
+    }
+    const request = ++requestRef.current;
+    setJumping(true);
+    setLibraryError(null);
+    try {
+      const saved = (await mediaApi.getUserVideos().catch(() => [])) as VideoLessonData[];
+      const mine = Array.isArray(saved) ? saved.find((v) => v.youtubeVideoId === videoId) : undefined;
+      let list = mine ? toLessonSegments(mine.transcriptData) : [];
+      if (list.length === 0) {
+        const res = await mediaApi.fetchTranscript(videoId);
+        list = res.success ? toLessonSegments(res.segments) : [];
+      }
+      if (request !== requestRef.current) return;
+      if (list.length === 0) throw new Error('Không lấy được phụ đề của video này.');
+      const name = mine?.title ?? '';
+      update({ videoUrl: watchUrl(videoId), rawTranscript: '' });
+      begin(videoId, name, list, at);
+      if (!mine) persist(videoId, name || DEFAULT_TITLE, list);
+    } catch (err) {
+      if (request !== requestRef.current) return;
+      update({ mode: 'setup' });
+      setLibraryError(`Chưa mở được video của ghi chú. ${errorMessage(err, '')}`.trim());
+    } finally {
+      if (request === requestRef.current) setJumping(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!restored) return;
+    const jump = pendingJump();
+    if (jump?.type !== 'video') return;
+    clearJump();
+    openNote(jump.videoId, jump.at);
+    // once, after the lesson of this tab is back
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored]);
+
   const cancelFetch = useCallback(() => {
     requestRef.current++;
     setIsFetching(false);
@@ -210,7 +302,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     if (saved.id === undefined) return;
     try {
       await mediaApi.deleteVideoLesson(saved.id);
-      saveRun(window.localStorage, owner(), saved.youtubeVideoId, {});
+      forgetRuns(saved.youtubeVideoId);
       setSavedLessons((list) => list.filter((l) => l.id !== saved.id));
     } catch {
       setFetchError('Chưa xóa được bài học. Kiểm tra mạng rồi thử lại.');
@@ -222,9 +314,9 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     (name: string) => {
       if (!videoId || (lessonTitle.trim() && lessonTitle.trim() !== DEFAULT_TITLE)) return;
       update({ lessonTitle: name });
-      persist(videoId, name, segments);
+      persist(videoId, name, source);
     },
-    [videoId, lessonTitle, segments, update, persist],
+    [videoId, lessonTitle, source, update, persist],
   );
 
   const finish = () => {
@@ -232,12 +324,66 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     update({ mode: 'result' });
   };
 
+  /** Splits the lesson differently and carries on from the same moment in the video. */
+  const changeSplit = (next: Split) => {
+    if (!videoId || next === split) return;
+    try {
+      window.localStorage.setItem(SPLIT_KEY, next);
+    } catch {
+      /* not remembered, still applied */
+    }
+    const at = segments[queue[position]]?.startTime ?? 0;
+    const list = splitSegments(source, next);
+    // a sentence cut inside a line ends a fraction after the next one starts, so look a little further on
+    const found = list.findIndex((s) => s.endTime > at + 0.3);
+    update({
+      split: next,
+      segments: list,
+      queue: allOf(list.length),
+      position: found < 0 ? list.length - 1 : found,
+      results: loadRun(window.localStorage, owner(), progressKey(videoId, next, practiceType), list.length),
+      answers: {},
+    });
+  };
+
+  /** Clears the given sentences and goes through just those. */
+  const retype = (indexes: number[]) =>
+    update((l) => ({
+      mode: 'practice',
+      queue: indexes,
+      position: 0,
+      results: Object.fromEntries(Object.entries(l.results).filter(([i]) => !indexes.includes(Number(i)))),
+      answers: Object.fromEntries(Object.entries(l.answers).filter(([i]) => !indexes.includes(Number(i)))),
+    }));
+
+  /** One sentence again, staying in the lesson. */
+  const retypeOne = (index: number) =>
+    update((l) => {
+      const list = l.queue.includes(index) ? l.queue : allOf(l.segments.length);
+      return {
+        queue: list,
+        position: list.indexOf(index),
+        results: Object.fromEntries(Object.entries(l.results).filter(([i]) => Number(i) !== index)),
+        answers: Object.fromEntries(Object.entries(l.answers).filter(([i]) => Number(i) !== index)),
+      };
+    });
+
+  const wholeLesson = () => update((l) => ({ queue: allOf(l.segments.length), position: resumePosition(l.results, l.segments.length) }));
+
   const toSetup = () => {
     update({ mode: 'setup', rawTranscript: '' });
     loadSavedLessons();
   };
 
   if (!restored) return null; // until the saved lesson is applied, so the setup form does not flash
+
+  if (jumping) {
+    return (
+      <p role="status" className="flex min-h-64 items-center justify-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">
+        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Đang mở đúng câu bạn đã ghi chú...
+      </p>
+    );
+  }
 
   if (mode === 'setup') {
     return (
@@ -259,11 +405,12 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
         openingVideo={opening}
         libraryError={libraryError}
         onOpenLibraryVideo={openLibraryVideo}
+        lastOpened={window.localStorage.getItem(lastKey(owner()))}
         savedLessons={savedLessons}
         onSelectSaved={selectSavedLesson}
         onDeleteSaved={deleteSavedLesson}
-        runCount={(saved) => Object.keys(loadRun(window.localStorage, owner(), saved.youtubeVideoId, toLessonSegments(saved.transcriptData).length)).length}
-        segmentCount={(saved) => toLessonSegments(saved.transcriptData).length}
+        runCount={(saved) => Object.keys(loadRun(window.localStorage, owner(), runId(saved.youtubeVideoId, preferredSplit()), splitSegments(toLessonSegments(saved.transcriptData), preferredSplit()).length)).length}
+        segmentCount={(saved) => splitSegments(toLessonSegments(saved.transcriptData), preferredSplit()).length}
       />
     );
   }
@@ -276,14 +423,6 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
 
   if (mode === 'result') {
     const practised = queue.filter((i) => results[i] !== undefined);
-    const restart = (indexes: number[]) =>
-      update((l) => ({
-        mode: 'practice',
-        queue: indexes,
-        position: 0,
-        results: Object.fromEntries(Object.entries(l.results).filter(([i]) => !indexes.includes(Number(i)))),
-        answers: Object.fromEntries(Object.entries(l.answers).filter(([i]) => !indexes.includes(Number(i)))),
-      }));
     return (
       <>
         {warning}
@@ -294,8 +433,8 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
           outcomes={practised.map((i) => ({ segmentId: String(i), score: results[i] }))}
           selfRated={practiceType === 'shadowing'}
           onExit={toSetup}
-          onRestartAll={() => restart(allOf(segments.length))}
-          onRestartWeak={(weak) => restart(weak.map((s) => Number(s.id)))}
+          onRestartAll={() => retype(allOf(segments.length))}
+          onRestartWeak={(weak) => retype(weak.map((s) => Number(s.id)))}
         />
       </>
     );
@@ -309,12 +448,23 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
         title={title}
         type={practiceType}
         segments={segments}
+        split={split}
+        onSplitChange={changeSplit}
         queue={queue}
         position={position}
         results={results}
         answers={answers}
         onAnswer={(i, text) => update((l) => ({ answers: { ...l.answers, [i]: text } }))}
         onResult={(i, score) => update((l) => ({ results: { ...l.results, [i]: score } }))}
+        onRetry={(i) =>
+          update((l) => ({
+            results: Object.fromEntries(Object.entries(l.results).filter(([key]) => Number(key) !== i)),
+            answers: Object.fromEntries(Object.entries(l.answers).filter(([key]) => Number(key) !== i)),
+          }))
+        }
+        onRetype={retypeOne}
+        onRetypeAll={retype}
+        onWholeLesson={wholeLesson}
         onMove={(p) => update({ position: Math.min(Math.max(p, 0), queue.length - 1) })}
         onFinish={finish}
         onExit={toSetup}

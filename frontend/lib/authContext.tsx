@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { useRouter } from "next/navigation";
 
 import { SupportedLanguage } from "./languages";
+import { forgetTabPractice } from "@/lib/dictation/tabOwner";
 
 export interface AuthUser {
   id: number;
@@ -58,6 +59,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("rememberedAccounts");
     sessionStorage.removeItem("accessToken");
     sessionStorage.removeItem("user");
+    // the lesson left open in this tab is the person's who is leaving
+    forgetTabPractice(sessionStorage);
   }, []);
 
   const [token, setToken] = useState<string | null>(null);

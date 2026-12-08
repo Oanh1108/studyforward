@@ -76,3 +76,6 @@ export function playEffectSound(type: "correct" | "wrong" | "victory" | "click" 
     // Ignore audio error
   }
 }
+
+/** The farm stays hidden for now; stars are still counted. Set to true to bring it back. */
+export const SHOW_FARM: boolean = false;

@@ -1,6 +1,18 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  Shuffle,
+  Star,
+  Target,
+  Volume2,
+} from "lucide-react";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { Select } from "@/components/ui/Select";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
@@ -179,231 +191,220 @@ export function MatchPairsGame({
   };
 
   const totalPairsInRound = Math.floor(cards.length / 2);
-  const currentWordStart = (round - 1) * pairsPerRound + 1;
-  const currentWordEnd = Math.min(round * pairsPerRound, wordPool.length);
+  const progressPct = Math.round((matchedCount / (totalPairsInRound || 1)) * 100);
 
   return (
     <div className="w-full space-y-5 animate-fade-up">
-      {/* Top Multi-round Navigation & Settings */}
+      {/* Unified Tactile Game HUD */}
       <div
-        className="p-3.5 sm:p-4 rounded-2xl border shadow-xs flex flex-wrap items-center justify-between gap-3"
+        className="rounded-3xl border shadow-xs overflow-hidden"
         style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
       >
-        {/* Round Pagination & Jump */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setRound((r) => Math.max(1, r - 1))}
-            disabled={round <= 1}
-            className="w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-            style={{ borderColor: "var(--border)" }}
-            title="Hiệp trước"
-          >
-            ◀
-          </button>
+        {/* Top Row: Live Stats + Round Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+            <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--bg-subtle)] px-3 py-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Thời gian</div>
+                <div className="font-mono text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
+                  {formatTime(seconds)}
+                </div>
+              </div>
+            </div>
 
-          <div className="flex items-center gap-1.5 text-xs font-bold">
-            <span style={{ color: "var(--text-primary)" }}>Hiệp</span>
-            <Select
-              value={round}
-              onChange={(val) => setRound(Number(val))}
-              options={Array.from({ length: totalRounds }).map((_, i) => ({
-                value: i + 1,
-                label: `Hiệp ${i + 1} / ${totalRounds} (Từ ${i * pairsPerRound + 1} - ${Math.min((i + 1) * pairsPerRound, wordPool.length)})`
-              }))}
-              className="w-48 text-xs font-bold"
-            />
+            <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--bg-subtle)] px-3 py-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/12 text-amber-500">
+                <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+              </span>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Điểm số</div>
+                <div className="font-mono text-sm font-extrabold tabular-nums text-amber-600 dark:text-amber-400">{score}</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--bg-subtle)] px-3 py-2">
+              <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${streak > 1 ? "bg-rose-500/15 text-rose-500 animate-pulse" : "bg-rose-500/10 text-rose-500"}`}>
+                <Flame className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Combo</div>
+                <div className="font-mono text-sm font-extrabold tabular-nums text-rose-600 dark:text-rose-400">
+                  {streak > 1 ? `x${streak} 🔥` : streak}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--bg-subtle)] px-3 py-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                <Target className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Đã ghép</div>
+                <div className="font-mono text-sm font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {matchedCount} / {totalPairsInRound} cặp
+                </div>
+              </div>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setRound((r) => Math.min(totalRounds, r + 1))}
-            disabled={round >= totalRounds}
-            className="w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-            style={{ borderColor: "var(--border)" }}
-            title="Hiệp tiếp theo"
-          >
-            ▶
-          </button>
+          {/* Right: Round & Pairs controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            {totalRounds > 1 && (
+              <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setRound((r) => Math.max(1, r - 1))}
+                  disabled={round <= 1}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card)] disabled:opacity-30"
+                  title="Hiệp trước"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <Select
+                  value={round}
+                  onChange={(val) => setRound(Number(val))}
+                  options={Array.from({ length: totalRounds }).map((_, i) => ({
+                    value: i + 1,
+                    label: `Hiệp ${i + 1}/${totalRounds}`,
+                  }))}
+                  className="w-28 text-xs font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() => setRound((r) => Math.min(totalRounds, r + 1))}
+                  disabled={round >= totalRounds}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card)] disabled:opacity-30"
+                  title="Hiệp tiếp theo"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
 
-          <span className="text-[11px] font-semibold text-[var(--text-muted)] ml-1 hidden sm:inline">
-            (Đang chơi từ {currentWordStart} - {currentWordEnd} trên tổng {wordPool.length} từ)
-          </span>
+            <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-1 text-xs font-bold">
+              <span className="px-2 text-[11px] text-[var(--text-muted)]">Số cặp:</span>
+              {([4, 6, 8] as const).map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => {
+                    setPairsPerRound(count);
+                    setRound(1);
+                  }}
+                  className={`h-7 min-w-7 rounded-lg px-2 transition-all cursor-pointer ${
+                    pairsPerRound === count
+                      ? "bg-[var(--brand)] text-[var(--text-inverse)] shadow-2xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => startNewRound(round, pairsPerRound)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)] cursor-pointer"
+              title="Xáo lại hiệp này"
+            >
+              <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Xáo lại</span>
+            </button>
+          </div>
         </div>
 
-        {/* Pairs per round switcher & Shuffle */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-[var(--text-muted)]">
-            <span>Số cặp/hiệp:</span>
-            {([4, 6, 8] as const).map((count) => (
-              <button
-                key={count}
-                type="button"
-                onClick={() => {
-                  setPairsPerRound(count);
-                  setRound(1);
-                }}
-                className={`px-2 py-1 rounded-lg transition-all text-xs font-bold cursor-pointer ${
-                  pairsPerRound === count
-                    ? "bg-purple-600 text-white shadow-2xs"
-                    : "border hover:bg-[var(--bg-muted)] text-[var(--text-secondary)]"
-                }`}
-                style={{ borderColor: pairsPerRound === count ? "transparent" : "var(--border)" }}
-              >
-                {count}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => startNewRound(round, pairsPerRound)}
-            className="px-2.5 py-1 rounded-xl border text-xs font-bold hover:bg-[var(--bg-muted)] transition-all flex items-center gap-1 cursor-pointer"
-            style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-            title="Xáo lại hiệp này"
-          >
-            <span>🔄</span>
-            <span>Xáo lại</span>
-          </button>
+        {/* Full-bleed Progress Strip */}
+        <div className="h-1.5 w-full bg-[var(--bg-muted)]">
+          <div
+            className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500 transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
         </div>
       </div>
 
-      {/* Game Stats Bar */}
-      <div
-        className="p-4 sm:p-5 rounded-2xl border shadow-xs flex flex-wrap items-center justify-between gap-4"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center gap-4 sm:gap-6 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">⏱️</span>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Thời gian</div>
-              <div className="font-mono text-base font-extrabold" style={{ color: "var(--text-primary)" }}>
-                {formatTime(seconds)}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xl">⭐</span>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Điểm số</div>
-              <div className="font-mono text-base font-extrabold text-amber-500">{score}</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xl">🔥</span>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Combo Streak</div>
-              <div className="font-mono text-base font-extrabold text-rose-500">
-                {streak > 1 ? `x${streak} Combo!` : `${streak}`}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xl">🎯</span>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Đã ghép</div>
-              <div className="font-mono text-base font-extrabold text-emerald-500">
-                {matchedCount} / {totalPairsInRound} cặp
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Progress bar of current round */}
-          <div className="flex items-center gap-2">
-            <div className="w-24 sm:w-32 h-2 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-800">
-              <div
-                className="h-full bg-gradient-to-r from-purple-500 to-emerald-500 transition-all duration-300"
-                style={{ width: `${(matchedCount / (totalPairsInRound || 1)) * 100}%` }}
-              />
-            </div>
-            <span className="text-[11px] font-bold text-[var(--text-muted)]">
-              {Math.round((matchedCount / (totalPairsInRound || 1)) * 100)}%
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4 select-none">
+      {/* Tactile 3D Cards Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-4 select-none">
         {cards.map((card) => {
           const isSelected = selectedCards.some((c) => c.id === card.id);
           const isWrong = wrongCards.includes(card.id);
+          const isEn = card.type === "en";
 
           return (
             <div
               key={card.id}
+              role="button"
+              tabIndex={card.isMatched ? -1 : 0}
               onClick={() => handleCardClick(card)}
-              className={`min-h-[105px] sm:min-h-[120px] p-3.5 sm:p-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all cursor-pointer relative overflow-hidden group shadow-2xs ${
-                card.isMatched
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 opacity-60 scale-95 pointer-events-none"
-                  : isWrong
-                  ? "bg-rose-500/20 border-rose-500 text-rose-600 animate-shake"
-                  : isSelected
-                  ? "bg-blue-500/15 border-blue-500 ring-4 ring-blue-400/25 scale-102 shadow-md"
-                  : "hover:scale-102 hover:border-blue-500/40 active:scale-98"
-              }`}
-              style={{
-                background: card.isMatched
-                  ? undefined
-                  : isSelected || isWrong
-                  ? undefined
-                  : "var(--bg-card)",
-                borderColor: card.isMatched || isSelected || isWrong ? undefined : "var(--border)",
+              onKeyDown={(e) => {
+                if ((e.key === "Enter" || e.key === " ") && !card.isMatched) {
+                  e.preventDefault();
+                  handleCardClick(card);
+                }
               }}
+              className={`group relative flex min-h-[126px] sm:min-h-[140px] flex-col items-center justify-center rounded-2xl border-2 p-4 text-center transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] ${
+                card.isMatched
+                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 opacity-65 scale-[0.97] pointer-events-none"
+                  : isWrong
+                    ? "border-rose-500 bg-rose-500/15 text-rose-600 shadow-[0_4px_0_0_rgba(244,63,94,0.35)] animate-shake"
+                    : isSelected
+                      ? "border-[var(--brand)] bg-[var(--brand-light)]/70 shadow-[0_4px_0_0_var(--brand)] -translate-y-0.5 ring-4 ring-[var(--brand)]/15"
+                      : isEn
+                        ? "border-[var(--border)] bg-[var(--bg-card)] shadow-[0_4px_0_0_var(--border)] hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-[0_5px_0_0_rgba(99,102,241,0.35)] active:translate-y-[2px] active:shadow-none"
+                        : "border-[var(--border)] bg-[var(--bg-card)] shadow-[0_4px_0_0_var(--border)] hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-[0_5px_0_0_rgba(16,185,129,0.35)] active:translate-y-[2px] active:shadow-none"
+              }`}
             >
-              {/* Type badge */}
-              <div className="absolute top-2 left-2.5 flex items-center gap-1">
+              {/* Top Bar: Language Pill + Speaker */}
+              <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
                 <span
-                  className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md ${
-                    card.type === "en"
-                      ? "bg-blue-500/15 text-blue-600 dark:text-blue-400"
-                      : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                    isEn
+                      ? "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400"
+                      : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
                   }`}
                 >
-                  {card.type === "en" ? "🇬🇧 EN" : "🇻🇳 VI"}
+                  <span className={`h-1.5 w-1.5 rounded-full ${isEn ? "bg-indigo-500" : "bg-emerald-500"}`} />
+                  {isEn ? "English" : "Nghĩa Việt"}
                 </span>
-              </div>
 
-              {card.type === "en" && card.rawWord && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (card.rawWord) onSpeech(card.rawWord);
-                  }}
-                  className="absolute top-2 right-2 text-xs opacity-40 group-hover:opacity-100 hover:scale-110 transition-all"
-                  title="Nghe phát âm"
-                >
-                  🔊
-                </button>
-              )}
+                {isEn && card.rawWord && !card.isMatched && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (card.rawWord) onSpeech(card.rawWord);
+                    }}
+                    aria-label={`Nghe phát âm ${card.text}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--brand-light)] hover:text-[var(--brand-text)]"
+                    title="Nghe phát âm"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+
+                {card.isMatched && (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                )}
+              </div>
 
               {/* Main text */}
               <p
-                className={`text-sm sm:text-base font-extrabold mt-2 leading-snug line-clamp-2 ${
-                  card.type === "en" ? "text-blue-600 dark:text-blue-400" : ""
+                className={`mt-4 leading-snug line-clamp-3 ${
+                  isEn
+                    ? "text-lg sm:text-xl font-black tracking-tight text-indigo-600 dark:text-indigo-400"
+                    : "text-sm sm:text-base font-bold text-[var(--text-primary)]"
                 }`}
-                style={{ color: card.type === "en" ? undefined : "var(--text-primary)" }}
               >
                 {card.text}
               </p>
 
               {/* Subtext (pos or synonym) */}
               {card.subText && (
-                <span className="text-[11px] font-medium opacity-65 mt-1 block line-clamp-1">
+                <span className="mt-1.5 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] line-clamp-1">
                   {card.subText}
-                </span>
-              )}
-
-              {card.isMatched && (
-                <span className="absolute bottom-1 right-2 text-xs text-emerald-500 font-bold">
-                  ✓
                 </span>
               )}
             </div>
@@ -412,28 +413,42 @@ export function MatchPairsGame({
       </div>
 
       {/* Victory Modal */}
-      {isRoundWon && (
-        <div className="p-6 sm:p-8 rounded-3xl border text-center space-y-5 animate-fade-up shadow-xl" style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}>
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-3xl mx-auto animate-bounce">
-            🎉
+      <ModalDialog isOpen={isRoundWon} onClose={() => setIsRoundWon(false)} maxWidth="max-w-md">
+        <div className="space-y-5 p-6 text-center sm:p-7">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500">
+            <Star className="h-8 w-8 fill-current" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-xl sm:text-2xl font-black" style={{ color: "var(--text-primary)" }}>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Xuất sắc
+            </p>
+            <h3 className="mt-1 text-2xl font-black text-[var(--text-primary)]">
               Hoàn thành hiệp {round}!
             </h3>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-              Thời gian: <strong>{formatTime(seconds)}</strong> • Số lần lật thẻ: <strong>{moves}</strong> • Điểm đạt được: <strong className="text-amber-500">+{score} pts</strong>
-            </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <dl className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+              <dt className="text-[11px] font-bold text-[var(--text-muted)]">Thời gian</dt>
+              <dd className="mt-1 font-mono text-base font-extrabold text-[var(--text-primary)]">{formatTime(seconds)}</dd>
+            </div>
+            <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+              <dt className="text-[11px] font-bold text-[var(--text-muted)]">Số lần ghép</dt>
+              <dd className="mt-1 font-mono text-base font-extrabold text-[var(--text-primary)]">{moves}</dd>
+            </div>
+            <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+              <dt className="text-[11px] font-bold text-[var(--text-muted)]">Điểm số</dt>
+              <dd className="mt-1 font-mono text-base font-extrabold text-amber-500">+{score}</dd>
+            </div>
+          </dl>
+
+          <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-center">
             <button
               type="button"
               onClick={() => startNewRound(round)}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer"
-              style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-5 text-sm font-bold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--text-primary)] sm:w-auto cursor-pointer"
             >
-              🔄 Chơi lại hiệp này
+              <Shuffle className="h-4 w-4" aria-hidden="true" /> Chơi lại hiệp này
             </button>
             <button
               type="button"
@@ -442,13 +457,14 @@ export function MatchPairsGame({
                 setRound(next);
                 startNewRound(next);
               }}
-              className="w-full sm:w-auto btn-primary px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-md hover:scale-102 active:scale-98 transition-transform cursor-pointer"
+              className="btn-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold shadow-md transition-transform hover:scale-[1.02] active:scale-[0.98] sm:w-auto cursor-pointer"
             >
-              {round < totalRounds ? `Hiệp tiếp theo (${round + 1}/${totalRounds}) ➔` : "Chơi lại từ đầu ➔"}
+              {round < totalRounds ? `Hiệp tiếp theo (${round + 1}/${totalRounds})` : "Chơi lại từ đầu"}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
-      )}
+      </ModalDialog>
     </div>
   );
 }

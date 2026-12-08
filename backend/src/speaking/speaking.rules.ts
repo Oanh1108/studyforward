@@ -3,6 +3,8 @@
 export const TOPICS = [
   'Giới thiệu bản thân', 'Sinh hoạt', 'Gia đình', 'Công việc', 'Học tập',
   'Mua sắm', 'Nhà hàng', 'Du lịch', 'Giao thông', 'Sức khỏe', 'Sở thích', 'Công nghệ',
+  'Phỏng vấn xin việc', 'Thời tiết & Môi trường', 'Thể thao & Giải trí',
+  'Tài chính cá nhân', 'Cảm xúc & Giao tiếp', 'Văn hóa & Lễ hội',
 ] as const;
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 export const MODES = ['read', 'translate'] as const;

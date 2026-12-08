@@ -3,14 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import { Headphones, MonitorPlay, Play, X } from 'lucide-react';
 import { clearResume, loadResume, type ResumablePractice } from '@/lib/dictation/session';
+import { clearJump, lessonSentence, pendingJump } from '@/lib/dictation/noteJump';
 import { currentOwner } from '@/lib/dictation/owner';
-import { practiceStorageKey, sanitizeActivePractice, sanitizeToeicNav, type ActivePractice } from '@/lib/dictation/persisted';
-import { clearSession, useSessionState, writeSession } from '@/lib/sessionState';
+import { claimTabPractice } from '@/lib/dictation/tabOwner';
+import { practiceStorageKey, restorePracticeProgress, sanitizeActivePractice, sanitizeToeicNav, type ActivePractice } from '@/lib/dictation/persisted';
+import { clearSession, readSession, useSessionState, writeSession } from '@/lib/sessionState';
 import { YouTubeLesson } from '../listening/YouTubeLesson';
 import { PracticeSession } from './PracticeSession';
 import { focusRing } from './PracticeParts';
 import { ToeicBrowser, type ToeicNav } from './ToeicBrowser';
 import { usePracticeProgress } from './usePracticeProgress';
+import { useSuppressTetMusic } from '../tet/useTetMusic';
 import type { PracticeSpec } from './types';
 
 type Section = 'toeic' | 'youtube';
@@ -44,6 +47,9 @@ function ResumeCard({ saved, onContinue, onForget }: { saved: ResumablePractice;
 }
 
 export function DictationHub() {
+  useSuppressTetMusic(true);
+  // before anything saved in this tab is read back: it may be another account's
+  useState(() => typeof window !== 'undefined' && claimTabPractice(window.localStorage, window.sessionStorage));
   // Where the user is (tab, test, running session) is kept per browser tab, so a reload brings the page back as it was.
   const [section, setSection, sectionRestored] = useSessionState<Section>('dictation:section', 'toeic', sanitizeSection);
   const [session, setSession, sessionRestored] = useSessionState<ActivePractice | null>('dictation:session', null, sanitizeActivePractice);
@@ -58,8 +64,30 @@ export function DictationHub() {
     if (!session) setResume(loadResume(window.localStorage, currentOwner(window.localStorage, window.sessionStorage)));
   }, [session]);
 
+  // Arriving from a note: a video is opened by the YouTube tab itself, a TOEIC sentence here.
+  const restored = sectionRestored && sessionRestored && navRestored;
+  useEffect(() => {
+    if (!restored) return;
+    const jump = pendingJump();
+    if (!jump) return;
+    if (jump.type === 'video') {
+      setSection('youtube');
+      setSession(null);
+      return;
+    }
+    clearJump();
+    const found = lessonSentence(jump.lessonId);
+    if (!found) return;
+    const { spec, index } = found;
+    // answers already given in this tab are kept; only the place moves
+    const earlier = restorePracticeProgress(spec, readSession(practiceStorageKey(spec)));
+    writeSession(practiceStorageKey(spec), { queueIds: spec.segments.map((s) => s.id), index, input: '', outcomes: (earlier?.outcomes ?? []).filter((o) => o.segmentId !== spec.segments[index].id), finished: false });
+    setSection('toeic');
+    setSession((prev) => ({ spec, run: (prev?.run ?? 0) + 1 }));
+  }, [restored, setSection, setSession]);
+
   // Wait for the saved position, so the page does not flash the first tab before jumping to where the user was.
-  if (!sectionRestored || !sessionRestored || !navRestored) return <div className="min-h-96" aria-busy="true" />;
+  if (!restored) return <div className="min-h-96" aria-busy="true" />;
 
   if (session) {
     return (
@@ -88,13 +116,13 @@ export function DictationHub() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="space-y-4 animate-fade-up">
       {!insideTest && (
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Nghe chép chính tả</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Luyện nghe</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Luyện nghe chủ động từng câu và chép lại chuẩn xác để bứt phá phản xạ nghe.
+            Chép chính tả hoặc nói theo, từng câu một.
           </p>
         </div>
 

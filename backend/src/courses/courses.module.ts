@@ -6,7 +6,7 @@ import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { CoursesService } from './courses.service.js';
 import { CoursesController } from './courses.controller.js';
-import { CourseVideo, CourseVideoWatch } from './course-video.entity.js';
+import { CoursePlaylistAccess, CourseVideo, CourseVideoWatch } from './course-video.entity.js';
 import { CourseVideoController } from './course-video.controller.js';
 import { CourseVideoService } from './course-video.service.js';
 
@@ -19,6 +19,7 @@ import { CourseVideoService } from './course-video.service.js';
       UserActivityLog,
       CourseVideo,
       CourseVideoWatch,
+      CoursePlaylistAccess,
     ]),
   ],
   controllers: [CoursesController, CourseVideoController],

@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { getFarmStars, addFarmStars } from "@/lib/farmSystem";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
-import { playEffectSound } from "./shared";
+import { SHOW_FARM, playEffectSound } from "./shared";
+import { ChevronLeft, ChevronRight, Flame, Lightbulb, Volume2 } from "lucide-react";
+import { focusRing } from "../dictation/PracticeParts";
+import { GameSummary } from "./GameSummary";
+import { hideAnswer } from "@/lib/vocabulary/games";
 
 // ==========================================
 // GAME 4: LISTENING DICTATION (LUYỆN NGHE TỪ VỰNG)
@@ -12,7 +16,7 @@ import { playEffectSound } from "./shared";
 export function ListeningVocabGame({
   wordPool,
   soundEnabled,
-  gameInfo,
+  onSpeech,
   onBackToSetup,
   onWordAnswered,
   onGameComplete,
@@ -29,7 +33,13 @@ export function ListeningVocabGame({
   onWordAnswered?: (wordItem: SpacedWordItem, isCorrect: boolean) => void;
   onGameComplete?: () => void;
 }) {
+  // The words of this round: all of them, or only the missed ones when replaying.
+  const [queue, setQueue] = useState(wordPool);
   const [index, setIndex] = useState(0);
+  // Only the first try at each word counts; "Làm lại" is for practice.
+  const [results, setResults] = useState<Record<number, boolean>>({});
+  const [bestStreak, setBestStreak] = useState(0);
+  const [finished, setFinished] = useState(false);
   const [userInput, setUserInput] = useState("");
   const [isAnswerRevealed, setIsAnswerRevealed] = useState(false);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
@@ -49,7 +59,7 @@ export function ListeningVocabGame({
     return () => window.removeEventListener("farm-stars-updated", handleStarsUpdate);
   }, []);
 
-  const currentItem = wordPool[index];
+  const currentItem = queue[index];
   const targetStructure = currentItem ? analyzeWordStructure(currentItem.word) : null;
   const targetHeadword = targetStructure ? targetStructure.headword.trim() : "";
 
@@ -70,7 +80,7 @@ export function ListeningVocabGame({
 
   // Auto-play audio when switching word
   useEffect(() => {
-    if (currentItem) {
+    if (currentItem && !finished) {
       setUserInput("");
       setIsAnswerRevealed(false);
       setIsCorrect(null);
@@ -81,7 +91,16 @@ export function ListeningVocabGame({
       }, 250);
       return () => clearTimeout(timer);
     }
-  }, [index, currentItem]);
+  }, [index, currentItem, finished]);
+
+  const settle = (correct: boolean) => {
+    if (index in results) return;
+    setResults({ ...results, [index]: correct });
+    const run = correct ? streak + 1 : 0;
+    setStreak(run);
+    setBestStreak(Math.max(bestStreak, run));
+    if (correct) addFarmStars(100 * Math.min(run, 5));
+  };
 
   const handleCheck = () => {
     if (!currentItem || isAnswerRevealed) return;
@@ -93,28 +112,34 @@ export function ListeningVocabGame({
     setIsCorrect(correct);
     setIsAnswerRevealed(true);
 
-    if (correct) {
-      playEffectSound("correct", soundEnabled);
-      const nextStreak = streak + 1;
-      setStreak(nextStreak);
-      const earned = 100 * Math.min(nextStreak, 5);
-      addFarmStars(earned);
-    } else {
-      playEffectSound("wrong", soundEnabled);
-      setStreak(0);
-    }
+    playEffectSound(correct ? "correct" : "wrong", soundEnabled);
+    settle(correct);
 
     // Persist to Database & Leitner
     onWordAnswered?.(currentItem, correct);
   };
 
+  // Words stepped over with the arrows still have to be answered before the round ends.
+  const unanswered = queue.findIndex((_, i) => !(i in results));
   const handleNext = () => {
-    if (index < wordPool.length - 1) {
-      setIndex((i) => i + 1);
-    } else {
-      setIndex(0);
+    if (index < queue.length - 1) setIndex(index + 1);
+    else if (unanswered >= 0) setIndex(unanswered);
+    else {
+      setFinished(true);
       onGameComplete?.();
     }
+  };
+
+  const restart = (list: SpacedWordItem[]) => {
+    setQueue(list);
+    setIndex(0);
+    setResults({});
+    setStreak(0);
+    setBestStreak(0);
+    setUserInput("");
+    setIsAnswerRevealed(false);
+    setIsCorrect(null);
+    setFinished(false);
   };
 
   const handlePrev = () => {
@@ -128,6 +153,7 @@ export function ListeningVocabGame({
   // - Enter: Check answer (if typing) / Go to next word (if revealed)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (finished) return;
       // Replay audio on pressing Ctrl
       if (e.key === "Control") {
         if (currentItem) {
@@ -150,7 +176,7 @@ export function ListeningVocabGame({
 
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [isAnswerRevealed, userInput, index, wordPool.length, currentItem, speechSpeed]);
+  }, [isAnswerRevealed, userInput, index, queue.length, currentItem, speechSpeed, results, finished]);
 
   if (!currentItem) {
     return (
@@ -160,445 +186,190 @@ export function ListeningVocabGame({
     );
   }
 
+  if (finished) {
+    const right = queue.filter((_, i) => results[i]).length;
+    const weak = queue.filter((_, i) => !results[i]);
+    return (
+      <GameSummary
+        right={right}
+        total={queue.length}
+        stats={[
+          { name: "Nghe và gõ đúng", value: `${right}/${queue.length}` },
+          { name: "Chưa đúng", value: weak.length },
+          { name: "Chuỗi dài nhất", value: bestStreak },
+        ]}
+        weak={weak}
+        onSpeech={onSpeech}
+        onReplay={() => restart(weak.length ? weak : wordPool)}
+        onBack={onBackToSetup}
+      />
+    );
+  }
+
   // Hint text: First letter + underscores
   const hintText = targetHeadword
     ? targetHeadword.split("").map((c, i) => (i === 0 ? c : "_")).join(" ")
     : "";
 
+  const speeds = [0.8, 1.0] as const;
+  const navButton = `flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:pointer-events-none disabled:opacity-30 cursor-pointer ${focusRing}`;
+
   return (
-    <div className="w-full space-y-4 animate-fade-up">
-      {/* Top Playing Toolbar */}
-      <div
-        className="p-3.5 sm:p-4 rounded-2xl border shadow-xs flex flex-wrap items-center justify-between gap-3"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center gap-2.5 text-xs sm:text-sm font-extrabold flex-wrap">
-          <span className="px-3 py-1 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
-            🎧 Luyện Nghe Từ Vựng
-          </span>
-          <span className="text-[var(--text-muted)]">•</span>
-          <span style={{ color: "var(--text-primary)" }}>
-            📁 {gameInfo?.folderName || "Tất cả thư mục"}
-          </span>
-          <span className="text-[var(--text-muted)]">•</span>
-          <span className="text-blue-600 dark:text-blue-400 font-black">
-            {wordPool.length} từ
+    <div className="mx-auto w-full max-w-2xl space-y-5 rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-sm sm:p-8 animate-fade-up">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={handlePrev} disabled={index <= 0} aria-label="Từ trước" className={navButton}>
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <div className="flex h-10 min-w-0 items-center gap-3 rounded-xl bg-[var(--bg-subtle)] px-4">
+          <span className="whitespace-nowrap text-sm font-bold tabular-nums text-[var(--text-primary)]">Từ {index + 1}/{queue.length}</span>
+          <span aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+            <span className="block h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${((index + 1) / queue.length) * 100}%` }} />
           </span>
         </div>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href="/farm"
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/15 via-green-500/15 to-amber-500/15 hover:from-emerald-500/25 hover:via-green-500/25 hover:to-amber-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-400 font-extrabold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer shadow-xs hover:scale-105 active:scale-95"
-            title="Đến Nông Trại Tri Thức (Happy Farm)"
-          >
-            <span className="text-base animate-bounce">🌾</span>
-            <span>⭐ {farmStars.toLocaleString()} sao</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-emerald-600 to-green-600 text-white shadow-xs">
-              🚜 Nông Trại
+        <button type="button" onClick={handleNext} disabled={index >= queue.length - 1} aria-label="Từ tiếp theo" className={navButton}>
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <div className="ml-auto flex items-center gap-2">
+          {SHOW_FARM && (
+            <Link href="/farm" className="rounded-full border border-emerald-500/30 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+              ⭐ {farmStars.toLocaleString()} · Nông Trại
+            </Link>
+          )}
+          {streak > 1 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/10 px-3 py-1.5 text-sm font-bold text-orange-700 dark:text-orange-300">
+              <Flame className="h-4 w-4" aria-hidden="true" /> Chuỗi {streak}
             </span>
-          </Link>
-        </div>
-
-        {onBackToSetup && (
-          <button
-            type="button"
-            onClick={onBackToSetup}
-            className="px-3.5 py-1.5 rounded-xl border text-xs font-bold hover:bg-[var(--bg-muted)] transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-            title="Quay về màn hình chọn thư mục và cài đặt"
-          >
-            <span>⚙️</span>
-            <span>Đổi thiết lập / Chọn lại</span>
-          </button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        {/* Left Column: Audio & Dictation Input */}
-        <div className="flex flex-col gap-4">
-          {/* Top Word Navigation Bar */}
-          <div
-            className="p-3.5 sm:p-4 rounded-2xl border shadow-xs flex items-center justify-between gap-3"
-            style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-          >
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handlePrev}
-                disabled={index <= 0}
-                className="w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-                style={{ borderColor: "var(--border)" }}
-                title="Từ trước"
-              >
-                ◀
-              </button>
-              <span className="text-xs font-bold text-[var(--text-muted)]">
-                Từ {index + 1}/{wordPool.length}
-              </span>
-              <button
-                type="button"
-                onClick={handleNext}
-                disabled={index >= wordPool.length - 1}
-                className="w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-                style={{ borderColor: "var(--border)" }}
-                title="Từ tiếp theo"
-              >
-                ▶
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <Link
-                href="/farm"
-                className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-extrabold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs hover:scale-105"
-                title="Bấm để đến Nông Trại Tri Thức"
-              >
-                <span>🌾</span>
-                <span>⭐ {farmStars.toLocaleString()}</span>
-                <span className="text-[10px] bg-gradient-to-r from-emerald-600 to-green-600 text-white px-2 py-0.5 rounded-full font-bold shadow-2xs">
-                  🚜 Nông Trại
-                </span>
-              </Link>
-
-              {streak > 1 && (
-                <span className="text-xs font-extrabold text-rose-500 animate-pulse">
-                  🔥 x{streak}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Big Audio Listening Card */}
-          <div
-            className="p-6 sm:p-8 rounded-3xl border shadow-sm flex flex-col items-center justify-center text-center gap-4 relative overflow-hidden"
-            style={{
-              background: "linear-gradient(135deg, rgba(37, 99, 235, 0.07), rgba(124, 58, 237, 0.07))",
-              borderColor: "var(--border)",
-            }}
-          >
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              Lắng nghe phát âm từ vựng
-            </div>
-
-            <button
-              type="button"
-              onClick={() => playWordAudio(currentItem.word, speechSpeed)}
-              className="w-20 h-20 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center text-3xl shadow-xl hover:scale-108 active:scale-95 transition-all cursor-pointer ring-4 ring-blue-500/20"
-              title="Nghe lại phát âm (Phím tắt: Ctrl)"
-            >
-              🔊
-            </button>
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 dark:text-blue-400 opacity-80 -mt-1">
-              <span>💡 Bấm</span>
-              <kbd className="px-1.5 py-0.5 rounded-md font-mono text-[10px] bg-blue-500/15 border border-blue-500/30 font-bold">Ctrl</kbd>
-              <span>để nghe lại</span>
-            </div>
-
-            {/* Speed Toggle */}
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-[var(--text-muted)]">Tốc độ phát:</span>
-              {[
-                { rate: 0.8 as const, label: "0.8x Chậm" },
-                { rate: 1.0 as const, label: "1.0x Chuẩn" },
-              ].map((s) => (
-                <button
-                  key={s.rate}
-                  type="button"
-                  onClick={() => {
-                    setSpeechSpeed(s.rate);
-                    playWordAudio(currentItem.word, s.rate);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    speechSpeed === s.rate
-                      ? "bg-blue-600 text-white shadow-2xs"
-                      : "border hover:bg-[var(--bg-card)] text-[var(--text-secondary)]"
-                  }`}
-                  style={{ borderColor: speechSpeed === s.rate ? "transparent" : "var(--border)" }}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Meaning hint */}
-            <div className="space-y-1">
-              <div className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Nghĩa tiếng Việt:</div>
-              <div className="text-base sm:text-lg font-bold" style={{ color: "var(--text-primary)" }}>
-                {currentItem.meaning || "Từ vựng TOEIC"}
-              </div>
-              {targetStructure?.posTags && targetStructure.posTags.length > 0 && (
-                <div className="flex items-center justify-center gap-1 pt-0.5">
-                  {targetStructure.posTags.map((p, i) => (
-                    <span key={i} className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-blue-500/15 text-blue-500">
-                      {p}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Dictation Input Card */}
-          <div
-            className="p-5 sm:p-6 rounded-3xl border shadow-sm space-y-4"
-            style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-          >
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                Gõ lại từ tiếng Anh bạn nghe được:
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowHint(!showHint)}
-                className="text-xs font-bold text-amber-500 hover:text-amber-600 transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                <span>💡</span>
-                <span>{showHint ? "Ẩn gợi ý" : "Gợi ý chữ cái"}</span>
-              </button>
-            </div>
-
-            {showHint && (
-              <div className="p-3 rounded-xl border bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400 font-mono text-sm tracking-widest text-center">
-                {hintText} ({targetHeadword.length} chữ cái)
-              </div>
-            )}
-
-            <div className="flex items-center gap-2">
-              <input
-                ref={inputRef}
-                type="text"
-                value={userInput}
-                onChange={(e) => setUserInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Control") {
-                    if (currentItem) playWordAudio(currentItem.word, speechSpeed);
-                  }
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    if (!isAnswerRevealed) handleCheck();
-                    else handleNext();
-                  }
-                }}
-                readOnly={isAnswerRevealed}
-                placeholder="Nhập từ vựng tiếng Anh..."
-                className={`input flex-1 py-3 px-4 text-base font-bold focus:ring-2 focus:ring-blue-500/30 transition-all ${
-                  isAnswerRevealed ? "opacity-85 cursor-default bg-[var(--bg-subtle)]" : ""
-                }`}
-                autoFocus
-              />
-
-              {!isAnswerRevealed ? (
-                <button
-                  type="button"
-                  onClick={handleCheck}
-                  disabled={!userInput.trim()}
-                  className="btn-primary py-3 px-5 rounded-xl font-bold text-xs sm:text-sm shadow-md hover:scale-102 active:scale-98 transition-transform cursor-pointer shrink-0 disabled:opacity-50"
-                >
-                  Kiểm tra ➔
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="py-3 px-5 rounded-xl font-bold text-xs sm:text-sm shadow-md bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white hover:scale-102 active:scale-98 transition-transform cursor-pointer shrink-0 flex items-center gap-1.5"
-                >
-                  <span>Từ tiếp ➔</span>
-                  <span className="text-[10px] opacity-80 font-mono bg-white/20 px-1.5 py-0.5 rounded">Enter ↵</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Result Reveal & Key Context */}
-        <div className="h-full flex flex-col">
-          {isAnswerRevealed ? (
-            <div
-              className={`p-6 sm:p-8 rounded-3xl border-2 text-center space-y-5 h-full flex flex-col justify-between shadow-sm animate-fade-up ${
-                isCorrect
-                  ? "bg-emerald-500/10 border-emerald-500/35"
-                  : "bg-rose-500/10 border-rose-500/35"
-              }`}
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-center gap-3">
-                  <div className="text-3xl p-2 rounded-2xl bg-amber-500/15 text-amber-500 animate-bounce">
-                    {isCorrect ? "🌾" : "🌱"}
-                  </div>
-                  <div>
-                    <div
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
-                        isCorrect
-                          ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-500/20 text-rose-600 dark:text-rose-400"
-                      }`}
-                    >
-                      {isCorrect ? "🎉 Chính xác tuyệt đối!" : "❌ Chưa chính xác"}
-                    </div>
-                    {isCorrect && (
-                      <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1">
-                        +{(100 * Math.min(streak, 5)).toLocaleString()} ⭐ gửi vào Nông Trại Tri Thức!
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-3xl sm:text-4xl font-black tracking-tight text-blue-600 dark:text-blue-400 flex items-center justify-center gap-2.5">
-                    <span>{targetHeadword}</span>
-                    <button
-                      type="button"
-                      onClick={() => playWordAudio(currentItem.word, speechSpeed)}
-                      className="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-600 flex items-center justify-center text-base hover:scale-110 transition-transform cursor-pointer"
-                      title="Nghe lại"
-                    >
-                      🔊
-                    </button>
-                  </div>
-                  {targetStructure?.collocation && (
-                    <div className="text-xs font-semibold text-purple-600 dark:text-purple-400">
-                      Cụm đi kèm: {targetStructure.collocation}
-                    </div>
-                  )}
-                </div>
-
-                <div
-                  className="p-4 rounded-2xl border text-left space-y-2 text-xs sm:text-sm"
-                  style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-                >
-                  <div>
-                    <span className="font-extrabold text-[var(--text-primary)]">Nghĩa tiếng Việt:</span>{" "}
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                      {currentItem.meaning}
-                    </span>
-                  </div>
-                  {currentItem.example && (
-                    <div className="pt-2 border-t" style={{ borderColor: "var(--border)" }}>
-                      <div className="text-[10px] uppercase font-bold text-[var(--text-muted)] flex items-center justify-between">
-                        <span>Ví dụ thực tế:</span>
-                        <button
-                          type="button"
-                          onClick={() => playWordAudio(currentItem.example!, 1.0)}
-                          className="text-[10px] font-bold text-blue-500 hover:underline cursor-pointer"
-                        >
-                          🔊 Nghe cả câu
-                        </button>
-                      </div>
-                      <p className="italic opacity-85 text-xs text-[var(--text-secondary)] mt-1">
-                        &ldquo;{currentItem.example}&rdquo;
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="inline-block px-3 py-1 rounded-xl bg-amber-500/15 text-amber-600 font-bold text-xs">
-                  {isCorrect ? `⭐ +${100 * Math.min(streak, 5)} điểm (Chuỗi: x${streak})` : "💾 Đã lưu vào database để nhắc ôn lại"}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAnswerRevealed(false);
-                    setIsCorrect(null);
-                    setUserInput("");
-                    setTimeout(() => {
-                      playWordAudio(currentItem.word, speechSpeed);
-                      inputRef.current?.focus();
-                    }, 200);
-                  }}
-                  className="w-full py-3 px-3 rounded-2xl bg-white dark:bg-slate-800 text-slate-800 dark:text-white border-2 border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 text-xs sm:text-sm font-extrabold transition-all cursor-pointer shadow-md hover:shadow-lg hover:scale-102 active:scale-98 flex items-center justify-center gap-1.5"
-                >
-                  <span className="text-base">🔄</span>
-                  <span>Nghe & Làm lại</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="w-full btn-primary py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md hover:scale-102 transition-transform cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <span>Từ tiếp theo ➔</span>
-                  <span className="text-[11px] opacity-80 font-mono bg-white/20 px-1.5 py-0.5 rounded">Enter ↵</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div
-              className="p-5 sm:p-6 rounded-3xl border text-center space-y-4 h-full flex flex-col justify-between shadow-sm"
-              style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black uppercase tracking-wider">
-                    🎧 Đồng Hành Cùng Bạn
-                  </div>
-
-                  <Link
-                    href="/farm"
-                    className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>🌾 Nông Trại Tri Thức ➔</span>
-                  </Link>
-                </div>
-
-                {/* Farm Shortcut Banner */}
-                <Link
-                  href="/farm"
-                  className="p-3 rounded-2xl border bg-gradient-to-r from-emerald-500/10 via-green-500/10 to-amber-500/10 hover:border-emerald-500/40 transition-all group flex items-center justify-between gap-3"
-                  style={{ borderColor: "var(--border)" }}
-                  title="Bấm để đến Nông Trại Tri Thức trồng cây & mở đất"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="text-2xl p-2 rounded-xl bg-emerald-500/20 group-hover:scale-110 transition-transform">
-                      🚜
-                    </div>
-                    <div className="text-left">
-                      <div className="text-xs font-black text-[var(--text-primary)] group-hover:text-emerald-600 transition-colors">
-                        🌾 Nông Trại Tri Thức
-                      </div>
-                      <div className="text-[10px] text-[var(--text-muted)]">
-                        ⭐ {farmStars.toLocaleString()} sao • Mua giống cây, đất, phân &amp; nước
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">
-                    Vào Farm →
-                  </span>
-                </Link>
-
-                <div className="text-left p-3.5 rounded-2xl bg-[var(--bg-subtle)] space-y-1.5 text-xs text-[var(--text-secondary)]">
-                  <div className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                    <span>📌</span>
-                    <span>Mẹo luyện nghe &amp; tích sao nông trại ⭐:</span>
-                  </div>
-                  <ul className="space-y-1 pl-4 list-disc text-[11px] leading-relaxed">
-                    <li>Nhấn phím <kbd className="px-1 py-0.2 rounded bg-blue-500/10 border border-blue-500/20 font-mono text-[9px] font-bold">Ctrl</kbd> để nghe lại phát âm bất cứ lúc nào.</li>
-                    <li>Gõ xong nhấn <kbd className="px-1 py-0.2 rounded bg-blue-500/10 border border-blue-500/20 font-mono text-[9px] font-bold">Enter</kbd> để kiểm tra đáp án và chuyển từ tiếp theo.</li>
-                    <li>Mỗi từ đúng nhận +100 ⭐. Dùng sao mua giống cây, mở thêm đất, phân bón &amp; nước tưới!</li>
-                  </ul>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsAnswerRevealed(true);
-                  setIsCorrect(false);
-                  playEffectSound("wrong", soundEnabled);
-                  onWordAnswered?.(currentItem, false);
-                }}
-                className="py-3 px-4 rounded-2xl border text-xs sm:text-sm font-bold hover:bg-[var(--bg-muted)] transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-              >
-                <span>👁️</span>
-                <span>Bỏ qua & Xem đáp án từ này</span>
-              </button>
-            </div>
           )}
         </div>
       </div>
+
+      {!isAnswerRevealed ? (
+        <>
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => playWordAudio(currentItem.word, speechSpeed)}
+                aria-label="Nghe lại phát âm"
+                className={`flex h-24 w-24 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--text-inverse)] shadow-lg ring-8 ring-[var(--brand)]/15 transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95 cursor-pointer ${focusRing}`}
+              >
+                <Volume2 className="h-10 w-10" aria-hidden="true" />
+              </button>
+              <div role="group" aria-label="Tốc độ phát" className="flex rounded-xl bg-[var(--bg-subtle)] p-1">
+                {speeds.map((rate) => (
+                  <button
+                    key={rate}
+                    type="button"
+                    aria-pressed={speechSpeed === rate}
+                    onClick={() => {
+                      setSpeechSpeed(rate);
+                      playWordAudio(currentItem.word, rate);
+                    }}
+                    className={`min-h-9 rounded-lg px-3 text-sm font-bold cursor-pointer ${focusRing} ${speechSpeed === rate ? "bg-[var(--bg-card)] text-[var(--brand-text)] shadow-xs" : "text-[var(--text-secondary)]"}`}
+                  >
+                    {rate.toFixed(1)}x
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-sm text-[var(--text-muted)]">
+              Nhấn <kbd className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-bold">Ctrl</kbd> để nghe lại
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 text-center">
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Nghĩa tiếng Việt</p>
+            <p className="mt-2 text-xl font-extrabold text-[var(--text-primary)]">{hideAnswer(currentItem.meaning, targetHeadword) || "Nghe và gõ lại từ"}</p>
+            {targetStructure?.posTags && targetStructure.posTags.length > 0 && (
+              <p className="mt-1 flex justify-center gap-1">
+                {targetStructure.posTags.map((p) => (
+                  <span key={p} className="rounded bg-[var(--brand-light)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-[var(--brand-text)]">{p}</span>
+                ))}
+              </p>
+            )}
+            <button type="button" onClick={() => setShowHint(!showHint)} aria-expanded={showHint} className={`mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-[var(--brand-text)] cursor-pointer ${focusRing}`}>
+              <Lightbulb className="h-4 w-4" aria-hidden="true" /> {showHint ? "Ẩn gợi ý" : "Gợi ý chữ cái"}
+            </button>
+            {showHint && <p className="font-mono text-base tracking-widest text-[var(--text-primary)]">{hintText} ({targetHeadword.length} chữ cái)</p>}
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              ref={inputRef}
+              type="text"
+              value={userInput}
+              onChange={(e) => setUserInput(e.target.value)}
+              aria-label="Gõ lại từ tiếng Anh bạn nghe được"
+              placeholder="Gõ từ tiếng Anh bạn nghe được..."
+              autoComplete="off"
+              spellCheck={false}
+              className="min-h-14 min-w-0 flex-1 rounded-2xl border-2 border-[var(--border)] bg-[var(--bg-card)] px-5 text-lg font-bold text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
+              autoFocus
+            />
+            <button type="button" onClick={handleCheck} disabled={!userInput.trim()} className={`min-h-14 rounded-2xl bg-[var(--brand)] px-6 text-base font-bold text-[var(--text-inverse)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}>
+              Kiểm tra <kbd className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-xs">Enter</kbd>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsAnswerRevealed(true);
+              setIsCorrect(false);
+              playEffectSound("wrong", soundEnabled);
+              settle(false);
+              onWordAnswered?.(currentItem, false);
+            }}
+            className={`mx-auto block min-h-9 rounded-lg px-3 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+          >
+            Bỏ qua, xem đáp án
+          </button>
+        </>
+      ) : (
+        <div className="space-y-4 animate-fade-up">
+          <div role="status" className={`rounded-2xl border-2 p-5 text-center ${isCorrect ? "border-emerald-500/40 bg-emerald-500/10" : "border-rose-500/40 bg-rose-500/10"}`}>
+            <p className={`text-sm font-black uppercase tracking-wider ${isCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+              {isCorrect ? "Chính xác!" : "Chưa chính xác"}
+            </p>
+            <div className="mt-2 flex items-center justify-center gap-3">
+              <span className="text-4xl font-black tracking-tight text-[var(--text-primary)]">{targetHeadword}</span>
+              <button type="button" onClick={() => playWordAudio(currentItem.word, speechSpeed)} aria-label="Nghe lại" className={`flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--brand-text)] cursor-pointer ${focusRing}`}>
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            {targetStructure?.collocation && <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">Cụm đi kèm: {targetStructure.collocation}</p>}
+            <p className="mt-1 text-base font-bold text-[var(--text-primary)]">{currentItem.meaning}</p>
+          </div>
+          {currentItem.example && (
+            <div className="flex items-center gap-3 rounded-2xl bg-[var(--bg-subtle)] p-4">
+              <p className="min-w-0 flex-1 text-sm italic text-[var(--text-secondary)]">&ldquo;{currentItem.example}&rdquo;</p>
+              <button type="button" onClick={() => playWordAudio(currentItem.example!, 1.0)} aria-label="Nghe cả câu" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--brand-text)] cursor-pointer ${focusRing}`}>
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIsAnswerRevealed(false);
+                setIsCorrect(null);
+                setUserInput("");
+                setTimeout(() => {
+                  playWordAudio(currentItem.word, speechSpeed);
+                  inputRef.current?.focus();
+                }, 200);
+              }}
+              className={`min-h-14 rounded-2xl border-2 border-[var(--border)] text-base font-bold text-[var(--text-primary)] hover:border-[var(--brand)] cursor-pointer ${focusRing}`}
+            >
+              Làm lại
+            </button>
+            <button type="button" onClick={handleNext} className={`min-h-14 rounded-2xl bg-[var(--brand)] text-base font-bold text-[var(--text-inverse)] cursor-pointer ${focusRing}`}>
+              {index === queue.length - 1 && unanswered < 0 ? "Xem kết quả" : "Từ tiếp theo"} <kbd className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-xs">Enter</kbd>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

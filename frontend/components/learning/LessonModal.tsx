@@ -85,7 +85,7 @@ export function LessonModal({ lesson, onClose, onCompleteLesson }: LessonModalPr
   const needsCheck = (current?.key === 'dictation' && !dictationChecked) || (current?.key === 'quiz' && !quizChecked);
   const canCheck = current?.key === 'quiz' ? quizReady : dictationText.trim() !== '';
   const runCheck = () => (current?.key === 'quiz' ? setQuizChecked(true) : setDictationChecked(true));
-  const wide = current?.key === 'speak' || current?.key === 'dictation';
+  const wide = current?.key === 'listen' || current?.key === 'speak' || current?.key === 'dictation';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">

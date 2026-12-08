@@ -8,8 +8,11 @@ export interface YouTubePlayerInstance {
   playVideo: () => void;
   pauseVideo: () => void;
   getCurrentTime: () => number;
+  /** 1 while playing. */
+  getPlayerState?: () => number;
   getVideoData?: () => { title?: string };
   destroy?: () => void;
+  unloadModule?: (name: string) => void;
 }
 
 interface YouTubeNamespace {
@@ -21,6 +24,7 @@ interface YouTubeNamespace {
       events?: {
         onReady?: (event: { target: YouTubePlayerInstance }) => void;
         onError?: (event: { data: number }) => void;
+        onStateChange?: (event: { target: YouTubePlayerInstance }) => void;
       };
     },
   ) => YouTubePlayerInstance;
@@ -33,21 +37,33 @@ declare global {
   }
 }
 
+/** The text is what the learner has to work out, so the player's own captions stay off, whatever their YouTube setting. */
+function hideCaptions(player: YouTubePlayerInstance) {
+  player.unloadModule?.('captions');
+  player.unloadModule?.('cc');
+}
+
 let apiPromise: Promise<YouTubeNamespace> | null = null;
 
 /** Loads YouTube's player script once, however many times a player is opened. */
 function loadApi(): Promise<YouTubeNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   apiPromise ??= new Promise((resolve, reject) => {
-    window.onYouTubeIframeAPIReady = () => resolve(window.YT!);
-    const tag = document.createElement('script');
-    tag.src = 'https://www.youtube.com/iframe_api';
-    tag.onerror = () => {
-      apiPromise = null;
-      tag.remove();
-      reject(new Error('YouTube API failed to load'));
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      prevReady?.();
+      if (window.YT?.Player) resolve(window.YT);
     };
-    document.head.appendChild(tag);
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.onerror = () => {
+        apiPromise = null;
+        tag.remove();
+        reject(new Error('YouTube API failed to load'));
+      };
+      document.head.appendChild(tag);
+    }
   });
   return apiPromise;
 }
@@ -80,7 +96,13 @@ export function YouTubePlayer({ videoId, onReady, onError }: YouTubePlayerProps)
           videoId,
           playerVars: { playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3 },
           events: {
-            onReady: (event) => !gone && callbacks.current.onReady(event.target),
+            onReady: (event) => {
+              if (gone) return;
+              hideCaptions(event.target);
+              callbacks.current.onReady(event.target);
+            },
+            // captions load when playback starts, so they are removed again then
+            onStateChange: (event) => !gone && hideCaptions(event.target),
             onError: (event) => !gone && callbacks.current.onError(event.data),
           },
         });

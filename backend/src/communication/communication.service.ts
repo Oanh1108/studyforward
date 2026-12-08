@@ -7,6 +7,7 @@ import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import type { ChatMessageDto, ChatRequestDto, ChatResponseDto } from './communication.dto.js';
 import { SCENARIOS, type Scenario } from './communication.scenarios.js';
+import { dayKey } from '../common/day.js';
 
 /** How much of the conversation the model is shown. */
 const HISTORY_LIMIT = 20;
@@ -102,7 +103,7 @@ export class CommunicationService {
 
   private countRequest(userId: number) {
     const now = Date.now();
-    const day = new Date(now).toISOString().slice(0, 10);
+    const day = dayKey(now);
     let usage = this.usage.get(userId);
     if (!usage || usage.day !== day) {
       usage = { times: [], day, today: 0, rewarded: 0 };

@@ -3,8 +3,9 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { shuffle } from "@/lib/shuffle";
 import { addFarmStars } from "@/lib/farmSystem";
+import { Bomb, Lightbulb, Shuffle, Star, Zap } from "lucide-react";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
-import { playEffectSound } from "./shared";
+import { SHOW_FARM, playEffectSound } from "./shared";
 import { ownId, synonymPairs, type SynonymPair } from "@/lib/vocabulary/games";
 
 // ==========================================
@@ -415,7 +416,7 @@ export function SynonymBlockBlastGame({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border)]">
+        <div className={`${SHOW_FARM ? "grid-cols-3" : "grid-cols-2"} grid gap-3 p-4 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border)]`}>
           <div className="flex flex-col items-center">
             <span className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400">{score}</span>
             <span className="text-[11px] font-bold text-[var(--text-muted)]">Điểm số</span>
@@ -424,10 +425,12 @@ export function SynonymBlockBlastGame({
             <span className="text-xl sm:text-2xl font-black text-amber-500">🔥 x{maxCombo}</span>
             <span className="text-[11px] font-bold text-[var(--text-muted)]">Combo cao nhất</span>
           </div>
-          <div className="flex flex-col items-center">
-            <span className="text-xl sm:text-2xl font-black text-emerald-500">+{starsEarned} ⭐</span>
-            <span className="text-[11px] font-bold text-[var(--text-muted)]">Sao nông trại</span>
-          </div>
+          {SHOW_FARM && (
+            <div className="flex flex-col items-center">
+              <span className="text-xl sm:text-2xl font-black text-emerald-500">+{starsEarned} ⭐</span>
+              <span className="text-[11px] font-bold text-[var(--text-muted)]">Sao nông trại</span>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
@@ -456,203 +459,85 @@ export function SynonymBlockBlastGame({
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-4 animate-fade-up">
-      {/* Top Header stats toolbar */}
-      <div
-        className="p-3.5 sm:p-4 rounded-2xl border shadow-xs flex items-center justify-between gap-3 relative overflow-hidden"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap text-xs sm:text-sm font-extrabold">
-          <span className="px-2.5 py-1 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center gap-1.5 shadow-2xs">
-            <span>💥 Block Blast Đồng Nghĩa</span>
-          </span>
-          <span className="text-[var(--text-muted)]">•</span>
-          <span className="text-[var(--text-primary)]">
-            🎯 Đã nổ: <strong className="text-purple-600 dark:text-purple-400">{blastedPairsCount}/{TARGET_PAIRS}</strong> cặp
-          </span>
-          {combo > 1 && (
-            <span className="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-xs animate-bounce shadow-xs">
-              🔥 x{combo}
-            </span>
-          )}
+    <div className="relative w-full max-w-4xl mx-auto space-y-4 overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)] p-4 shadow-sm select-none sm:p-6 animate-fade-up">
+      {/* Progress, score and combo */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="rounded-full bg-[var(--bg-subtle)] px-4 py-2 text-sm font-bold text-[var(--text-primary)]">
+          Đã ghép <strong className="text-[var(--brand-text)] tabular-nums">{blastedPairsCount}/{TARGET_PAIRS}</strong>
+        </span>
+        <div aria-hidden="true" className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-[var(--bg-muted)] sm:max-w-56">
+          <div className="h-full rounded-full bg-[var(--brand)] transition-all duration-300" style={{ width: `${Math.min(100, (blastedPairsCount / TARGET_PAIRS) * 100)}%` }} />
         </div>
-
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <span className="text-[10px] font-bold text-[var(--text-muted)] block">ĐIỂM</span>
-            <span className="text-base sm:text-lg font-black text-purple-600 dark:text-purple-400">
-              {score}
-            </span>
-          </div>
-          {onBackToSetup && (
-            <button
-              type="button"
-              onClick={onBackToSetup}
-              className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all cursor-pointer px-2 py-1 rounded-lg border border-[var(--border)]"
-              title="Đổi thiết lập / Thoát game"
-            >
-              ⚙️ Thoát
-            </button>
-          )}
-        </div>
-
-        {/* Dynamic Combo Floating Banner */}
-        {comboBanner && (
-          <div className="absolute inset-0 bg-purple-600/90 backdrop-blur-xs flex items-center justify-center text-white font-black text-base sm:text-lg tracking-wider animate-in zoom-in-75 duration-150 z-30 shadow-lg">
-            {comboBanner}
-          </div>
+        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-4 py-2 text-sm font-bold tabular-nums text-[var(--text-primary)]">
+          <Star className="h-4 w-4" aria-hidden="true" /> Điểm: {score}
+        </span>
+        {combo > 1 && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 px-4 py-2 text-sm font-bold text-orange-700 dark:text-orange-300">
+            <Zap className="h-4 w-4" aria-hidden="true" /> Combo x{combo}
+          </span>
         )}
       </div>
 
-      {/* Progress Bar towards Stage Target */}
-      <div className="w-full h-2 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800">
-        <div
-          className="h-full bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 rounded-full transition-all duration-300"
-          style={{ width: `${Math.min(100, (blastedPairsCount / TARGET_PAIRS) * 100)}%` }}
-        />
+      {/* Meaning of the tapped word */}
+      <div aria-live="polite" className="flex min-h-16 flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
+        {activeTooltip ? (
+          <p className="flex flex-wrap items-center gap-3">
+            <span className="rounded-xl bg-[var(--brand)] px-3 py-1.5 text-sm font-black capitalize text-[var(--text-inverse)]">{activeTooltip.word}</span>
+            <span className="text-base font-bold text-[var(--text-primary)]">{activeTooltip.meaning}</span>
+          </p>
+        ) : (
+          <p className="text-sm text-[var(--text-muted)]">Bấm vào một khối để nghe phát âm và xem nghĩa</p>
+        )}
+        <p className="text-sm font-semibold text-[var(--text-secondary)]">Chọn 2 từ đồng nghĩa để phá khối</p>
       </div>
 
-      {/* Main Block Blast Game Board (Chunky 3D Block Grid) */}
-      <div
-        className="p-4 sm:p-6 rounded-3xl border shadow-xl relative select-none space-y-4"
-        style={{
-          background: "linear-gradient(180deg, var(--bg-card) 0%, var(--bg-subtle) 100%)",
-          borderColor: "var(--border)",
-        }}
-      >
-        {/* Instruction pill */}
-        <div className="flex items-center justify-between text-xs font-bold text-[var(--text-muted)] px-1">
-          <span className="flex items-center gap-1">
-            <span>👉</span> Chọn 2 khối chứa <strong>từ đồng nghĩa</strong> để kích hoạt nổ!
-          </span>
-          <span className="text-[11px] text-purple-600 dark:text-purple-400 font-extrabold">
-            +{starsEarned} ⭐
-          </span>
-        </div>
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${blocks.length > 16 ? "lg:grid-cols-6" : ""}`}>
+        {blocks.map((b) => {
+          const isSelected = selectedBlockId === b.id;
+          const isBlasting = b.state === "blasting";
+          const isHinted = b.state === "hinted";
 
-        {/* 4x4 Grid of Chunky 3D Word Blocks */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-          {blocks.map((b) => {
-            const isSelected = selectedBlockId === b.id;
-            const isBlasting = b.state === "blasting";
-            const isHinted = b.state === "hinted";
-            const styleColor = BLOCK_COLORS[b.colorIndex % BLOCK_COLORS.length];
-
-            return (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => handleBlockClick(b)}
-                className={`relative min-h-[76px] sm:min-h-[88px] p-2.5 sm:p-3 rounded-2xl flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-150 group overflow-hidden ${
-                  isBlasting
-                    ? "scale-115 rotate-3 bg-white text-purple-700 ring-4 ring-amber-400 animate-ping opacity-75"
-                    : isSelected
-                    ? `bg-gradient-to-b ${styleColor.bg} ring-4 ring-white shadow-2xl scale-106 -translate-y-1.5 z-20`
-                    : isHinted
-                    ? `bg-gradient-to-b from-amber-400 to-yellow-500 border-b-4 border-yellow-700 text-slate-900 ring-4 ring-amber-300 animate-pulse scale-104 z-10`
-                    : `bg-gradient-to-b ${styleColor.bg} hover:scale-103 hover:-translate-y-1 active:scale-95 active:translate-y-0.5`
-                }`}
-                title={`Bấm để chọn: "${b.word}"`}
-              >
-                {/* Shiny top glass highlight */}
-                <div className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent pointer-events-none rounded-t-2xl" />
-
-                {/* English Word */}
-                <span className="font-black text-xs sm:text-sm tracking-wide capitalize z-10 drop-shadow-sm line-clamp-2 px-1">
-                  {b.word}
-                </span>
-
-                {/* Selected or Hinted Badge */}
-                {isSelected && (
-                  <span className="text-[10px] font-black uppercase tracking-wider bg-white/30 px-2 py-0.2 rounded-full mt-1 z-10">
-                    Đang chọn
-                  </span>
-                )}
-                {isHinted && (
-                  <span className="text-[10px] font-black uppercase tracking-wider bg-black/20 text-white px-2 py-0.2 rounded-full mt-1 z-10">
-                    Gợi ý 💡
-                  </span>
-                )}
-
-                {/* Sparkle burst decoration on blast */}
-                {isBlasting && (
-                  <div className="absolute inset-0 flex items-center justify-center text-2xl animate-spin pointer-events-none">
-                    ✨
-                  </div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Active Tooltip & Word Meaning Banner */}
-        <div
-          className="p-3 sm:p-3.5 rounded-2xl border text-center transition-all min-h-[50px] flex items-center justify-center shadow-inner"
-          style={{ background: "var(--bg-subtle)", borderColor: "var(--border)" }}
-        >
-          {activeTooltip ? (
-            <div className="text-xs sm:text-sm animate-fade-up">
-              <span className="font-extrabold text-purple-600 dark:text-purple-400 uppercase">
-                &ldquo;{activeTooltip.word}&rdquo;
-              </span>
-              <span className="text-[var(--text-muted)] mx-1.5">•</span>
-              <span className="text-[var(--text-primary)] font-semibold">
-                {activeTooltip.meaning}
-              </span>
-            </div>
-          ) : (
-            <span className="text-xs text-[var(--text-muted)] italic">
-              Bấm vào bất kỳ khối nào để nghe phát âm và xem nghĩa tiếng Việt
-            </span>
-          )}
-        </div>
-
-        {/* Boosters & Power-ups */}
-        <div className="flex items-center justify-between gap-2 pt-1 border-t" style={{ borderColor: "var(--border)" }}>
-          <div className="flex items-center gap-2">
-            {/* Gợi ý Booster */}
+          return (
             <button
+              key={b.id}
               type="button"
-              onClick={handleUseHint}
-              disabled={hintsRemaining <= 0 || isGameOver}
-              className="px-3 py-1.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer hover:bg-[var(--bg-muted)] disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
-              style={{ borderColor: "var(--border)" }}
-              title="Tìm và soi sáng 1 cặp từ đồng nghĩa trên bảng"
+              aria-pressed={isSelected}
+              onClick={() => handleBlockClick(b)}
+              className={`relative flex min-h-20 items-center justify-center rounded-2xl border-2 p-2 text-center transition-all duration-150 cursor-pointer ${blocks.length > 16 ? "sm:min-h-20" : "sm:min-h-28"} ${
+                isBlasting
+                  ? "border-emerald-500 bg-emerald-500/20 text-emerald-700 motion-safe:animate-ping dark:text-emerald-200"
+                  : isSelected
+                  ? "border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)] ring-4 ring-[var(--brand)]/20"
+                  : isHinted
+                  ? "border-dashed border-amber-500 bg-amber-500/15 text-amber-800 motion-safe:animate-pulse dark:text-amber-200"
+                  : "border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs hover:border-[var(--brand)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-95"
+              }`}
+              title={`Bấm để chọn: "${b.word}"`}
             >
-              <span>💡 Gợi ý</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-black">
-                {hintsRemaining}
-              </span>
+              <span className="line-clamp-2 text-base font-black capitalize sm:text-lg">{b.word}</span>
             </button>
-
-            {/* Bom nổ Booster */}
-            <button
-              type="button"
-              onClick={handleUseBomb}
-              disabled={bombsRemaining <= 0 || isGameOver}
-              className="px-3 py-1.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer hover:bg-[var(--bg-muted)] disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
-              style={{ borderColor: "var(--border)" }}
-              title="Kích nổ tự động 1 cặp từ đồng nghĩa bất kỳ"
-            >
-              <span>💣 Bom nổ</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-black">
-                {bombsRemaining}
-              </span>
-            </button>
-          </div>
-
-          {/* Đảo bảng Booster */}
-          <button
-            type="button"
-            onClick={handleShuffleBoard}
-            className="px-3 py-1.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer hover:bg-[var(--bg-muted)] shadow-2xs"
-            style={{ borderColor: "var(--border)" }}
-            title="Xáo trộn lại vị trí các khối trên bảng"
-          >
-            <span>🔄 Đảo bảng</span>
-          </button>
-        </div>
+          );
+        })}
       </div>
+
+      {/* Power-ups */}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={handleUseHint} disabled={hintsRemaining <= 0 || isGameOver} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer" title="Soi sáng 1 cặp từ đồng nghĩa trên bảng">
+          <Lightbulb className="h-4 w-4" aria-hidden="true" /> Gợi ý <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs font-black text-[var(--brand-text)]">{hintsRemaining}</span>
+        </button>
+        <button type="button" onClick={handleUseBomb} disabled={bombsRemaining <= 0 || isGameOver} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer" title="Tự động phá 1 cặp từ đồng nghĩa">
+          <Bomb className="h-4 w-4" aria-hidden="true" /> Bom nổ <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs font-black text-[var(--brand-text)]">{bombsRemaining}</span>
+        </button>
+        <button type="button" onClick={handleShuffleBoard} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer" title="Xáo trộn lại vị trí các khối">
+          <Shuffle className="h-4 w-4" aria-hidden="true" /> Đảo bảng
+        </button>
+      </div>
+
+      {comboBanner && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center bg-[var(--brand)] py-5 text-lg font-black tracking-wide text-[var(--text-inverse)]">
+          {comboBanner}
+        </div>
+      )}
     </div>
   );
 }

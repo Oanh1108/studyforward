@@ -1,6 +1,18 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Flame,
+  RotateCcw,
+  Star,
+  Trophy,
+  Volume2,
+  XCircle,
+} from "lucide-react";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
 import { shuffle } from "@/lib/shuffle";
@@ -25,12 +37,14 @@ export function SpeedQuizGame({
   onSpeech,
   onWordAnswered,
   onGameComplete,
+  onBackToSetup,
 }: {
   wordPool: SpacedWordItem[];
   soundEnabled: boolean;
   onSpeech: (word: string) => void;
   onWordAnswered?: (wordItem: SpacedWordItem, isCorrect: boolean) => void;
   onGameComplete?: () => void;
+  onBackToSetup?: () => void;
 }) {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [qIndex, setQIndex] = useState(0);
@@ -196,269 +210,305 @@ export function SpeedQuizGame({
 
   if (!currentQ && !isFinished) return null;
 
-  if (isFinished) {
-    const accuracy = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
-    return (
-      <div
-        className="w-full max-w-2xl mx-auto p-8 rounded-3xl border text-center space-y-6 animate-fade-up shadow-xl"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <div className="w-20 h-20 rounded-3xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-4xl mx-auto animate-bounce shadow-inner">
-          {accuracy >= 80 ? "🏆" : accuracy >= 50 ? "🎖️" : "🌱"}
-        </div>
+  const accuracy = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+  const analysis = currentQ ? analyzeWordStructure(currentQ.wordItem.word) : null;
+  const timerPct = Math.max(0, Math.min(100, (timeLeft / 10) * 100));
 
-        <div className="space-y-1">
-          <h3 className="text-2xl font-black" style={{ color: "var(--text-primary)" }}>
-            {accuracy >= 80 ? "Chiến Thần Tốc Độ!" : accuracy >= 50 ? "Kết Quả Rất Tốt!" : "Cố Lên, Luyện Thêm Nhé!"}
-          </h3>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Bạn đã hoàn thành phiên trắc nghiệm 10s tốc độ.
-          </p>
-        </div>
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-2.5 sm:space-y-3 animate-fade-up">
+      {/* Unified Tactile Quiz HUD */}
+      <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+            <span className="inline-flex items-center rounded-xl bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[var(--text-primary)]">
+              Câu {Math.min(qIndex + 1, questions.length)} / {questions.length}
+            </span>
 
-        <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl border bg-[var(--bg-subtle)]" style={{ borderColor: "var(--border)" }}>
-          <div>
-            <div className="text-[11px] font-bold text-[var(--text-muted)]">Tổng điểm</div>
-            <div className="text-xl font-black text-amber-500">{score}</div>
-          </div>
-          <div>
-            <div className="text-[11px] font-bold text-[var(--text-muted)]">Độ chính xác</div>
-            <div className="text-xl font-black text-emerald-500">
-              {correctCount}/{questions.length} ({accuracy}%)
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] font-bold text-[var(--text-muted)]">Max Combo</div>
-            <div className="text-xl font-black text-rose-500">🔥 x{maxStreak}</div>
-          </div>
-        </div>
+            <span className="inline-flex items-center gap-1 rounded-xl bg-amber-500/12 px-2.5 py-1 text-xs font-extrabold tabular-nums text-amber-600 dark:text-amber-400">
+              <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              {score} pts
+            </span>
 
-        {wrongQuestions.length > 0 && (
-          <div className="text-left space-y-2 pt-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Từ vựng cần ôn lại ({wrongQuestions.length}):
-            </h4>
-            <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-xl border bg-[var(--bg-subtle)]" style={{ borderColor: "var(--border)" }}>
-              {wrongQuestions.map((q, idx) => (
-                <div key={idx} className="text-xs flex items-center justify-between p-2 rounded-lg hover:bg-[var(--bg-card)] transition-colors">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onSpeech(q.wordItem.word)}
-                      className="text-xs opacity-75 hover:opacity-100"
-                    >
-                      🔊
-                    </button>
-                    <span className="font-extrabold text-blue-600 dark:text-blue-400">
-                      {analyzeWordStructure(q.wordItem.word).headword}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-medium" style={{ color: "var(--text-secondary)" }}>
-                    {q.correctAnswer}
-                  </span>
-                </div>
+            {streak > 1 && (
+              <span className="inline-flex items-center gap-1 rounded-xl bg-rose-500/12 px-2.5 py-1 text-xs font-extrabold text-rose-600 dark:text-rose-400 animate-pulse">
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" /> x{streak}
+              </span>
+            )}
+
+            <div className="flex items-center gap-0.5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 text-xs font-bold">
+              <span className="px-1.5 text-[11px] text-[var(--text-muted)]">Số câu:</span>
+              {([10, 20, "all"] as const).map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  onClick={() => setQuestionLimit(cnt)}
+                  className={`h-9 rounded-lg px-2 transition-all cursor-pointer ${
+                    questionLimit === cnt
+                      ? "bg-[var(--brand)] text-[var(--text-inverse)] shadow-2xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {cnt === "all" ? `Tất cả (${wordPool.length})` : `${cnt}`}
+                </button>
               ))}
             </div>
           </div>
-        )}
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
-          <button
-            type="button"
-            onClick={initQuiz}
-            className="w-full sm:w-auto btn-primary px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-md hover:scale-102 active:scale-98 transition-transform cursor-pointer"
-          >
-            🔄 Chơi lại lượt mới
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const analysis = analyzeWordStructure(currentQ.wordItem.word);
-
-  return (
-    <div className="w-full space-y-5 animate-fade-up">
-      {/* Top Header stats & question count selector */}
-      <div
-        className="p-3.5 sm:p-4 rounded-2xl border shadow-xs flex flex-wrap items-center justify-between gap-3"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-          <span className="text-xs font-bold text-[var(--text-muted)]">
-            Câu {qIndex + 1}/{questions.length}
-          </span>
-          <span className="text-xs font-bold text-amber-500">⭐ {score} pts</span>
-          {streak > 1 && <span className="text-xs font-extrabold text-rose-500 animate-pulse">🔥 x{streak}</span>}
-          
-          <div className="flex items-center gap-1 pl-2 border-l" style={{ borderColor: "var(--border)" }}>
-            <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Số câu:</span>
-            {[10, 20, "all" as const].map((cnt) => (
-              <button
-                key={cnt}
-                type="button"
-                onClick={() => setQuestionLimit(cnt)}
-                className={`px-2 py-0.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
-                  questionLimit === cnt
-                    ? "bg-purple-600 text-white shadow-2xs"
-                    : "border hover:bg-[var(--bg-muted)] text-[var(--text-secondary)]"
-                }`}
-                style={{ borderColor: questionLimit === cnt ? "transparent" : "var(--border)" }}
-              >
-                {cnt === "all" ? `Tất cả (${wordPool.length})` : `${cnt} câu`}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 10s Timer Pill */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold" style={{ color: timeLeft <= 3 ? "#ef4444" : "var(--text-primary)" }}>
-            ⏱️ {timeLeft}s
-          </span>
-          <div className="w-28 h-2.5 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-800">
-            <div
-              className={`h-full transition-all duration-1000 ${
-                timeLeft <= 3 ? "bg-rose-500" : timeLeft <= 6 ? "bg-amber-500" : "bg-emerald-500"
+          {/* 10s Countdown Pill */}
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums ${
+                timeLeft <= 3
+                  ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 animate-pulse"
+                  : timeLeft <= 6
+                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
               }`}
-              style={{ width: `${(timeLeft / 10) * 100}%` }}
-            />
+            >
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              {timeLeft}s
+            </span>
           </div>
+        </div>
+
+        {/* Full-bleed 10s Timer Strip */}
+        <div className="h-1 w-full bg-[var(--bg-muted)]">
+          <div
+            className={`h-full transition-all duration-1000 ${
+              timeLeft <= 3 ? "bg-rose-500" : timeLeft <= 6 ? "bg-amber-500" : "bg-emerald-500"
+            }`}
+            style={{ width: `${timerPct}%` }}
+          />
         </div>
       </div>
 
-      {/* Target Word Card */}
-      <div
-        className="p-8 sm:p-12 rounded-3xl border text-center space-y-4 relative shadow-md min-h-[220px] sm:min-h-[260px] flex flex-col justify-center items-center"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <button
-          type="button"
-          onClick={() => onSpeech(currentQ.wordItem.word)}
-          className="absolute top-5 right-5 w-10 h-10 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center text-base hover:scale-110 transition-transform shadow-xs"
-          title="Nghe phát âm"
-        >
-          🔊
-        </button>
-
-        <span className="text-xs uppercase tracking-widest font-extrabold opacity-40 block">
-          Chọn nghĩa đúng của từ
-        </span>
-
-        <h3 className="text-4xl sm:text-5xl font-black tracking-tight" style={{ color: "var(--brand)" }}>
-          {analysis.headword}
-        </h3>
-
-        {analysis.posTags.length > 0 && (
-          <div className="flex justify-center gap-2 flex-wrap">
-            {analysis.posTags.map((tag, idx) => (
-              <span key={idx} className="px-3 py-1 rounded-lg text-xs font-mono font-bold uppercase bg-blue-500/15 text-blue-600 dark:text-blue-400">
-                {tag}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {analysis.collocation && (
-          <p className="text-sm font-semibold text-purple-500">{analysis.collocation}</p>
-        )}
-      </div>
-
-      {/* 4 Choices */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-        {currentQ.options.map((opt, idx) => {
-          const isChosen = selectedOption === opt.text;
-          const isCorrect = opt.text === currentQ.correctAnswer;
-          const showAnswer = selectedOption !== null;
-
-          let btnClass = "border hover:border-blue-500/50 hover:bg-[var(--bg-muted)]";
-          let styleBg = "var(--bg-card)";
-          let styleBorder = "var(--border)";
-
-          if (showAnswer) {
-            if (isCorrect) {
-              btnClass = "bg-emerald-500 text-white border-emerald-600 shadow-md ring-2 ring-emerald-400/40 font-black scale-101";
-              styleBg = "";
-              styleBorder = "";
-            } else if (isChosen) {
-              btnClass = "bg-rose-500 text-white border-rose-600 shadow-md font-bold scale-99";
-              styleBg = "";
-              styleBorder = "";
-            } else {
-              btnClass = "opacity-40 border";
-            }
-          }
-
-          return (
-            <div key={idx} className="relative grid">
+      {currentQ && analysis && (
+        <>
+          {/* Target Word Card */}
+          <div className="relative flex min-h-[120px] sm:min-h-[130px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-indigo-500/30 bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 px-4 py-3 text-center text-white shadow-lg shadow-indigo-500/20 sm:px-8 sm:py-3.5">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-14 -left-10 h-40 w-40 rounded-full bg-violet-400/20 blur-2xl"
+            />
             <button
               type="button"
-              disabled={showAnswer}
-              onClick={() => handleSelectOption(opt)}
-              className={`p-4 sm:p-5 rounded-2xl text-left transition-all text-sm sm:text-base font-bold flex items-center justify-between gap-3.5 cursor-pointer shadow-2xs ${btnClass}`}
-              style={{ background: styleBg || undefined, borderColor: styleBorder || undefined }}
+              onClick={() => onSpeech(currentQ.wordItem.word)}
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white shadow-xs transition-all hover:scale-105 hover:bg-white/25 cursor-pointer"
+              title="Nghe phát âm"
+              aria-label="Nghe phát âm"
             >
-              <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                <span className="w-8 h-8 rounded-xl bg-black/10 dark:bg-white/10 flex items-center justify-center text-xs sm:text-sm font-black font-mono shrink-0">
-                  {String.fromCharCode(65 + idx)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <span className="line-clamp-2 leading-snug">{opt.text}</span>
-                  {showAnswer && opt.englishWord && opt.englishWord.toLowerCase() !== opt.text.toLowerCase() && (
-                    <span className="block text-xs opacity-90 font-mono mt-0.5 font-normal">
-                      🇬🇧 {opt.englishWord}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <span className="flex shrink-0 items-center gap-2 pr-10">
-                {showAnswer && isCorrect && <span className="text-lg">✓</span>}
-                {showAnswer && isChosen && !isCorrect && <span className="text-lg">✕</span>}
-              </span>
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
             </button>
-              {/* Only after answering: hearing each choice's English word would give the answer away. */}
-              {showAnswer && opt.englishWord && (
-                <button
-                  type="button"
-                  onClick={() => onSpeech(opt.englishWord)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-blue-500/15 hover:bg-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xs cursor-pointer"
-                  title={`Nghe phát âm: ${opt.englishWord}`}
-                  aria-label={`Nghe phát âm: ${opt.englishWord}`}
-                >
-                  🔊
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
 
-      {/* Wrong Feedback: Show Correct Answer Callout */}
-      {selectedOption !== null && selectedOption !== currentQ.correctAnswer && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-rose-500/10 border-2 border-rose-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 animate-fade-up">
-          <div className="space-y-1">
-            <div className="text-xs sm:text-sm font-extrabold text-rose-600 dark:text-rose-400 flex items-center gap-2 flex-wrap">
-              <span>{selectedOption === "__TIMEOUT__" ? "⏱️ Hết thời gian 10s!" : "❌ Chưa chính xác!"}</span>
-              <span>Đáp án đúng:</span>
-              <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-xl font-black text-sm sm:text-base">
-                {currentQ.correctAnswer}
-              </span>
-            </div>
-            {currentQ.wordItem.example && (
-              <p className="text-xs text-[var(--text-secondary)] italic">
-                Ví dụ: &ldquo;{currentQ.wordItem.example}&rdquo;
-              </p>
+            <span className="relative inline-flex items-center rounded-full border border-white/20 bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white/95">
+              Chọn nghĩa đúng của từ
+            </span>
+
+            <h3 className="relative mt-1.5 text-2xl font-black tracking-tight text-white drop-shadow-xs sm:text-3xl">
+              {analysis.headword}
+            </h3>
+
+            {analysis.posTags.length > 0 && (
+              <div className="relative mt-1.5 flex flex-wrap justify-center gap-1.5">
+                {analysis.posTags.map((tag, idx) => (
+                  <span key={idx} className="rounded-lg bg-white/15 px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-white">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {analysis.collocation && (
+              <p className="relative mt-1 text-xs font-semibold text-indigo-100">{analysis.collocation}</p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={advanceToNext}
-            className="btn-primary px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm shrink-0 self-end sm:self-auto cursor-pointer shadow-md hover:scale-105 active:scale-95 transition-transform"
-          >
-            Câu tiếp theo ➔
-          </button>
-        </div>
+
+          {/* 4 Tactile Choices */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
+            {currentQ.options.map((opt, idx) => {
+              const isChosen = selectedOption === opt.text;
+              const isCorrect = opt.text === currentQ.correctAnswer;
+              const showAnswer = selectedOption !== null;
+
+              let btnClass =
+                "border-[var(--border)] bg-[var(--bg-card)] shadow-[0_4px_0_0_var(--border)] hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-[0_5px_0_0_rgba(99,102,241,0.35)] active:translate-y-[2px] active:shadow-none";
+
+              if (showAnswer) {
+                if (isCorrect) {
+                  btnClass =
+                    "border-emerald-600 bg-emerald-500 text-white shadow-[0_4px_0_0_#059669] ring-4 ring-emerald-400/20 font-black";
+                } else if (isChosen) {
+                  btnClass =
+                    "border-rose-600 bg-rose-500 text-white shadow-[0_4px_0_0_#e11d48] font-bold animate-shake";
+                } else {
+                  btnClass = "border-[var(--border)] bg-[var(--bg-card)] opacity-40";
+                }
+              }
+
+              return (
+                <div key={idx} className="relative grid">
+                  <button
+                    type="button"
+                    disabled={showAnswer}
+                    onClick={() => handleSelectOption(opt)}
+                    className={`flex min-h-[56px] sm:min-h-[60px] items-center justify-between gap-2.5 rounded-2xl border-2 px-3 py-2 text-left text-xs font-bold transition-all duration-150 cursor-pointer sm:px-3.5 sm:py-2.5 sm:text-sm ${btnClass}`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-black sm:h-8 sm:w-8 ${
+                          showAnswer && (isCorrect || isChosen)
+                            ? "bg-white/20 text-white"
+                            : "bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {String.fromCharCode(65 + idx)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span className="line-clamp-2 leading-snug">{opt.text}</span>
+                        {showAnswer && opt.englishWord && opt.englishWord.toLowerCase() !== opt.text.toLowerCase() && (
+                          <span className="mt-0.5 block font-mono text-[11px] font-normal opacity-90">
+                            {opt.englishWord}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <span className="flex shrink-0 items-center gap-1.5 pr-9">
+                      {showAnswer && isCorrect && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                      {showAnswer && isChosen && !isCorrect && <XCircle className="h-4 w-4" aria-hidden="true" />}
+                    </span>
+                  </button>
+                  {showAnswer && opt.englishWord && (
+                    <button
+                      type="button"
+                      onClick={() => onSpeech(opt.englishWord)}
+                      className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--bg-card)]/90 text-[var(--brand-text)] shadow-xs transition-transform hover:scale-110 cursor-pointer"
+                      title={`Nghe phát âm: ${opt.englishWord}`}
+                      aria-label={`Nghe phát âm: ${opt.englishWord}`}
+                    >
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Wrong Feedback Callout */}
+          {selectedOption !== null && selectedOption !== currentQ.correctAnswer && (
+            <div className="flex flex-col items-start justify-between gap-2.5 rounded-2xl border-2 border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 animate-fade-up sm:flex-row sm:items-center sm:px-4 sm:py-2.5">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-rose-600 dark:text-rose-400 sm:text-sm">
+                  <span>{selectedOption === "__TIMEOUT__" ? "Hết thời gian 10s!" : "Chưa chính xác!"}</span>
+                  <span>Đáp án đúng:</span>
+                  <span className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-black text-emerald-700 dark:text-emerald-300 sm:text-sm">
+                    {currentQ.correctAnswer}
+                  </span>
+                </div>
+                {currentQ.wordItem.example && (
+                  <p className="text-[11px] italic text-[var(--text-secondary)] sm:text-xs">
+                    Ví dụ: &ldquo;{currentQ.wordItem.example}&rdquo;
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={advanceToNext}
+                className="btn-primary inline-flex min-h-9 shrink-0 items-center gap-1.5 self-end rounded-xl px-4 py-1.5 text-xs font-bold shadow-md transition-transform hover:scale-105 active:scale-95 sm:self-auto sm:text-sm cursor-pointer"
+              >
+                Câu tiếp theo <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </>
       )}
+
+      {/* Finished Result Modal */}
+      <ModalDialog isOpen={isFinished} onClose={initQuiz} maxWidth="max-w-lg">
+        <div className="space-y-5 p-6 text-center sm:p-7">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500">
+            <Trophy className="h-8 w-8" aria-hidden="true" />
+          </div>
+
+          <div className="space-y-1">
+            <h3 className="text-2xl font-black text-[var(--text-primary)]">
+              {accuracy >= 80 ? "Chiến Thần Tốc Độ!" : accuracy >= 50 ? "Kết Quả Rất Tốt!" : "Cố Lên, Luyện Thêm Nhé!"}
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
+              Bạn đã hoàn thành phiên trắc nghiệm nhanh 10 giây.
+            </p>
+          </div>
+
+          <dl className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+              <dt className="text-[11px] font-bold text-[var(--text-muted)]">Tổng điểm</dt>
+              <dd className="mt-1 font-mono text-lg font-black text-amber-500">{score}</dd>
+            </div>
+            <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+              <dt className="text-[11px] font-bold text-[var(--text-muted)]">Độ chính xác</dt>
+              <dd className="mt-1 font-mono text-lg font-black text-emerald-500">
+                {correctCount}/{questions.length} ({accuracy}%)
+              </dd>
+            </div>
+            <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+              <dt className="text-[11px] font-bold text-[var(--text-muted)]">Max Combo</dt>
+              <dd className="mt-1 font-mono text-lg font-black text-rose-500">x{maxStreak}</dd>
+            </div>
+          </dl>
+
+          {wrongQuestions.length > 0 && (
+            <div className="space-y-2 pt-1 text-left">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Từ vựng cần ôn lại ({wrongQuestions.length}):
+              </h4>
+              <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-2">
+                {wrongQuestions.map((q, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2 rounded-xl p-2 text-xs transition-colors hover:bg-[var(--bg-card)]">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onSpeech(q.wordItem.word)}
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--brand-text)] hover:scale-105 cursor-pointer"
+                        aria-label={`Nghe phát âm ${q.wordItem.word}`}
+                      >
+                        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <span className="font-extrabold text-[var(--brand-text)]">
+                        {analyzeWordStructure(q.wordItem.word).headword}
+                      </span>
+                    </div>
+                    <span className="font-medium text-[var(--text-secondary)]">
+                      {q.correctAnswer}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-center">
+            {onBackToSetup && (
+              <button
+                type="button"
+                onClick={onBackToSetup}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-5 text-sm font-bold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--text-primary)] sm:w-auto cursor-pointer"
+              >
+                Chơi trò mới
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={initQuiz}
+              className="btn-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold shadow-md transition-transform hover:scale-[1.02] active:scale-[0.98] sm:w-auto cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" /> Chơi lại lượt mới
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
     </div>
   );
 }

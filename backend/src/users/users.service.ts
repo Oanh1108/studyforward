@@ -7,6 +7,7 @@ import { User, UserRole } from './user.entity.js';
 import { UserActivityLog } from './user-activity-log.entity.js';
 import { CustomVocabulary, CustomWordStatus } from '../vocabulary/custom-vocabulary.entity.js';
 import { UserVocabulary, LearningStatus } from '../vocabulary/user-vocabulary.entity.js';
+import { dayKey, weekOf } from '../common/day.js';
 
 export class UpdateUserProfileDto {
   @IsOptional()
@@ -197,9 +198,8 @@ export class UsersService {
     const totalWordsLearned = customMasteredCount + userVocabMasteredCount;
 
     // Check today date and reset todayMinutes if new day
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const todayStr = dayKey();
+    const yesterday = dayKey(Date.now() - 86400000);
 
     // If last active was before yesterday, streak is broken
     let effectiveStreak = user.streakDays || 0;
@@ -208,18 +208,7 @@ export class UsersService {
     }
 
     // Generate weekly calendar activity (Monday to Sunday)
-    // Find Monday of the current week
-    const dayOfWeek = now.getDay(); // 0 is Sunday, 1 is Monday...
-    const diffToMonday = (dayOfWeek + 6) % 7; // days since Monday
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - diffToMonday);
-
-    const weekDates: string[] = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
-      weekDates.push(d.toISOString().split('T')[0]);
-    }
+    const weekDates = weekOf(todayStr);
 
     // Query activity logs for this week
     const weeklyLogs = await this.activityRepo
@@ -294,9 +283,8 @@ export class UsersService {
     const user = await this.findById(userId);
     if (!user) throw new NotFoundException('Người dùng không tồn tại');
 
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const todayStr = dayKey();
+    const yesterday = dayKey(Date.now() - 86400000);
 
     // Update streak
     if (!user.lastActiveDate || user.lastActiveDate === '') {

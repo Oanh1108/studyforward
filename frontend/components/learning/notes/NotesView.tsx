@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   NotebookPen,
 } from 'lucide-react';
+import { jumpFor, requestJump } from '@/lib/dictation/noteJump';
 import { notesApi, StudyNote } from '@/lib/notesApi';
 import { ActiveTab } from '../types';
 
@@ -214,12 +215,10 @@ export function NotesView({
 
   const handleNoteClick = (note: StudyNote) => {
     if (!onNavigate) return;
-    if (
-      String(note.targetType) === 'video' ||
-      String(note.targetType) === 'dictation' ||
-      String(note.targetType) === 'shadowing'
-    ) {
-      onNavigate('dictation', { videoId: note.targetId, seekTo: note.timestamp });
+    const jump = jumpFor(note);
+    if (jump) {
+      requestJump(jump);
+      onNavigate('dictation');
     } else if (note.targetType === 'vocab') {
       onNavigate('my-vocab');
     }
@@ -461,7 +460,7 @@ export function NotesView({
               {filteredNotes.map((note) => {
                 const cat = normalizeCategory(note.targetType);
                 const meta = CATEGORY_META[cat];
-                const isClickableLink = cat === 'video' || cat === 'vocab';
+                const isClickableLink = !!jumpFor(note) || cat === 'vocab';
 
                 return (
                   <div
@@ -478,7 +477,7 @@ export function NotesView({
                       >
                         {renderIcon(note.targetType)}
                         <span className="truncate max-w-[150px]">{note.targetName || meta.label}</span>
-                        {note.timestamp != null && (
+                        {cat === 'video' && note.timestamp != null && (
                           <span className="text-[11px] font-mono bg-rose-500/15 text-rose-600 dark:text-rose-300 px-1.5 py-0.5 rounded">
                             {formatTime(note.timestamp)}
                           </span>

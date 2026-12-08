@@ -6,6 +6,7 @@ import { DEFAULT_LESSON_CONTENT } from './lesson-content.js';
 import { UserLessonProgress } from './user-lesson-progress.entity.js';
 import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
+import { dayKey } from '../common/day.js';
 
 export const INITIAL_LESSONS: Partial<Lesson>[] = [
   {
@@ -93,6 +94,42 @@ export const INITIAL_LESSONS: Partial<Lesson>[] = [
     orderIndex: 7,
   },
   {
+    id: 'les-a1-2',
+    unit: 1,
+    title: 'Everyday Objects & Numbers',
+    subtitle: 'Từ vựng đồ vật quen thuộc và số đếm cơ bản',
+    durationMin: 9,
+    xpReward: 25,
+    skill: 'vocab',
+    level: 'A1',
+    language: 'en',
+    orderIndex: 8,
+  },
+  {
+    id: 'les-a1-3',
+    unit: 2,
+    title: 'Present Simple & To Be',
+    subtitle: 'Nắm chắc động từ To Be và thì hiện tại đơn',
+    durationMin: 10,
+    xpReward: 30,
+    skill: 'grammar',
+    level: 'A1',
+    language: 'en',
+    orderIndex: 9,
+  },
+  {
+    id: 'les-a1-4',
+    unit: 2,
+    title: 'Ordering Food & Shopping',
+    subtitle: 'Nghe hiểu và gọi món tại nhà hàng, quán cà phê',
+    durationMin: 10,
+    xpReward: 30,
+    skill: 'listening',
+    level: 'A1',
+    language: 'en',
+    orderIndex: 10,
+  },
+  {
     id: 'les-a2-1',
     unit: 1,
     title: 'Daily Routine & Office Habits',
@@ -102,7 +139,79 @@ export const INITIAL_LESSONS: Partial<Lesson>[] = [
     skill: 'speaking',
     level: 'A2',
     language: 'en',
-    orderIndex: 8,
+    orderIndex: 11,
+  },
+  {
+    id: 'les-a2-2',
+    unit: 1,
+    title: 'Past Simple & Storytelling',
+    subtitle: 'Kể lại sự kiện đã qua bằng thì quá khứ đơn',
+    durationMin: 12,
+    xpReward: 35,
+    skill: 'grammar',
+    level: 'A2',
+    language: 'en',
+    orderIndex: 12,
+  },
+  {
+    id: 'les-a2-3',
+    unit: 2,
+    title: 'Travel, Directions & Hotels',
+    subtitle: 'Hỏi đường, đặt phòng và xử lý tình huống du lịch',
+    durationMin: 12,
+    xpReward: 35,
+    skill: 'listening',
+    level: 'A2',
+    language: 'en',
+    orderIndex: 13,
+  },
+  {
+    id: 'les-a2-4',
+    unit: 2,
+    title: 'Short Messages & Invitations',
+    subtitle: 'Đọc hiểu và viết tin nhắn hẹn gặp tự nhiên',
+    durationMin: 10,
+    xpReward: 30,
+    skill: 'reading',
+    level: 'A2',
+    language: 'en',
+    orderIndex: 14,
+  },
+  {
+    id: 'les-b2-2',
+    unit: 1,
+    title: 'Persuasive Arguments & Opinions',
+    subtitle: 'Nêu quan điểm và bảo vệ lập luận thuyết phục',
+    durationMin: 15,
+    xpReward: 45,
+    skill: 'writing',
+    level: 'B2',
+    language: 'en',
+    orderIndex: 15,
+  },
+  {
+    id: 'les-b2-3',
+    unit: 2,
+    title: 'Reading Reports & Data Trends',
+    subtitle: 'Đọc hiểu báo cáo, số liệu và xu hướng thị trường',
+    durationMin: 15,
+    xpReward: 50,
+    skill: 'reading',
+    level: 'B2',
+    language: 'en',
+    orderIndex: 16,
+  },
+  {
+    id: 'les-b2-4',
+    unit: 2,
+    title: 'Academic & Workplace Phrasal Verbs',
+    subtitle: 'Làm chủ các cụm động từ hay gặp ở trình độ B2',
+    durationMin: 14,
+    xpReward: 45,
+    skill: 'vocab',
+    level: 'B2',
+    language: 'en',
+    orderIndex: 17,
   },
   {
     id: 'les-biz-1',
@@ -114,7 +223,43 @@ export const INITIAL_LESSONS: Partial<Lesson>[] = [
     skill: 'speaking',
     level: 'Business',
     language: 'en',
-    orderIndex: 9,
+    orderIndex: 18,
+  },
+  {
+    id: 'les-biz-2',
+    unit: 1,
+    title: 'Leading Productive Meetings',
+    subtitle: 'Điều phối cuộc họp, chốt đầu việc và tổng kết',
+    durationMin: 16,
+    xpReward: 55,
+    skill: 'listening',
+    level: 'Business',
+    language: 'en',
+    orderIndex: 19,
+  },
+  {
+    id: 'les-biz-3',
+    unit: 2,
+    title: 'Contract & Proposal Review',
+    subtitle: 'Đọc nhanh điều khoản hợp đồng và đề xuất hợp tác',
+    durationMin: 18,
+    xpReward: 55,
+    skill: 'reading',
+    level: 'Business',
+    language: 'en',
+    orderIndex: 20,
+  },
+  {
+    id: 'les-biz-4',
+    unit: 2,
+    title: 'Executive Summary & Follow-up',
+    subtitle: 'Viết báo cáo tóm tắt và email chốt kế hoạch hành động',
+    durationMin: 15,
+    xpReward: 50,
+    skill: 'writing',
+    level: 'Business',
+    language: 'en',
+    orderIndex: 21,
   },
 ];
 
@@ -132,10 +277,11 @@ export class CoursesService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    // Seed default lessons if none exist
-    const count = await this.lessonRepo.count();
-    if (count === 0) {
-      for (const item of INITIAL_LESSONS) {
+    // Seed any missing default lessons (safe for both fresh and existing databases)
+    const existing = await this.lessonRepo.find({ select: { id: true } });
+    const existingIds = new Set(existing.map((l) => l.id));
+    for (const item of INITIAL_LESSONS) {
+      if (item.id && !existingIds.has(item.id)) {
         await this.lessonRepo.save(this.lessonRepo.create(item));
       }
     }
@@ -294,8 +440,8 @@ export class CoursesService implements OnModuleInit {
       user.totalHours = parseFloat(((user.totalHours || 0) + studyMins / 60).toFixed(1));
 
       // Calculate streak
-      const todayStr = new Date().toISOString().split('T')[0];
-      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const todayStr = dayKey();
+      const yesterday = dayKey(Date.now() - 86400000);
 
       if (!user.lastActiveDate || user.lastActiveDate === '') {
         user.streakDays = 1;

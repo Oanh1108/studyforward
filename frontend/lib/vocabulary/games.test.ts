@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eligible, shouldRecord, synonymPairs, toGameWords, unavailable, wordAndSynonyms } from './games.ts';
+import { eligible, shouldRecord, synonymPairs, toGameWords, unavailable, wordAndSynonyms, hideAnswer, scrambleGain } from './games.ts';
 
 const own = (id: number, word: string, extra: Record<string, string> = {}) => ({ id, word, meaning: `nghĩa ${word}`, ...extra });
 const now = new Date(2026, 11, 7, 10);
@@ -48,4 +48,18 @@ test('a session is drawn only from words the game can use', () => {
   assert.deepEqual(eligible('scramble', pool).map((w) => w.word), ['cat', 'dog']);
   assert.deepEqual(eligible('blockblast', pool).map((w) => w.word), ['dog']);
   assert.equal(eligible('match', pool).length, 3);
+});
+
+test('clues never spell out the answer', () => {
+  assert.equal(hideAnswer("xuyên qua, suốt (thường là lỗi chính tả của 'through')", 'throught'), 'xuyên qua, suốt');
+  assert.equal(hideAnswer('The river flows through the city.', 'throught'), 'The river flows _____ the city.');
+  assert.equal(hideAnswer('He consumes and is consuming it.', 'consume'), 'He _____ and is _____ it.');
+  assert.equal(hideAnswer('nghĩa (động từ)', 'consume'), 'nghĩa (động từ)');
+  // short words only match exactly, or half the sentence would disappear
+  assert.equal(hideAnswer('The cat sat at a car.', 'cat'), 'The _____ sat at a car.');
+});
+
+test('a hint costs points and never takes the score below zero', () => {
+  assert.equal(scrambleGain(3, 1), 280);
+  assert.equal(scrambleGain(1, 9), 0);
 });

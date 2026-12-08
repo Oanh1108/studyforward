@@ -8,6 +8,7 @@ import { VocabularyStudySession } from './vocabulary-study-session.entity.js';
 import { VocabularyService } from './vocabulary.service.js';
 import { VocabularyController } from './vocabulary.controller.js';
 import { AiVocabularyService } from './ai-vocabulary.service.js';
+import { SentenceVocabularyService } from './sentence-vocabulary.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
@@ -21,7 +22,7 @@ import { AuthModule } from '../auth/auth.module.js';
     ]),
     AuthModule,
   ],
-  providers: [VocabularyService, AiVocabularyService],
+  providers: [VocabularyService, AiVocabularyService, SentenceVocabularyService],
   controllers: [VocabularyController],
   exports: [VocabularyService, AiVocabularyService],
 })

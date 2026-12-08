@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <filter id="env-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#3B0D11" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <style>
+    .env-sway {
+      transform-origin: 100px 104px;
+      animation: envSway 3.6s ease-in-out infinite;
+    }
+    .env-sparkle-a {
+      transform-origin: 42px 54px;
+      animation: envSparkle 2.5s ease-in-out infinite;
+    }
+    .env-sparkle-b {
+      transform-origin: 158px 140px;
+      animation: envSparkle 2.5s ease-in-out 1.25s infinite;
+    }
+    @keyframes envSway {
+      0%, 100% { transform: rotate(-4deg) translateY(0px); }
+      50% { transform: rotate(-2.5deg) translateY(-2px); }
+    }
+    @keyframes envSparkle {
+      0%, 100% { transform: scale(0.8); opacity: 0.72; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .env-sway, .env-sparkle-a, .env-sparkle-b {
+        animation: none;
+      }
+      .env-sway {
+        transform: rotate(-4deg);
+      }
+    }
+  </style>
+
+  <g filter="url(#env-shadow)">
+    <!-- Sparkles -->
+    <g class="env-sparkle-a">
+      <path d="M 42 46 L 44.2 51.8 L 50 54 L 44.2 56.2 L 42 62 L 39.8 56.2 L 34 54 L 39.8 51.8 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M 42 46 L 44.2 51.8 L 50 54 L 44.2 56.2 L 42 62 L 39.8 56.2 L 34 54 L 39.8 51.8 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+    <g class="env-sparkle-b">
+      <path d="M 158 133 L 160 138 L 165 140 L 160 142 L 158 147 L 156 142 L 151 140 L 156 138 Z"
+            fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M 158 133 L 160 138 L 165 140 L 160 142 L 158 147 L 156 142 L 151 140 L 156 138 Z"
+            fill="#FFD15C" stroke="#D48806" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Main Closed Lucky Envelope Sticker -->
+    <g class="env-sway">
+      <!-- White Sticker Outline -->
+      <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="52" y="38" width="96" height="128" rx="14"/>
+        <!-- Blossom extensions -->
+        <circle cx="54" cy="146" r="13"/>
+        <circle cx="72" cy="158" r="10"/>
+        <circle cx="145" cy="54" r="11"/>
+      </g>
+
+      <!-- Envelope Body -->
+      <rect x="52" y="38" width="96" height="128" rx="14"
+            fill="#C81E2B" stroke="#4A1A1D" stroke-width="2.8"/>
+      <!-- Subtle Bottom Shading -->
+      <path d="M 54 144 C 70 158, 130 158, 146 144 L 146 152 C 146 159.7, 139.7 164, 132 164 L 68 164 C 60.3 164, 54 159.7, 54 152 Z"
+            fill="#9E131E" opacity="0.65"/>
+
+      <!-- Decorative Inner Gold Border -->
+      <rect x="60" y="46" width="80" height="112" rx="9"
+            stroke="#FFD15C" stroke-width="2"/>
+      <!-- Decorative Corner Arcs -->
+      <path d="M 64 58 A 8 8 0 0 0 72 50 M 128 50 A 8 8 0 0 0 136 58 M 64 146 A 8 8 0 0 1 72 154 M 128 154 A 8 8 0 0 1 136 146"
+            stroke="#FFD15C" stroke-width="1.6" stroke-linecap="round"/>
+
+      <!-- Closed Top Flap -->
+      <path d="M 54 48 C 54 41.5, 59.5 38, 66 38 L 134 38 C 140.5 38, 146 41.5, 146 48 L 146 53 C 132 76, 114 91, 100 91 C 86 91, 68 76, 54 53 Z"
+            fill="#DE2A38" stroke="#4A1A1D" stroke-width="2.6" stroke-linejoin="round"/>
+      <!-- Flap Gold Trim -->
+      <path d="M 57 53 C 70 74, 87 87, 100 87 C 113 87, 130 74, 143 53"
+            stroke="#FFD15C" stroke-width="2" stroke-linecap="round"/>
+
+      <!-- Center Decorative Motif Dots Behind Coin -->
+      <circle cx="100" cy="126" r="10" stroke="#FFD15C" stroke-width="1.4" stroke-dasharray="3 3"/>
+      <circle cx="100" cy="126" r="4" fill="#FFD15C" opacity="0.6"/>
+
+      <!-- Gold Coin Seal -->
+      <g transform="translate(100, 90)">
+        <circle cx="0" cy="2" r="20.5" fill="#7A0E17" opacity="0.28"/>
+        <circle cx="0" cy="0" r="20" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.5"/>
+        <circle cx="0" cy="0" r="15.5" fill="#F4B41A" stroke="#D48806" stroke-width="1.6"/>
+        <!-- Highlight Arc -->
+        <path d="M -11 -7 A 13 13 0 0 1 7 -11" stroke="#FFF3B0" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- Traditional Square Center Hole -->
+        <rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="#C81E2B" stroke="#D48806" stroke-width="1.4"/>
+      </g>
+
+      <!-- Small Blossoms & Leaves (Bottom Left Cluster) -->
+      <g>
+        <!-- Leaf Green Leaves -->
+        <path d="M 48 135 C 40 128, 39 119, 46 116 C 53 120, 54 128, 48 135 Z"
+              fill="#2D8A4E" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M 65 159 C 72 167, 81 168, 86 162 C 81 155, 72 154, 65 159 Z"
+              fill="#4BB56E" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+        <!-- Pink Peach Blossom -->
+        <g transform="translate(54, 146)">
+          <circle cx="0" cy="-7.2" r="5" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="6.8" cy="-2.2" r="5" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="4.2" cy="5.8" r="5" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="-4.2" cy="5.8" r="5" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="-6.8" cy="-2.2" r="5" fill="#FF8FAB" stroke="#4A1A1D" stroke-width="2"/>
+          <circle cx="0" cy="0" r="4" fill="#FFD15C"/>
+        </g>
+        <!-- Smaller Gold Apricot Blossom -->
+        <g transform="translate(73, 158) scale(0.75)">
+          <circle cx="0" cy="-6.8" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="6.5" cy="-2.1" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="4" cy="5.5" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="-4" cy="5.5" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="-6.5" cy="-2.1" r="4.8" fill="#FFD15C" stroke="#4A1A1D" stroke-width="2.2"/>
+          <circle cx="0" cy="0" r="3.5" fill="#FF5D8F"/>
+        </g>
+      </g>
+
+      <!-- Small Blossom & Leaf (Top Right Accent) -->
+      <g>
+        <path d="M 149 62 C 156 66, 161 73, 156 78 C 149 75, 146 69, 149 62 Z"
+              fill="#2D8A4E" stroke="#4A1A1D" stroke-width="2.2" stroke-linejoin="round"/>
+        <g transform="translate(145, 53) scale(0.85)">
+          <circle cx="0" cy="-6.8" r="4.8" fill="#FFC2D1" stroke="#4A1A1D" stroke-width="2.1"/>
+          <circle cx="6.5" cy="-2.1" r="4.8" fill="#FFC2D1" stroke="#4A1A1D" stroke-width="2.1"/>
+          <circle cx="4" cy="5.5" r="4.8" fill="#FFC2D1" stroke="#4A1A1D" stroke-width="2.1"/>
+          <circle cx="-4" cy="5.5" r="4.8" fill="#FFC2D1" stroke="#4A1A1D" stroke-width="2.1"/>
+          <circle cx="-6.5" cy="-2.1" r="4.8" fill="#FFC2D1" stroke="#4A1A1D" stroke-width="2.1"/>
+          <circle cx="0" cy="0" r="3.6" fill="#FFD15C"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

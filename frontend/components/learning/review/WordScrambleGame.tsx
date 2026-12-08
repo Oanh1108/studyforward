@@ -1,18 +1,29 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Check, Eye, Lightbulb, RotateCcw, SkipForward, Trash2, Volume2, X } from "lucide-react";
 import { shuffle } from "@/lib/shuffle";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
+import { eligible, hideAnswer, scrambleGain, wordAndSynonyms } from "@/lib/vocabulary/games";
+import { Key, focusRing, primaryButton, quietButton } from "../dictation/PracticeParts";
 import { playEffectSound } from "./shared";
+import { GameSummary } from "./GameSummary";
 
 // ==========================================
 // GAME 3: WORD SCRAMBLE (XẾP CHỮ ĐOÁN TỪ)
 // ==========================================
+
+/** How the first try at a word went. "helped": right, but with a hint. */
+type Outcome = "right" | "helped" | "missed" | "skipped";
+type Status = "playing" | "right" | "wrong" | "revealed";
+
+const card = "rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-sm md:p-7";
+const textButton = `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:hover:bg-transparent ${focusRing}`;
+
 export function WordScrambleGame({
   wordPool,
   soundEnabled,
   onSpeech,
-  gameInfo,
   onBackToSetup,
   onWordAnswered,
   onGameComplete,
@@ -20,627 +31,280 @@ export function WordScrambleGame({
   wordPool: SpacedWordItem[];
   soundEnabled: boolean;
   onSpeech: (word: string) => void;
-  gameInfo?: {
-    gameName: string;
-    folderName: string;
-    totalWords: number;
-  };
+  gameInfo?: { gameName: string; folderName: string; totalWords: number };
   onBackToSetup?: () => void;
   onWordAnswered?: (wordItem: SpacedWordItem, isCorrect: boolean) => void;
   onGameComplete?: () => void;
 }) {
-  const [index, setIndex] = useState(0);
-  /** A word spelled with the help of a hint was not remembered. */
-  const hinted = useRef(false);
-  const [scrambledLetters, setScrambledLetters] = useState<{ id: string; char: string }[]>([]);
-  const [userLetters, setUserLetters] = useState<{ id: string; char: string }[]>([]);
-  const [isSuccess, setIsSuccess] = useState(false);
-  const [isWrong, setIsWrong] = useState(false);
-  const [isAnswerRevealed, setIsAnswerRevealed] = useState(false);
-  const [streak, setStreak] = useState(0);
+  const words = useMemo(() => shuffle(eligible("scramble", wordPool)), [wordPool]);
+  const [queue, setQueue] = useState(words);
+  const [position, setPosition] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  // Only the first try at each word counts: seeing the answer and spelling it again earns nothing.
+  const [outcomes, setOutcomes] = useState<Record<number, Outcome>>({});
   const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [finished, setFinished] = useState(false);
 
-  // Filter pool to valid single words (3-15 chars, only a-z)
-  const validWords = useMemo(() => {
-    return shuffle(wordPool
-      .filter((w) => {
-        const head = analyzeWordStructure(w.word).headword.toLowerCase().trim();
-        return head.length >= 3 && head.length <= 15 && /^[a-z]+$/.test(head);
-      }));
-  }, [wordPool]);
+  const item = queue[position];
 
-  const currentItem = validWords[index];
-  const targetWord = currentItem ? analyzeWordStructure(currentItem.word).headword.toUpperCase() : "";
-
-  const initWord = useCallback(() => {
-    if (!targetWord) return;
-    const chars = targetWord.split("").map((c, i) => ({ id: `${c}-${i}-${Date.now()}`, char: c }));
-    // Shuffle
-    let shuffled = shuffle(chars);
-    // a "scramble" that still reads as the word gives the answer away
-    for (let i = 0; i < 10 && shuffled.map((l) => l.char).join("") === targetWord; i++) shuffled = shuffle(chars);
-    setScrambledLetters(shuffled);
-    setUserLetters([]);
-    setIsSuccess(false);
-    setIsWrong(false);
-    setIsAnswerRevealed(false);
-  }, [targetWord]);
-
-  useEffect(() => {
-    initWord();
-  }, [initWord]);
-
-  // Click letter to place into answer
-  const handleSelectLetter = (item: { id: string; char: string }) => {
-    if (isSuccess || isAnswerRevealed) return;
-    playEffectSound("click", soundEnabled);
-    setIsWrong(false);
-    setScrambledLetters((prev) => prev.filter((l) => l.id !== item.id));
-    const nextUser = [...userLetters, item];
-    setUserLetters(nextUser);
-
-    // Check if full word formed
-    if (nextUser.length === targetWord.length) {
-      const spelled = nextUser.map((l) => l.char).join("");
-      if (spelled === targetWord) {
-        setIsSuccess(true);
-        setIsWrong(false);
-        playEffectSound("correct", soundEnabled);
-        if (currentItem) {
-          onSpeech(currentItem.word);
-          // Save correct scramble to DB & Leitner
-          onWordAnswered?.(currentItem, !hinted.current);
-        }
-        const nextStreak = streak + 1;
-        setStreak(nextStreak);
-        setScore((s) => s + 100 * nextStreak);
-      } else {
-        setIsWrong(true);
-        playEffectSound("wrong", soundEnabled);
-        if (currentItem) {
-          onSpeech(currentItem.word);
-          // Save wrong scramble to DB & Leitner
-          onWordAnswered?.(currentItem, false);
-        }
-        setStreak(0);
-      }
-    }
+  const settle = (outcome: Outcome, hints: number) => {
+    if (outcomes[position] !== undefined) return 0;
+    setOutcomes((all) => ({ ...all, [position]: outcome }));
+    const kept = outcome === "right" || outcome === "helped";
+    const run = kept ? streak + 1 : 0;
+    const gain = kept ? scrambleGain(run, hints) : 0;
+    setStreak(run);
+    setScore((s) => s + gain);
+    return gain;
   };
 
-  // Click letter in answer to return back
-  const handleReturnLetter = (item: { id: string; char: string }) => {
-    if (isSuccess || isAnswerRevealed) return;
-    playEffectSound("click", soundEnabled);
-    setIsWrong(false);
-    setUserLetters((prev) => prev.filter((l) => l.id !== item.id));
-    setScrambledLetters((prev) => [...prev, item]);
-  };
-
-  // Give 1 hint letter
-  const handleHint = () => {
-    if (isSuccess || isAnswerRevealed || userLetters.length >= targetWord.length) return;
-    const nextCharIndex = userLetters.length;
-    const expectedChar = targetWord[nextCharIndex];
-
-    const availableIndex = scrambledLetters.findIndex((l) => l.char === expectedChar);
-    if (availableIndex !== -1) {
-      const item = scrambledLetters[availableIndex];
-      hinted.current = true;
-      handleSelectLetter(item);
-    }
-  };
-
-  // Xem đáp án khi sai hoặc bí từ
-  const handleRevealAnswer = () => {
-    if (isSuccess) return;
-    setIsAnswerRevealed(true);
-    setIsWrong(false);
-    playEffectSound("flip", soundEnabled);
-    if (currentItem) {
-      onSpeech(currentItem.word);
-      // Save revealed answer (marked needs review) to DB & Leitner
-      onWordAnswered?.(currentItem, false);
-    }
-  };
-
-  // Thử xếp lại từ hiện tại
-  const handleRetryCurrentWord = () => {
-    setIsAnswerRevealed(false);
-    setIsWrong(false);
-    initWord();
-  };
-
-  const nextWord = () => {
-    hinted.current = false;
-    setIsAnswerRevealed(false);
-    setIsWrong(false);
-    if (index + 1 < validWords.length) {
-      setIndex((i) => i + 1);
-    } else {
-      setIndex(0);
+  const next = () => {
+    setAttempt(0);
+    if (position + 1 < queue.length) setPosition(position + 1);
+    else {
+      setFinished(true);
       onGameComplete?.();
     }
   };
 
-  if (!currentItem) {
+  const restart = (list: SpacedWordItem[]) => {
+    setQueue(shuffle(list));
+    setPosition(0);
+    setAttempt(0);
+    setOutcomes({});
+    setScore(0);
+    setStreak(0);
+    setFinished(false);
+  };
+
+  if (!item) {
+    return <p className="p-8 text-center text-[var(--text-muted)]">Không đủ từ vựng phù hợp cho trò xếp chữ (cần từ đơn 3–15 chữ cái).</p>;
+  }
+
+  if (finished) {
+    const right = queue.filter((_, i) => outcomes[i] === "right").length;
+    const helped = queue.filter((_, i) => outcomes[i] === "helped").length;
+    const weak = queue.filter((_, i) => outcomes[i] !== "right");
     return (
-      <div className="p-8 text-center" style={{ color: "var(--text-muted)" }}>
-        Không đủ từ vựng phù hợp cho trò chơi xếp chữ (cần các từ từ 3-15 ký tự).
-      </div>
+      <GameSummary
+        right={right}
+        total={queue.length}
+        stats={[
+          { name: "Tự xếp đúng", value: `${right}/${queue.length}` },
+          { name: "Đúng nhờ gợi ý", value: helped },
+          { name: "Điểm", value: score },
+        ]}
+        weak={weak}
+        onSpeech={onSpeech}
+        onReplay={() => restart(weak.length ? weak : words)}
+        onBack={onBackToSetup}
+      />
     );
   }
 
-  const analysis = analyzeWordStructure(currentItem.word);
+  return (
+    <div className="mx-auto w-full max-w-2xl animate-fade-up space-y-3">
+      <div className="flex items-center gap-3 px-1 text-sm">
+        <span className="font-bold tabular-nums text-[var(--text-primary)]">Từ {position + 1} / {queue.length}</span>
+        <div role="progressbar" aria-label="Tiến độ lượt chơi" aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={position + 1} className="h-1.5 w-32 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+          <div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${((position + 1) / queue.length) * 100}%` }} />
+        </div>
+        <span className="ml-auto text-[var(--text-secondary)]">Điểm <strong className="tabular-nums text-[var(--text-primary)]">{score}</strong></span>
+        {streak > 1 && <span className="rounded-full bg-[var(--brand-light)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-text)]">Chuỗi ×{streak}</span>}
+      </div>
+      <Round
+        key={`${position}-${attempt}`}
+        item={item}
+        soundEnabled={soundEnabled}
+        onSpeech={onSpeech}
+        onAnswered={(correct) => onWordAnswered?.(item, correct)}
+        onSettle={settle}
+        onRetry={() => setAttempt((a) => a + 1)}
+        onSkip={() => {
+          settle("skipped", 0);
+          next();
+        }}
+        onNext={next}
+        last={position + 1 === queue.length}
+      />
+    </div>
+  );
+}
 
-  // Xóa toàn bộ chữ đã xếp để chọn lại từ đầu
-  const handleClearUserLetters = () => {
-    if (isSuccess || isAnswerRevealed || userLetters.length === 0) return;
-    playEffectSound("click", soundEnabled);
-    setIsWrong(false);
-    setScrambledLetters((prev) => [...prev, ...userLetters]);
-    setUserLetters([]);
+/** One word, from shuffled letters to its result. Remounted for every word and every retry. */
+function Round({
+  item,
+  soundEnabled,
+  onSpeech,
+  onAnswered,
+  onSettle,
+  onRetry,
+  onSkip,
+  onNext,
+  last,
+}: {
+  item: SpacedWordItem;
+  soundEnabled: boolean;
+  onSpeech: (word: string) => void;
+  onAnswered: (correct: boolean) => void;
+  /** Counts the try towards the score and returns the points it earned. */
+  onSettle: (outcome: Outcome, hints: number) => number;
+  onRetry: () => void;
+  onSkip: () => void;
+  onNext: () => void;
+  last: boolean;
+}) {
+  const answer = wordAndSynonyms(item).head.toUpperCase();
+  const [tiles] = useState(() => {
+    const letters = answer.split("").map((char, id) => ({ id, char }));
+    let mixed = shuffle(letters);
+    // a "scramble" that still reads as the word gives the answer away
+    for (let i = 0; i < 10 && mixed.map((l) => l.char).join("") === answer; i++) mixed = shuffle(letters);
+    return mixed;
+  });
+  const [picked, setPicked] = useState<number[]>([]);
+  const [hints, setHints] = useState(0);
+  const [status, setStatus] = useState<Status>("playing");
+  const [gain, setGain] = useState(0);
+
+  const charOf = (id: number) => tiles.find((t) => t.id === id)!.char;
+  const playing = status === "playing";
+  const tags = analyzeWordStructure(item.word).posTags;
+  const meaning = hideAnswer(item.meaning, answer);
+  const example = item.example ? hideAnswer(item.example, answer) : "";
+
+  const finish = (result: Status, usedHints: number) => {
+    const correct = result === "right";
+    const remembered = correct && usedHints === 0;
+    setStatus(result);
+    setGain(onSettle(correct ? (usedHints ? "helped" : "right") : "missed", usedHints));
+    onAnswered(remembered);
+    playEffectSound(correct ? "correct" : result === "wrong" ? "wrong" : "flip", soundEnabled);
+    onSpeech(item.word);
   };
 
-  // Kích thước ô chữ đồng bộ 100% hình vuông bo góc cho cả ô ghép (trên) và phím bấm (dưới)
-  // Không dùng useMemo: nằm sau các return sớm nên sẽ làm đổi thứ tự hook giữa các lần render.
-  const tileSizeClass = (() => {
-    const len = targetWord.length;
-    if (len <= 6) return "w-12 h-12 sm:w-14 sm:h-14 text-xl sm:text-2xl rounded-2xl";
-    if (len <= 8) return "w-10 h-10 sm:w-11 sm:h-11 text-base sm:text-lg rounded-xl sm:rounded-2xl";
-    if (len <= 11) return "w-9 h-9 sm:w-10 sm:h-10 text-sm sm:text-base rounded-xl";
-    return "w-8 h-8 sm:w-9 sm:h-9 text-xs sm:text-sm rounded-xl";
-  })();
+  const place = (ids: number[], usedHints: number) => {
+    setPicked(ids);
+    if (ids.length === answer.length) finish(ids.map(charOf).join("") === answer ? "right" : "wrong", usedHints);
+    else playEffectSound("click", soundEnabled);
+  };
+  const choose = (id: number) => {
+    if (playing && !picked.includes(id)) place([...picked, id], hints);
+  };
+  const remove = (at: number) => {
+    if (!playing) return;
+    setPicked(picked.filter((_, i) => i !== at));
+    playEffectSound("click", soundEnabled);
+  };
+  const hint = () => {
+    if (!playing) return;
+    // letters placed after a mistake are taken back, then the next right one goes in
+    let good = 0;
+    while (good < picked.length && charOf(picked[good]) === answer[good]) good++;
+    const kept = picked.slice(0, good);
+    const tile = tiles.find((t) => !kept.includes(t.id) && t.char === answer[good]);
+    if (!tile) return;
+    setHints(hints + 1);
+    place([...kept, tile.id], hints + 1);
+  };
+
+  useEffect(() => {
+    if (!playing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest("input, textarea, select")) return;
+      if (e.key === "Backspace" && picked.length) {
+        e.preventDefault();
+        remove(picked.length - 1);
+        return;
+      }
+      const tile = tiles.find((t) => !picked.includes(t.id) && t.char === e.key.toUpperCase());
+      if (tile) {
+        e.preventDefault();
+        choose(tile.id);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const size = answer.length <= 9 ? "h-12 w-12 text-lg max-sm:h-9 max-sm:w-9 max-sm:text-base" : "h-10 w-10 text-base max-sm:h-8 max-sm:w-8 max-sm:text-sm";
+  const slotColour = status === "right" || status === "revealed" ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : status === "wrong" ? "border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300" : "border-[var(--brand)]/30 bg-[var(--brand-light)] text-[var(--brand-text)]";
 
   return (
-    <div className="w-full grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4 sm:gap-6 items-stretch animate-fade-up">
-      {/* =========================================
-          CỘT 1 (BÊN TRÁI): TOÀN BỘ KHU VỰC LÀM BÀI
-          ========================================= */}
-      <div className="space-y-3.5 flex flex-col justify-between h-full">
-        {/* Thanh Thông Tin Game & Đổi Thiết Lập (Nằm bên trái để cột kết quả lên đều) */}
-        {gameInfo && onBackToSetup && (
-          <div
-            className="p-3 sm:p-3.5 rounded-2xl border shadow-xs flex flex-wrap items-center justify-between gap-2.5"
-            style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-          >
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold flex-wrap">
-              <span className="px-2.5 py-1 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400">
-                {gameInfo.gameName}
-              </span>
-              <span className="text-[var(--text-muted)]">•</span>
-              <span style={{ color: "var(--text-primary)" }}>
-                📁 {gameInfo.folderName}
-              </span>
-              <span className="text-[var(--text-muted)]">•</span>
-              <span className="text-purple-600 dark:text-purple-400 font-black">
-                {gameInfo.totalWords} từ
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={onBackToSetup}
-              className="px-3 py-1.5 rounded-xl border text-xs font-bold hover:bg-[var(--bg-muted)] transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0"
-              style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-              title="Quay về màn hình chọn thư mục và cài đặt"
-            >
-              <span>⚙️</span>
-              <span className="hidden sm:inline">Đổi thiết lập / Chọn lại</span>
-            </button>
-          </div>
-        )}
-
-        {/* Thanh Điều Hướng & Trạng Thái Câu Hỏi */}
-        <div
-          className="p-3 sm:p-3.5 rounded-2xl border shadow-xs flex items-center justify-between gap-2"
-          style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-        >
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setIsAnswerRevealed(false);
-                setIsWrong(false);
-                setIndex((i) => Math.max(0, i - 1));
-              }}
-              disabled={index <= 0}
-              className="w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-              style={{ borderColor: "var(--border)" }}
-              title="Từ trước"
-            >
-              ◀
-            </button>
-
-            <span className="text-xs font-bold text-[var(--text-muted)]">
-              Từ {index + 1}/{validWords.length}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsAnswerRevealed(false);
-                setIsWrong(false);
-                setIndex((i) => Math.min(validWords.length - 1, i + 1));
-              }}
-              disabled={index >= validWords.length - 1}
-              className="w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-bold hover:bg-[var(--bg-muted)] transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-              style={{ borderColor: "var(--border)" }}
-              title="Từ tiếp theo"
-            >
-              ▶
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-amber-500">⭐ {score} pts</span>
-            {streak > 1 && <span className="text-xs font-extrabold text-rose-500 animate-pulse">🔥 x{streak}</span>}
-          </div>
-        </div>
-          {/* Nghĩa tiếng Việt & Gợi ý từ loại */}
-          <div
-            className="p-5 sm:p-6 rounded-3xl border text-center space-y-2.5 shadow-sm"
-            style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-          >
-            <div className="flex items-center justify-center gap-2">
-              <span className="text-[10px] sm:text-[11px] uppercase tracking-wider font-extrabold text-purple-600 dark:text-purple-400">
-                Nghĩa tiếng Việt
-              </span>
-              {analysis.posTags.length > 0 && (
-                <div className="flex items-center gap-1">
-                  {analysis.posTags.map((tag, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-purple-500/15 text-purple-600 dark:text-purple-400"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <h3 className="text-2xl sm:text-3xl font-black" style={{ color: "var(--text-primary)" }}>
-              {currentItem.meaning || "Không có nghĩa"}
-            </h3>
-
-            {currentItem.example && (
-              <p className="text-xs sm:text-sm italic opacity-75 max-w-md mx-auto line-clamp-2">
-                &ldquo;{currentItem.example}&rdquo;
-              </p>
-            )}
-          </div>
-
-          {/* Ô Ghép Chữ & Bảng Phím Chữ Cái */}
-          <div
-            className="p-5 sm:p-6 rounded-3xl border shadow-sm space-y-4 flex-1 flex flex-col justify-between"
-            style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-          >
-            {/* Header ô ghép */}
-            <div className="flex items-center justify-between text-xs px-1">
-              <span className="font-bold text-[var(--text-muted)]">
-                Ô ghép chữ ({userLetters.length}/{targetWord.length} chữ cái):
-              </span>
-              {userLetters.length > 0 && !isSuccess && !isAnswerRevealed && (
-                <button
-                  type="button"
-                  onClick={handleClearUserLetters}
-                  className="text-xs font-bold text-rose-500 hover:text-rose-600 hover:underline cursor-pointer transition-colors"
-                >
-                  ✕ Xóa tất cả
-                </button>
-              )}
-            </div>
-
-            {/* Answer Slots */}
-            <div
-              className="flex flex-nowrap justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border transition-colors bg-[var(--bg-subtle)] min-h-[70px] items-center overflow-x-auto"
-              style={{
-                borderColor: isWrong ? "#ef4444" : isAnswerRevealed ? "#10b981" : isSuccess ? "#10b981" : "var(--border)",
-              }}
-            >
-              {Array.from({ length: targetWord.length }).map((_, i) => {
-                const letter = isAnswerRevealed
-                  ? { id: `revealed-${i}`, char: targetWord[i] }
-                  : userLetters[i];
-
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    disabled={isAnswerRevealed || isSuccess}
-                    onClick={() => letter && !isAnswerRevealed && handleReturnLetter(letter)}
-                    className={`${tileSizeClass} shrink-0 border-2 font-mono font-black flex items-center justify-center transition-all cursor-pointer shadow-xs ${
-                      letter
-                        ? isSuccess || isAnswerRevealed
-                          ? "bg-emerald-500 text-white border-emerald-600 ring-2 ring-emerald-400/40"
-                          : isWrong
-                          ? "bg-rose-500 text-white border-rose-600 animate-shake"
-                          : "bg-blue-600 text-white border-blue-500 hover:scale-105"
-                        : "border-dashed border-gray-300 dark:border-gray-700 bg-transparent text-transparent"
-                    }`}
-                    title={letter && !isAnswerRevealed ? "Bấm vào ô này để gỡ chữ" : undefined}
-                  >
-                    {letter?.char || "·"}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Scrambled Letter Palette (Bàn phím chọn chữ cái) */}
-            <div className="space-y-2 pt-1">
-              <div className="text-[11px] font-bold text-center text-[var(--text-muted)]">
-                {!isSuccess && !isAnswerRevealed ? "Bấm chọn các chữ cái bên dưới:" : "Đã hoàn thành từ này"}
-              </div>
-
-              <div className="flex flex-nowrap justify-center gap-1.5 sm:gap-2 min-h-[52px] items-center overflow-x-auto py-1">
-                {!isSuccess && !isAnswerRevealed ? (
-                  scrambledLetters.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectLetter(item)}
-                      className={`${tileSizeClass} shrink-0 border-2 font-mono font-black flex items-center justify-center hover:scale-110 active:scale-95 transition-all shadow-xs cursor-pointer hover:border-blue-500 hover:bg-blue-500/10`}
-                      style={{
-                        background: "var(--bg-subtle)",
-                        borderColor: "var(--border)",
-                        color: "var(--text-primary)",
-                      }}
-                    >
-                      {item.char}
-                    </button>
-                  ))
-                ) : (
-                  <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                    <span>✨</span>
-                    <span>Bạn đã mở khóa từ vựng thành công! Xem chi tiết ở cột bên phải.</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* =========================================
-            CỘT 2 (BÊN PHẢI): HIỂN THỊ KẾT QUẢ & TRỢ GIÚP
-            ========================================= */}
-        <div className="h-full flex flex-col">
-          {/* TRƯỜNG HỢP 1: LÀM ĐÚNG (SUCCESS) */}
-          {isSuccess && (
-            <div
-              className="p-6 sm:p-8 rounded-3xl bg-emerald-500/10 border-2 border-emerald-500/35 text-center space-y-5 h-full flex flex-col justify-between shadow-sm animate-fade-up"
-            >
-              <div className="space-y-4">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-black uppercase tracking-wider">
-                  🎉 Xuất sắc! Chính xác
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-3xl sm:text-4xl font-black font-mono tracking-widest text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-2.5">
-                    <span>{targetWord}</span>
-                    <button
-                      type="button"
-                      onClick={() => currentItem && onSpeech(currentItem.word)}
-                      className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center text-sm hover:scale-110 transition-transform cursor-pointer"
-                      title="Nghe phát âm chuẩn"
-                    >
-                      🔊
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-emerald-500/20 text-left space-y-2 text-xs sm:text-sm">
-                  <div>
-                    <span className="font-extrabold text-[var(--text-primary)]">{currentItem.word}:</span>{" "}
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{currentItem.meaning}</span>
-                  </div>
-                  {currentItem.example && (
-                    <p className="italic opacity-80 text-xs text-[var(--text-secondary)]">
-                      &ldquo;{currentItem.example}&rdquo;
-                    </p>
-                  )}
-                </div>
-
-                <div className="inline-block px-3 py-1 rounded-xl bg-amber-500/15 text-amber-600 font-bold text-xs">
-                  ⭐ +{100 * streak} điểm (Chuỗi: x{streak})
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={nextWord}
-                  className="w-full btn-primary py-3.5 rounded-2xl font-bold text-sm shadow-md hover:scale-102 transition-transform cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <span>Tiếp tục</span>
-                  <span>➔</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* TRƯỜNG HỢP 2: ĐANG XEM ĐÁP ÁN (ANSWER REVEALED) */}
-          {isAnswerRevealed && !isSuccess && (
-            <div
-              className="p-6 sm:p-8 rounded-3xl bg-amber-500/10 border-2 border-amber-500/35 text-center space-y-5 h-full flex flex-col justify-between shadow-sm animate-fade-up"
-            >
-              <div className="space-y-4">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-black uppercase tracking-wider">
-                  📖 Đáp án chi tiết
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-3xl sm:text-4xl font-black font-mono tracking-widest text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-2.5">
-                    <span>{targetWord}</span>
-                    <button
-                      type="button"
-                      onClick={() => currentItem && onSpeech(currentItem.word)}
-                      className="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-600 flex items-center justify-center text-sm hover:scale-110 transition-transform cursor-pointer"
-                      title="Nghe phát âm chuẩn"
-                    >
-                      🔊
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-amber-500/20 text-left space-y-2 text-xs sm:text-sm">
-                  <div>
-                    <span className="font-extrabold text-[var(--text-primary)]">{currentItem.word}:</span>{" "}
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{currentItem.meaning}</span>
-                  </div>
-                  {currentItem.example && (
-                    <p className="italic opacity-80 text-xs text-[var(--text-secondary)]">
-                      &ldquo;{currentItem.example}&rdquo;
-                    </p>
-                  )}
-                </div>
-
-                <p className="text-xs text-[var(--text-muted)]">
-                  Bạn có thể bấm &quot;Làm lại&quot; để xếp lại từ này hoặc bấm &quot;Tiếp tục&quot; để qua từ mới.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={handleRetryCurrentWord}
-                  className="w-full py-3 rounded-2xl border hover:bg-[var(--bg-muted)] text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs"
-                  style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-                >
-                  🔄 Làm lại
-                </button>
-                <button
-                  type="button"
-                  onClick={nextWord}
-                  className="w-full btn-primary py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md hover:scale-102 transition-transform cursor-pointer"
-                >
-                  Tiếp tục ➔
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* TRƯỜNG HỢP 3: XẾP SAI (WRONG) - HIỂN THỊ XEM KẾT QUẢ, NÚT LÀM LẠI & TIẾP TỤC */}
-          {isWrong && !isSuccess && !isAnswerRevealed && (
-            <div
-              className="p-6 sm:p-8 rounded-3xl bg-rose-500/10 border-2 border-rose-500/35 text-center space-y-5 h-full flex flex-col justify-between shadow-sm animate-fade-up"
-            >
-              <div className="space-y-4">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-black uppercase tracking-wider">
-                  ❌ Chưa chính xác
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-xs uppercase font-bold tracking-wider text-rose-500">
-                    Đáp án đúng là:
-                  </div>
-                  <div className="text-3xl sm:text-4xl font-black font-mono tracking-widest text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-2.5">
-                    <span>{targetWord}</span>
-                    <button
-                      type="button"
-                      onClick={() => currentItem && onSpeech(currentItem.word)}
-                      className="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-600 flex items-center justify-center text-sm hover:scale-110 transition-transform cursor-pointer"
-                      title="Nghe lại phát âm chuẩn"
-                    >
-                      🔊
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-rose-500/20 text-left space-y-2 text-xs sm:text-sm">
-                  <div>
-                    <span className="font-extrabold text-[var(--text-primary)]">{currentItem.word}:</span>{" "}
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{currentItem.meaning}</span>
-                  </div>
-                  {currentItem.example && (
-                    <p className="italic opacity-80 text-xs text-[var(--text-secondary)]">
-                      &ldquo;{currentItem.example}&rdquo;
-                    </p>
-                  )}
-                </div>
-
-                <p className="text-xs text-[var(--text-muted)]">
-                  Bạn có thể bấm &quot;Làm lại&quot; để xếp lại từ này hoặc bấm &quot;Tiếp tục&quot; để sang từ mới.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={handleRetryCurrentWord}
-                  className="w-full py-3 rounded-2xl border hover:bg-[var(--bg-muted)] text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs"
-                  style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-                >
-                  🔄 Làm lại
-                </button>
-                <button
-                  type="button"
-                  onClick={nextWord}
-                  className="w-full btn-primary py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md hover:scale-102 transition-transform cursor-pointer"
-                >
-                  Tiếp tục ➔
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* TRƯỜNG HỢP 4: ĐANG LÀM BÀI BÌNH THƯỜNG (IN-PROGRESS) */}
-          {!isSuccess && !isAnswerRevealed && !isWrong && (
-            <div
-              className="p-6 sm:p-8 rounded-3xl border text-center space-y-5 h-full flex flex-col justify-between shadow-sm"
-              style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-            >
-              <div className="space-y-4">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black uppercase tracking-wider">
-                  🎯 Bảng kết quả & Trợ giúp
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-base sm:text-lg font-bold" style={{ color: "var(--text-primary)" }}>
-                    Đã ghép: {userLetters.length} / {targetWord.length} chữ cái
-                  </div>
-                </div>
-
-                <div className="text-left p-4 rounded-2xl bg-[var(--bg-subtle)] space-y-2 text-xs text-[var(--text-secondary)]">
-                  <div className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                    <span>📌</span>
-                    <span>Quy tắc làm bài:</span>
-                  </div>
-                  <ul className="list-disc list-inside space-y-1.5 opacity-85">
-                    <li>Nhấp vào chữ cái ở cột bên trái để điền vào ô trống.</li>
-                    <li>Nhấp trực tiếp vào ô chữ đã điền nếu muốn gỡ bỏ.</li>
-                    <li>Khi ghép đủ tất cả ký tự, kết quả đúng/sai sẽ hiện ngay tại khung này!</li>
-                  </ul>
-                </div>
-              </div>
-
-              {/* Các nút hỗ trợ */}
-              <div className="grid grid-cols-2 gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={handleHint}
-                  disabled={userLetters.length >= targetWord.length}
-                  className="py-3 px-3 rounded-2xl border text-xs sm:text-sm font-bold hover:bg-[var(--bg-muted)] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 shadow-xs"
-                  style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-                  title="Mở 1 chữ cái gợi ý (-20pts)"
-                >
-                  <span>💡</span>
-                  <span>Gợi ý (-20pts)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleRevealAnswer}
-                  className="py-3 px-3 rounded-2xl border text-xs sm:text-sm font-bold hover:bg-[var(--bg-muted)] transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                  style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-                  title="Xem đáp án của từ này"
-                >
-                  <span>👁️</span>
-                  <span>Xem đáp án</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+    <section aria-label="Xếp chữ" className={`${card} space-y-5 text-center`}>
+      <div>
+        <p className="text-xl font-bold text-[var(--text-primary)]">
+          {meaning || "Đoán từ theo câu ví dụ"}
+          {tags.length > 0 && <span className="ml-2 text-sm font-medium text-[var(--text-muted)]">({tags.join(", ")})</span>}
+        </p>
+        {playing && example && <p data-testid="clue-example" className="mt-1.5 text-[var(--text-secondary)]">{example}</p>}
       </div>
+
+      <div role="group" aria-label={`Ô ghép, ${picked.length} trên ${answer.length} chữ`} className="flex flex-wrap justify-center gap-1.5">
+        {answer.split("").map((letter, i) => {
+          const shown = status === "revealed" ? letter : picked[i] === undefined ? "" : charOf(picked[i]);
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={!playing || !shown}
+              onClick={() => remove(i)}
+              aria-label={shown ? `Gỡ chữ ${shown}` : `Ô trống ${i + 1}`}
+              className={`${size} rounded-xl border-2 font-bold ${focusRing} ${shown ? slotColour : "border-dashed border-[var(--border)]"}`}
+            >
+              {shown}
+            </button>
+          );
+        })}
+      </div>
+
+      {playing ? (
+        <>
+          <div role="group" aria-label="Chữ cái" className="flex flex-wrap justify-center gap-1.5">
+            {tiles.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                disabled={picked.includes(t.id)}
+                onClick={() => choose(t.id)}
+                className={`${size} rounded-xl border border-b-[3px] border-[var(--border)] bg-[var(--bg-card)] font-bold text-[var(--text-primary)] transition hover:border-[var(--brand)] disabled:opacity-20 disabled:hover:border-[var(--border)] ${focusRing}`}
+              >
+                {t.char}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-1">
+            <button type="button" onClick={hint} className={textButton}><Lightbulb className="h-4 w-4" aria-hidden="true" /> Gợi ý (-20 điểm)</button>
+            <button type="button" onClick={() => setPicked([])} disabled={!picked.length} className={textButton}><Trash2 className="h-4 w-4" aria-hidden="true" /> Xóa</button>
+            <button type="button" onClick={onSkip} className={textButton}><SkipForward className="h-4 w-4" aria-hidden="true" /> Bỏ qua</button>
+            <button type="button" onClick={() => finish("revealed", hints)} className={textButton}><Eye className="h-4 w-4" aria-hidden="true" /> Xem đáp án</button>
+          </div>
+          <p className="text-xs text-[var(--text-muted)] max-sm:hidden">Gõ thẳng bằng bàn phím cũng được, <Key>Backspace</Key> để xóa chữ cuối.</p>
+        </>
+      ) : (
+        <div role="status" className="space-y-3 border-t border-[var(--border)] pt-4">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${status === "right" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : status === "wrong" ? "bg-rose-500/10 text-rose-700 dark:text-rose-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"}`}>
+              {status === "right" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : status === "wrong" ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+              {status === "right" ? "Chính xác" : status === "wrong" ? "Chưa đúng" : "Đáp án"}
+            </span>
+            <strong className="text-2xl text-[var(--text-primary)]">{item.word}</strong>
+            <button type="button" onClick={() => onSpeech(item.word)} className={textButton}><Volume2 className="h-4 w-4" aria-hidden="true" /> Nghe</button>
+            {gain > 0 && <span className="text-sm font-bold text-[var(--brand-text)]">+{gain} điểm</span>}
+          </div>
+          <p className="text-sm text-[var(--text-secondary)]">{item.meaning}</p>
+          {item.example && <p className="text-sm italic text-[var(--text-secondary)]">{item.example}</p>}
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            {status !== "right" && (
+              <button type="button" onClick={onRetry} className={quietButton}><RotateCcw className="h-4 w-4" aria-hidden="true" /> Làm lại</button>
+            )}
+            <button type="button" autoFocus onClick={onNext} className={primaryButton}>
+              {last ? "Xem kết quả" : "Tiếp tục"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

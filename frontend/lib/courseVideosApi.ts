@@ -25,6 +25,8 @@ export const courseVideosApi = {
   update: (id: number, form: VideoForm) => send<CourseVideo>(`/${id}`, 'PATCH', toPayload(form)),
   remove: (id: number) => send<{ success: boolean }>(`/${id}`, 'DELETE'),
   setWatched: (id: number, watched: boolean) => send<{ success: boolean }>(`/${id}/watched`, 'POST', { watched }),
+  playlistAccess: (testName: string) => send<{ isPublic: boolean; userIds: number[] }>(`/access?testName=${encodeURIComponent(testName)}`),
+  setPlaylistAccess: (testName: string, userId: number, allowed: boolean) => send<{ success: boolean }>('/access', 'PUT', { testName, userId, allowed }),
 
   async uploadEnabled(): Promise<boolean> {
     try {
@@ -33,6 +35,14 @@ export const courseVideosApi = {
     } catch {
       return false;
     }
+  },
+
+  /** Sends a cover picture to storage and returns its address. */
+  async uploadCover(file: File, color?: number): Promise<string> {
+    const ending = file.type.split('/')[1] || 'png';
+    // the name tells a drawn cover, and its colour, from a chosen picture (see isAutoCover, colorOfCover)
+    const blob = await upload(`course-covers/${color === undefined ? 'bia' : `auto-c${color}`}.${ending}`, file, { access: 'public', handleUploadUrl: UPLOAD_ROUTE, clientPayload: token() });
+    return blob.url;
   },
 
   /** Sends a video file to storage and returns its address. */

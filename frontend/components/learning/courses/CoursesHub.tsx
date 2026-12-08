@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BookOpen, Video } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { useSessionState } from '@/lib/sessionState';
@@ -16,6 +16,10 @@ const sanitizeSection = (raw: unknown): Section | undefined => (raw === 'levels'
 export function CoursesHub({ onStartLesson }: { onStartLesson: (lesson: Lesson) => void }) {
   const { currentLanguage } = useAuth();
   const [section, setSection, restored] = useSessionState<Section>('courses:section', 'levels', sanitizeSection);
+  // a link or a reload of /courses?video=… goes straight to the videos
+  useEffect(() => {
+    if (restored && new URLSearchParams(window.location.search).has('video')) setSection('video');
+  }, [restored, setSection]);
   if (!restored) return <div className="min-h-96" aria-busy="true" />;
   // TOEIC is an English test
   const showVideos = currentLanguage === 'en';
@@ -28,7 +32,7 @@ export function CoursesHub({ onStartLesson }: { onStartLesson: (lesson: Lesson) 
     >
       {([
         ['levels', 'Bài học theo cấp độ', BookOpen],
-        ['video', 'Video sửa đề TOEIC', Video],
+        ['video', 'Video TOEIC', Video],
       ] as const).map(([id, name, Icon]) => (
         <button
           key={id}

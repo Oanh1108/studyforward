@@ -36,10 +36,23 @@ interface LearningPlatformAppProps {
   initialTab?: ActiveTab;
 }
 
+const TAB_ROUTES: Partial<Record<ActiveTab, string>> = {
+  dashboard: '/dashboard', overview: '/learning', paths: '/paths', courses: '/courses', dictation: '/dictation',
+  speaking: '/speaking', communication: '/communication', vocabulary: '/vocabulary', study_board: '/study-board',
+  srs: '/vocabulary/srs', notes: '/notes', todos: '/todos', focus: '/flights', profile: '/profile',
+  analytics: '/analytics', admin: '/admin',
+};
+
 export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatformAppProps) {
   const { user, isAdmin, currentLanguage, isAuthenticated, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
+  /** Moves to a part of the site by its address, so reloading or sharing the page comes back to the same place. */
+  const goToTab = (tab: ActiveTab) => {
+    const route = TAB_ROUTES[tab];
+    if (route) router.push(route);
+    else setActiveTab(tab);
+  };
   
   const [stats, setStats] = useState<UserStats>(() => ({
     name: user?.name || "",
@@ -225,7 +238,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
             stats={stats}
             nextLesson={nextLesson}
             onStartLesson={handleStartLesson}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={goToTab}
             onOpenVocabStudy={handleOpenVocabStudy}
           />
         );
@@ -267,15 +280,15 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       case 'srs':
         return <SrsView />;
       case 'analytics':
-        return <ProgressTrackerView onNavigate={(tab) => setActiveTab(tab)} />;
+        return <ProgressTrackerView onNavigate={goToTab} />;
       case 'notes':
-        return <NotesView onNavigate={(tab) => setActiveTab(tab)} />;
+        return <NotesView onNavigate={goToTab} />;
       case 'todos':
-        return <TodoListView onNavigate={(tab) => setActiveTab(tab)} />;
+        return <TodoListView onNavigate={goToTab} />;
       case 'focus':
-        return <FocusTimerView onNavigate={(tab) => setActiveTab(tab)} />;
+        return <FocusTimerView onNavigate={goToTab} />;
       case 'profile':
-        return <ProfileView stats={stats} onUpdateStats={handleUpdateStats} onNavigate={(tab) => setActiveTab(tab)} />;
+        return <ProfileView stats={stats} onUpdateStats={handleUpdateStats} onNavigate={goToTab} />;
       case 'admin':
         if (!isAdmin) {
           return (
@@ -284,7 +297,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
               <h2 className="text-xl font-bold text-rose-600">Truy cập bị từ chối</h2>
               <p className="text-sm text-[var(--text-secondary)]">Bạn không có quyền quản trị để truy cập trang này.</p>
               <button
-                onClick={() => setActiveTab('dashboard')}
+                onClick={() => goToTab('dashboard')}
                 className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
               >
                 Quay về Trang chủ
@@ -338,8 +351,8 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
             stats={stats}
             isMobileDeviceFrame={isMobileDeviceFrame}
             onToggleDeviceFrame={() => setIsMobileDeviceFrame(!isMobileDeviceFrame)}
-            onAvatarClick={() => setActiveTab('profile')}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onAvatarClick={() => goToTab('profile')}
+            onNavigateTab={goToTab}
           />
 
           {/* Screen Content inside device (scrollable) */}
@@ -351,7 +364,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
           {/* Mobile Bottom Navigation inside device */}
           <MobileBottomBar
             activeTab={activeTab}
-            onSelectTab={(tab) => setActiveTab(tab)}
+            onSelectTab={goToTab}
           />
 
           {/* Home indicator bar at bottom */}
@@ -379,10 +392,10 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       {/* Desktop / Mobile Top Navigation Header */}
       <AppHeader
         activeTab={activeTab}
-        onSelectTab={(tab) => setActiveTab(tab)}
+        onSelectTab={goToTab}
         stats={stats}
         onQuickStart={() => handleStartLesson(nextLesson)}
-        onAvatarClick={() => setActiveTab('profile')}
+        onAvatarClick={() => goToTab('profile')}
       />
 
       {/* Main Content Area - Expands to full screen width */}
@@ -403,7 +416,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       {/* Mobile Bottom Bar (visible on screen < md) */}
       <MobileBottomBar
         activeTab={activeTab}
-        onSelectTab={(tab) => setActiveTab(tab)}
+        onSelectTab={goToTab}
       />
 
       {/* Interactive Lesson Modal Runner */}

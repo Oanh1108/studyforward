@@ -297,4 +297,316 @@ export const DEFAULT_LESSON_CONTENT: Record<string, LessonContent> = {
       },
     ],
   },
+
+  'les-a1-2': {
+    sentence: {
+      text: 'I have two notebooks and a blue pen in my bag.',
+      meaning: 'Tôi có hai cuốn sổ tay và một cây bút xanh trong cặp.',
+    },
+    keyTerms: [
+      { term: 'notebook', ipa: '/ˈnəʊt.bʊk/', meaning: 'Cuốn sổ tay, vở ghi chép.' },
+      { term: 'schedule', ipa: '/ˈʃed.juːl/', meaning: 'Lịch trình, thời khóa biểu.' },
+      { term: 'receipt', ipa: '/rɪˈsiːt/', meaning: 'Hóa đơn, biên lai.' },
+    ],
+    quiz: [
+      {
+        question: 'Which item do you use to write notes?',
+        options: ['A pen', 'A window', 'A chair'],
+        correctIndex: 0,
+        explanation: '"A pen" là cây bút dùng để viết ghi chú.',
+      },
+      {
+        question: 'Choose the correct plural form: "I have three ___."',
+        options: ['book', 'books', 'bookes'],
+        correctIndex: 1,
+        explanation: 'Danh từ số nhiều thông thường thêm "-s": "three books".',
+      },
+    ],
+  },
+
+  'les-a1-3': {
+    sentence: {
+      text: 'She is an engineer, and she works in a modern office.',
+      meaning: 'Cô ấy là một kỹ sư, và cô ấy làm việc trong một văn phòng hiện đại.',
+    },
+    keyTerms: [
+      { term: 'am / is / are', meaning: 'Động từ To Be ở thì hiện tại đơn (I am, he/she/it is, you/we/they are).' },
+      { term: 'every day', meaning: 'Mỗi ngày (dấu hiệu quen thuộc của thì hiện tại đơn).' },
+      { term: 'usually', ipa: '/ˈjuː.ʒu.ə.li/', meaning: 'Thường xuyên.' },
+    ],
+    quiz: [
+      {
+        question: 'Choose the right form: "They ___ ready for the class."',
+        options: ['is', 'am', 'are'],
+        correctIndex: 2,
+        explanation: 'Chủ ngữ số nhiều "They" đi với động từ "are".',
+      },
+      {
+        question: 'Which sentence is in the Present Simple tense?',
+        options: ['He drinks coffee every morning.', 'He drank coffee yesterday.', 'He will drink coffee tomorrow.'],
+        correctIndex: 0,
+        explanation: '"He drinks coffee every morning." diễn tả thói quen ở thì hiện tại đơn.',
+      },
+    ],
+  },
+
+  'les-a1-4': {
+    sentence: {
+      text: 'Could I have a cup of iced coffee and a sandwich, please?',
+      meaning: 'Cho tôi một ly cà phê đá và một chiếc bánh mì kẹp nhé?',
+    },
+    keyTerms: [
+      { term: 'Could I have…?', meaning: 'Cho tôi gọi… (cách gọi món lịch sự).' },
+      { term: 'for here or to go', meaning: 'Dùng tại quán hay mang đi.' },
+      { term: 'the bill / the check', meaning: 'Hóa đơn tính tiền.' },
+    ],
+    quiz: [
+      {
+        question: 'What does "to go" mean at a café?',
+        options: ['To take the food/drink away with you', 'To wash the dishes', 'To sit near the door'],
+        correctIndex: 0,
+        explanation: '"To go" nghĩa là mua mang đi thay vì dùng tại chỗ.',
+      },
+      {
+        question: 'Which phrase is polite when ordering?',
+        options: ['Give me water!', 'I would like a glass of water, please.', 'Water now.'],
+        correctIndex: 1,
+        explanation: '"I would like ..., please." là cách gọi món lịch sự và tự nhiên.',
+      },
+    ],
+  },
+
+  'les-a2-2': {
+    sentence: {
+      text: 'Yesterday I finished my project early and visited my grandparents.',
+      meaning: 'Hôm qua tôi hoàn thành dự án sớm và đến thăm ông bà của mình.',
+    },
+    keyTerms: [
+      { term: 'last week', meaning: 'Tuần trước (dấu hiệu của thì quá khứ đơn).' },
+      { term: 'went / saw / took', meaning: 'Các động từ bất quy tắc phổ biến (quá khứ của go, see, take).' },
+      { term: 'Did you…?', meaning: 'Mẫu câu hỏi trong thì quá khứ đơn.' },
+    ],
+    quiz: [
+      {
+        question: 'Choose the past form: "We ___ a great movie last night."',
+        options: ['watch', 'watched', 'watching'],
+        correctIndex: 1,
+        explanation: 'Với "last night" ở quá khứ đơn, động từ có quy tắc thêm "-ed": "watched".',
+      },
+      {
+        question: 'What is the past tense of "go"?',
+        options: ['goed', 'gone', 'went'],
+        correctIndex: 2,
+        explanation: '"Go" là động từ bất quy tắc, dạng quá khứ đơn là "went".',
+      },
+    ],
+  },
+
+  'les-a2-3': {
+    sentence: {
+      text: 'Excuse me, how do I get to the nearest train station from here?',
+      meaning: 'Xin lỗi, từ đây tôi đi đến ga tàu gần nhất bằng cách nào vậy?',
+    },
+    keyTerms: [
+      { term: 'go straight', meaning: 'Đi thẳng.' },
+      { term: 'turn left / turn right', meaning: 'Rẽ trái / rẽ phải.' },
+      { term: 'check in', meaning: 'Làm thủ tục nhận phòng khách sạn hoặc lên máy bay.' },
+    ],
+    quiz: [
+      {
+        question: 'Which phrase asks for directions politely?',
+        options: ['Where station?', 'Excuse me, how can I get to the museum?', 'Walk there now!'],
+        correctIndex: 1,
+        explanation: 'Mở đầu bằng "Excuse me, how can I get to...?" vừa lịch sự vừa rõ ràng.',
+      },
+      {
+        question: 'What do you do when you arrive at a hotel?',
+        options: ['Check in at the front desk', 'Board the plane', 'Order a taxi'],
+        correctIndex: 0,
+        explanation: 'Khi đến khách sạn, bạn làm thủ tục nhận phòng ("check in") tại quầy lễ tân.',
+      },
+    ],
+  },
+
+  'les-a2-4': {
+    sentence: {
+      text: 'Are you free this Saturday afternoon? Let’s meet at the central café.',
+      meaning: 'Chiều thứ Bảy này bạn có rảnh không? Hẹn gặp nhau ở quán cà phê trung tâm nhé.',
+    },
+    keyTerms: [
+      { term: 'Are you free…?', meaning: 'Bạn có rảnh vào lúc… không?' },
+      { term: 'Let’s meet at…', meaning: 'Hãy gặp nhau ở…' },
+      { term: 'Sounds great!', meaning: 'Nghe tuyệt đấy! (cách đồng ý tự nhiên).' },
+    ],
+    quiz: [
+      {
+        question: 'How can you warmly accept an invitation?',
+        options: ['Sounds great! See you at 3.', 'No time.', 'I ignore it.'],
+        correctIndex: 0,
+        explanation: '"Sounds great!" thể hiện sự hào hứng đồng ý một lời mời.',
+      },
+      {
+        question: 'What does "reschedule" mean?',
+        options: ['Cancel forever', 'Move an appointment to a new time', 'Arrive very late'],
+        correctIndex: 1,
+        explanation: '"Reschedule" nghĩa là dời lịch hẹn sang một thời điểm khác.',
+      },
+    ],
+  },
+
+  'les-b2-2': {
+    sentence: {
+      text: 'While remote work increases flexibility, clear communication remains essential for team alignment.',
+      meaning: 'Mặc dù làm việc từ xa tăng tính linh hoạt, giao tiếp rõ ràng vẫn rất thiết yếu để cả nhóm đi cùng hướng.',
+    },
+    keyTerms: [
+      { term: 'on the other hand', meaning: 'Mặt khác (dùng khi nêu góc nhìn đối lập).' },
+      { term: 'evidence suggests that…', meaning: 'Bằng chứng cho thấy rằng…' },
+      { term: 'in conclusion', meaning: 'Tóm lại, kết luận lại.' },
+    ],
+    quiz: [
+      {
+        question: 'Which connector introduces a contrasting point smoothly?',
+        options: ['However,', 'Firstly,', 'For example,'],
+        correctIndex: 0,
+        explanation: '"However," dùng để chuyển sang ý tương phản một cách mạch lạc.',
+      },
+      {
+        question: 'What makes an argument persuasive?',
+        options: ['Repeating the same sentence', 'Clear claim backed by concrete examples', 'Using vague words'],
+        correctIndex: 1,
+        explanation: 'Lập luận thuyết phục cần luận điểm rõ ràng đi kèm ví dụ hoặc số liệu cụ thể.',
+      },
+    ],
+  },
+
+  'les-b2-3': {
+    sentence: {
+      text: 'Sales rose steadily by twelve percent in the third quarter compared with last year.',
+      meaning: 'Doanh số tăng đều 12 phần trăm trong quý ba so với năm ngoái.',
+    },
+    keyTerms: [
+      { term: 'rise steadily', meaning: 'Tăng trưởng đều đặn.' },
+      { term: 'account for', meaning: 'Chiếm tỉ trọng (bao nhiêu phần trăm).' },
+      { term: 'compared with', meaning: 'So với.' },
+    ],
+    quiz: [
+      {
+        question: 'Which phrase means "increase quickly and sharply"?',
+        options: ['Drop slightly', 'Surge rapidly', 'Remain flat'],
+        correctIndex: 1,
+        explanation: '"Surge rapidly" diễn tả mức tăng nhanh và mạnh trên biểu đồ.',
+      },
+      {
+        question: 'What does "remain stable" describe?',
+        options: ['No major change over time', 'A sudden crash', 'A record high'],
+        correctIndex: 0,
+        explanation: '"Remain stable" nghĩa là giữ nguyên ổn định, ít biến động.',
+      },
+    ],
+  },
+
+  'les-b2-4': {
+    sentence: {
+      text: 'We need to figure out how to carry out the launch without going over budget.',
+      meaning: 'Chúng ta cần tìm cách triển khai đợt ra mắt mà không vượt quá ngân sách.',
+    },
+    keyTerms: [
+      { term: 'figure out', meaning: 'Tìm ra cách giải quyết hoặc hiểu rõ vấn đề.' },
+      { term: 'carry out', meaning: 'Tiến hành, thực hiện (một kế hoạch hoặc khảo sát).' },
+      { term: 'put off', meaning: 'Trì hoãn.' },
+    ],
+    quiz: [
+      {
+        question: 'Which phrasal verb means "postpone"?',
+        options: ['Put off', 'Look up', 'Turn on'],
+        correctIndex: 0,
+        explanation: '"Put off" đồng nghĩa với "postpone" (trì hoãn).',
+      },
+      {
+        question: 'Choose the best meaning of "look into":',
+        options: ['Throw away', 'Investigate or examine carefully', 'Celebrate'],
+        correctIndex: 1,
+        explanation: '"Look into" có nghĩa là tìm hiểu, xem xét kỹ một vấn đề.',
+      },
+    ],
+  },
+
+  'les-biz-2': {
+    sentence: {
+      text: 'Before we wrap up, let’s confirm the action items and owners for each milestone.',
+      meaning: 'Trước khi kết thúc, hãy chốt lại các đầu việc và người phụ trách cho từng cột mốc.',
+    },
+    keyTerms: [
+      { term: 'agenda', ipa: '/əˈdʒen.də/', meaning: 'Chương trình nghị sự, danh sách nội dung cuộc họp.' },
+      { term: 'action item', meaning: 'Đầu việc cụ thể cần thực hiện sau cuộc họp.' },
+      { term: 'wrap up', meaning: 'Tổng kết và khép lại cuộc họp.' },
+    ],
+    quiz: [
+      {
+        question: 'What should every effective business meeting end with?',
+        options: ['Clear action items, owners, and deadlines', 'New unrelated topics', 'No summary at all'],
+        correctIndex: 0,
+        explanation: 'Cuộc họp hiệu quả luôn kết thúc bằng đầu việc rõ ràng, người phụ trách và hạn chót.',
+      },
+      {
+        question: 'What does "stick to the agenda" mean?',
+        options: ['Cancel the meeting', 'Follow the planned topics on time', 'Take a break'],
+        correctIndex: 1,
+        explanation: '"Stick to the agenda" là bám sát các nội dung đã lên lịch.',
+      },
+    ],
+  },
+
+  'les-biz-3': {
+    sentence: {
+      text: 'Please review the payment terms and renewal clause before signing the agreement.',
+      meaning: 'Vui lòng xem kỹ điều khoản thanh toán và điều khoản gia hạn trước khi ký thỏa thuận.',
+    },
+    keyTerms: [
+      { term: 'clause', ipa: '/klɔːz/', meaning: 'Điều khoản trong hợp đồng.' },
+      { term: 'renewal', ipa: '/rɪˈnjuː.əl/', meaning: 'Sự gia hạn hợp đồng.' },
+      { term: 'mutual agreement', meaning: 'Thỏa thuận chung của hai bên.' },
+    ],
+    quiz: [
+      {
+        question: 'What does "confidentiality clause" protect?',
+        options: ['Sensitive company information', 'Office furniture', 'Lunch breaks'],
+        correctIndex: 0,
+        explanation: 'Điều khoản bảo mật ("confidentiality clause") bảo vệ thông tin nhạy cảm giữa các bên.',
+      },
+      {
+        question: 'Which word means "official written promise between two parties"?',
+        options: ['Greeting', 'Agreement', 'Brochure'],
+        correctIndex: 1,
+        explanation: '"Agreement" là bản thỏa thuận chính thức giữa hai bên.',
+      },
+    ],
+  },
+
+  'les-biz-4': {
+    sentence: {
+      text: 'In summary, adopting the new workflow will cut processing time by twenty percent.',
+      meaning: 'Tóm lại, áp dụng quy trình mới sẽ giảm 20 phần trăm thời gian xử lý.',
+    },
+    keyTerms: [
+      { term: 'executive summary', meaning: 'Bản tóm tắt ngắn gọn dành cho cấp quản lý.' },
+      { term: 'next steps', meaning: 'Các bước triển khai tiếp theo.' },
+      { term: 'bottleneck', meaning: 'Điểm nghẽn làm chậm quy trình.' },
+    ],
+    quiz: [
+      {
+        question: 'Where should the key conclusion appear in an executive summary?',
+        options: ['Right at the beginning', 'Hidden on page ten', 'Only in the appendix'],
+        correctIndex: 0,
+        explanation: 'Bản tóm tắt cho lãnh đạo nên đưa kết luận và đề xuất chính lên ngay đầu.',
+      },
+      {
+        question: 'What is a "bottleneck" in a workflow?',
+        options: ['A fast shortcut', 'A final bonus', 'A step that slows down the whole process'],
+        correctIndex: 2,
+        explanation: '"Bottleneck" là nút thắt cổ chai gây chậm trễ toàn bộ quy trình.',
+      },
+    ],
+  },
 };

@@ -1,6 +1,7 @@
 import type { Repository } from 'typeorm';
 import type { User } from '../users/user.entity.js';
 import type { UserActivityLog } from '../users/user-activity-log.entity.js';
+import { dayKey } from './day.js';
 
 /** XP, study minutes, streak and the daily activity log, for one minute of practice. */
 export async function awardStudy(
@@ -15,8 +16,8 @@ export async function awardStudy(
   user.todayMinutes = (user.todayMinutes || 0) + 1;
   user.totalHours = parseFloat(((user.totalHours || 0) + 1 / 60).toFixed(2));
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+  const todayStr = dayKey();
+  const yesterday = dayKey(Date.now() - 86400000);
   if (!user.lastActiveDate) user.streakDays = 1;
   else if (user.lastActiveDate === yesterday) user.streakDays = (user.streakDays || 0) + 1;
   else if (user.lastActiveDate !== todayStr) user.streakDays = 1;

@@ -1,4 +1,5 @@
 import type { TranscriptSegment } from './youtubeUtils.ts';
+import { isSplit, splitSegments, type Split } from './listening/split.ts';
 
 export type YouTubeLessonMode = 'setup' | 'practice' | 'result';
 export type YouTubePracticeType = 'dictation' | 'shadowing';
@@ -16,7 +17,11 @@ export interface SavedYouTubeLesson {
   videoId: string | null;
   /** Subtitles pasted by hand; empty when they are fetched automatically. */
   rawTranscript: string;
+  /** The sentences being practised: `source` split the way the learner chose. */
   segments: TranscriptSegment[];
+  /** The captions as they came, which is what gets saved to the account. */
+  source: TranscriptSegment[];
+  split: Split;
   lessonTitle: string;
   mode: YouTubeLessonMode;
   /** Which sentences this run goes through: all of them, or only the ones being redone. */
@@ -79,7 +84,11 @@ export function resumePosition(results: LessonResults, count: number): number {
 /** Returns a usable saved lesson, or undefined. A lesson that is running but has lost its video or sentences goes back to setup. */
 export function sanitizeYouTubeLesson(raw: unknown, fallbackType: YouTubePracticeType): SavedYouTubeLesson | undefined {
   if (!isObject(raw)) return undefined;
-  const segments = toLessonSegments(raw.segments);
+  const split: Split = isSplit(raw.split) ? raw.split : 'short';
+  // lessons kept before there was a choice were never split
+  const kept = toLessonSegments(raw.source);
+  const source = kept.length ? kept : toLessonSegments(raw.segments);
+  const segments = splitSegments(source, split);
   const videoId = typeof raw.videoId === 'string' && raw.videoId ? raw.videoId : null;
   const wanted: YouTubeLessonMode = raw.mode === 'practice' || raw.mode === 'result' ? raw.mode : 'setup';
   const mode: YouTubeLessonMode = wanted !== 'setup' && (!videoId || segments.length === 0) ? 'setup' : wanted;
@@ -92,6 +101,8 @@ export function sanitizeYouTubeLesson(raw: unknown, fallbackType: YouTubePractic
     videoId,
     rawTranscript: typeof raw.rawTranscript === 'string' ? raw.rawTranscript : '',
     segments,
+    source,
+    split,
     lessonTitle: typeof raw.lessonTitle === 'string' ? raw.lessonTitle : '',
     mode,
     queue,

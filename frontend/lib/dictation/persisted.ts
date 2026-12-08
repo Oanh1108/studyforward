@@ -43,12 +43,14 @@ export interface SavedPracticeProgress {
   input: string;
   outcomes: SegmentOutcome[];
   finished: boolean;
+  /** Sentence id -> what was typed, to show it again when going back. */
+  answers?: Record<string, string>;
 }
 
 export const practiceStorageKey = (spec: PracticeSpec) => `dictation:practice:${spec.title}|${spec.subtitle ?? ''}`;
 
 /** Restores a saved session onto the spec's sentences; undefined when it does not fit (changed data, junk). */
-export function restorePracticeProgress(spec: PracticeSpec, raw: unknown): { queue: PracticeSegment[]; index: number; input: string; outcomes: SegmentOutcome[]; finished: boolean } | undefined {
+export function restorePracticeProgress(spec: PracticeSpec, raw: unknown): { queue: PracticeSegment[]; index: number; input: string; outcomes: SegmentOutcome[]; finished: boolean; answers?: Record<string, string> } | undefined {
   if (!isObject(raw) || !Array.isArray(raw.queueIds) || raw.queueIds.length === 0) return undefined;
   const byId = new Map(spec.segments.map((s) => [s.id, s]));
   const queue: PracticeSegment[] = [];
@@ -61,5 +63,6 @@ export function restorePracticeProgress(spec: PracticeSpec, raw: unknown): { que
   const outcomes = Array.isArray(raw.outcomes)
     ? raw.outcomes.filter((o): o is SegmentOutcome => isObject(o) && typeof o.segmentId === 'string' && typeof o.score === 'number')
     : [];
-  return { queue, index, input: typeof raw.input === 'string' ? raw.input : '', outcomes, finished: raw.finished === true };
+  const answers = isObject(raw.answers) ? (Object.fromEntries(Object.entries(raw.answers).filter(([, v]) => typeof v === 'string')) as Record<string, string>) : undefined;
+  return { queue, index, input: typeof raw.input === 'string' ? raw.input : '', outcomes, finished: raw.finished === true, ...(answers && { answers }) };
 }

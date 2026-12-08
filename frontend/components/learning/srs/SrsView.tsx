@@ -1,27 +1,25 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BookOpen, CheckCircle2, Clock, Gamepad2, Loader2, Plus, RefreshCw } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock, Flame, Gamepad2, Loader2, Plus, RefreshCw, Star, Trophy } from 'lucide-react';
 import { myVocabApi, type MyVocabularyWord } from '@/lib/myVocabApi';
 import { useAuth } from '@/lib/authContext';
 import { getLanguageInfo } from '@/lib/languages';
+import { buildHeatmap, dayKey } from '@/lib/analytics/heatmap';
 import { buildQueue, forecast, overview } from '@/lib/vocabulary/srs';
-import { Select } from '@/components/ui/Select';
 import { focusRing, primaryButton, quietButton } from '../dictation/PracticeParts';
+import { dateText } from '../analytics/HeatGrid';
 import { SrsSession } from './SrsSession';
+import { ReviewCalendar } from './ReviewCalendar';
 
-const SIZES = [10, 20, 50, 0];
-const SIZE_KEY = 'srs:size';
+const DEFAULT_SIZE = 20;
 const card = 'rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]';
-const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 export function SrsView() {
   const { currentLanguage } = useAuth();
   const [words, setWords] = useState<MyVocabularyWord[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [folder, setFolder] = useState('all');
-  const [size, setSize] = useState(20);
   const [session, setSession] = useState<{ kind: 'due' | 'new'; words: MyVocabularyWord[]; run: number } | null>(null);
 
   const load = useCallback(async () => {
@@ -38,37 +36,15 @@ export function SrsView() {
 
   useEffect(() => {
     setWords(null);
-    setFolder('all');
     setSession(null);
     load();
   }, [load]);
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem(SIZE_KEY);
-    if (saved !== null && SIZES.includes(Number(saved))) setSize(Number(saved));
-  }, []);
-  const chooseSize = (value: number) => {
-    setSize(value);
-    try {
-      window.localStorage.setItem(SIZE_KEY, String(value));
-    } catch {
-      /* not remembered, still applied */
-    }
-  };
-
-  const folders = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const w of words ?? []) names.set(w.folderId == null ? 'none' : String(w.folderId), w.folderId == null ? 'Chưa phân loại' : w.listName || 'Thư mục');
-    return [...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
-  }, [words]);
-
-  const inFolder = useCallback(
-    (list: MyVocabularyWord[]) => (folder === 'all' ? list : list.filter((w) => (w.folderId == null ? 'none' : String(w.folderId)) === folder)),
-    [folder],
-  );
+  const size = DEFAULT_SIZE;
+  const folderName = 'Tất cả thư mục';
 
   const start = (kind: 'due' | 'new', list: MyVocabularyWord[]) => {
-    const queue = buildQueue(inFolder(list), kind, size, new Date());
+    const queue = buildQueue(list, kind, size, new Date());
     setSession(queue.length ? { kind, words: queue, run: Date.now() } : null);
   };
 
@@ -79,12 +55,18 @@ export function SrsView() {
   };
 
   const now = new Date();
-  const shown = inFolder(words ?? []);
+  const shown = words ?? [];
   const counts = overview(shown, now);
-  const week = forecast(shown, now);
-  const busiest = Math.max(1, ...week.map((d) => d.count));
+  const yearForecast = forecast(shown, now, 53 * 7);
+  const week = yearForecast.slice(0, 7);
+  const weekTotal = week.reduce((sum, d) => sum + d.count, 0);
+  const forecastMap = buildHeatmap(
+    yearForecast.filter((d) => d.count > 0).map((d) => ({ date: dayKey(d.date), minutes: 0, wordsLearned: d.count, xpEarned: 0 })),
+    'words',
+    'next',
+    now,
+  );
   const nextDay = week.findIndex((d, i) => i > 0 && d.count > 0);
-  const folderName = folder === 'all' ? 'Tất cả thư mục' : folders.find((f) => f.value === folder)?.label ?? '';
 
   if (session) {
     return (
@@ -109,8 +91,11 @@ export function SrsView() {
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Ôn tập ngắt quãng</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">Nhắc lại đúng lúc trước khi bạn quên · {getLanguageInfo(currentLanguage).name}</p>
         </div>
-        <Link href="/vocabulary/review?mode=game" className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-text)] ${focusRing}`}>
-          <Gamepad2 className="h-4 w-4" aria-hidden="true" /> Ôn bằng trò chơi
+        <Link
+          href="/vocabulary/review?mode=game"
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--text-secondary)] shadow-xs transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)] ${focusRing}`}
+        >
+          <Gamepad2 className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" /> Ôn bằng trò chơi
         </Link>
       </header>
 
@@ -169,94 +154,172 @@ export function SrsView() {
         </div>
       ) : (
         <>
-          <section className={`${card} flex flex-wrap items-center justify-between gap-4 p-6 md:p-8`}>
-            {counts.due > 0 ? (
-              <>
-                <div>
-                  <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-light)] px-3 py-1 text-xs font-bold text-[var(--brand-text)]">
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" /> Đến hạn hôm nay
-                  </p>
-                  <p className="mt-3 text-[var(--text-secondary)]">
-                    <span className="mr-2 text-5xl font-black tabular-nums text-[var(--text-primary)]">{counts.due}</span>từ cần ôn
-                  </p>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+            {/* Hero Action Card */}
+            <section className="relative overflow-hidden rounded-[24px] border border-[var(--brand)]/25 bg-gradient-to-br from-[var(--brand-light)]/50 via-[var(--bg-card)] to-[var(--bg-card)] p-5 shadow-xs md:p-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[var(--brand)]/10 blur-3xl"
+              />
+              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                {counts.due > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-card)]/90 px-3 py-1 text-xs font-bold text-[var(--brand-text)] shadow-xs">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" /> Đến hạn hôm nay
+                    </p>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-4xl font-black tabular-nums text-[var(--text-primary)] md:text-5xl">
+                        {counts.due}
+                      </span>
+                      <span className="text-base font-bold text-[var(--text-secondary)]">
+                        từ cần ôn để giữ trí nhớ bền vững
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Xong việc hôm nay
+                    </p>
+                    <h2 className="pt-1 text-xl font-extrabold text-[var(--text-primary)] md:text-2xl">Không còn từ nào cần ôn</h2>
+                    <p className="text-sm text-[var(--text-secondary)]">
+                      {nextDay > 0
+                        ? `Lần ôn tiếp theo ${nextDay === 1 ? 'vào ngày mai' : `sau ${nextDay} ngày`} với ${week[nextDay].count} từ.`
+                        : counts.fresh > 0
+                          ? 'Học vài từ mới để bắt đầu lịch ôn.'
+                          : 'Chưa có lịch ôn nào trong 7 ngày tới.'}
+                    </p>
+                  </div>
+                )}
+
+                {(counts.due > 0 || counts.fresh > 0) && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                    {counts.fresh > 0 && (
+                      <button type="button" onClick={() => start('new', words)} className={`${quietButton} bg-[var(--bg-card)]`}>
+                        <BookOpen className="h-4 w-4" aria-hidden="true" /> Học từ mới ({size > 0 ? Math.min(size, counts.fresh) : counts.fresh})
+                      </button>
+                    )}
+                    {counts.due > 0 && (
+                      <button type="button" onClick={() => start('due', words)} className={`${primaryButton} shadow-sm`}>
+                        Ôn ngay {size > 0 && counts.due > size ? `${size} từ` : ''} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="relative mt-4 border-t border-[var(--border)]/80 pt-3.5">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    Độ thành thạo kho từ ({folderName})
+                  </span>
+                  <span className="font-extrabold tabular-nums text-[var(--brand-text)]">
+                    {counts.mastered}/{shown.length} từ đã thuộc ({shown.length > 0 ? Math.round((counts.mastered / shown.length) * 100) : 0}%)
+                  </span>
                 </div>
-                <button type="button" onClick={() => start('due', words)} className={`${primaryButton} !px-8`}>
-                  Ôn ngay {size > 0 && counts.due > size ? `${size} từ` : ''} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
-            ) : (
-              <div>
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Xong việc hôm nay
-                </p>
-                <h2 className="mt-3 text-xl font-extrabold text-[var(--text-primary)]">Không còn từ nào cần ôn</h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  {nextDay > 0
-                    ? `Lần ôn tiếp theo ${nextDay === 1 ? 'vào ngày mai' : `sau ${nextDay} ngày`} với ${week[nextDay].count} từ.`
-                    : counts.fresh > 0
-                      ? 'Học vài từ mới để bắt đầu lịch ôn.'
-                      : 'Chưa có lịch ôn nào trong 7 ngày tới.'}
-                </p>
+                <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                    style={{ width: `${shown.length > 0 ? Math.round((counts.mastered / shown.length) * 100) : 0}%` }}
+                  />
+                </div>
               </div>
-            )}
-            {counts.fresh > 0 && (
-              <button type="button" onClick={() => start('new', words)} className={quietButton}>
-                <BookOpen className="h-4 w-4" aria-hidden="true" /> Học từ mới ({size > 0 ? Math.min(size, counts.fresh) : counts.fresh})
-              </button>
-            )}
-          </section>
-
-          <dl className="grid grid-cols-3 gap-3">
-            {[
-              { label: 'Từ mới', value: counts.fresh },
-              { label: 'Đang học', value: counts.learning },
-              { label: 'Đã thuộc', value: counts.mastered },
-            ].map((s) => (
-              <div key={s.label} className={`${card} p-4`}>
-                <dt className="text-xs font-semibold text-[var(--text-muted)]">{s.label}</dt>
-                <dd className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">{s.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-            <section aria-label="Lịch ôn 7 ngày tới" className={`${card} p-5`}>
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">Lịch ôn 7 ngày tới</h2>
-              <ol className="mt-4 grid grid-cols-7 gap-2">
-                {week.map((d, i) => (
-                  <li key={d.date.toISOString()} className="flex flex-col items-center gap-1.5">
-                    <span className="text-xs font-bold tabular-nums text-[var(--text-secondary)]">{d.count}</span>
-                    <span className="flex h-20 w-full max-w-8 items-end overflow-hidden rounded-lg bg-[var(--bg-subtle)]" aria-hidden="true">
-                      <span className={`block w-full rounded-lg ${i === 0 ? 'bg-[var(--brand)]' : 'bg-[var(--brand)]/35'}`} style={{ height: `${(d.count / busiest) * 100}%` }} />
-                    </span>
-                    <span className={`whitespace-nowrap text-[11px] ${i === 0 ? 'font-bold text-[var(--brand-text)]' : 'text-[var(--text-muted)]'}`}>{i === 0 ? 'Nay' : WEEKDAYS[d.date.getDay()]}</span>
-                  </li>
-                ))}
-              </ol>
             </section>
 
-            <section aria-label="Thiết lập phiên ôn" className={`${card} space-y-4 p-5`}>
-              <div>
-                <h2 className="mb-2 text-sm font-bold text-[var(--text-primary)]">Số từ mỗi phiên</h2>
-                <div role="group" aria-label="Số từ mỗi phiên" className="flex flex-wrap gap-2">
-                  {SIZES.map((s) => (
-                    <button key={s} type="button" aria-pressed={size === s} onClick={() => chooseSize(s)} className={`min-h-10 rounded-full px-4 text-sm font-bold ${focusRing} ${size === s ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'}`}>
-                      {s === 0 ? 'Tất cả' : s}
-                    </button>
-                  ))}
-                </div>
+            {/* Forecast Summary Card (Top Right) */}
+            <section aria-label="Tổng quan lịch ôn" className={`${card} p-5 shadow-xs`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-[var(--text-primary)]">Nhịp độ lịch ôn</h2>
+                <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--text-secondary)]">
+                  {forecastMap.activeDays} ngày
+                </span>
               </div>
-              <div>
-                <h2 className="mb-2 text-sm font-bold text-[var(--text-primary)]">Thư mục</h2>
-                <Select
-                  value={folder}
-                  onChange={(v) => setFolder(String(v))}
-                  options={[{ value: 'all', label: 'Tất cả thư mục' }, ...folders]}
-                  ariaLabel="Chọn thư mục để ôn"
-                  variant="filter"
-                  className="w-full"
-                />
+
+              <dl className="mt-3 space-y-2">
+                {[
+                  {
+                    label: 'Cần ôn hôm nay',
+                    value: `${yearForecast[0]?.count ?? 0} từ`,
+                    Icon: Clock,
+                    tone: 'bg-orange-500/12 text-orange-500',
+                  },
+                  {
+                    label: 'Trong 7 ngày tới',
+                    value: `${weekTotal} từ`,
+                    Icon: CalendarDays,
+                    tone: 'bg-amber-500/12 text-amber-500',
+                  },
+                  {
+                    label: 'Ngày nhiều nhất',
+                    value: forecastMap.best ? dateText(forecastMap.best.date) : '—',
+                    Icon: Star,
+                    tone: 'bg-[var(--brand-light)] text-[var(--brand-text)]',
+                  },
+                ].map(({ label, value, Icon, tone }) => (
+                  <div
+                    key={label}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg-subtle)] px-3 py-2 transition-colors hover:bg-[var(--bg-muted)]/60"
+                  >
+                    <dt className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-lg ${tone}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      {label}
+                    </dt>
+                    <dd className="text-base font-extrabold tabular-nums text-[var(--text-primary)]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </div>
+
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+            <ReviewCalendar words={shown} showStats={false} />
+
+            {/* Compact Vocabulary Breakdown Card (Bottom Right) */}
+            <section aria-label="Phân bổ trạng thái từ" className={`${card} p-5 shadow-xs`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-[var(--text-primary)]">Trạng thái từ vựng</h2>
+                <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--text-secondary)]">
+                  {shown.length} từ
+                </span>
               </div>
+
+              <dl className="mt-3 space-y-2">
+                {[
+                  {
+                    label: 'Từ mới',
+                    value: counts.fresh,
+                    Icon: BookOpen,
+                    tone: 'bg-sky-500/12 text-sky-600 dark:text-sky-400',
+                  },
+                  {
+                    label: 'Đang học',
+                    value: counts.learning,
+                    Icon: Flame,
+                    tone: 'bg-amber-500/12 text-amber-600 dark:text-amber-400',
+                  },
+                  {
+                    label: 'Đã thuộc',
+                    value: counts.mastered,
+                    Icon: Trophy,
+                    tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+                  },
+                ].map(({ label, value, Icon, tone }) => (
+                  <div
+                    key={label}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg-subtle)] px-3 py-2 transition-colors hover:bg-[var(--bg-muted)]/60"
+                  >
+                    <dt className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-lg ${tone}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      {label}
+                    </dt>
+                    <dd className="text-base font-extrabold tabular-nums text-[var(--text-primary)]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
             </section>
           </div>
         </>

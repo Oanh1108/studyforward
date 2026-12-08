@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Languages, Loader2, Sparkles, Trash2, Volume2 } from 'lucide-react';
+import { ArrowRight, ChevronDown, Languages, Loader2, Shuffle, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { speakingApi, SpeakingHistoryData, SpeakingSessionData, SpeakingStatData } from '@/lib/speakingApi';
 import { useAuth } from '@/lib/authContext';
 import { errorMessage } from '@/lib/errors';
 import { LANGUAGE_LABEL, scoreTone, summarize } from '@/lib/speaking/practice';
+import { useSuppressTetMusic } from './tet/useTetMusic';
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const COUNTS = [5, 10, 20];
@@ -27,6 +28,7 @@ interface Data {
 }
 
 export function SpeakingView() {
+  useSuppressTetMusic(true);
   const { currentLanguage } = useAuth();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +103,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
   const [busy, setBusy] = useState<'start' | 'seed' | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [showAllTopics, setShowAllTopics] = useState(false);
 
   const { topic, level, mode } = choice;
   const countOf = (t: string, l: string) => stats.find((s) => s.topic === t && s.level === l)?.count ?? 0;
@@ -191,14 +194,50 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
           </fieldset>
 
           <fieldset>
-            <legend className={label}>Chủ đề</legend>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {topics.map((t) => (
-                <button key={t} type="button" aria-pressed={topic === t} onClick={() => set({ topic: t })} className={`rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${pick(topic === t)}`}>
-                  {t}
-                  <span className="ml-2 text-xs font-bold text-[var(--text-secondary)]">{countOf(t, level)}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className={label}>
+                Chủ đề <span className="ml-1 font-semibold normal-case text-[var(--text-muted)]">({topics.length})</span>
+              </legend>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const withSentences = topics.filter((t) => countOf(t, level) > 0 && t !== topic);
+                    const candidates = withSentences.length > 0 ? withSentences : topics.filter((t) => t !== topic);
+                    if (candidates.length === 0) return;
+                    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+                    set({ topic: picked });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1 text-xs font-bold text-[var(--brand-text)] transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] cursor-pointer"
+                  title="Chọn ngẫu nhiên một chủ đề để luyện"
+                >
+                  <Shuffle className="h-3.5 w-3.5" aria-hidden />
+                  Ngẫu nhiên
                 </button>
-              ))}
+                {topics.length > 8 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTopics((v) => !v)}
+                    aria-expanded={showAllTopics}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    {showAllTopics ? 'Thu gọn' : `Xem tất cả (${topics.length})`}
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAllTopics ? 'rotate-180' : ''}`} aria-hidden />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(() => {
+                const base = showAllTopics ? topics : topics.slice(0, 8);
+                const visible = showAllTopics || base.includes(topic) ? base : [...base.slice(0, 7), topic];
+                return visible.map((t) => (
+                  <button key={t} type="button" aria-pressed={topic === t} onClick={() => set({ topic: t })} className={`rounded-full border px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${pick(topic === t)}`}>
+                    {t}
+                    <span className="ml-2 text-xs font-bold text-[var(--text-secondary)]">{countOf(t, level)}</span>
+                  </button>
+                ));
+              })()}
             </div>
           </fieldset>
 

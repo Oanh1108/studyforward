@@ -10,10 +10,25 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { UsersService, UpdateUserProfileDto } from './users.service.js';
+import { PresenceService } from './presence.service.js';
+import { RateLimit } from '../common/rate-limit.js';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly presenceService: PresenceService,
+  ) {}
+
+  /** The open app checks in. Only an admin is told how many people are around. */
+  @Post('me/presence')
+  @UseGuards(JwtAuthGuard)
+  async checkIn(@Request() req: any, @Body() body: { studying?: boolean }) {
+    const studying = body?.studying === true;
+    if (req.user.role === 'admin') return this.presenceService.checkIn(req.user.id, studying);
+    await this.presenceService.touch(req.user.id, studying);
+    return {};
+  }
 
   @Get('me/stats')
   @UseGuards(JwtAuthGuard)
@@ -36,6 +51,8 @@ export class UsersController {
     return this.usersService.getActivityHistory(userId);
   }
 
+  private readonly activityLimit = new RateLimit(3, 60_000);
+
   @Post('me/activity')
   @UseGuards(JwtAuthGuard)
   async logActivity(
@@ -43,11 +60,9 @@ export class UsersController {
     @Body() body: { minutes: number; xp?: number; wordsCount?: number },
   ) {
     const userId = req.user.id;
-    return this.usersService.logActivity(
-      userId,
-      body.minutes || 0,
-      body.xp || 0,
-      body.wordsCount || 0,
-    );
+    // The browser reports a minute or so at a time. Anything larger, or far more often, is not studying.
+    this.activityLimit.take(userId);
+    const upTo = (value: unknown, max: number) => Math.min(max, Math.max(0, Math.floor(Number(value) || 0)));
+    return this.usersService.logActivity(userId, upTo(body?.minutes, 2), upTo(body?.xp, 5), 0);
   }
 }

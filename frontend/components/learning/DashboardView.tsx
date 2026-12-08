@@ -5,25 +5,18 @@ import { isDue, isNew } from "@/lib/vocabulary/srs";
 import React, { useState, useEffect } from "react";
 import { UserStats, Lesson } from "./types";
 import { IconFire, IconStar, IconCards, IconBook } from "./icons";
-import {
-  Clock,
-  AlertCircle,
-  ChevronRight,
-  Play,
-  CheckCircle2,
-  Calendar,
-  BrainCircuit,
-  Headphones,
-  Mic,
-  Compass,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, Headphones, Mic, Compass, Plus, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { getLanguageInfo } from "@/lib/languages";
 import { learningPathsApi, LearningPath, LearningPathItem } from "@/lib/learningPathsApi";
 import { myVocabApi, MyVocabularyWord, StudySessionRecord } from "@/lib/myVocabApi";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
+import { tetCountdown, tetSeason } from "@/lib/tet";
+import { Sparks, TetAtmosphere, TetLuck } from "./tet/TetDecor";
+import { useCountUp } from "./tet/useCountUp";
+import { useTetMusicContext } from "./tet/useTetMusic";
+import { pathItemLabel, pathItemTarget } from "@/lib/learningPathItem";
 
 interface DashboardViewProps {
   stats: UserStats;
@@ -40,7 +33,7 @@ export function DashboardView({
   onNavigateTab,
   onOpenVocabStudy,
 }: DashboardViewProps) {
-  const { currentLanguage } = useAuth();
+  const { currentLanguage, isAdmin } = useAuth();
   const langInfo = getLanguageInfo(currentLanguage);
 
   const [activePath, setActivePath] = useState<LearningPath | null>(null);
@@ -56,6 +49,28 @@ export function DashboardView({
   const [futureWords, setFutureWords] = useState<MyVocabularyWord[]>([]);
   const [allWordsCount, setAllWordsCount] = useState(0);
   const [incompleteSessions, setIncompleteSessions] = useState<StudySessionRecord[]>([]);
+  const [tetEnabled, setTetEnabled] = useState(true);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("dashboard:tet-theme") === "off") {
+        setTetEnabled(false);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleTetTheme = () => {
+    const next = !tetEnabled;
+    setTetEnabled(next);
+    try {
+      window.localStorage.setItem("dashboard:tet-theme", next ? "on" : "off");
+      window.dispatchEvent(new Event("tet-theme-change"));
+    } catch {
+      /* ignore */
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -120,6 +135,17 @@ export function DashboardView({
     };
   }, [currentLanguage]);
 
+  const streak = useCountUp(stats.streakDays);
+  const learned = useCountUp(stats.wordsLearned);
+  const xp = useCountUp(stats.xpPoints);
+
+  /** Opens a step of the learning path where it is done, not just the list of steps. */
+  const openPathItem = (item: LearningPathItem) => {
+    const target = pathItemTarget(item);
+    if ("url" in target) window.open(target.url, "_blank", "noopener,noreferrer");
+    else onNavigateTab(target.tab);
+  };
+
   const progressPercent =
     stats.dailyGoalMinutes > 0
       ? Math.min(100, Math.round((stats.todayMinutes / stats.dailyGoalMinutes) * 100))
@@ -131,554 +157,369 @@ export function DashboardView({
 
   const handleStudyDueWords = () => onNavigateTab("srs");
 
-  const primaryAction = (() => {
-    if (incompleteSessions.length > 0) {
+  const modeName = (mode: string) =>
+    ({ flashcard: "Thẻ từ", quiz: "Trắc nghiệm", typing: "Gõ từ", dictation: "Nghe chép" })[mode] ?? "Hỗn hợp";
+  const ago = (date: string) => formatDistanceToNow(new Date(date), { addSuffix: true, locale: vi });
+
+  type Action = {
+    kind: "session" | "due" | "path" | "start" | "choose" | "practise";
+    eyebrow: string;
+    title: string;
+    facts?: [string, string][];
+    cta: string;
+    onClick: () => void;
+  };
+
+  /** The one thing to do next. Only one is offered, so there is only one filled button on the page. */
+  const action: Action = (() => {
+    const session = incompleteSessions[0];
+    if (session) {
       return {
+        kind: "session",
         eyebrow: "Phiên ôn tập đang dở",
-        title: "Hoàn thành phiên ôn tập từ vựng của bạn",
-        subtitle: `Còn ${incompleteSessions.length} phiên đang chờ tiếp tục — giữ nhịp học ngay!`,
+        title: "Học tiếp phiên từ vựng của bạn",
+        facts: [
+          ["Đã làm", `${session.currentIndex}/${session.deck?.length ?? "?"} từ`],
+          ["Lần cuối", ago(session.updatedAt)],
+        ],
         cta: "Tiếp tục ôn tập",
-        onClick: () => handleResumeSession(incompleteSessions[0].id),
+        onClick: () => handleResumeSession(session.id),
       };
     }
     if (dueWords.length > 0) {
       return {
+        kind: "due",
         eyebrow: "Đến hạn ghi nhớ",
         title: `${dueWords.length} từ vựng đang chờ bạn ôn lại`,
-        subtitle: "Ôn đúng lúc sắp quên thì nhớ được lâu hơn.",
+        facts: overdueWords.length > 0 ? [["Quá hạn", `${overdueWords.length} từ`]] : undefined,
         cta: "Ôn tập ngay",
         onClick: handleStudyDueWords,
       };
     }
     if (nextPathItem) {
       return {
-        eyebrow: `Lộ trình • ${nextPathItem.sectionTitle}`,
+        kind: "path",
+        eyebrow: "Bài học tiếp theo",
         title: nextPathItem.item.title,
-        subtitle: "Tiếp tục bài học kế tiếp trong lộ trình cá nhân hóa của bạn.",
-        cta: "Học bài tiếp theo",
-        onClick: () => onNavigateTab("paths"),
+        cta: pathItemLabel(nextPathItem.item),
+        onClick: () => openPathItem(nextPathItem.item),
       };
     }
     if (allWordsCount === 0) {
       return {
+        kind: "start",
         eyebrow: "Khởi động hôm nay",
-        title: "Tạo bộ từ vựng đầu tiên hoặc làm 1 bài luyện nghe",
-        subtitle: `Mục tiêu ${stats.dailyGoalMinutes} phút/ngày — chỉ cần bắt đầu 5 phút đầu tiên là đã vào guồng.`,
-        cta: "Khám phá từ vựng",
-        onClick: () => onNavigateTab("vocabulary"),
+        title: "Làm bài nghe chép đầu tiên",
+        cta: "Luyện nghe ngay",
+        onClick: () => onNavigateTab("dictation"),
       };
     }
     if (!activePath) {
       return {
+        kind: "choose",
         eyebrow: "Định hướng học tập",
-        title: "Chọn lộ trình học phù hợp với mục tiêu điểm số",
-        subtitle: "Có lộ trình rõ ràng để biết hôm nay nên học gì.",
+        title: "Chọn lộ trình hợp với mục tiêu của bạn",
         cta: "Xem lộ trình",
         onClick: () => onNavigateTab("paths"),
       };
     }
     return {
+      kind: "practise",
       eyebrow: "Thực hành phản xạ",
-      title: "Luyện nghe chép chính tả hoặc nói cùng AI",
-      subtitle: "Rèn tai nghe và phát âm chuẩn mỗi ngày 15 phút.",
+      title: "Luyện nghe chép chính tả",
       cta: "Luyện nghe ngay",
       onClick: () => onNavigateTab("dictation"),
     };
   })();
 
-  const hasVocab = allWordsCount > 0;
-  const ringCircumference = 2 * Math.PI * 30;
-  const ringOffset = ringCircumference * (1 - progressPercent / 100);
+  const card = "rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]";
+  const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]";
+  const link = `cursor-pointer rounded text-xs font-bold text-[var(--brand-text)] hover:underline ${focus}`;
+  const softButton = `cursor-pointer rounded-lg bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--brand-text)] hover:bg-[var(--bg-muted)] ${focus}`;
+
+  const SHORTCUTS = [
+    { tab: "courses", name: "Khóa học", Icon: IconBook, festive: ["border-t-red-500", "bg-red-500/12 text-red-600 dark:text-red-300"] },
+    { tab: "dictation", name: "Nghe chép", Icon: Headphones, festive: ["border-t-amber-500", "bg-amber-500/15 text-amber-700 dark:text-amber-300"] },
+    { tab: "speaking", name: "Luyện nói", Icon: Mic, festive: ["border-t-emerald-500", "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"] },
+    { tab: "paths", name: "Lộ trình", Icon: Compass, festive: ["border-t-pink-500", "bg-pink-500/12 text-pink-600 dark:text-pink-300"] },
+  ] as const;
+
+  // Dressed for Tet in the weeks around it, plain the rest of the year (or when toggled off)
+  const seasonalTet = tetSeason(new Date());
+  const tet = tetEnabled ? seasonalTet : null;
+  const tetMusic = useTetMusicContext();
+  const hero = tet
+    ? {
+        card: "relative overflow-hidden xl:min-h-72 rounded-3xl border border-amber-300/60 bg-gradient-to-br from-[#7c0a14] via-[#aa1220] to-[#cb212a] p-5 text-white md:px-6 shadow-lg shadow-red-900/20",
+        title: "text-white",
+        soft: "text-amber-50/80",
+        eyebrow: "text-amber-300",
+        tag: "bg-white/10 text-amber-200",
+        button: "bg-gradient-to-b from-[#ffe78f] to-[#eeae22] text-[#640810] shadow-lg shadow-black/25 transition-transform hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200",
+        pulse: "bg-white/15",
+      }
+    : {
+        card: `${card} p-6`,
+        title: "text-[var(--text-primary)]",
+        soft: "text-[var(--text-secondary)]",
+        eyebrow: "text-[var(--brand-text)]",
+        tag: "bg-[var(--bg-subtle)] text-[var(--brand-text)]",
+        button: `bg-[var(--brand)] text-[var(--text-inverse)] hover:bg-[var(--brand-hover)] ${focus}`,
+        pulse: "bg-[var(--bg-muted)]",
+      };
+
+  const ACHIEVEMENTS = [
+    { name: "Chuỗi ngày học", value: `${streak} ngày`, Icon: IconFire, tone: "text-amber-500" },
+    { name: "Từ đã thuộc", value: `${learned} từ`, Icon: IconCards, tone: "text-[var(--brand)]" },
+    { name: "Điểm kinh nghiệm", value: `${xp.toLocaleString()} XP`, Icon: IconStar, tone: "text-yellow-500" },
+  ];
+
+  // further down the page: what else is waiting, apart from the main action
+  const others = incompleteSessions.slice(1, 2); // one is enough: the page should fit the screen
+  const pathAfter = action.kind !== "path" ? nextPathItem : null;
+  const row = `flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left hover:bg-[var(--bg-subtle)] ${focus}`;
 
   return (
-    <div className="space-y-5 pb-20 md:pb-8 animate-fade-up w-full">
-      {/* ================= 1. TOP COMMAND ROW (SPOTLIGHT + DAILY RING) ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Left: Personal Action Spotlight (8 cols) */}
-        <div className="lg:col-span-8 bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-5 md:p-6 shadow-xs flex flex-col justify-between gap-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg">👋</span>
-                <h1 className="text-xl md:text-2xl font-black tracking-tight text-[var(--text-primary)]">
-                  Chào {stats.name || "bạn"}, hôm nay bứt phá tiếp nhé!
-                </h1>
-              </div>
-              <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-                Ngôn ngữ: <strong>{langInfo?.name || "Tiếng Anh"}</strong> • Mục tiêu{" "}
-                <strong>{stats.dailyGoalMinutes} phút/ngày</strong>
-              </p>
-            </div>
-
-            {stats.currentLevel && (
-              <div className="inline-flex items-center gap-2 bg-[var(--bg-subtle)] border border-[var(--border)] px-3 py-1 rounded-full text-xs font-bold text-[var(--brand-text)]">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                {stats.currentLevel}
+    <>
+    {tet && <TetAtmosphere />}
+    <div className="w-full animate-fade-up pb-20 md:pb-0">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5">
+        <div className="min-w-0 space-y-3">
+          <section aria-label="Việc tiếp theo" className={hero.card}>
+            {/* the artwork has its own half; the text never runs under it */}
+            {tet && (
+              <div aria-hidden="true" className="pointer-events-none">
+                <img src="/tet/hero.svg" alt="" width={525} height={288} className="absolute right-0 top-0 hidden xl:block" />
+                <img src="/tet/firecrackers.svg" alt="" width={120} height={120} className="absolute right-[21.5rem] -top-2 hidden xl:block" />
+                {/* the year's goat; on a narrow screen it peeks in from the corner */}
+                <img src="/tet/goat.svg" alt="" width={150} height={150} className="absolute right-1 top-1 h-20 w-20 motion-safe:animate-[tet-bob_3.4s_ease-in-out_infinite] xl:bottom-1 xl:right-[15.5rem] xl:top-auto xl:h-36 xl:w-36" />
               </div>
             )}
-          </div>
-
-          {/* Primary Next Best Action Box */}
-          <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-2xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                <Sparkles className="w-3.5 h-3.5" />
-                {primaryAction.eyebrow}
-              </div>
-              <h2 className="text-base md:text-lg font-black text-[var(--text-primary)] leading-snug">
-                {primaryAction.title}
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">{primaryAction.subtitle}</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={primaryAction.onClick}
-              className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition-all inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              {primaryAction.cta}
-            </button>
-          </div>
-
-          {/* 4-Skill Quick Launch Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigateTab("courses")}
-              className="px-3 py-2.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-indigo-500/10 border border-[var(--border)] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <IconBook className="w-4 h-4 text-indigo-500 shrink-0" />
-              <span className="text-xs font-bold text-[var(--text-primary)] truncate">Khóa học</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab("dictation")}
-              className="px-3 py-2.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-rose-500/10 border border-[var(--border)] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Headphones className="w-4 h-4 text-rose-500 shrink-0" />
-              <span className="text-xs font-bold text-[var(--text-primary)] truncate">Nghe chép</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab("speaking")}
-              className="px-3 py-2.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-emerald-500/10 border border-[var(--border)] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Mic className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span className="text-xs font-bold text-[var(--text-primary)] truncate">Luyện nói</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab("paths")}
-              className="px-3 py-2.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-amber-500/10 border border-[var(--border)] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Compass className="w-4 h-4 text-amber-500 shrink-0" />
-              <span className="text-xs font-bold text-[var(--text-primary)] truncate">Lộ trình</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Right: Daily Goal + Compact Stats (4 cols) */}
-        <div className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-              Mục tiêu hôm nay
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigateTab("profile")}
-              className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-            >
-              Chỉnh mục tiêu
-            </button>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="relative w-18 h-18 shrink-0">
-              <svg viewBox="0 0 72 72" className="w-full h-full -rotate-90">
-                <circle
-                  cx="36"
-                  cy="36"
-                  r="30"
-                  fill="none"
-                  stroke="var(--bg-subtle)"
-                  strokeWidth="7"
-                />
-                <circle
-                  cx="36"
-                  cy="36"
-                  r="30"
-                  fill="none"
-                  stroke="#4f46e5"
-                  strokeWidth="7"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  className="transition-all duration-500"
-                />
-              </svg>
-              <span className="absolute inset-0 flex items-center justify-center text-sm font-black text-[var(--text-primary)] tabular-nums">
-                {progressPercent}%
-              </span>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums leading-tight">
-                {stats.todayMinutes}{" "}
-                <span className="text-xs font-semibold text-[var(--text-muted)]">
-                  / {stats.dailyGoalMinutes} phút
-                </span>
-              </div>
-              <div className="text-xs font-medium text-[var(--text-secondary)] mt-0.5">
-                {progressPercent >= 100
-                  ? "Tuyệt vời! Đã hoàn thành chỉ tiêu."
-                  : `Còn ${Math.max(0, stats.dailyGoalMinutes - stats.todayMinutes)} phút để đạt mục tiêu`}
-              </div>
-              <div className="w-full h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden mt-2.5">
-                <div
-                  className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-500"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5 pt-3 border-t border-[var(--border)]">
-            <div className="bg-[var(--bg-subtle)] rounded-2xl p-2.5 text-center">
-              <div className="w-7 h-7 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto mb-1">
-                <IconFire className="w-4 h-4" />
-              </div>
-              <div className="text-base font-black text-[var(--text-primary)] tabular-nums leading-none">
-                {stats.streakDays}
-              </div>
-              <div className="text-[10px] font-bold text-[var(--text-muted)] mt-1">Chuỗi ngày</div>
-            </div>
-
-            <div className="bg-[var(--bg-subtle)] rounded-2xl p-2.5 text-center">
-              <div className="w-7 h-7 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center mx-auto mb-1">
-                <IconCards className="w-4 h-4" />
-              </div>
-              <div className="text-base font-black text-[var(--text-primary)] tabular-nums leading-none">
-                {stats.wordsLearned}
-              </div>
-              <div className="text-[10px] font-bold text-[var(--text-muted)] mt-1">Từ thuộc</div>
-            </div>
-
-            <div className="bg-[var(--bg-subtle)] rounded-2xl p-2.5 text-center">
-              <div className="w-7 h-7 rounded-xl bg-yellow-500/15 text-yellow-500 flex items-center justify-center mx-auto mb-1">
-                <IconStar className="w-4 h-4" />
-              </div>
-              <div className="text-base font-black text-[var(--text-primary)] tabular-nums leading-none">
-                {stats.xpPoints.toLocaleString()}
-              </div>
-              <div className="text-[10px] font-bold text-[var(--text-muted)] mt-1">Điểm XP</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ================= 2. MAIN DASHBOARD AREAS ================= */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5 items-stretch">
-        {/* LEFT COLUMN: Due Words */}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <span className="p-1.5 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg">
-                <BrainCircuit className="w-4 h-4" />
-              </span>
-              Từ vựng đến hạn ôn
-            </h2>
-            {dueWords.length > 0 && (
-              <button
-                onClick={() => onNavigateTab("vocabulary")}
-                className="text-xs font-bold text-[var(--brand)] hover:underline flex items-center cursor-pointer"
-              >
-                Xem tất cả <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-xs flex flex-col min-h-[150px] flex-1">
-            {loadingWidgets ? (
-              <div className="p-8 flex justify-center items-center h-full">
-                <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-indigo-500" />
-              </div>
-            ) : dueWords.length > 0 ? (
-              <>
-                <div className="p-4 border-b border-[var(--border)] bg-[var(--bg-subtle)] flex items-center justify-between">
+            <div className={tet ? "relative xl:mr-[29rem]" : undefined}>
+              {tet ? (
+                <div className="mb-3 border-b border-white/15 pb-3 pr-20 xl:pr-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h1 className="text-xl font-extrabold tracking-tight">Chào {stats.name || "bạn"}</h1>
+                    <div className="flex items-center gap-1.5">
+                      {tetMusic && (
+                        <button
+                          type="button"
+                          onClick={tetMusic.toggle}
+                          className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-amber-300 px-3 text-xs font-extrabold text-red-900 shadow-sm transition-colors hover:bg-amber-200 cursor-pointer"
+                          title={tetMusic.enabled ? `Đang chọn: ${tetMusic.track.title} (bấm để tắt)` : "Bật nhạc Tết từ YouTube"}
+                        >
+                          {tetMusic.enabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                          <span>{tetMusic.enabled ? "Tắt nhạc" : "Bật nhạc"}</span>
+                        </button>
+                      )}
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={toggleTetTheme}
+                          className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-amber-50 transition-colors hover:bg-white/20 cursor-pointer"
+                          title="Chuyển về giao diện mặc định"
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          <span>Tắt Tết</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="tet-shine mt-0.5 w-fit text-sm font-extrabold">✦ {tetCountdown(tet)}</p>
+                </div>
+              ) : (
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
                   <div>
-                    <p className="text-xs text-[var(--text-secondary)]">Cần ôn tập ngay</p>
-                    <p className="text-2xl font-black text-[var(--text-primary)]">
-                      {dueWords.length}{" "}
-                      <span className="text-sm font-bold text-[var(--text-muted)]">từ</span>
+                    <h1 className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">Chào {stats.name || "bạn"}</h1>
+                    <p className="text-xs font-semibold text-[var(--text-muted)]">
+                      {[stats.currentLevel, langInfo?.name || "Tiếng Anh"].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  {overdueWords.length > 0 && (
-                    <div className="flex items-center gap-1.5 px-3 py-1 bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-400 rounded-full text-xs font-bold">
-                      <AlertCircle className="w-3.5 h-3.5" />
-                      {overdueWords.length} quá hạn
-                    </div>
+                  {isAdmin && seasonalTet && (
+                    <button
+                      type="button"
+                      onClick={toggleTetTheme}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1 text-xs font-bold text-red-700 transition-colors hover:bg-red-500/15 dark:text-red-300 cursor-pointer"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" /> Bật không khí Tết
+                    </button>
                   )}
                 </div>
-
-                <div className="flex-1 overflow-y-auto">
-                  <ul className="divide-y divide-[var(--border)]">
-                    {dueWords.slice(0, 5).map((word, i) => (
-                      <li
-                        key={word.id || i}
-                        className="p-3 hover:bg-[var(--bg-subtle)] transition-colors flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[var(--text-primary)] text-sm">
-                              {word.word}
-                            </span>
-                            {word.partOfSpeech && (
-                              <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] px-1.5 py-0.5 border border-[var(--border)] rounded">
-                                {word.partOfSpeech}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate max-w-[200px]">
-                            {(
-                              word as MyVocabularyWord & {
-                                translation?: string;
-                                vietnameseMeaning?: string;
-                              }
-                            ).translation ||
-                              word.meaning ||
-                              (
-                                word as MyVocabularyWord & {
-                                  translation?: string;
-                                  vietnameseMeaning?: string;
-                                }
-                              ).vietnameseMeaning ||
-                              "Từ vựng"}
-                          </p>
-                        </div>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-1 rounded-md ${
-                            new Date(word.nextReviewAt!).getTime() <
-                            new Date().getTime() - 86400000
-                              ? "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400"
-                              : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                          }`}
-                        >
-                          {new Date(word.nextReviewAt!).getTime() <
-                          new Date().getTime() - 86400000
-                            ? "Quá hạn"
-                            : "Hôm nay"}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+              )}
+              {loadingWidgets ? (
+                <div aria-busy="true" aria-label="Đang tải" className="animate-pulse space-y-4">
+                  <div className={`h-3 w-32 rounded ${hero.pulse}`} />
+                  <div className={`h-7 w-2/3 rounded ${hero.pulse}`} />
+                  <div className={`h-4 w-1/2 rounded ${hero.pulse}`} />
+                  <div className={`h-11 w-44 rounded-xl ${hero.pulse}`} />
                 </div>
-                <div className="p-3 border-t border-[var(--border)] bg-[var(--bg-card)]">
-                  <button
-                    onClick={handleStudyDueWords}
-                    className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-                  >
-                    <Play className="w-4 h-4 fill-current" /> Ôn ngay
-                  </button>
+              ) : (
+                <>
+                  <div className={`flex flex-wrap items-center gap-2 ${tet ? "" : "justify-between"}`}>
+                    <p className={`text-xs font-extrabold uppercase tracking-wider ${hero.eyebrow}`}>{action.eyebrow}</p>
+                    {action.facts?.map(([name, value]) => (
+                      <p key={name} className={`text-xs ${hero.soft}`}>
+                        {name}: <strong className={hero.title}>{value}</strong>
+                      </p>
+                    ))}
+                  </div>
+                  <h2 className={`mt-3 text-2xl font-extrabold leading-snug tracking-tight md:text-[1.75rem] ${hero.title}`}>{action.title}</h2>
+                  <div className="mt-4">
+                    <Sparks className="w-full sm:w-auto">
+                      <button
+                        type="button"
+                        onClick={action.onClick}
+                        className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold sm:w-auto ${hero.button}`}
+                      >
+                        {action.cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </Sparks>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+
+          {!loadingWidgets && (others.length > 0 || pathAfter) && (
+            <section aria-label="Cũng đang chờ bạn" className={`${card} grid divide-y divide-[var(--border)] overflow-hidden ${others.length && pathAfter ? "sm:grid-cols-2 sm:divide-x sm:divide-y-0" : ""}`}>
+              {others.map((session) => (
+                <button key={session.id} type="button" onClick={() => handleResumeSession(session.id)} className={row}>
+                  <span className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
+                    <strong className="text-[var(--text-primary)]">Phiên {modeName(session.mode).toLowerCase()}</strong> · {session.currentIndex}/{session.deck?.length ?? "?"} từ · {ago(session.updatedAt)}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                </button>
+              ))}
+              {pathAfter && (
+                <button type="button" onClick={() => openPathItem(pathAfter.item)} className={row}>
+                  <span className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
+                    Bài tiếp theo trong lộ trình: <strong className="text-[var(--text-primary)]">{pathAfter.item.title}</strong>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                </button>
+              )}
+            </section>
+          )}
+
+          <section aria-labelledby="shortcuts-title">
+            <h2 id="shortcuts-title" className="sr-only">Lối tắt học tập</h2>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              {SHORTCUTS.map(({ tab, name, Icon, festive }) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => onNavigateTab(tab)}
+                  onMouseMove={(e) => {
+                    const box = e.currentTarget.getBoundingClientRect();
+                    e.currentTarget.style.setProperty("--mx", `${e.clientX - box.left}px`);
+                    e.currentTarget.style.setProperty("--my", `${e.clientY - box.top}px`);
+                  }}
+                  className={`group relative overflow-hidden ${card} flex cursor-pointer items-center gap-3 p-3 text-left transition-all hover:shadow-md motion-safe:hover:-translate-y-1 ${tet ? `border-t-4 ${festive[0]}` : "hover:border-[var(--brand)]"} ${focus}`}>
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(160px_circle_at_var(--mx,50%)_var(--my,50%),rgba(251,191,36,0.22),transparent_70%)] opacity-0 transition-opacity group-hover:opacity-100" />
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tet ? festive[1] : "bg-[var(--bg-subtle)] text-[var(--brand-text)]"}`}>
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{name}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {tet && <TetLuck />}
+        </div>
+
+        <aside className="space-y-3">
+          <section aria-labelledby="goal-title" className={`${card} p-4`}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="goal-title" className="text-sm font-extrabold text-[var(--text-primary)]">Mục tiêu hôm nay</h2>
+              <button type="button" onClick={() => onNavigateTab("profile")} className={link}>Chỉnh mục tiêu</button>
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-2 tabular-nums">
+              <p className="text-2xl font-extrabold text-[var(--text-primary)]">
+                {stats.todayMinutes} <span className="text-sm font-semibold text-[var(--text-muted)]">/ {stats.dailyGoalMinutes} phút</span>
+              </p>
+              <p className="text-xs font-bold text-[var(--text-muted)]">{progressPercent}%</p>
+            </div>
+            <div role="progressbar" aria-label="Mục tiêu hôm nay" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div className={`h-full rounded-full transition-all duration-500 ${tet ? "bg-gradient-to-r from-red-600 to-amber-400" : "bg-[var(--brand)]"}`} style={{ width: `${progressPercent}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-[var(--text-secondary)]">
+              {progressPercent >= 100 ? "Tuyệt vời! Đã hoàn thành chỉ tiêu." : `Còn ${Math.max(0, stats.dailyGoalMinutes - stats.todayMinutes)} phút để đạt mục tiêu.`}
+            </p>
+          </section>
+
+          <section aria-labelledby="achievements-title" className={`${card} px-4 py-3`}>
+            <h2 id="achievements-title" className="text-sm font-extrabold text-[var(--text-primary)]">Thành tích của bạn</h2>
+            <dl className="mt-1 divide-y divide-[var(--border)]">
+              {ACHIEVEMENTS.map(({ name, value, Icon, tone }) => (
+                <div key={name} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <dt className="flex items-center gap-2 text-[var(--text-secondary)]">
+                    <Icon className={`h-4 w-4 ${tone}`} /> {name}
+                  </dt>
+                  <dd className="font-extrabold tabular-nums text-[var(--text-primary)]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section aria-labelledby="due-title" className={`${card} p-4`}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="due-title" className="text-sm font-extrabold text-[var(--text-primary)]">Từ vựng cần ôn</h2>
+              {!loadingWidgets && (
+                <span className="rounded-full border border-[var(--border)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--text-secondary)]">
+                  {dueWords.length} cần ôn
+                </span>
+              )}
+            </div>
+
+            {loadingWidgets ? (
+              <div aria-busy="true" className="mt-3 h-10 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+            ) : dueWords.length > 0 ? (
+              <>
+                <ul className="mt-1 divide-y divide-[var(--border)]">
+                  {dueWords.slice(0, 3).map((word) => (
+                    <li key={word.id} className="flex items-baseline justify-between gap-3 py-1.5">
+                      <span className="shrink-0 text-sm font-bold text-[var(--text-primary)]">{word.word}</span>
+                      <span className="min-w-0 truncate text-xs text-[var(--text-secondary)]">{word.meaning}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  {/* when reviewing is the main action, its button is already on the left */}
+                  {action.kind !== "due" ? <button type="button" onClick={handleStudyDueWords} className={softButton}>Ôn ngay</button> : <span />}
+                  <button type="button" onClick={() => onNavigateTab("vocabulary")} className={link}>Xem tất cả</button>
                 </div>
               </>
-            ) : hasVocab ? (
-              <div className="p-6 flex flex-col items-center justify-center h-full flex-1 text-center space-y-3">
-                <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-500 rounded-full flex items-center justify-center">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-[var(--text-primary)] text-base">
-                    {newWordsCount > 0 ? "Chưa có từ nào đến hạn" : "Đã hoàn thành ôn tập!"}
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-[260px]">
-                    {newWordsCount > 0
-                      ? `Bạn còn ${newWordsCount} từ mới chưa học lần nào.`
-                      : "Bạn đã ôn hết từ vựng đến hạn. Tiếp tục thêm từ mới để mở rộng vốn từ."}
-                  </p>
-                </div>
-                {futureWords.length > 0 && (
-                  <div className="px-3 py-1.5 bg-[var(--bg-subtle)] rounded-lg text-xs text-[var(--text-muted)] flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5" />
-                    Từ tiếp theo:{" "}
-                    {formatDistanceToNow(new Date(futureWords[0].nextReviewAt!), {
-                      addSuffix: true,
-                      locale: vi,
-                    })}
-                  </div>
-                )}
-                <button
-                  onClick={() => onNavigateTab(newWordsCount > 0 ? "srs" : "vocabulary")}
-                  className="px-4 py-2 border border-[var(--border)] bg-[var(--bg-subtle)] hover:bg-[var(--border)] font-bold rounded-xl text-xs text-[var(--text-primary)] transition-colors cursor-pointer"
-                >
-                  {newWordsCount > 0 ? "Học từ mới" : "Thêm từ mới"}
-                </button>
-              </div>
             ) : (
-              <div className="p-6 flex flex-col items-center justify-center h-full flex-1 text-center space-y-3">
-                <div className="w-12 h-12 bg-indigo-500/10 text-indigo-500 rounded-2xl flex items-center justify-center">
-                  <IconCards className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-[var(--text-primary)] text-base">
-                    Bắt đầu kho từ vựng {langInfo?.name || "của bạn"}
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-[270px]">
-                    Thêm 5–10 từ đầu tiên để hệ thống SRS nhắc bạn ôn tập đúng lúc trước khi quên.
+              <div className="mt-3 flex gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--brand-text)]" aria-hidden="true">
+                  <Plus className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium leading-5 text-[var(--text-primary)]/85">
+                    {allWordsCount === 0
+                      ? "Sổ từ đang trống. Thêm vài từ đầu tiên để được nhắc ôn đúng lúc."
+                      : newWordsCount > 0
+                        ? `Chưa có từ đến hạn. Bạn còn ${newWordsCount} từ mới chưa học.`
+                        : `Đã ôn xong!${futureWords.length > 0 ? ` Từ tiếp theo đến hạn ${ago(futureWords[0].nextReviewAt!)}.` : ""}`}
                   </p>
-                </div>
-                <button
-                  onClick={() => onNavigateTab("vocabulary")}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
-                >
-                  Tạo bộ từ đầu tiên
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: In-Progress & Next Lesson */}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <span className="p-1.5 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-lg">
-                <Clock className="w-4 h-4" />
-              </span>
-              Đang học dở & Kế tiếp
-            </h2>
-          </div>
-
-          <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-xs flex flex-col min-h-[150px] flex-1">
-            {loadingWidgets ? (
-              <div className="p-8 flex justify-center items-center h-full flex-1">
-                <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-amber-500" />
-              </div>
-            ) : incompleteSessions.length > 0 ? (
-              <ul className="divide-y divide-[var(--border)] flex-1">
-                {incompleteSessions.slice(0, 4).map((session) => {
-                  const modeText =
-                    session.mode === "flashcard"
-                      ? "Thẻ từ"
-                      : session.mode === "quiz"
-                        ? "Trắc nghiệm"
-                        : session.mode === "typing"
-                          ? "Gõ từ"
-                          : session.mode === "dictation"
-                            ? "Nghe chép"
-                            : "Hỗn hợp";
-                  return (
-                    <li
-                      key={session.id}
-                      className="p-4 hover:bg-[var(--bg-subtle)] transition-colors group"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 flex shrink-0 items-center justify-center text-indigo-500">
-                            <IconCards className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="font-bold text-sm text-[var(--text-primary)] leading-tight mb-1">
-                              Phiên ôn tập
-                            </h3>
-                            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-                              <span className="px-1.5 py-0.5 bg-[var(--bg-subtle)] border border-[var(--border)] rounded text-[var(--text-muted)]">
-                                {modeText}
-                              </span>
-                              <span>•</span>
-                              <span>
-                                {session.currentIndex} / {session.deck?.length || "?"} từ
-                              </span>
-                            </div>
-                            <p className="text-[10px] text-[var(--text-muted)] mt-1.5 flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              Lần cuối:{" "}
-                              {formatDistanceToNow(new Date(session.updatedAt), {
-                                addSuffix: true,
-                                locale: vi,
-                              })}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => handleResumeSession(session.id)}
-                          className="px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border)] group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer"
-                        >
-                          Tiếp tục <ChevronRight className="w-3 h-3" />
-                        </button>
-                      </div>
-
-                      <div className="mt-3 w-full h-1 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-amber-400 rounded-full"
-                          style={{
-                            width: `${session.deck?.length ? (session.currentIndex / session.deck.length) * 100 : 0}%`,
-                          }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="p-6 flex flex-col items-center justify-center h-full flex-1 text-center space-y-3">
-                <div className="w-12 h-12 bg-amber-500/10 text-amber-500 rounded-2xl flex items-center justify-center">
-                  <IconBook className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-[var(--text-primary)] text-base">
-                    Sẵn sàng cho bài học mới
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-[270px]">
-                    Chọn một bài học trong khóa học hoặc luyện nghe chép để ghi nhận tiến độ hôm nay.
-                  </p>
-                </div>
-                <div className="flex flex-wrap justify-center gap-2">
                   <button
-                    onClick={() => onNavigateTab("courses")}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
+                    type="button"
+                    onClick={() => onNavigateTab(newWordsCount > 0 ? "srs" : "vocabulary")}
+                    className={`mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-[var(--brand)]/25 bg-[var(--brand-light)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand)] hover:text-[var(--text-inverse)] cursor-pointer ${focus}`}
                   >
-                    Vào khóa học
-                  </button>
-                  <button
-                    onClick={() => onNavigateTab("todos")}
-                    className="px-4 py-2 bg-[var(--bg-subtle)] hover:bg-[var(--bg-muted)] border border-[var(--border)] text-[var(--text-primary)] font-bold rounded-xl text-xs transition-colors cursor-pointer"
-                  >
-                    Xem kế hoạch
+                    {newWordsCount > 0 ? "Học từ mới" : "Thêm từ"}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             )}
-
-            {incompleteSessions.length === 0 && nextPathItem && (
-              <div className="border-t border-[var(--border)]">
-                <div
-                  className="p-4 bg-indigo-50/50 dark:bg-indigo-900/10 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors flex items-center justify-between cursor-pointer"
-                  onClick={() => onNavigateTab("paths")}
-                >
-                  <div className="flex gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-                      <IconBook className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-0.5">
-                        Lộ trình bài tiếp theo
-                      </div>
-                      <h3 className="font-bold text-[var(--text-primary)] text-sm line-clamp-1">
-                        {nextPathItem.item.title}
-                      </h3>
-                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        {nextPathItem.sectionTitle}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-[var(--text-muted)]" />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+          </section>
+        </aside>
       </div>
     </div>
+    </>
   );
 }

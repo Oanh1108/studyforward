@@ -1,5 +1,6 @@
 import { geminiFetch } from '../common/gemini.js';
 import { awardStudy } from '../common/award-study.js';
+import { dayKey } from '../common/day.js';
 import { createHash } from 'node:crypto';
 import { Injectable, OnModuleInit, BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -411,7 +412,7 @@ Trả về JSON Array đúng định dạng sau, không kèm markdown:
       if (!isUuid(sessionId)) return [];
       where.sessionId = sessionId;
     }
-    return this.historyRepo.find({ where, order: { createdAt: 'DESC' }, take: sessionId ? 60 : 20 });
+    return this.historyRepo.find({ where, order: { createdAt: 'DESC' }, take: sessionId ? 200 : 20 });
   }
 
   async recordHistory(
@@ -434,8 +435,7 @@ Trả về JSON Array đúng định dạng sau, không kèm markdown:
     const promptId = cleanText(dto.promptId, 50) || null;
 
     // XP is given once per sentence of a session (or once a day for the same sentence), so retries cannot farm it.
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = new Date(`${dayKey()}T00:00:00+07:00`);
     const repeated = await this.historyRepo.count({
       where: sessionId && promptId ? { userId, sessionId, promptId } : { userId, sentence, createdAt: MoreThanOrEqual(startOfDay) },
     });
