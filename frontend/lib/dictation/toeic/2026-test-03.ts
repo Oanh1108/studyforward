@@ -2021,7 +2021,7 @@ export const toeic2026Test03: ToeicTest = {
           "speaker": "W",
           "clip": {
             "start": 423.07,
-            "end": 427.4
+            "end": 424.75
           }
         },
         {
@@ -2029,8 +2029,8 @@ export const toeic2026Test03: ToeicTest = {
           "text": "Let me find the manager.",
           "speaker": "W",
           "clip": {
-            "start": 458.39,
-            "end": 465.6
+            "start": 424.75,
+            "end": 427.4
           }
         }
       ]
@@ -3078,15 +3078,15 @@ export const toeic2026Test03: ToeicTest = {
           "text": "Our work is done for today, but we'll need to know how to proceed by tomorrow.",
           "clip": {
             "start": 362.77,
-            "end": 370.82
+            "end": 367.81
           }
         },
         {
           "id": "p4-q83-8",
           "text": "I'll be available for the next couple of hours.",
           "clip": {
-            "start": 398.73,
-            "end": 405.64
+            "start": 367.81,
+            "end": 370.82
           }
         }
       ]

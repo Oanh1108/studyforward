@@ -3097,8 +3097,8 @@ export const toeic2026Test09: ToeicTest = {
           "id": "p4-q86-7",
           "text": "Luckily, a new restaurant has opened close by.",
           "clip": {
-            "start": 451.05,
-            "end": 458.36
+            "start": 419.69,
+            "end": 423.76
           }
         }
       ]
@@ -3198,15 +3198,15 @@ export const toeic2026Test09: ToeicTest = {
           "text": "Data show that foot traffic in the department stores containing Euphora clothing is up twenty percent from last year.",
           "clip": {
             "start": 565.22,
-            "end": 577.72
+            "end": 571.86
           }
         },
         {
           "id": "p4-q92-5",
           "text": "Keep in mind, however, that total sales revenues are still being calculated.",
           "clip": {
-            "start": 605.03,
-            "end": 619.98
+            "start": 571.86,
+            "end": 577.72
           }
         }
       ]
