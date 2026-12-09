@@ -60,10 +60,15 @@ export const mediaApi = {
     language: 'vi' | 'en';
     title?: string;
   }): Promise<SummaryEvaluation> {
+    // longer than the server's own limit, with room for it to wake up from sleep
     const res = await fetch(`${API_BASE}/api/media/evaluate-summary`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
       body: JSON.stringify(data),
+      signal: AbortSignal.timeout(90_000),
+    }).catch((error) => {
+      if (error?.name === 'TimeoutError') throw new Error('Máy chủ trả lời quá lâu. Hãy thử chấm lại.');
+      throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
     });
     const body = await res.json().catch(() => null);
     if (!res.ok) {

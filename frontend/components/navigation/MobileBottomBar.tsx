@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
+import { Trophy } from 'lucide-react';
 import { ActiveTab } from '@/components/learning/types';
 import {
   IconHome,
@@ -23,6 +24,7 @@ const navItems: { id: ActiveTab | string; label: string; icon: React.ComponentTy
   { id: 'vocabulary_hub', label: 'Từ vựng', icon: IconCards, href: '/vocabulary' },
   { id: 'tools', label: 'Công cụ', icon: IconPlay, href: '/notes' },
   { id: 'analytics', label: 'Tiến độ', icon: IconFire, href: '/analytics' },
+  { id: 'leaderboard', label: 'Đua top', icon: Trophy, href: '/leaderboard' },
 ];
 
 export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps) {

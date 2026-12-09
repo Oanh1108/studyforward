@@ -17,4 +17,9 @@ export class RateLimit {
     recent.push(now);
     this.calls.set(userId, recent);
   }
+
+  /** Gives back the latest call, for one that failed and so delivered nothing. */
+  refund(userId: number): void {
+    this.calls.get(userId)?.pop();
+  }
 }

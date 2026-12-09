@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/errors';
 import { watchUrl, type LibraryVideo } from '@/lib/listening/library';
 import { SPLITS, isSplit, runId, splitSegments, type Split } from '@/lib/listening/split';
 import { PracticeSummary } from '../dictation/PracticeSummary';
+import { NotedWords } from '../notes/NoteAudio';
 import { YouTubeSetup } from './YouTubeSetup';
 import { YouTubePractice } from './YouTubePractice';
 
@@ -435,7 +436,9 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
           onExit={toSetup}
           onRestartAll={() => retype(allOf(segments.length))}
           onRestartWeak={(weak) => retype(weak.map((s) => Number(s.id)))}
-        />
+        >
+          <NotedWords name={title} only={(note) => note.targetType === 'video' && note.targetId === videoId} />
+        </PracticeSummary>
       </>
     );
   }

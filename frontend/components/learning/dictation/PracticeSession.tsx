@@ -6,6 +6,7 @@ import { compareWords, type WordComparison } from '@/lib/speechAudio';
 
 import type { PracticeSegment, PracticeSpec, SegmentOutcome } from './types';
 import { PracticeSummary } from './PracticeSummary';
+import { NotedWords } from '../notes/NoteAudio';
 import { useSegmentPlayer } from './useSegmentPlayer';
 import { useStudyClock } from '../useStudyClock';
 import { Key, PracticeHeader, ProgressTrack, ResultView, focusRing, primaryButton, quietButton } from './PracticeParts';
@@ -179,7 +180,12 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
         onExit={exit}
         onRestartAll={() => restart(spec.segments)}
         onRestartWeak={restart}
-      />
+      >
+        <NotedWords
+          name={spec.title}
+          only={(note) => note.targetType === 'lesson' && queue.some((s) => spec.groups?.some((g) => g.segmentIds.includes(s.id) && note.targetId === `${g.id}/${s.id}`))}
+        />
+      </PracticeSummary>
     );
   }
 

@@ -37,6 +37,10 @@ export class User {
   @Column({ type: 'boolean', default: false })
   isLocked: boolean;
 
+  /** The learner's own choice to stay off the public leaderboard. */
+  @Column({ type: 'boolean', default: false })
+  hideFromLeaderboard: boolean;
+
   @Column({ type: 'varchar', length: 10, default: 'en' })
   currentLanguage: string;
 

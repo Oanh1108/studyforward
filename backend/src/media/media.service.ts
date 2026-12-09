@@ -38,6 +38,9 @@ const FALLBACK_RETRY_MS = 10 * 60 * 1000;
 // Rows stored before the language was asked for may hold any language, so English captions get their own key.
 const cacheKey = (videoId: string) => `en:${videoId}`;
 
+/** A learner is watching a spinner: give up on grading after this long. */
+const GRADING_DEADLINE_MS = 30_000;
+
 /**
  * Without a language the library takes the video's first caption track, which is often Arabic or Albanian.
  * It only matches codes exactly, so a video with just "en-GB" is asked again with the code it reports.
@@ -254,20 +257,24 @@ Trả về JSON đúng cấu trúc:
 }`;
 
     try {
-      const response = await geminiFetch(apiKey, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-        }),
-      });
+      const response = await geminiFetch(
+        apiKey,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+          }),
+        },
+        GRADING_DEADLINE_MS,
+      );
       if (!response.ok) throw new Error(`Gemini answered ${response.status}`);
       const data: any = await response.json();
       const raw = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text ?? 'null');
       // a missing score is a failed grading, not a mark of zero
       const rawScore = typeof raw?.score === 'number' || typeof raw?.score === 'string' ? Number.parseFloat(String(raw.score)) : NaN;
-      if (!Number.isFinite(rawScore)) throw new Error('Gemini sent no score');
+      if (!Number.isFinite(rawScore)) throw new Error(`Gemini sent no score (${data?.candidates?.[0]?.finishReason ?? 'no answer'})`);
       const score = Math.max(0, Math.min(100, Math.round(rawScore)));
       const cleanList = (arr: unknown) =>
         Array.isArray(arr)
@@ -282,6 +289,8 @@ Trả về JSON đúng cấu trúc:
       };
     } catch (error) {
       if (error instanceof BadRequestException || error instanceof ServiceUnavailableException) throw error;
+      // name and message only: the learner's text and the API key stay out of the log
+      console.error('[evaluate summary]', error instanceof Error ? `${error.name}: ${error.message}` : error);
       throw new ServiceUnavailableException('AI đang bận, chưa chấm điểm tóm tắt được. Hãy thử lại sau ít phút.');
     }
   }

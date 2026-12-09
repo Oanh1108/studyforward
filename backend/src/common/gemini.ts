@@ -20,15 +20,19 @@ const NEXT_MODEL = new Set([404, 429, 500, 502, 504]);
 const TIMEOUT_MS = 15000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function geminiFetch(apiKey: string, init: RequestInit): Promise<Response> {
+/** `totalMs` bounds all attempts together, for calls a person is waiting on. */
+export async function geminiFetch(apiKey: string, init: RequestInit, totalMs = Number.POSITIVE_INFINITY): Promise<Response> {
+  const deadline = Date.now() + totalMs;
   let lastResponse: Response | undefined;
   let lastError: unknown;
 
   for (const model of MODELS) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
     for (let attempt = 0; attempt < 2; attempt++) {
+      const left = deadline - Date.now();
+      if (left <= 0) break;
       try {
-        const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const res = await fetch(url, { ...init, signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)) });
         if (res.ok || !(RETRY_SAME_MODEL.has(res.status) || NEXT_MODEL.has(res.status))) return res;
         lastResponse = res;
         if (!RETRY_SAME_MODEL.has(res.status)) break; // retired or failing: try the next model

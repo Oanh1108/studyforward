@@ -15,6 +15,7 @@ import { vi } from "date-fns/locale";
 import { tetCountdown, tetSeason } from "@/lib/tet";
 import { Sparks, TetLuck } from "./tet/TetDecor";
 import { useCountUp } from "./tet/useCountUp";
+import { RankCard } from "./leaderboard/RankCard";
 import { useTetMusicContext } from "./tet/useTetMusic";
 import { pathItemLabel, pathItemTarget } from "@/lib/learningPathItem";
 
@@ -431,6 +432,7 @@ export function DashboardView({
         </div>
 
         <aside className="space-y-3">
+          <RankCard />
           <section aria-labelledby="goal-title" className={`${card} p-4`}>
             <div className="flex items-center justify-between gap-2">
               <h2 id="goal-title" className="text-sm font-extrabold text-[var(--text-primary)]">Mục tiêu hôm nay</h2>

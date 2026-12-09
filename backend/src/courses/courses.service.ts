@@ -7,6 +7,7 @@ import { UserLessonProgress } from './user-lesson-progress.entity.js';
 import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { dayKey } from '../common/day.js';
+import { addStudyMinutes } from '../common/study-hours.js';
 
 export const INITIAL_LESSONS: Partial<Lesson>[] = [
   {
@@ -437,7 +438,7 @@ export class CoursesService implements OnModuleInit {
       // Add minutes and total hours
       const studyMins = lesson.durationMin || 10;
       user.todayMinutes = (user.todayMinutes || 0) + studyMins;
-      user.totalHours = parseFloat(((user.totalHours || 0) + studyMins / 60).toFixed(1));
+      user.totalHours = addStudyMinutes(user.totalHours, studyMins);
 
       // Calculate streak
       const todayStr = dayKey();
