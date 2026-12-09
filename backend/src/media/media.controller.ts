@@ -1,12 +1,15 @@
-import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request, BadRequestException } from '@nestjs/common';
 import { MediaService } from './media.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RateLimit } from '../common/rate-limit.js';
 
 @Controller('media')
 export class MediaController {
-  // each grading spends the shared AI quota
+  // each grading spends the shared AI quota: failed ones are given back, but all tries are capped too
   private readonly gradings = new RateLimit(15, 5 * 60_000, 'Bạn chấm hơi nhiều bài liền. Nghỉ vài phút rồi thử lại nhé.');
+  private readonly gradingTries = new RateLimit(30, 5 * 60_000, 'Bạn thử chấm quá nhiều lần. Nghỉ vài phút rồi thử lại nhé.');
+  // captions of a new video may be bought from a paid service
+  private readonly transcripts = new RateLimit(30, 10 * 60_000, 'Bạn tải nhiều video liền quá. Nghỉ vài phút rồi thử lại nhé.');
 
   constructor(private readonly mediaService: MediaService) {}
 
@@ -26,18 +29,28 @@ export class MediaController {
 
   @UseGuards(JwtAuthGuard)
   @Post('youtube/fetch-transcript')
-  fetchTranscript(@Body() body: { videoId: string }) {
+  fetchTranscript(@Request() req: any, @Body() body: { videoId: string }) {
+    if (typeof body.videoId !== 'string' || !/^[\w-]{11}$/.test(body.videoId)) {
+      throw new BadRequestException('Mã video YouTube không đúng.');
+    }
+    this.transcripts.take(req.user.id);
     return this.mediaService.fetchTranscript(body.videoId);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('evaluate-summary')
-  evaluateSummary(
+  async evaluateSummary(
     @Request() req: any,
     @Body() body: { transcript: string; summary: string; language?: 'vi' | 'en'; title?: string },
   ) {
+    this.gradingTries.take(req.user.id);
     this.gradings.take(req.user.id);
-    return this.mediaService.evaluateSummary(body);
+    try {
+      return await this.mediaService.evaluateSummary(body);
+    } catch (error) {
+      this.gradings.refund(req.user.id);
+      throw error;
+    }
   }
 
   @UseGuards(JwtAuthGuard)

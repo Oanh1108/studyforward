@@ -8,6 +8,7 @@ import { UserActivityLog } from './user-activity-log.entity.js';
 import { CustomVocabulary, CustomWordStatus } from '../vocabulary/custom-vocabulary.entity.js';
 import { UserVocabulary, LearningStatus } from '../vocabulary/user-vocabulary.entity.js';
 import { dayKey, weekOf } from '../common/day.js';
+import { addStudyMinutes, shownHours } from '../common/study-hours.js';
 
 export class UpdateUserProfileDto {
   @IsOptional()
@@ -258,7 +259,7 @@ export class UsersService {
       streakDays: effectiveStreak,
       todayMinutes,
       dailyGoalMinutes: user.dailyGoalMinutes || 25,
-      totalHours: user.totalHours || 0,
+      totalHours: shownHours(user.totalHours),
       wordsLearned: totalWordsLearned,
       totalWordsGoal: user.goal || 500,
       xpPoints: user.xpPoints || 0,
@@ -297,7 +298,7 @@ export class UsersService {
     user.lastActiveDate = todayStr;
 
     user.todayMinutes = (user.todayMinutes || 0) + minutes;
-    user.totalHours = parseFloat(((user.totalHours || 0) + minutes / 60).toFixed(1));
+    user.totalHours = addStudyMinutes(user.totalHours, minutes);
     user.xpPoints = (user.xpPoints || 0) + xp;
 
     await this.repo.save(user);
@@ -324,7 +325,7 @@ export class UsersService {
     return {
       success: true,
       todayMinutes: user.todayMinutes,
-      totalHours: user.totalHours,
+      totalHours: shownHours(user.totalHours),
       xpPoints: user.xpPoints,
       streakDays: user.streakDays,
     };

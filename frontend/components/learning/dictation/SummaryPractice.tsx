@@ -1,25 +1,26 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, FileAudio, Headphones, Loader2, Mic, MonitorPlay, Sparkles, Square, Upload, Wand2 } from 'lucide-react';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
-import { mediaApi, type SummaryEvaluation } from '@/lib/mediaApi';
+import { mediaApi } from '@/lib/mediaApi';
 import { toLessonSegments } from '@/lib/youtubeLessonState';
 import { toeicYears, TOEIC_TESTS } from '@/lib/dictation/toeic';
-import { audioFor, type ToeicPart } from '@/lib/dictation/toeic/types';
+import { audioFor } from '@/lib/dictation/toeic/types';
 import { audioUrl } from '@/lib/dictation/audioUrl';
 import { currentOwner } from '@/lib/dictation/owner';
-import { chunkLines, clipText, clock, countWords, itemClip, keepBest, loadScores, type Clip, type Scores } from '@/lib/listening/summary';
+import { chunkLines, clipText, clock, countWords, itemClip, keepBest, loadScores, type Scores } from '@/lib/listening/summary';
+import { EMPTY_SUMMARY, memoryStore, summaryStore, type SavedSummary, type Store } from '@/lib/listening/summaryStore';
 import { transcribeLocally } from '@/lib/localWhisper';
 import { errorMessage } from '@/lib/errors';
 import { Select } from '@/components/ui/Select';
 import { useSpeechCapture } from '../useSpeechCapture';
+import { useStudyClock } from '../useStudyClock';
 import { focusRing, primaryButton, quietButton } from './PracticeParts';
 import { AudioClipPlayer, YouTubeClipPlayer } from './summary/ClipPlayers';
 import { SummaryResult } from './summary/SummaryResult';
 
-type SourceKind = 'youtube' | 'toeic' | 'audio';
-type SummaryLang = 'vi' | 'en';
+type SourceKind = SavedSummary['source'];
 
 const SOURCES: { id: SourceKind; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'toeic', label: 'TOEIC Part 3–4', Icon: Headphones },
@@ -36,43 +37,62 @@ const field = 'w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subt
 const segmented = 'inline-flex flex-wrap rounded-full bg-[var(--bg-subtle)] p-1';
 const segment = (on: boolean) => `min-h-8 rounded-full px-3 text-xs font-bold cursor-pointer ${focusRing} ${on ? 'bg-[var(--brand)] text-white' : 'text-[var(--text-secondary)]'}`;
 
+const owner = () => currentOwner(window.localStorage, window.sessionStorage);
+
+/** Not worth keeping over a reload, or impossible to: but it must outlive a switch of tabs. */
+interface Live {
+  file: File | null;
+  fileText: string;
+  writingOut: boolean;
+  loadingVideo: boolean;
+  /** Lessons being graded: waiting for one does not lock the others. */
+  grading: string[];
+  errors: Record<string, string>;
+}
+const NOTHING_RUNNING: Live = { file: null, fileText: '', writingOut: false, loadingVideo: false, grading: [], errors: {} };
+
+const saved = summaryStore(() => window.sessionStorage);
+const live = memoryStore<Live>(NOTHING_RUNNING, owner);
+// only the latest video or file asked for may answer
+let videoRequest = 0;
+let fileRequest = 0;
+
+function useStore<T>(store: Store<T>, empty: T) {
+  return useSyncExternalStore(store.subscribe, store.get, () => empty);
+}
+
+const keep = (change: Partial<SavedSummary>) => saved.set(() => change);
+const run = (change: Partial<Live>) => live.set(() => change);
+const setDraft = (lesson: string, text: (before: string) => string) =>
+  saved.set((now) => ({ drafts: { ...now.drafts, [lesson]: text(now.drafts[lesson] ?? '') } }));
+
 export function SummaryPractice() {
-  const [source, setSource] = useState<SourceKind>('toeic');
+  // listening and summarizing counts toward the daily goal, the streak and XP like other practice
+  useStudyClock(true);
+  const { source, year: chosenYear, testNumber, part, itemIndex, link, videoId, clips, clipIndex, pasted, language, drafts, results } = useStore(saved, EMPTY_SUMMARY);
+  const { file, fileText, writingOut, loadingVideo: loading, grading, errors } = useStore(live, NOTHING_RUNNING);
 
   // ---- TOEIC ----
-  const [year, setYear] = useState(() => TOEIC[0]?.year ?? 0);
-  const [testNumber, setTestNumber] = useState(() => TOEIC[0]?.tests[0]?.test ?? 0);
-  const [part, setPart] = useState<ToeicPart>(3);
-  const [itemIndex, setItemIndex] = useState(0);
-  const tests = TOEIC.find((y) => y.year === year)?.tests ?? [];
+  const yearGroup = TOEIC.find((y) => y.year === chosenYear) ?? TOEIC[0];
+  const year = yearGroup?.year ?? 0;
+  const tests = yearGroup?.tests ?? [];
   const test = tests.find((t) => t.test === testNumber) ?? tests[0];
   const items = useMemo(() => (test?.items ?? []).filter((i) => i.part === part), [test, part]);
   const item = items[Math.min(itemIndex, items.length - 1)];
   const toeicClip = useMemo(() => (item ? itemClip(item.segments) : null), [item]);
 
   // ---- YouTube ----
-  const [link, setLink] = useState('');
-  const [videoId, setVideoId] = useState<string | null>(null);
-  const [clips, setClips] = useState<Clip[]>([]);
-  const [clipIndex, setClipIndex] = useState(0);
-  const [pasted, setPasted] = useState('');
-  const [loading, setLoading] = useState(false);
   const [sourceError, setSourceError] = useState<string | null>(null);
-  const request = useRef(0);
   const videoClip = clips[clipIndex];
 
   // ---- File ----
-  const [file, setFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
-  const [fileText, setFileText] = useState('');
-  const [writingOut, setWritingOut] = useState(false);
-  const fileRequest = useRef(0);
-  useEffect(
-    () => () => {
-      if (fileUrl) URL.revokeObjectURL(fileUrl);
-    },
-    [fileUrl],
-  );
+  useEffect(() => {
+    if (!file) return setFileUrl(null);
+    const url = URL.createObjectURL(file);
+    setFileUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   // ---- What is being summarized now ----
   const lesson =
@@ -86,20 +106,16 @@ export function SummaryPractice() {
   const title = source === 'toeic' ? `${test?.title} · ${item?.label}` : source === 'youtube' ? `YouTube ${videoId}` : (file?.name ?? '');
 
   // drafts and results belong to their lesson, so switching never shows one stretch's mark on another
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [results, setResults] = useState<Record<string, SummaryEvaluation>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [grading, setGrading] = useState<string | null>(null);
-  const [language, setLanguage] = useState<SummaryLang>('vi');
   const [scores, setScores] = useState<Scores>({});
   const draft = drafts[lesson] ?? '';
   const result = results[lesson];
   const words = countWords(draft);
   const missing = !original.trim() ? 'Chưa có nội dung gốc của đoạn nghe.' : words < 5 ? 'Viết hoặc nói ít nhất 5 từ.' : null;
 
+  // read again when a mark arrives, also one asked for before leaving this tab
   useEffect(() => {
-    setScores(loadScores(window.localStorage, currentOwner(window.localStorage, window.sessionStorage)));
-  }, []);
+    setScores(loadScores(window.localStorage, owner()));
+  }, [results]);
 
   const mic = useSpeechCapture(language);
   const spokenFor = useRef(lesson);
@@ -107,86 +123,85 @@ export function SummaryPractice() {
     const said = mic.finalTranscript;
     if (!said) return;
     const key = spokenFor.current;
-    setDrafts((d) => ({ ...d, [key]: d[key]?.trim() ? `${d[key].trim()} ${said}` : said }));
+    setDraft(key, (before) => (before.trim() ? `${before.trim()} ${said}` : said));
   }, [mic.finalTranscript]);
 
   const loadVideo = async (e: React.FormEvent) => {
     e.preventDefault();
     const id = extractYouTubeId(link.trim());
     if (!id) return setSourceError('Link YouTube chưa đúng.');
-    const mine = ++request.current;
-    setVideoId(id);
-    setClips([]);
-    setClipIndex(0);
-    setPasted('');
+    const mine = ++videoRequest;
+    const who = owner();
+    const current = () => mine === videoRequest && who === owner();
+    keep({ videoId: id, clips: [], clipIndex: 0, pasted: '' });
     setSourceError(null);
-    setLoading(true);
+    run({ loadingVideo: true });
     try {
       const res = await mediaApi.fetchTranscript(id);
-      if (mine !== request.current) return;
+      if (!current()) return;
       const lines = toLessonSegments(res.segments).map((s) => ({ start: s.startTime, end: s.endTime, text: s.text }));
       if (!lines.length) setSourceError('Video không có phụ đề. Dán nội dung vào ô bên dưới.');
-      setClips(chunkLines(lines));
+      keep({ clips: chunkLines(lines) });
     } catch (err) {
-      if (mine === request.current) setSourceError(`${errorMessage(err, 'Không lấy được phụ đề.')} Bạn có thể dán nội dung bên dưới.`);
+      if (current()) setSourceError(`${errorMessage(err, 'Không lấy được phụ đề.')} Bạn có thể dán nội dung bên dưới.`);
     } finally {
-      if (mine === request.current) setLoading(false);
+      if (current()) run({ loadingVideo: false });
     }
   };
 
   const chooseFile = (picked: File | undefined) => {
     if (!picked) return;
-    fileRequest.current++;
-    setFile(picked);
-    setFileUrl(URL.createObjectURL(picked));
-    setFileText('');
-    setWritingOut(false);
+    fileRequest++;
+    run({ file: picked, fileText: '', writingOut: false });
     setSourceError(null);
   };
 
   const writeOut = async () => {
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) return setSourceError('File lớn quá để chép lời tự động (tối đa 25 MB). Hãy dán nội dung bên dưới.');
-    const mine = ++fileRequest.current;
-    setWritingOut(true);
+    const mine = ++fileRequest;
+    const who = owner();
+    const current = () => mine === fileRequest && who === owner();
+    run({ writingOut: true });
     setSourceError(null);
     try {
       const { text } = await transcribeLocally(file, 'en');
-      if (mine !== fileRequest.current) return;
-      if (text) setFileText(text);
+      if (!current()) return;
+      if (text) run({ fileText: text });
       else setSourceError('Không nghe ra lời trong file này.');
     } catch (err) {
-      if (mine === fileRequest.current) setSourceError(errorMessage(err, 'Không chép lời được file này.'));
+      if (current()) setSourceError(errorMessage(err, 'Không chép lời được file này.'));
     } finally {
-      if (mine === fileRequest.current) setWritingOut(false);
+      if (current()) run({ writingOut: false });
     }
   };
 
   const grade = async () => {
     const key = lesson;
-    setGrading(key);
-    setErrors((all) => ({ ...all, [key]: '' }));
+    const who = owner();
+    live.set((now) => ({ grading: [...now.grading, key], errors: { ...now.errors, [key]: '' } }));
     try {
       const marked = await mediaApi.evaluateSummary({ transcript: original, summary: draft, language, title });
-      setResults((all) => ({ ...all, [key]: marked }));
-      setScores(keepBest(window.localStorage, currentOwner(window.localStorage, window.sessionStorage), key, marked.score));
+      // someone else signed in while waiting: the mark is not theirs
+      if (who !== owner()) return;
+      keepBest(window.localStorage, who, key, marked.score);
+      saved.set((now) => ({ results: { ...now.results, [key]: marked } }));
     } catch (err) {
-      setErrors((all) => ({ ...all, [key]: errorMessage(err, 'Chưa chấm được, hãy thử lại.') }));
+      if (who === owner()) live.set((now) => ({ errors: { ...now.errors, [key]: errorMessage(err, 'Chưa chấm được, hãy thử lại.') } }));
     } finally {
-      setGrading(null);
+      if (who === owner()) live.set((now) => ({ grading: now.grading.filter((k) => k !== key) }));
     }
   };
 
   const retry = () => {
     const without = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== lesson)) as Record<string, T>;
-    setResults(without);
-    setDrafts(without);
+    saved.set((now) => ({ results: without(now.results), drafts: without(now.drafts) }));
   };
   const next =
     source === 'toeic' && itemIndex < items.length - 1
-      ? () => setItemIndex(itemIndex + 1)
+      ? () => keep({ itemIndex: itemIndex + 1 })
       : source === 'youtube' && clipIndex < clips.length - 1
-        ? () => setClipIndex(clipIndex + 1)
+        ? () => keep({ clipIndex: clipIndex + 1 })
         : undefined;
 
   const chip = (key: string, selected: boolean, label: string, choose: () => void) => (
@@ -206,7 +221,7 @@ export function SummaryPractice() {
             <h2 id="listen-title" className="text-base font-extrabold text-[var(--text-primary)]">1. Nghe</h2>
             <div role="group" aria-label="Nguồn bài nghe" className={segmented}>
               {SOURCES.map(({ id, label, Icon }) => (
-                <button key={id} type="button" aria-pressed={source === id} onClick={() => { setSource(id); setSourceError(null); }} className={`inline-flex items-center gap-1.5 ${segment(source === id)}`}>
+                <button key={id} type="button" aria-pressed={source === id} onClick={() => { keep({ source: id }); setSourceError(null); }} className={`inline-flex items-center gap-1.5 ${segment(source === id)}`}>
                   <Icon className="h-3.5 w-3.5" /> {label}
                 </button>
               ))}
@@ -216,16 +231,16 @@ export function SummaryPractice() {
           {source === 'toeic' && test && item && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <Select value={year} onChange={(v) => { setYear(Number(v)); setTestNumber(0); setItemIndex(0); }} options={TOEIC.map((y) => ({ value: y.year, label: `ETS ${y.year}` }))} ariaLabel="Năm" variant="filter" className="w-36" />
-                <Select value={test.test} onChange={(v) => { setTestNumber(Number(v)); setItemIndex(0); }} options={tests.map((t) => ({ value: t.test, label: `Test ${t.test}` }))} ariaLabel="Test" variant="filter" className="w-32" />
+                <Select value={year} onChange={(v) => keep({ year: Number(v), testNumber: 0, itemIndex: 0 })} options={TOEIC.map((y) => ({ value: y.year, label: `ETS ${y.year}` }))} ariaLabel="Năm" variant="filter" className="w-36" />
+                <Select value={test.test} onChange={(v) => keep({ year, testNumber: Number(v), itemIndex: 0 })} options={tests.map((t) => ({ value: t.test, label: `Test ${t.test}` }))} ariaLabel="Test" variant="filter" className="w-32" />
                 <div role="group" aria-label="Part" className={segmented}>
-                  {([3, 4] as ToeicPart[]).map((p) => (
-                    <button key={p} type="button" aria-pressed={part === p} onClick={() => { setPart(p); setItemIndex(0); }} className={segment(part === p)}>Part {p}</button>
+                  {([3, 4] as const).map((p) => (
+                    <button key={p} type="button" aria-pressed={part === p} onClick={() => keep({ part: p, itemIndex: 0 })} className={segment(part === p)}>Part {p}</button>
                   ))}
                 </div>
               </div>
               <div role="group" aria-label="Chọn đoạn" className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                {items.map((i, n) => chip(`toeic:${test.id}:${i.id}`, i.id === item.id, i.label.replace(/^Câu\s*/, ''), () => setItemIndex(n)))}
+                {items.map((i, n) => chip(`toeic:${test.id}:${i.id}`, i.id === item.id, i.label.replace(/^Câu\s*/, ''), () => keep({ itemIndex: n })))}
               </div>
               {toeicClip ? (
                 <AudioClipPlayer key={`${test.id}:${item.id}`} src={audioUrl(audioFor(test, part))} start={toeicClip.start} end={toeicClip.end} onError={() => setSourceError('Không tải được file nghe.')} />
@@ -238,7 +253,7 @@ export function SummaryPractice() {
           {source === 'youtube' && (
             <>
               <form onSubmit={loadVideo} className="flex gap-2">
-                <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Dán link YouTube" aria-label="Link YouTube" className={field} />
+                <input value={link} onChange={(e) => keep({ link: e.target.value })} placeholder="Dán link YouTube" aria-label="Link YouTube" className={field} />
                 <button type="submit" disabled={loading || !link.trim()} className={`${primaryButton} !min-h-10 shrink-0`}>
                   {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Tải
                 </button>
@@ -248,11 +263,11 @@ export function SummaryPractice() {
                   <YouTubeClipPlayer key={videoId} videoId={videoId} start={videoClip?.start ?? 0} end={videoClip?.end} onError={() => setSourceError('Video này không phát được ở trang khác.')} />
                   {clips.length > 1 && (
                     <div role="group" aria-label="Chọn đoạn" className="grid max-h-24 grid-cols-3 gap-1.5 overflow-y-auto sm:grid-cols-4">
-                      {clips.map((c, n) => chip(`yt:${videoId}:${Math.floor(c.start)}`, n === clipIndex, `${clock(c.start)}–${clock(c.end)}`, () => setClipIndex(n)))}
+                      {clips.map((c, n) => chip(`yt:${videoId}:${Math.floor(c.start)}`, n === clipIndex, `${clock(c.start)}–${clock(c.end)}`, () => keep({ clipIndex: n })))}
                     </div>
                   )}
                   {!loading && clips.length === 0 && (
-                    <textarea rows={3} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Dán nội dung tiếng Anh của video để chấm" aria-label="Nội dung gốc của video" className={field} />
+                    <textarea rows={3} value={pasted} onChange={(e) => keep({ pasted: e.target.value })} placeholder="Dán nội dung tiếng Anh của video để chấm" aria-label="Nội dung gốc của video" className={field} />
                   )}
                 </>
               ) : (
@@ -281,7 +296,7 @@ export function SummaryPractice() {
                   </div>
                   <details className="text-sm">
                     <summary className="cursor-pointer font-bold text-[var(--text-secondary)]">Dán hoặc sửa nội dung gốc (sẽ thấy đáp án)</summary>
-                    <textarea rows={4} value={fileText} onChange={(e) => setFileText(e.target.value)} aria-label="Nội dung gốc của file" className={`${field} mt-2`} />
+                    <textarea rows={4} value={fileText} onChange={(e) => run({ fileText: e.target.value })} aria-label="Nội dung gốc của file" className={`${field} mt-2`} />
                   </details>
                 </>
               )}
@@ -300,7 +315,7 @@ export function SummaryPractice() {
             <h2 id="summary-title" className="text-base font-extrabold text-[var(--text-primary)]">2. Tóm tắt</h2>
             <div role="group" aria-label="Ngôn ngữ tóm tắt" className={segmented}>
               {([['vi', 'Tiếng Việt'], ['en', 'English']] as const).map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={language === id} disabled={mic.isRecording || mic.isTranscribing} onClick={() => setLanguage(id)} className={segment(language === id)}>{label}</button>
+                <button key={id} type="button" aria-pressed={language === id} disabled={mic.isRecording || mic.isTranscribing} onClick={() => keep({ language: id })} className={segment(language === id)}>{label}</button>
               ))}
             </div>
           </div>
@@ -309,7 +324,7 @@ export function SummaryPractice() {
             rows={7}
             value={draft}
             maxLength={4000}
-            onChange={(e) => setDrafts((d) => ({ ...d, [lesson]: e.target.value }))}
+            onChange={(e) => setDraft(lesson, () => e.target.value)}
             placeholder={language === 'vi' ? 'Ai nói với ai? Chuyện gì? Sẽ làm gì tiếp?' : 'Who is speaking? What happened? What comes next?'}
             aria-label="Bản tóm tắt của bạn"
             className={`${field} text-base leading-7`}
@@ -333,8 +348,8 @@ export function SummaryPractice() {
               )}
               <span className="text-xs tabular-nums text-[var(--text-muted)]">{words} từ</span>
             </div>
-            <button type="button" onClick={grade} disabled={grading !== null || !!missing} className={`${primaryButton} !min-h-10`}>
-              {grading === lesson ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+            <button type="button" onClick={grade} disabled={grading.includes(lesson) || !!missing} className={`${primaryButton} !min-h-10`}>
+              {grading.includes(lesson) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
               Chấm % hiểu bài
             </button>
           </div>
