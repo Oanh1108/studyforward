@@ -2232,7 +2232,7 @@ export const toeic2026Test01: ToeicTest = {
           "speaker": "M",
           "clip": {
             "start": 568.15,
-            "end": 577.7
+            "end": 572.18
           }
         },
         {
@@ -2240,8 +2240,8 @@ export const toeic2026Test01: ToeicTest = {
           "text": "But it's supposed to be below freezing tonight!",
           "speaker": "W",
           "clip": {
-            "start": 603.01,
-            "end": 617.86
+            "start": 572.18,
+            "end": 577.7
           }
         }
       ]
@@ -2335,7 +2335,7 @@ export const toeic2026Test01: ToeicTest = {
           "text": "Many of our factory workers have expressed interest in upgrading their skills.",
           "speaker": "M",
           "clip": {
-            "start": 695.01,
+            "start": 700.57,
             "end": 705.4
           }
         },
@@ -3208,8 +3208,8 @@ export const toeic2026Test01: ToeicTest = {
           "id": "p4-q92-6",
           "text": "By far, that's our busiest location.",
           "clip": {
-            "start": 650.65,
-            "end": 657.6
+            "start": 619.58,
+            "end": 623.92
           }
         }
       ]

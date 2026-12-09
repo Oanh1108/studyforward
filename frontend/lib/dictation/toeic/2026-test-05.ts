@@ -2879,7 +2879,7 @@ export const toeic2026Test05: ToeicTest = {
           "id": "p4-q77-1",
           "text": "Welcome to the culinary tour of downtown Springfield.",
           "clip": {
-            "start": 158.23,
+            "start": 164.21,
             "end": 167.99
           }
         },
@@ -3151,7 +3151,7 @@ export const toeic2026Test05: ToeicTest = {
           "id": "p4-q89-1",
           "text": "In local news, the opening of the Stewart Performing Arts Center tomorrow night has attracted widespread attention.",
           "clip": {
-            "start": 497.69,
+            "start": 502.93,
             "end": 509.61
           }
         },
