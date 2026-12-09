@@ -3,6 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookmarkPlus, Check, Loader2, RefreshCw, Volume2 } from 'lucide-react';
 import { TET_WORDS } from '@/lib/tet';
+import { HOLIDAYS_2027, type HolidayParticle, type HolidayTheme2027 } from '@/lib/holidayThemes2027';
+import { cssDeclarations, paletteVars } from '@/lib/palette';
 import { myVocabApi } from '@/lib/myVocabApi';
 import { folderNamed } from '@/lib/vocabulary/namedFolder';
 
@@ -10,9 +12,7 @@ import { folderNamed } from '@/lib/vocabulary/namedFolder';
  * The Tet colours and movements. The colours replace the site's own variables only while this is on screen, so the
  * rest of the site keeps its usual look.
  */
-const STYLES = `
-:root:not(.dark){--bg-base:#fff6ef;--bg-subtle:#fff0e7;--bg-muted:#ffe5d8;--border:#f3dbcd;--border-subtle:#fbe9df;--brand:#c81e2c;--brand-hover:#a8141f;--brand-text:#b0121f;--brand-light:rgba(200,30,44,.1)}
-.dark{--bg-base:#160a0e;--brand-text:#fca5a5}
+const KEYFRAMES = `
 @keyframes tet-petal{0%{transform:translate3d(0,-8vh,0) rotate(0) rotateY(0);opacity:0}8%{opacity:.72}35%{transform:translate3d(48px,32vh,0) rotate(130deg) rotateY(160deg)}65%{transform:translate3d(-22px,66vh,0) rotate(250deg) rotateY(300deg)}92%{opacity:.62}100%{transform:translate3d(30px,108vh,0) rotate(400deg) rotateY(430deg);opacity:0}}
 @keyframes tet-pop{0%{transform:translateY(10px) scale(.92);opacity:0}100%{transform:none;opacity:1}}
 @keyframes tet-wiggle{0%,72%,100%{transform:rotate(0)}76%{transform:rotate(-9deg) scale(1.04)}82%{transform:rotate(8deg) scale(1.04)}88%{transform:rotate(-5deg)}94%{transform:rotate(3deg)}}
@@ -23,34 +23,84 @@ const STYLES = `
 @media (prefers-reduced-motion:reduce){.tet-shine{animation:none}}
 `;
 
-// left edge (%), size, seconds to fall, head start, colour; a blossom when the last is true
-const PETALS: [number, number, number, number, string, boolean?][] = [
-  [3, 22, 15, 0, '#f783ac'], [11, 16, 21, 8, '#fbbf24'], [21, 26, 19, 3, '#f9a8c0', true], [30, 17, 24, 12, '#f783ac'],
-  [41, 20, 17, 6, '#fbbf24', true], [50, 15, 22, 15, '#f783ac'], [59, 23, 18, 1, '#f9a8c0'], [67, 18, 25, 10, '#fbbf24'],
-  [74, 24, 16, 5, '#f783ac', true], [82, 16, 20, 13, '#f9a8c0'], [90, 21, 23, 2, '#fbbf24', true], [96, 19, 18, 9, '#f783ac'],
+const DEFAULT_TET = HOLIDAYS_2027.find((h) => h.id === 'tet_2027')!;
+
+/** The holiday's palette becomes every colour variable, in both modes; the page, the landing page and the Tailwind colour scales follow. */
+function buildThemeCss(h: HolidayTheme2027): string {
+  return `
+:root:not(.dark){${cssDeclarations(paletteVars(h.palette, 'light'))}}
+:root.dark{${cssDeclarations(paletteVars(h.palette, 'dark'))}}
+${KEYFRAMES}`;
+}
+
+// left edge (%), size, seconds to fall, head start, color index (0..2), variant flag
+const PARTICLES: [number, number, number, number, number, boolean?][] = [
+  [3, 22, 15, 0, 0], [11, 16, 21, 8, 1], [21, 25, 19, 3, 2, true], [30, 17, 24, 12, 0],
+  [41, 20, 17, 6, 1, true], [50, 15, 22, 15, 0], [59, 22, 18, 1, 2], [67, 18, 25, 10, 1],
+  [74, 24, 16, 5, 0, true], [82, 16, 20, 13, 2], [90, 21, 23, 2, 1, true], [96, 19, 18, 9, 0],
 ];
 const PETAL = 'M12 2c5 2 9 7 8 12.5-.8 4.6-4.6 6.8-8 4.8-3.4 2-7.2-.2-8-4.8C3 9 7 4 12 2z';
+const STAR = 'M12 2l2.9 6.1L21.6 9l-4.8 4.7 1.2 6.6L12 17.2 6 20.3l1.2-6.6L2.4 9l6.7-.9L12 2z';
+const SPARKLE = 'M12 1l2.4 8.6L23 12l-8.6 2.4L12 23l-2.4-8.6L1 12l8.6-2.4L12 1z';
+const LEAF = 'M19 3C11 3 5 8 5 16c0 1.5.4 3 1 4 2-3 5-5 9-6-3 2-5 4-6 7 8-1 12-7 10-18z';
 
-/** The Tet look of the page: warm colours, and peach and apricot blossom drifting down. */
-export function TetAtmosphere() {
+function renderParticleShape(kind: HolidayParticle, color: string, alt?: boolean) {
+  if (kind === 'snow') {
+    return (
+      <g stroke={color} strokeWidth="2" strokeLinecap="round">
+        <line x1="12" y1="2" x2="12" y2="22" />
+        <line x1="3.3" y1="7" x2="20.7" y2="17" />
+        <line x1="20.7" y1="7" x2="3.3" y2="17" />
+        <circle cx="12" cy="12" r="2.2" fill={color} />
+      </g>
+    );
+  }
+  if (kind === 'star') return <path d={STAR} fill={color} />;
+  if (kind === 'sparkle') return <path d={SPARKLE} fill={color} />;
+  if (kind === 'leaf') return <path d={LEAF} fill={color} />;
+  if (kind === 'lantern') {
+    return (
+      <>
+        <ellipse cx="12" cy="12" rx="6.5" ry="8" fill={color} />
+        <rect x="9" y="3" width="6" height="2" rx="1" fill="#fde047" />
+        <rect x="9" y="19" width="6" height="2" rx="1" fill="#fde047" />
+      </>
+    );
+  }
+  if (kind === 'blossom' && alt) {
+    return (
+      <>
+        {[0, 72, 144, 216, 288].map((turn) => (
+          <ellipse key={turn} cx="12" cy="6.5" rx="4.2" ry="5.5" fill={color} transform={`rotate(${turn} 12 12)`} />
+        ))}
+        <circle cx="12" cy="12" r="2.6" fill="#fff3b0" />
+      </>
+    );
+  }
+  return <path d={PETAL} fill={color} />;
+}
+
+/** Seasonal & 2027 holiday look of the page: theme palette tokens and drifting seasonal particles. */
+export function TetAtmosphere({ holiday = DEFAULT_TET }: { holiday?: HolidayTheme2027 }) {
   return (
     <>
-      <style>{STYLES}</style>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden motion-reduce:hidden">
-        {PETALS.map(([left, size, seconds, delay, color, blossom]) => (
-          <svg key={left} width={size} height={size} viewBox="0 0 24 24" className="absolute top-0 drop-shadow-sm" style={{ left: `${left}%`, opacity: 0, animation: `tet-petal ${seconds}s linear ${delay}s infinite` }}>
-            {blossom ? (
-              <>
-                {[0, 72, 144, 216, 288].map((turn) => (
-                  <ellipse key={turn} cx="12" cy="6.5" rx="4.2" ry="5.5" fill={color} transform={`rotate(${turn} 12 12)`} />
-                ))}
-                <circle cx="12" cy="12" r="2.6" fill="#fff3b0" />
-              </>
-            ) : (
-              <path d={PETAL} fill={color} />
-            )}
-          </svg>
-        ))}
+      <style href={`sf-holiday-${holiday.id}`} precedence="default">{buildThemeCss(holiday)}</style>
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[1] overflow-hidden motion-reduce:hidden">
+        {PARTICLES.map(([left, size, seconds, delay, colorIdx, alt]) => {
+          const color = holiday.particleColors[colorIdx % holiday.particleColors.length];
+          return (
+            <svg
+              key={left}
+              width={size}
+              height={size}
+              viewBox="0 0 24 24"
+              className="absolute top-0 drop-shadow-sm"
+              style={{ left: `${left}%`, opacity: 0, animation: `tet-petal ${seconds}s linear ${delay}s infinite` }}
+            >
+              {renderParticleShape(holiday.particle, color, alt)}
+            </svg>
+          );
+        })}
       </div>
     </>
   );

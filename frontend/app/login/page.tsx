@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, type FormEvent } from "react";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { StudyForwardLogo } from "@/components/StudyForwardLogo";
+import { LogIn } from "lucide-react";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { useAuth } from "@/lib/authContext";
 import { warmBackend } from "@/lib/warmBackend";
 
@@ -113,60 +113,53 @@ export default function LoginPage() {
 
   if (authLoading || isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-base)]">
-        <div className="w-8 h-8 rounded-full border-4 border-[#3862e6] border-t-transparent animate-spin"></div>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-4 border-[var(--brand)] border-t-transparent animate-spin"></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col py-6 px-4 sm:px-8 bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors">
-      {/* Top Bar / Header */}
-      <div className="flex items-center justify-between w-full mb-4">
-        <div className="inline-flex items-center gap-2 transition-transform active:scale-95">
-          <StudyForwardLogo size="md" />
+    <AuthShell
+      icon={<LogIn className="h-5 w-5" />}
+      title="Đăng nhập"
+      subtitle="Tiếp tục lộ trình học tập và giữ vững chuỗi ngày học của bạn."
+      footerLink={
+        <>
+          <span>Chưa có tài khoản học viên?</span>{" "}
+          <Link
+            href="/register"
+            className="font-bold text-[var(--brand-text)] hover:underline transition-colors inline-flex items-center gap-1"
+          >
+            Đăng ký →
+          </Link>
+        </>
+      }
+    >
+      {/* Registered Success Banner */}
+      {registeredSuccess && (
+        <div className="mb-3.5 p-3 rounded-md bg-emerald-50 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-start gap-2 animate-fade-up">
+          <span>🎉</span>
+          <div>
+            <strong className="font-bold">Đăng ký thành công!</strong> Vui lòng nhập thông tin bên dưới để đăng nhập.
+          </div>
         </div>
-        <ThemeToggle />
-      </div>
+      )}
 
-      <div className="w-full max-w-lg mx-auto my-auto flex flex-col">
-        {/* Main Login Card */}
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 shadow-xl">
-          <div className="mb-6">
-            <h1 className="text-3xl font-black tracking-tight text-[var(--text-primary)] leading-tight">
-              Đăng nhập
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-2 leading-snug">
-              Tiếp tục lộ trình học ngoại ngữ và giữ vững chuỗi ngày học của bạn.
-            </p>
+      {/* General Error Banner */}
+      {generalError && (
+        <div
+          className="mb-3.5 p-3 rounded-md bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2 animate-fade-up"
+          role="alert"
+        >
+          <span>⚠️</span>
+          <div>
+            <strong className="font-bold">Đăng nhập thất bại:</strong> {generalError}
           </div>
+        </div>
+      )}
 
-          {/* Registered Success Banner */}
-          {registeredSuccess && (
-            <div className="mb-5 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-sm flex items-start gap-2.5 animate-fade-up">
-              <span className="text-base mt-0.5">🎉</span>
-              <div>
-                <strong className="font-bold">Đăng ký thành công!</strong>
-                <div className="text-xs mt-0.5 opacity-90">Vui lòng nhập thông tin bên dưới để đăng nhập.</div>
-            </div>
-          </div>
-        )}
-
-          {/* General Error Banner */}
-          {generalError && (
-            <div
-              className="mb-5 p-4 rounded-xl bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-sm flex items-start gap-2.5 animate-fade-up"
-              role="alert"
-            >
-              <span className="text-base mt-0.5">⚠️</span>
-              <div>
-                <strong className="font-bold">Đăng nhập thất bại</strong>
-                <div className="text-xs mt-0.5 leading-relaxed opacity-90">{generalError}</div>
-              </div>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
           
           {/* Email field */}
           <div>
@@ -180,6 +173,7 @@ export default function LoginPage() {
               id="login-email"
               name="email"
               type="email"
+              autoFocus
               autoComplete="username"
               placeholder="tenban@example.com"
               value={email}
@@ -188,7 +182,7 @@ export default function LoginPage() {
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
               disabled={isSubmitting}
-              className={`input w-full h-12 text-base ${
+              className={`input w-full h-12 rounded-md text-[15px] ${
                 fieldErrors.email ? "border-rose-500 focus:border-rose-500 ring-rose-500/20" : ""
               }`}
             />
@@ -222,7 +216,7 @@ export default function LoginPage() {
                   if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
                 }}
                 disabled={isSubmitting}
-                className={`input w-full h-12 text-base pr-12 ${
+                className={`input w-full h-12 rounded-md text-[15px] pr-11 ${
                   fieldErrors.password ? "border-rose-500 focus:border-rose-500 ring-rose-500/20" : ""
                 }`}
               />
@@ -259,7 +253,7 @@ export default function LoginPage() {
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-5 h-5 rounded border-[var(--border)] text-[#3862e6] focus:ring-[#3862e6]/30 cursor-pointer transition-colors"
+                className="w-5 h-5 rounded border-[var(--border)] accent-[var(--brand)] text-[var(--brand)] focus:ring-[var(--brand)]/30 cursor-pointer transition-colors"
               />
               <span className="text-sm font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
                 Ghi nhớ đăng nhập
@@ -267,18 +261,18 @@ export default function LoginPage() {
             </label>
             <Link
               href="/forgot-password"
-              className="text-sm font-semibold text-[#3862e6] dark:text-[#8aa9ff] hover:text-[#3862e6] dark:hover:text-[#8aa9ff] transition-colors"
+              className="text-sm font-semibold text-[var(--brand-text)] hover:underline transition-colors"
             >
               Quên mật khẩu?
             </Link>
           </div>
 
           {/* Submit buttons */}
-          <div className="grid grid-cols-2 gap-4 mt-2">
+          <div className="grid grid-cols-2 gap-3.5 pt-1">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-12 rounded-xl bg-[#3862e6] hover:bg-[#2c4fc4] disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold text-base shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+              className="w-full h-12 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] disabled:opacity-70 disabled:cursor-not-allowed text-[var(--lp-on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -300,10 +294,10 @@ export default function LoginPage() {
                 window.location.href = `${baseUrl}/api/auth/google`;
               }}
               disabled={isGoogleSubmitting || isSubmitting}
-              className="w-full h-12 rounded-xl border border-[var(--border)] bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed text-slate-900 dark:text-white font-semibold text-base shadow-sm transition-all active:scale-95 flex items-center justify-center gap-3"
+              className="w-full h-12 rounded-md border border-[var(--border)] bg-white dark:bg-slate-800 hover:bg-[var(--bg-subtle)] dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed text-slate-900 dark:text-white font-semibold text-[15px] shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2.5 cursor-pointer"
             >
               {isGoogleSubmitting ? (
-                <div className="w-5 h-5 border-2 border-[#3862e6]/30 border-t-[#3862e6] rounded-full animate-spin"></div>
+                <div className="w-5 h-5 border-2 border-[var(--brand)]/30 border-t-[var(--brand)] rounded-full animate-spin"></div>
               ) : (
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
                   <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -315,30 +309,12 @@ export default function LoginPage() {
               <span>Google</span>
             </button>
             {isGoogleSubmitting && (
-              <p role="status" className="text-center text-xs text-[var(--text-secondary)]">
+              <p role="status" className="col-span-2 text-center text-xs text-[var(--text-secondary)]">
                 Đang kết nối tới Google. Nếu máy chủ vừa được đánh thức, bước này có thể mất tới 1 phút.
               </p>
             )}
           </div>
         </form>
-
-        {/* Link to Register */}
-        <div className="mt-6 pt-5 border-t border-[var(--border)] text-center text-sm text-[var(--text-secondary)]">
-          <span>Chưa có tài khoản học viên?</span>{" "}
-          <Link
-            href="/register"
-            className="font-bold text-[#3862e6] dark:text-[#8aa9ff] hover:text-[#3862e6] dark:hover:text-[#8aa9ff] transition-colors inline-flex items-center gap-1"
-          >
-            Đăng ký →
-          </Link>
-        </div>
-      </div>
-
-      {/* Footer Info */}
-      <div className="w-full max-w-md text-center text-xs text-[var(--text-muted)] mt-8 mb-4 px-4 opacity-80">
-        © 2026 StudyForward. Học ngoại ngữ thông minh.
-      </div>
-    </div>
-    </div>
+    </AuthShell>
   );
 }

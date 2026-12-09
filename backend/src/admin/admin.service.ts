@@ -2,12 +2,15 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { User, UserRole } from '../users/user.entity.js';
 import { AdminLog, AdminAction } from './admin-log.entity.js';
+import { SiteSetting } from './site-setting.entity.js';
+import { parseYoutubeId, sanitizeMusic, type HolidayMusic } from './site-theme.util.js';
 import { Vocabulary, CourseType } from '../vocabulary/vocabulary.entity.js';
 import { CustomVocabulary } from '../vocabulary/custom-vocabulary.entity.js';
 import { VocabularyFolder } from '../vocabulary/vocabulary-folder.entity.js';
@@ -33,6 +36,8 @@ export class AdminService {
     private userRepo: Repository<User>,
     @InjectRepository(AdminLog)
     private logRepo: Repository<AdminLog>,
+    @InjectRepository(SiteSetting)
+    private settingRepo: Repository<SiteSetting>,
     @InjectRepository(Vocabulary)
     private vocabRepo: Repository<Vocabulary>,
     @InjectRepository(CustomVocabulary)
@@ -525,5 +530,114 @@ export class AdminService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  // ==========================================
+  // 5. SITE & 2027 HOLIDAY THEME MANAGEMENT
+  // ==========================================
+  private static readonly ALLOWED_THEME_MODES = new Set([
+    'auto',
+    'default',
+    'new_year_2027',
+    'tet_2027',
+    'womens_day_2027',
+    'reunification_2027',
+    'national_day_2027',
+    'mid_autumn_2027',
+    'teachers_day_2027',
+    'christmas_2027',
+  ]);
+
+  async getSiteTheme(): Promise<{
+    mode: string;
+    musicEnabled: boolean;
+    customGreeting: string;
+    music: HolidayMusic;
+    updatedAt: string | null;
+  }> {
+    const fallback = { mode: 'auto', musicEnabled: true, customGreeting: '', music: {} as HolidayMusic, updatedAt: null };
+    try {
+      const row = await this.settingRepo.findOne({ where: { key: 'site_theme' } });
+      if (!row) return fallback;
+      const parsed = JSON.parse(row.value) as Partial<{
+        mode: string;
+        musicEnabled: boolean;
+        customGreeting: string;
+        music: unknown;
+      }>;
+      const mode =
+        typeof parsed.mode === 'string' && AdminService.ALLOWED_THEME_MODES.has(parsed.mode)
+          ? parsed.mode
+          : 'auto';
+      return {
+        mode,
+        musicEnabled: parsed.musicEnabled !== false,
+        customGreeting: typeof parsed.customGreeting === 'string' ? parsed.customGreeting.slice(0, 140) : '',
+        music: sanitizeMusic(parsed.music),
+        updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  async updateSiteTheme(
+    admin: { id: number; email: string; name: string },
+    input: { mode?: string; musicEnabled?: boolean; customGreeting?: string; music?: unknown },
+  ) {
+    const current = await this.getSiteTheme();
+    const mode =
+      input.mode !== undefined
+        ? AdminService.ALLOWED_THEME_MODES.has(input.mode)
+          ? input.mode
+          : (() => {
+              throw new BadRequestException('Chế độ giao diện lễ hội không hợp lệ.');
+            })()
+        : current.mode;
+    const musicEnabled = input.musicEnabled !== undefined ? Boolean(input.musicEnabled) : current.musicEnabled;
+    const customGreeting =
+      input.customGreeting !== undefined
+        ? String(input.customGreeting).trim().slice(0, 140)
+        : current.customGreeting;
+    // Only the holidays that were sent change; a holiday sent as an empty list plays no music at all,
+    // and one that is absent from the saved map uses the built-in playlist.
+    const music: HolidayMusic = input.music !== undefined ? { ...current.music, ...sanitizeMusic(input.music) } : current.music;
+
+    const payload = { mode, musicEnabled, customGreeting, music };
+    await this.settingRepo.save(
+      this.settingRepo.create({
+        key: 'site_theme',
+        value: JSON.stringify(payload),
+      }),
+    );
+
+    await this.recordLog(admin, 'UPDATE_SITE_THEME', 'SITE_THEME', mode, {
+      mode,
+      musicEnabled,
+      customGreeting,
+      musicCounts: Object.fromEntries(Object.entries(music).map(([k, v]) => [k, v.length])),
+    });
+    return this.getSiteTheme();
+  }
+
+  /** Checks a YouTube video through its public oEmbed endpoint: it must exist and allow embedding. */
+  async lookupYoutubeVideo(input: string): Promise<{ id: string; title: string; author: string }> {
+    const id = parseYoutubeId(input);
+    if (!id) throw new BadRequestException('Link YouTube chưa đúng định dạng.');
+    try {
+      const res = await fetch(
+        `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`,
+        { signal: AbortSignal.timeout(10_000) },
+      );
+      if (res.status === 401 || res.status === 403) {
+        throw new BadRequestException('Video này không cho phép nhúng nên không phát nền được.');
+      }
+      if (!res.ok) throw new BadRequestException('Không tìm thấy video này trên YouTube.');
+      const data = (await res.json()) as { title?: string; author_name?: string };
+      return { id, title: (data.title ?? id).slice(0, 140), author: data.author_name ?? '' };
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      throw new ServiceUnavailableException('Chưa kiểm tra được video lúc này, hãy thử lại sau.');
+    }
   }
 }

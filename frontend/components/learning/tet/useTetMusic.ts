@@ -3,21 +3,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
-import { tetSeason } from '@/lib/tet';
+import {
+  fetchPublicSiteTheme,
+  readCachedSiteTheme,
+  resolveActiveHoliday,
+  tracksFor,
+  type HolidayTheme2027,
+  type MusicTrack,
+  type SiteThemeConfig,
+} from '@/lib/holidayThemes2027';
 import { TetAtmosphere } from './TetDecor';
 
 const MUSIC_KEY = 'dashboard:tet-music';
-const THEME_KEY = 'dashboard:tet-theme';
-
-export const TET_TRACKS = [
-  { id: 'fhpzeOe0TkI', title: 'Nhạc Tết Chill 2027 - Xuân Đinh Mùi' },
-  { id: 'QMcQ3fdRwZk', title: 'Tết Ơi Tết À - Nhạc Xuân Chill' },
-  { id: 'gOtfJ151ue4', title: 'Tết Đong Đầy - KHOA x Kay Tran' },
-  { id: 'jCcJoH1tCII', title: 'Tuyển Tập Nhạc Xuân Chill Đinh Mùi' },
-  { id: '6vvwNEDK1wo', title: 'Top 15 Bản Nhạc Xuân Chào Xuân Đinh Mùi' },
-  { id: 'JJpicddSfc4', title: 'LK Nhạc Xuân 2027 Nghe Là Thấy Tết' },
-  { id: '7QJG2dYNAwA', title: 'Nhạc Xuân 2027 Đón Tết Nguyên Đán' },
-];
 
 interface YTPlayer {
   playVideo: () => void;
@@ -63,7 +60,11 @@ function loadYouTubeApi(): Promise<YTGlobal> {
 interface TetMusicContextValue {
   enabled: boolean;
   playing: boolean;
-  track: { id: string; title: string };
+  /** The track now chosen, or null when the active holiday has no playlist. */
+  track: MusicTrack | null;
+  hasMusic: boolean;
+  siteTheme: SiteThemeConfig;
+  activeHoliday: HolidayTheme2027 | null;
   toggle: () => void;
   nextTrack: () => void;
   addSuppression: () => () => void;
@@ -75,7 +76,12 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { isAuthenticated } = useAuth();
   const [enabled, setEnabled] = useState(true);
-  const [themeOn, setThemeOn] = useState(true);
+  const [siteTheme, setSiteTheme] = useState<SiteThemeConfig>({
+    mode: 'auto',
+    musicEnabled: true,
+    customGreeting: '',
+  });
+  const [mounted, setMounted] = useState(false);
   const [trackIndex, setTrackIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [suppressions, setSuppressions] = useState(0);
@@ -84,19 +90,20 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setTrackIndex(Math.floor(Math.random() * TET_TRACKS.length));
+    setMounted(true);
+    setTrackIndex(Math.floor(Math.random() * 1000));
+    setSiteTheme(readCachedSiteTheme());
     try {
       if (window.localStorage.getItem(MUSIC_KEY) === 'off') setEnabled(false);
-      if (window.localStorage.getItem(THEME_KEY) === 'off') setThemeOn(false);
     } catch {
       /* ignore storage errors */
     }
+    fetchPublicSiteTheme()
+      .then((fresh) => setSiteTheme(fresh))
+      .catch(() => {});
+
     const onThemeToggle = () => {
-      try {
-        setThemeOn(window.localStorage.getItem(THEME_KEY) !== 'off');
-      } catch {
-        /* ignore */
-      }
+      setSiteTheme(readCachedSiteTheme());
     };
     window.addEventListener('tet-theme-change', onThemeToggle);
     return () => window.removeEventListener('tet-theme-change', onThemeToggle);
@@ -110,7 +117,12 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/dictation') ||
     pathname.startsWith('/speaking');
 
-  const active = Boolean(isAuthenticated && tetSeason(new Date()) && themeOn && !isRouteMuted && suppressions === 0);
+  const activeHoliday = mounted ? resolveActiveHoliday(siteTheme.mode, new Date()) : null;
+  const playlist = activeHoliday ? tracksFor(activeHoliday.id, siteTheme) : [];
+  const hasMusic = playlist.length > 0;
+  const tetMusicEligible = Boolean(activeHoliday && hasMusic && siteTheme.musicEnabled);
+  const playlistLength = playlist.length;
+  const active = Boolean(isAuthenticated && tetMusicEligible && !isRouteMuted && suppressions === 0);
   const shouldPlay = active && enabled;
 
   const shouldPlayRef = useRef(shouldPlay);
@@ -120,23 +132,25 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
 
   const nextTrack = useCallback(() => {
     setTrackIndex((prev) => {
-      if (TET_TRACKS.length <= 1) return 0;
-      const others = TET_TRACKS.map((_, i) => i).filter((i) => i !== prev);
+      if (playlistLength <= 1) return 0;
+      const from = prev % playlistLength;
+      const others = Array.from({ length: playlistLength }, (_, i) => i).filter((i) => i !== from);
       return others[Math.floor(Math.random() * others.length)];
     });
-  }, []);
+  }, [playlistLength]);
 
   const addSuppression = useCallback(() => {
     setSuppressions((n) => n + 1);
     return () => setSuppressions((n) => Math.max(0, n - 1));
   }, []);
 
-  const track = TET_TRACKS[trackIndex];
+  const track: MusicTrack | null = hasMusic ? playlist[trackIndex % playlistLength] : null;
+  const trackId = track?.id ?? null;
 
-  // Petals, colours and music are for signed-in pages: the public pages keep their own, readable palette
-  const mountAllowed = Boolean(isAuthenticated && tetSeason(new Date()) && themeOn);
+  // Visual holiday theme applies across all pages; YouTube Tết music mounts for signed-in users during Tết
+  const mountAllowed = Boolean(isAuthenticated && tetMusicEligible);
   useEffect(() => {
-    if (!mountAllowed || !hostRef.current) return;
+    if (!mountAllowed || !trackId || !hostRef.current) return;
     let cancelled = false;
     const mount = document.createElement('div');
     hostRef.current.replaceChildren(mount);
@@ -145,7 +159,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
       .then((YT) => {
         if (cancelled) return;
         const p = new YT.Player(mount, {
-          videoId: track.id,
+          videoId: trackId,
           playerVars: {
             autoplay: shouldPlayRef.current ? 1 : 0,
             controls: 0,
@@ -183,7 +197,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
       playerRef.current = null;
       setPlaying(false);
     };
-  }, [mountAllowed, track.id, nextTrack]);
+  }, [mountAllowed, trackId, nextTrack]);
 
   // Pause immediately when entering dictation/speaking/shadowing or muted; resume when leaving
   useEffect(() => {
@@ -236,8 +250,8 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
 
   return React.createElement(
     TetMusicContext.Provider,
-    { value: { enabled, playing, track, toggle, nextTrack, addSuppression } },
-    mountAllowed ? React.createElement(TetAtmosphere, null) : null,
+    { value: { enabled, playing, track, hasMusic, siteTheme, activeHoliday, toggle, nextTrack, addSuppression } },
+    activeHoliday ? React.createElement(TetAtmosphere, { holiday: activeHoliday }) : null,
     children,
     mountAllowed
       ? React.createElement('div', {

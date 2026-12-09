@@ -146,4 +146,24 @@ export class AdminController {
       limit: limit ? Number(limit) : 20,
     });
   }
+
+  // 5. Site & 2027 Holiday Theme Management
+  @Get('site-theme')
+  getSiteTheme() {
+    return this.adminService.getSiteTheme();
+  }
+
+  @Patch('site-theme')
+  updateSiteTheme(
+    @Request() req: any,
+    @Body() body: { mode?: string; musicEnabled?: boolean; customGreeting?: string; music?: unknown },
+  ) {
+    return this.adminService.updateSiteTheme(req.user, body);
+  }
+
+  /** Looks a YouTube link up before it is added to a holiday playlist. */
+  @Get('youtube-info')
+  lookupYoutube(@Query('url') url?: string) {
+    return this.adminService.lookupYoutubeVideo(url ?? '');
+  }
 }

@@ -7,5 +7,6 @@ export function warmBackend(): void {
   if (typeof window === 'undefined') return;
   const fallback = process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002';
   const baseUrl = (process.env.NEXT_PUBLIC_API_URL || fallback).replace(/\/+$/, '');
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(baseUrl)) return;
   fetch(`${baseUrl}/api`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
 }
