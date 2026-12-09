@@ -90,6 +90,13 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     [loadSavedLessons],
   );
 
+  /** The account already holds this lesson with these captions and this title: sending them again changes nothing. */
+  const alreadySaved = (id: string, name: string, list: TranscriptSegment[]) => {
+    const before = savedLessons.find((v) => v.youtubeVideoId === id);
+    const words = (captions: TranscriptSegment[]) => captions.map((s) => s.text.trim()).join('\n');
+    return !!before && before.title === name && words(toLessonSegments(before.transcriptData)) === words(list);
+  };
+
   // A reload brings the lesson back where it was (setup, which sentence, results); kept per browser tab
   const [restored, setRestored] = useState(false);
   useEffect(() => {
@@ -175,7 +182,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
       const list = toLessonSegments(res.segments);
       if (!res.success || list.length === 0) throw new Error('Không lấy được phụ đề tự động cho video này.');
       begin(id, lessonTitle.trim(), list);
-      persist(id, title, list);
+      if (!alreadySaved(id, title, list)) persist(id, title, list);
     } catch (err) {
       if (request !== requestRef.current) return;
       setFetchError(errorMessage(err, 'Không lấy được phụ đề tự động cho video này.'));
@@ -198,7 +205,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
       if (!res.success || list.length === 0) throw new Error('Không lấy được phụ đề của video này.');
       update({ videoUrl: watchUrl(video.id), rawTranscript: '' });
       begin(video.id, video.title, list);
-      persist(video.id, video.title, list);
+      if (!alreadySaved(video.id, video.title, list)) persist(video.id, video.title, list);
     } catch (err) {
       if (request !== requestRef.current) return;
       setLibraryError(`${errorMessage(err, 'Không lấy được phụ đề của video này.')} Bạn thử video khác nhé.`);

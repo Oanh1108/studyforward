@@ -256,6 +256,7 @@ describe('MediaService.saveVideoLesson', () => {
   const lessons = () => {
     const repo = {
       findOne: vi.fn(async () => null),
+      count: vi.fn(async () => 0),
       create: vi.fn((row: object) => row),
       save: vi.fn(async (row: object) => row),
       delete: vi.fn(),

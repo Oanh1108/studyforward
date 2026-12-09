@@ -38,9 +38,15 @@ test('summarize counts practised items and the average of their best scores', ()
     b: { best: 50, last: 40, attempts: 2, updatedAt: 1 },
     other: { best: 10, last: 10, attempts: 1, updatedAt: 1 },
   };
-  assert.deepEqual(summarize(map, ['a', 'b', 'c']), { practised: 2, total: 3, averageBest: 75 });
-  assert.deepEqual(summarize(map, []), { practised: 0, total: 0, averageBest: 0 });
-  assert.deepEqual(summarize({}, ['a']), { practised: 0, total: 1, averageBest: 0 });
+  assert.deepEqual(summarize(map, ['a', 'b', 'c']), { practised: 2, passed: 1, total: 3, averageBest: 75 });
+  assert.deepEqual(summarize(map, []), { practised: 0, passed: 0, total: 0, averageBest: 0 });
+  assert.deepEqual(summarize({}, ['a']), { practised: 0, passed: 0, total: 1, averageBest: 0 });
+});
+
+test('an item passes from 60%, so a test of revealed answers is practised but not passed', () => {
+  const at = (best: number) => ({ best, last: best, attempts: 1, updatedAt: 1 });
+  assert.equal(summarize({ a: at(59), b: at(60) }, ['a', 'b']).passed, 1);
+  assert.deepEqual(summarize({ a: at(0) }, ['a']), { practised: 1, passed: 0, total: 1, averageBest: 0 });
 });
 
 test('saveProgress and loadProgress round-trip', () => {

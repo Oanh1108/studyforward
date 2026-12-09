@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, ListChecks } from 'lucide-react';
 import { PART_INFO, partsOf, toeicYears, type DictationItem, type ToeicPart, type ToeicTest } from '@/lib/dictation/toeic';
 import { progressKey, specForItem, specForPart } from '@/lib/dictation/toeic/practice';
-import { summarize, type ProgressMap } from '@/lib/dictation/progress';
+import { PASS_SCORE, summarize, type ProgressMap } from '@/lib/dictation/progress';
 import { Select } from '@/components/ui/Select';
 import type { PracticeSpec } from './types';
 
@@ -119,10 +119,10 @@ export function ToeicBrowser({
       testSummaries.flatMap(({ t, items }) => items.map((i) => progressKey(t, i))),
     );
     const overallPct = Math.round((overall.practised / Math.max(1, overall.total)) * 100);
-    const completedTests = testSummaries.filter(({ s }) => s.total > 0 && s.practised === s.total).length;
+    const completedTests = testSummaries.filter(({ s }) => s.total > 0 && s.passed === s.total).length;
     const totalSentences = testSummaries.reduce((n, x) => n + x.sentences, 0);
-    const inProgress = testSummaries.find(({ s }) => s.practised > 0 && s.practised < s.total);
-    const nextUnfinished = testSummaries.find(({ s }) => s.practised < s.total);
+    const inProgress = testSummaries.find(({ s }) => s.practised > 0 && s.passed < s.total);
+    const nextUnfinished = testSummaries.find(({ s }) => s.passed < s.total);
     const targetTest = inProgress ?? nextUnfinished ?? testSummaries[0];
 
     return (
@@ -175,7 +175,7 @@ export function ToeicBrowser({
           <div>
             <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Chọn một đề</h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Hoàn thành từng phần để nâng dần độ chính xác và phản xạ nghe thực chiến.
+              Một đề được tính hoàn thành khi mọi mục đạt từ {PASS_SCORE}%.
             </p>
           </div>
           {years.length > 1 && (
@@ -193,7 +193,9 @@ export function ToeicBrowser({
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {testSummaries.map(({ t, items, s, sentences }) => {
             const pct = Math.round((s.practised / Math.max(1, s.total)) * 100);
-            const isDone = s.total > 0 && s.practised === s.total;
+            const isDone = s.total > 0 && s.passed === s.total;
+            // everything tried, some of it still under the mark
+            const needsReview = !isDone && s.total > 0 && s.practised === s.total;
             const isActive = s.practised > 0 && !isDone;
             const numLabel = String(t.test).padStart(2, '0');
 
@@ -246,10 +248,10 @@ export function ToeicBrowser({
                               : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
                         }`}
                       >
-                        {isDone ? 'Hoàn thành' : isActive ? 'Đang luyện' : 'Sẵn sàng'}
+                        {isDone ? 'Hoàn thành' : needsReview ? `Còn ${s.total - s.passed} mục dưới ${PASS_SCORE}%` : isActive ? 'Đang luyện' : 'Sẵn sàng'}
                       </span>
                       {s.practised > 0 && (
-                        <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${s.averageBest >= PASS_SCORE ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
                           TB {s.averageBest}%
                         </span>
                       )}
