@@ -2443,8 +2443,8 @@ export const toeic2026Test06: ToeicTest = {
           "text": "I know, but Great Fitness orders from us all the time.",
           "speaker": "W",
           "clip": {
-            "start": 770.35,
-            "end": 774.98
+            "start": 733.32,
+            "end": 737.09
           }
         }
       ]
@@ -2991,7 +2991,7 @@ export const toeic2026Test06: ToeicTest = {
           "id": "p4-q80-1",
           "text": "Welcome to another segment of Belmack City Business News.",
           "clip": {
-            "start": 241.19,
+            "start": 246.21,
             "end": 250.04
           }
         },
@@ -3163,8 +3163,8 @@ export const toeic2026Test06: ToeicTest = {
           "id": "p4-q86-6",
           "text": "Please remember that making a good impression is important.",
           "clip": {
-            "start": 476.53,
-            "end": 488.3
+            "start": 444.98,
+            "end": 450.24
           }
         }
       ]
