@@ -193,56 +193,81 @@ export interface SiteThemeConfig {
   updatedAt?: string | null;
 }
 
-/** Built-in playlists, each video checked through YouTube's oEmbed (it exists and allows embedding). */
+/** Built-in playlists: for each holiday the most-viewed matching videos on YouTube (picked 09/12/2026), each checked through oEmbed (it exists and allows embedding). */
 export const DEFAULT_MUSIC: Record<string, MusicTrack[]> = {
   tet_2027: [
-    { id: 'fhpzeOe0TkI', title: 'Nhạc Tết Chill 2027 - Nhạc Xuân Chill Phát Tài' },
-    { id: 'QMcQ3fdRwZk', title: 'Tết Ơi Tết À - Nhạc Xuân Chill' },
-    { id: 'gOtfJ151ue4', title: 'Tết Đong Đầy - KHOA x Kay Tran x Duck V' },
-    { id: 'jCcJoH1tCII', title: 'Tuyển Tập Nhạc Xuân Chill Đinh Mùi' },
-    { id: '6vvwNEDK1wo', title: 'Top 15 Bản Nhạc Xuân EDM Chào Xuân Đinh Mùi' },
-    { id: 'JJpicddSfc4', title: 'LK Nhạc Xuân 2027 Remix Nghe Là Thấy Tết' },
-    { id: '7QJG2dYNAwA', title: 'Nhạc Xuân 2027 EDM Đón Tết Nguyên Đán' },
-    { id: 'MP-GA1oc4Qg', title: 'LK Nhạc Xuân 2027 Remix - Mee Remix' },
-    { id: 'Uwd2Vyu3RFs', title: 'Tuyển Tập Nhạc Xuân Remix - Xuân Muzik' },
+    { id: 'gOtfJ151ue4', title: "Tết Đong Đầy | KHOA x Kay Tran x Duck V | HOMIE BOIZ OFFICIAL" },
+    { id: '_LxSXitlzaU', title: "Liên Khúc Nhạc Xuân Quý Mão 2023 | Lưu Ánh Loan ft Khưu Huy Vũ, Ân Thiên Vỹ, Lưu Chí Vỹ..." },
+    { id: 'D7IdVRly8AM', title: "Nhạc Tết 2027 Remix, Top 15 Bản Nhạc Xuân EDM Hay Nhất Nghe Là Thấy Tết - Chào Xuân Đinh Mùi 2027" },
+    { id: 'fe_UGPCeZIc', title: "KÌA TẾT ĐANG SANG - NHƯ BEE x SINIKE x (Prod DINHLONG) | Giờ thì nhấc ly lên bạn ơi..." },
+    { id: 'HEblLwDSBSE', title: "Tết Ta Về - Nhạc Tết 2026 | Đông Nhi, Jun Phạm, Bùi Công Nam, Khoai Lang Thang, CONGB | Official MV" },
+    { id: '7oljK-tJkyo', title: "TUYỂN TẬP NHẠC TẾT BÙI CÔNG NAM 2025" },
+    { id: 'WFjAmnMT1hE', title: "Nhạc Xuân Chill 2027 - Nhạc Tết EDM Tik Tok Htrol Nhẹ Nhàng Cực Chill - Ngày Xuân Long Phụng Sum Vầy" },
+    { id: 'fzHkUHdrQPM', title: "Tuyển Tập Nhạc Tết Lofi Chill 2026 - Phố Xuân - Nhạc Xuân Chill Nghe Là Thấy Tết Cận Kề" },
   ],
   new_year_2027: [
-    { id: 'QPS67LWkxsI', title: 'Nhạc Xuân 2027 Remix - Đón Giao Thừa Happy New Year' },
-    { id: 'WFjAmnMT1hE', title: 'Nhạc Xuân Chill 2027 - EDM Nhẹ Nhàng Cực Chill' },
+    { id: '3Uo0JAUWijM', title: "ABBA - Happy New Year (Video)" },
+    { id: 'Thf6-faRGI4', title: "VIRAL CLIP - MỘT NĂM MỚI BÌNH AN | SƠN TÙNG M-TP" },
+    { id: 'fMskPmI4tp0', title: "Tết Bình An Remix, Hana Cẩm Tiên, Đại Mèo | Một Năm Cũ Đã Qua Cùng Nhau Đón Năm Mới Bình An Muôn Nhà" },
+    { id: '_5cUW112Haw', title: "SƠN TÙNG M-TP | TIGER REMIX COUNTDOWN STAGE | 2021" },
+    { id: '8IouGCP52_Y', title: "Happy New Year | Nhạc Xuân Remix|Trịnh Thăng Bình x Thái Trinh x Khánh Ngọc | Nhạc Tết Bính Ngọ 2026" },
+    { id: 'uy6wi7MRwP8', title: "LK Nhạc Xuân 2026 Remix - Nhạc Tết 2026 Remix Hay Nhất Việt Nam, Chúc mừng năm mới - KHÔNG QUẢNG CÁO" },
   ],
   womens_day_2027: [
-    { id: 'lA974Lb-k9o', title: 'Chúc Mừng Quốc Tế Phụ Nữ 8/3 - Nhạc Tình Yêu Hay Nhất' },
-    { id: '5h8wdwKyeDM', title: 'Xinh Tươi 8-3 - Bài hát tặng chị em' },
-    { id: '4gYmqwx6uEc', title: 'Nhạc Mừng Ngày 8-3 - Tựa Bờ Vai Anh' },
-    { id: 's8UZjMeQ8go', title: 'Nhạc Tình Yêu Ngọt Ngào - Quốc Tế Phụ Nữ 8/3' },
+    { id: 'D-6JDufCJ1Y', title: "Đoàn Thúy Trang - Tình Yêu Màu Nắng (feat. Big Daddy) (Official Music Video)" },
+    { id: 'f-VsoLm4i5c', title: "Từng Ngày Yêu Em / buitruonglinh" },
+    { id: 'VHjMJeLsI0o', title: "Bật Tình Yêu Lên - Hòa Minzy x Tăng Duy Tân | MV Lyrics" },
+    { id: '0R8IbpKXavM', title: "MIN - TRÊN TÌNH BẠN DƯỚI TÌNH YÊU | OFFICIAL MUSIC VIDEO" },
   ],
   reunification_2027: [
-    { id: 'w1UBuEpstWE', title: 'Playlist Nhạc Cách Mạng 30/4 Remix' },
-    { id: 'qYMk4OeUiXg', title: 'Hào Khí Việt Nam Remix - Nhạc 30/4 Hào Hùng' },
-    { id: '007zMXweV88', title: 'Nhạc Cách Mạng 30/4 Remix' },
+    { id: 'qaVjA4a9O7w', title: "Thịnh Vượng Việt Nam Sáng Ngời / buitruonglinh" },
+    { id: 'biDND2XkDzM', title: "Bác Đang Cùng Chúng Cháu Hành Quân - Sim Nông I Nhạc Cách Mạng Hào Hùng Bất Hủ I Mừng Đại Lễ 30-4" },
+    { id: 's8KaaDkRcBM', title: "Nhạc Đỏ Sôi Động Hay Nhất - LK Nhạc Đỏ Cách Mạng Hay Nhất Mọi Thời Đại | NGHE LẠI SỞN DA GÀ" },
+    { id: 'slspon7PzXU', title: "ĐỐT Cháy sân khấu bằng ca khúc BÀI CA THỐNG NHẤT - BÙI THÚY ft TRANG DUNG [MV 4K]" },
+    { id: 'IdaFVIrmaqw', title: "NSND Tạ Minh Tâm, Phương Mỹ Chi, Double2T hòa giọng trong Lễ Kỷ niệm 50 năm thống nhất đất nước" },
+    { id: 'XsbtP2bTfNw', title: "Đường Lên Phía Trước Remix Hay Nhất - Tiến Minh x H2O - Nhạc Cách Mạng 30/4 Remix" },
+    { id: 'w1UBuEpstWE', title: "Playlist Nhạc Cách Mạng 30/4 Remix - Kỷ Niệm 50 Năm Giải Phóng Miền Nam - Nhạc Diễu Binh 2025" },
+    { id: 'wp3WC2Ox53k', title: "Nữ Chiến Sĩ Gây Sốt Khi Cất Tiếng Hát Mừng GIẢI PHÓNG MIỀN NAM 30/4 | Nhạc Cách Mạng Hay Nhất" },
   ],
   national_day_2027: [
-    { id: 'vNZZBSKO7oY', title: 'Nhạc Quốc Khánh 2/9 Remix - Nhạc Đỏ Remix' },
-    { id: 'vHE3R5EHp6Q', title: 'Tuyển Chọn Nhạc Đỏ Cách Mạng 02/9' },
-    { id: 'roZyfxPCukM', title: 'Nhạc Quốc Khánh 2/9 Remix - Nhạc Đỏ Yêu Nước' },
-    { id: 'v8HxbZNLXJo', title: 'Playlist Nhạc Quốc Khánh 2/9 Hay Nhất' },
+    { id: 'I2Cqm-_dWLk', title: "TỰ HÀO MÀU ÁO LÍNH - THÁI HỌC x LONG HỌ HUỲNH (Official MV) Ngoài tình yêu em anh còn tình yêu nước" },
+    { id: 'qaVjA4a9O7w', title: "Thịnh Vượng Việt Nam Sáng Ngời / buitruonglinh" },
+    { id: 'vSHLQHaMkx8', title: "VIỆT NAM - TỰ HÀO TIẾP BƯỚC TƯƠNG LAI - TÙNG DƯƠNG x @nguyenvanchungmusic | OFFICIAL MUSIC VIDEO" },
+    { id: 'Buon-4vkZAI', title: "Liên khúc \"Thịnh Vượng Việt Nam Sáng Ngời\" | Khối Văn nghệ sĩ Việt Nam | Quốc Khánh 2/9" },
+    { id: 's8KaaDkRcBM', title: "Nhạc Đỏ Sôi Động Hay Nhất - LK Nhạc Đỏ Cách Mạng Hay Nhất Mọi Thời Đại | NGHE LẠI SỞN DA GÀ" },
+    { id: 'tg8rBNPRqaU', title: "NHỮNG BÀI HÁT HAY VỀ TÌNH YÊU QUÊ HƯƠNG VIỆT NAM | KỶ NIỆM CÁCH MẠNG THÁNG TÁM VÀ QUỐC KHÁNH 02/9" },
+    { id: 'k_VH3pDUC-g', title: "[FULL 4K] \"Tổ Quốc Trong Tim\" Full Concert Quốc Gia tại Hà Nội | Kỷ Niệm 80 Năm Quốc Khánh 2/9" },
+    { id: 'Fak4b2xRkRc', title: "VIỆT NAM TRONG TÔI LÀ - YẾN LÊ || Official Lyric Video" },
   ],
   mid_autumn_2027: [
-    { id: 'd85JV7nElQA', title: 'Rước Đèn Trung Thu, Thùng Thình Thùng Thình' },
-    { id: 'uzvfEDuXmC4', title: 'Thùng thình, Rước đèn ông sao, Bé vui trung thu' },
-    { id: 'pkmEvkmPVhQ', title: 'Nhạc Trung Thu Rước Đèn Cá Chép, Đèn Ông Sao' },
-    { id: 'pCiE7PDW9QU', title: 'LK Nhạc Trung Thu Hay Nhất - Rước Đèn Tháng Tám' },
+    { id: 'sNFp_KRhLE0', title: "Thùng thình thùng thình, Múa lân ông địa - Nhạc thiếu nhi múa lân vui nhộn" },
+    { id: '60k1N_VHcds', title: "Kids dance CHIẾC ĐÈN ÔNG SAO - Thiên Thần Dance Kids Club | Vầng Trăng Tuổi Thơ" },
+    { id: 'uzvfEDuXmC4', title: "Thùng thình thùng thình, Rước đèn ông sao, Bé vui trung thu - Nhạc thiếu nhi múa lân vui nhộn" },
+    { id: 'bZi2ibCsTe4', title: "Rước Đèn Trung Thu - Chiếc Đèn Ông Sao - Fami TV" },
+    { id: '_8r2T85vVz0', title: "Thằng Cuội Trung Thu Cover - The Boy Cuoi Mid Autumn Festival Vietnamese Music Piano + Lyrics" },
+    { id: 'Ev5Oj4KTsqI', title: "Thùng Thình Thùng Thình ♫ Nhạc Trung Thu Thiếu Nhi Sôi Động" },
+    { id: 'd85JV7nElQA', title: "Rước Đèn Trung Thu, Thùng Thình Thùng Thình - Nhạc Thiếu Nhi Trung Thu Hoạt Hình Đẹp" },
+    { id: '9F3twhyitPA', title: "Rước Đèn Trung Thu, Chiếc Đèn Ông Sao - Nhạc Thiếu Nhi Trung Thu Hoạt Hình Đẹp" },
   ],
   teachers_day_2027: [
-    { id: 'K59OEV38sxU', title: 'Bản Giao Hưởng Người Thầy - Album Nhạc 20/11' },
-    { id: '98hIpgx_LQg', title: 'Nhạc 20/11 - Mái Trường Và Kỷ Niệm' },
-    { id: 'pHq6RPEpkTQ', title: 'Tuyển tập những bài hát hay về thầy cô giáo 20/11' },
-    { id: 'eHNmRZMvhnM', title: 'Liên Khúc Cám Ơn Thầy Cô 20/11' },
+    { id: 'sj_UDyfoo-A', title: "NGƯỜI GIEO MẦM XANH - HỨA KIM TUYỀN x HOÀNG DŨNG (OFFICIAL MV)" },
+    { id: 'CS6mABDyOig', title: "LỜI THẦY CÔ | PHẠM HẢI ĐĂNG x TUYẾT MAI" },
+    { id: 'fvmosEtyLco', title: "Những Ca Khúc Hay Nhất Về Ngày Nhà Giáo Việt Nam 20/11" },
+    { id: 'D_YQPIQw8iY', title: "Bài học đầu tiên | Ca khúc cảm động dành cho thầy cô nhân ngày Nhà giáo Việt Nam 20/11 | VTV7" },
+    { id: 'H_Ym70shW1Y', title: "Người Thầy - Mai Trần Lâm: Tri ân Thầy Cô - Nhà Hát Lớn Hà Nội 2023" },
+    { id: '5Fdt1DeMEIY', title: "NGHỀ GIÁO TÔI YÊU - BÙI ANH TÚ | PHƯƠNG LAN | TRI ÂN NHÀ GIÁO VIỆT NAM" },
+    { id: 'kRnnAnTKx44', title: "Những bài hát hay nhất về thầy cô giáo 20/11 - Bé Bào Ngư" },
+    { id: 'kGQml1yJV3k', title: "Liên Khúc Em Là Cô Giáo Vùng Cao | Vân Anh - List Nhạc Tây Bắc Triệu Views Nghe Cực Hay" },
   ],
   christmas_2027: [
-    { id: 'zncNI0ngpR4', title: 'TOP 10 Nhạc Noel Remix Sôi Động Merry Christmas' },
-    { id: 'R8uoDWfchoU', title: 'LK Nhạc Giáng Sinh Xưa Bất Hủ' },
-    { id: 'XvaqtF88_fg', title: 'Nhạc Thánh Ca Giáng Sinh Chọn Lọc' },
+    { id: 'dfTCObc5BuE', title: "Top 100 Christmas Songs of All Time 🎄 3 Hour Christmas Music Playlist" },
+    { id: 'QLJSDPC9Wks', title: "Ariana Grande, Mariah Carey, Justin Bieber, Christmas Songs Christmas Songs Playlist 2026" },
+    { id: 'ajPqWxOIjaI', title: "Top 50 Christmas Songs of All Time 🎅🏼 Best Christmas Music Playlist" },
+    { id: 'F074LkX6zr4', title: "MIN x VINCOM - HOÀ NHỊP GIÁNG SINH | OFFICIAL MUSIC VIDEO" },
+    { id: 'elNHs9GyFoM', title: "TOP 10 bài hát giáng sinh tiếng anh hay nhất | Học Tiếng Anh qua bài hát" },
+    { id: 'swc1J-BX8CI', title: "Nhạc Noel giáng Sinh Hay Nhất 2025 - Hai Mùa Noel - Nhạc Giáng Sinh Xưa Nhiều Ca Sĩ Hải Ngoại" },
+    { id: 'CIdTgIR8Se8', title: "Last Christmas Remix - Merry Christmas 🎅 Nhạc Giáng Sinh Remix Sôi Động Hay Nhất 2026" },
+    { id: '7phe-Qeq9Uk', title: "❤️ Beautiful Christmas Music Playlist 2026 ✨ Traditional Christmas Carols & Songs With Lyrics" },
   ],
 };
 
@@ -276,20 +301,64 @@ export function holidayStatusText(holiday: HolidayTheme2027, now: Date, customGr
   return holiday.defaultGreeting;
 }
 
+/** Years the holiday calendar covers. The id of a holiday stays the same every year; only the dates and the year in the text change. */
+export const HOLIDAY_YEARS = [2026, 2027] as const;
+
+/** Where a holiday falls in 2026 (2027 is the base data above). Text with the year 2027 is rewritten for 2026. */
+const OCCURRENCES_2026: Record<string, Partial<Pick<HolidayTheme2027, 'name' | 'shortName' | 'date' | 'dateLabel' | 'defaultGreeting'>>> = {
+  new_year_2027: { date: '2026-01-01', dateLabel: '01/01/2026' },
+  tet_2027: {
+    name: 'Tết Nguyên Đán Bính Ngọ 2026',
+    shortName: 'Tết Bính Ngọ',
+    date: '2026-02-17',
+    dateLabel: '17/02/2026 (Mùng 1 Tết)',
+    defaultGreeting: 'Đón Xuân Bính Ngọ 2026 · Khai xuân rạng rỡ!',
+  },
+  womens_day_2027: { date: '2026-03-08', dateLabel: '08/03/2026' },
+  reunification_2027: { date: '2026-04-30', dateLabel: '30/04 – 01/05/2026' },
+  national_day_2027: { date: '2026-09-02', dateLabel: '02/09/2026' },
+  mid_autumn_2027: { date: '2026-09-25', dateLabel: '25/09/2026 (15/8 Âm lịch)' },
+  teachers_day_2027: { date: '2026-11-20', dateLabel: '20/11/2026' },
+  christmas_2027: { date: '2026-12-25', dateLabel: '25/12/2026' },
+};
+
+/** The holiday as it falls in one year. */
+export function holidayInYear(h: HolidayTheme2027, year: number): HolidayTheme2027 {
+  if (year === 2027) return h;
+  const over = OCCURRENCES_2026[h.id];
+  if (!over || year !== 2026) return h;
+  const swap = (text: string) => text.replaceAll('2027', String(year));
+  return {
+    ...h,
+    name: over.name ?? swap(h.name),
+    shortName: over.shortName ?? swap(h.shortName),
+    date: over.date ?? h.date,
+    dateLabel: over.dateLabel ?? swap(h.dateLabel),
+    defaultGreeting: over.defaultGreeting ?? swap(h.defaultGreeting),
+  };
+}
+
+function occurrences(h: HolidayTheme2027): HolidayTheme2027[] {
+  return HOLIDAY_YEARS.map((y) => holidayInYear(h, y));
+}
+
 /** Resolves which holiday theme should currently render given Admin's chosen mode. */
 export function resolveActiveHoliday(mode: HolidayMode, now: Date): HolidayTheme2027 | null {
   if (mode === 'default') return null;
-  if (mode !== 'auto') {
-    return HOLIDAYS_2027.find((h) => h.id === mode) ?? null;
-  }
+  let best: { holiday: HolidayTheme2027; distance: number } | null = null;
   for (const h of HOLIDAYS_2027) {
-    const daysUntil = dayDiff(h.date, now);
-    const [before, after] = h.windowDays;
-    if (daysUntil <= before && daysUntil >= -after) {
-      return h;
+    if (mode !== 'auto' && h.id !== mode) continue;
+    for (const o of occurrences(h)) {
+      const daysUntil = dayDiff(o.date, now);
+      const [before, after] = o.windowDays;
+      const inWindow = daysUntil <= before && daysUntil >= -after;
+      // A chosen holiday is shown whatever the date: take the nearest year. Auto needs the date to be inside the window.
+      if (mode === 'auto' && !inWindow) continue;
+      const distance = Math.abs(daysUntil);
+      if (!best || distance < best.distance) best = { holiday: o, distance };
     }
   }
-  return null;
+  return best ? best.holiday : null;
 }
 
 export function readCachedSiteTheme(): SiteThemeConfig {

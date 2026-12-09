@@ -13,6 +13,8 @@ import { focusRing, primaryButton, quietButton } from '../dictation/PracticePart
 import { VideoFormModal } from './VideoFormModal';
 import { VideoFilters } from './Playlists';
 import { PlaylistAccessModal } from './PlaylistAccessModal';
+import { BulkAccessModal } from './BulkAccessModal';
+import { toast } from '@/lib/toastStore';
 
 const card = 'rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]';
 /** The video named in the address (/courses?video=12), if any. */
@@ -41,6 +43,11 @@ export function ToeicVideoCourse({
   const [watchId, setWatchId] = useState<number | null>(null);
   // the test whose access is being edited
   const [granting, setGranting] = useState<string | null>(null);
+  // choosing several tests to change their access together
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkAccount, setBulkAccount] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [editing, setEditing] = useState<CourseVideo | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CourseVideo | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
@@ -165,6 +172,21 @@ export function ToeicVideoCourse({
       </Menu>
     );
 
+  /** Makes every chosen test public or private (user 0 is every account), then reloads what each shows. */
+  const changeAccess = async (userId: number, allowed: boolean, done: string) => {
+    if (picked.size === 0) return;
+    setBulkBusy(true);
+    try {
+      const res = await courseVideosApi.setPlaylistAccessMany([...picked], userId, allowed);
+      toast.success(`${done} ${res.count} đề`);
+      await load();
+    } catch (err) {
+      setError(errorMessage(err, 'Chưa đổi được quyền. Thử lại.'));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const accessControl = (testName: string, isPublic: boolean) => (
     <div className="flex items-center gap-2">
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
@@ -214,6 +236,11 @@ export function ToeicVideoCourse({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {modeSwitcher}
+          {isAdmin && every.length > 0 && !watching && (
+            <button type="button" onClick={() => { setPicking((on) => !on); setPicked(new Set()); }} aria-pressed={picking} className={`${quietButton} ${picking ? '!border-[var(--brand)] !text-[var(--brand-text)]' : ''}`}>
+              <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong chọn nhiều đề' : 'Chọn nhiều đề'}
+            </button>
+          )}
           {isAdmin && every.length > 0 && addButton}
         </div>
       </header>
@@ -337,6 +364,24 @@ export function ToeicVideoCourse({
             ))}
           </div>
           {all.length > 0 && filters(false)}
+          {isAdmin && picking && (
+            <div className={`${card} sticky top-2 z-10 flex flex-wrap items-center gap-2 p-3`} role="region" aria-label="Đổi quyền nhiều đề">
+              <span className="text-sm font-bold text-[var(--text-primary)]">{picked.size} đề đã chọn</span>
+              <button type="button" className={`${quietButton} !min-h-9`} onClick={() => setPicked(new Set(byTest(shown).map((g) => g.testName)))}>Chọn tất cả ({byTest(shown).length})</button>
+              <button type="button" className={`${quietButton} !min-h-9`} disabled={picked.size === 0} onClick={() => setPicked(new Set())}>Bỏ chọn</button>
+              <span className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
+              <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, true, 'Đã công khai')}>
+                <Globe className="h-4 w-4 text-emerald-500" aria-hidden="true" /> Công khai
+              </button>
+              <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, false, 'Đã chuyển sang riêng tư')}>
+                <Lock className="h-4 w-4" aria-hidden="true" /> Riêng tư
+              </button>
+              <button type="button" disabled={picked.size === 0 || bulkBusy} className={primaryButton} onClick={() => setBulkAccount(true)}>
+                <Users className="h-4 w-4" aria-hidden="true" /> Cấp cho tài khoản…
+              </button>
+              {bulkBusy && <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" aria-label="Đang lưu" />}
+            </div>
+          )}
           {shown.length === 0 ? (
             <p className={`${card} p-10 text-center text-sm text-[var(--text-secondary)]`}>
               {all.length > 0 ? 'Chưa có video cho phần này.' : kind === 'theory' ? (isAdmin ? 'Chưa có bài lý thuyết nào. Bấm "Thêm video" để thêm bài đầu tiên.' : 'Chưa có bài lý thuyết nào dành cho bạn.') : 'Chưa có video chữa đề nào dành cho bạn.'}
@@ -363,7 +408,17 @@ export function ToeicVideoCourse({
                       </span>
                     </div>
                   </div>
-                  {isAdmin && accessControl(group.testName, !!group.videos[0]?.isPublic)}
+                  {isAdmin && (picking ? (
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={picked.has(group.testName)}
+                        onChange={(e) => setPicked((now) => { const next = new Set(now); if (e.target.checked) next.add(group.testName); else next.delete(group.testName); return next; })}
+                        className="h-4 w-4 accent-[var(--brand)]"
+                      />
+                      {group.videos[0]?.isPublic ? 'Công khai' : 'Riêng tư'} · chọn đề này
+                    </label>
+                  ) : accessControl(group.testName, !!group.videos[0]?.isPublic))}
                 </div>
             <ul className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
               {group.videos.map((v) => {
@@ -507,6 +562,7 @@ export function ToeicVideoCourse({
         </div>
       )}
 
+      {bulkAccount && <BulkAccessModal testNames={[...picked]} onClose={() => setBulkAccount(false)} />}
       {granting !== null && <PlaylistAccessModal testName={granting} onClose={() => { setGranting(null); load(); }} />}
 
       {editing && (

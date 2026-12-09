@@ -4,7 +4,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { UserRole } from '../users/user.entity.js';
 import { CourseVideoService } from './course-video.service.js';
-import { CourseVideoDto, PlaylistAccessDto, WatchedDto } from './course-video.dto.js';
+import { BulkPlaylistAccessDto, CourseVideoDto, PlaylistAccessDto, WatchedDto } from './course-video.dto.js';
 
 /** A learner watches the playlists granted to them; only an admin changes videos and grants. */
 @Controller('course-videos')
@@ -27,6 +27,12 @@ export class CourseVideoController {
   @Roles(UserRole.ADMIN)
   setPlaylistAccess(@Body() body: PlaylistAccessDto) {
     return this.service.setPlaylistAccess(body.testName, body.userId, body.allowed);
+  }
+
+  @Put('access/bulk')
+  @Roles(UserRole.ADMIN)
+  setPlaylistAccessMany(@Body() body: BulkPlaylistAccessDto) {
+    return this.service.setPlaylistAccessMany(body.testNames, body.userId, body.allowed);
   }
 
   @Post()

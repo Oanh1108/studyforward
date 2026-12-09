@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   Check, Clock, Lock, Play, RotateCcw, Zap, Sparkles, Library, PenLine, Headphones, Mic, BookOpen, Pencil, ArrowRight, Target,
@@ -10,6 +10,7 @@ import { coursesApi } from '@/lib/coursesApi';
 import { useAuth } from '@/lib/authContext';
 import { EmptyState, ProgressBar, Skeleton } from './hub/primitives';
 import { errorMessage } from '@/lib/errors';
+import { OPEN_LESSON_KEY, bookLessonLevel } from '@/lib/learningPathItem';
 
 interface CoursesViewProps {
   onStartLesson: (lesson: Lesson) => void;
@@ -110,6 +111,8 @@ function LessonRow({ lesson, order, onStart }: { lesson: Lesson; order: number; 
 export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
   const { currentLanguage } = useAuth();
   const [selectedLevel, setSelectedLevel] = useState<CourseLevel>('B1');
+  // a learning path step asks for one lesson: open it as soon as its level has loaded
+  const wantedLesson = useRef<string | null>(null);
   const [selectedSkill, setSelectedSkill] = useState<SkillType>('all');
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -131,6 +134,31 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
   useEffect(() => {
     fetchLessons();
   }, [fetchLessons]);
+
+  useEffect(() => {
+    let id: string | null = null;
+    try {
+      id = window.sessionStorage.getItem(OPEN_LESSON_KEY);
+      window.sessionStorage.removeItem(OPEN_LESSON_KEY);
+    } catch {
+      /* no storage: stay on the list */
+    }
+    const level = id ? bookLessonLevel(id) : null;
+    if (id && level) {
+      wantedLesson.current = id;
+      setSelectedLevel(level);
+    }
+  }, []);
+
+  useEffect(() => {
+    const id = wantedLesson.current;
+    if (!id || isLoading) return;
+    const lesson = lessons.find((l) => l.id === id);
+    if (!lesson) return;
+    wantedLesson.current = null;
+    // a path may start any lesson, so it does not wait for the ones before it to be finished
+    onStartLesson(lesson);
+  }, [lessons, isLoading, onStartLesson]);
 
   const level = levelTabs.find((t) => t.id === selectedLevel)!;
   const completedCount = lessons.filter((l) => l.status === 'completed').length;

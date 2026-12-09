@@ -39,6 +39,7 @@ export class UsersController {
   @Post('me/presence')
   @UseGuards(JwtAuthGuard)
   async checkIn(@Request() req: any, @Body() body: { studying?: boolean }) {
+    this.presenceLimit.take(req.user.id);
     const studying = body?.studying === true;
     if (req.user.role === 'admin') return this.presenceService.checkIn(req.user.id, studying);
     await this.presenceService.touch(req.user.id, studying);
@@ -67,6 +68,8 @@ export class UsersController {
   }
 
   private readonly activityLimit = new RateLimit(3, 60_000);
+  /** The app reports once a minute per open tab; this only stops somebody hammering the table. */
+  private readonly presenceLimit = new RateLimit(20, 60_000, 'Báo trạng thái quá nhiều lần. Thử lại sau ít phút.');
 
   @Post('me/activity')
   @UseGuards(JwtAuthGuard)

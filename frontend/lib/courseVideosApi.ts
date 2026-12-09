@@ -27,6 +27,8 @@ export const courseVideosApi = {
   setWatched: (id: number, watched: boolean) => send<{ success: boolean }>(`/${id}/watched`, 'POST', { watched }),
   playlistAccess: (testName: string) => send<{ isPublic: boolean; userIds: number[] }>(`/access?testName=${encodeURIComponent(testName)}`),
   setPlaylistAccess: (testName: string, userId: number, allowed: boolean) => send<{ success: boolean }>('/access', 'PUT', { testName, userId, allowed }),
+  /** The same grant (or withdrawal) for several playlists at once; userId 0 is every account. */
+  setPlaylistAccessMany: (testNames: string[], userId: number, allowed: boolean) => send<{ success: boolean; count: number }>('/access/bulk', 'PUT', { testNames, userId, allowed }),
 
   async uploadEnabled(): Promise<boolean> {
     try {

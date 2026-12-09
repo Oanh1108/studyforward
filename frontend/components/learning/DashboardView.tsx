@@ -17,7 +17,7 @@ import { Sparks, TetLuck } from "./tet/TetDecor";
 import { useCountUp } from "./tet/useCountUp";
 import { RankCard } from "./leaderboard/RankCard";
 import { useTetMusicContext } from "./tet/useTetMusic";
-import { pathItemLabel, pathItemTarget } from "@/lib/learningPathItem";
+import { pathItemLabel, pathItemTarget, rememberPathTarget } from "@/lib/learningPathItem";
 
 interface DashboardViewProps {
   stats: UserStats;
@@ -126,7 +126,10 @@ export function DashboardView({
   const openPathItem = (item: LearningPathItem) => {
     const target = pathItemTarget(item);
     if ("url" in target) window.open(target.url, "_blank", "noopener,noreferrer");
-    else onNavigateTab(target.tab);
+    else {
+      rememberPathTarget(target);
+      onNavigateTab(target.tab);
+    }
   };
 
   const progressPercent =

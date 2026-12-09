@@ -50,3 +50,29 @@ describe('default lesson content', () => {
     });
   });
 });
+
+describe('book lessons', () => {
+  const book = INITIAL_LESSONS.filter((l) => String(l.id).startsWith('gt-'));
+  const count = (level: string) => book.filter((l) => l.level === level).length;
+
+  it('has one lesson for each session of the A2 book (25) and of the B2+ book (28)', () => {
+    expect(count('A2')).toBe(25);
+    expect(count('B2')).toBe(28);
+  });
+
+  it('has unique ids and an order that follows the book within each level', () => {
+    expect(new Set(book.map((l) => l.id)).size).toBe(book.length);
+    for (const level of ['A2', 'B2']) {
+      const orders = book.filter((l) => l.level === level).map((l) => l.orderIndex as number);
+      expect(orders).toEqual([...orders].sort((a, b) => a - b));
+      const units = book.filter((l) => l.level === level).map((l) => l.unit as number);
+      expect(units).toEqual([...units].sort((a, b) => a - b));
+    }
+  });
+
+  it('comes after the older lessons of the same level', () => {
+    const older = INITIAL_LESSONS.filter((l) => !String(l.id).startsWith('gt-'));
+    const maxOlder = Math.max(...older.map((l) => l.orderIndex as number));
+    for (const l of book) expect(l.orderIndex as number).toBeGreaterThan(maxOlder);
+  });
+});

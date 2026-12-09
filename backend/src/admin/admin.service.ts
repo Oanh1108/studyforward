@@ -14,7 +14,6 @@ import { parseYoutubeId, sanitizeMusic, type HolidayMusic } from './site-theme.u
 import { Vocabulary, CourseType } from '../vocabulary/vocabulary.entity.js';
 import { CustomVocabulary } from '../vocabulary/custom-vocabulary.entity.js';
 import { VocabularyFolder } from '../vocabulary/vocabulary-folder.entity.js';
-import { UserVocabulary } from '../vocabulary/user-vocabulary.entity.js';
 
 export interface AdminUserListItem {
   id: number;
@@ -44,8 +43,6 @@ export class AdminService {
     private customVocabRepo: Repository<CustomVocabulary>,
     @InjectRepository(VocabularyFolder)
     private folderRepo: Repository<VocabularyFolder>,
-    @InjectRepository(UserVocabulary)
-    private userVocabRepo: Repository<UserVocabulary>,
     private dataSource: DataSource,
   ) {}
 
@@ -84,7 +81,6 @@ export class AdminService {
       totalFolders,
       totalCustomWords,
       totalCurriculumWords,
-      totalStudyRecords,
     ] = await Promise.all([
       this.userRepo.count(),
       this.userRepo.count({ where: { role: UserRole.ADMIN } }),
@@ -92,13 +88,7 @@ export class AdminService {
       this.folderRepo.count(),
       this.customVocabRepo.count(),
       this.vocabRepo.count(),
-      this.userVocabRepo.count(),
     ]);
-
-    const recentLogs = await this.logRepo.find({
-      order: { createdAt: 'DESC' },
-      take: 10,
-    });
 
     return {
       totalUsers,
@@ -107,8 +97,6 @@ export class AdminService {
       totalFolders,
       totalCustomWords,
       totalCurriculumWords,
-      totalStudyRecords,
-      recentLogs,
     };
   }
 

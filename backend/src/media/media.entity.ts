@@ -1,7 +1,9 @@
-import { Entity, PrimaryGeneratedColumn, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn, Unique } from 'typeorm';
 import type { TranscriptSegment } from './youtube-transcript.util.js';
 
+/** One account keeps a video once; saving it again updates the same row. */
 @Entity('user_video_lessons')
+@Unique(['userId', 'youtubeVideoId'])
 export class UserVideoLesson {
   @PrimaryGeneratedColumn()
   id: number;

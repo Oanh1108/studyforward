@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
+import { MAX_PATHS_PER_USER, sanitizeBulkPath } from './bulk-path.js';
 import { LearningPath, LearningPathSection, LearningPathItem, LearningPathProgress } from './learning-path.entity.js';
 
 @Injectable()
@@ -17,6 +18,35 @@ export class LearningPathsService {
     return this.pathsRepo.save(path);
   }
 
+  /** A whole path with its sections and steps in one request, saved together or not at all. */
+  async createPathWithSections(userId: number, raw: unknown) {
+    const input = sanitizeBulkPath(raw);
+    if ((await this.pathsRepo.count({ where: { userId } })) >= MAX_PATHS_PER_USER) {
+      throw new BadRequestException(`Bạn đã có ${MAX_PATHS_PER_USER} lộ trình. Hãy xóa bớt trước khi thêm.`);
+    }
+    return this.pathsRepo.manager.transaction(async (m) => {
+      const path = await m.save(
+        m.create(LearningPath, {
+          userId,
+          title: input.title,
+          description: input.description,
+          goal: input.goal,
+          expectedLevel: input.expectedLevel,
+          isPrivate: true,
+        }),
+      );
+      for (const [si, sec] of input.sections.entries()) {
+        const section = await m.save(m.create(LearningPathSection, { pathId: path.id, title: sec.title, orderIndex: si }));
+        if (sec.items.length) {
+          await m.save(
+            sec.items.map((it, ii) => m.create(LearningPathItem, { sectionId: section.id, orderIndex: ii, ...it })),
+          );
+        }
+      }
+      return path;
+    });
+  }
+
   async getMyPaths(userId: number) {
     return this.pathsRepo.find({ where: { userId }, order: { createdAt: 'DESC' } });
   }
@@ -27,6 +57,7 @@ export class LearningPathsService {
     if (path.isPrivate && path.userId !== userId) throw new ForbiddenException('Access denied');
 
     const sections = await this.sectionsRepo.find({ where: { pathId: id }, order: { orderIndex: 'ASC' } });
+    if (sections.length === 0) return { ...path, sections: [] };
     const items = await this.itemsRepo.find({
       where: sections.map(s => ({ sectionId: s.id })),
       order: { orderIndex: 'ASC' }
@@ -56,8 +87,23 @@ export class LearningPathsService {
   async deletePath(id: number, userId: number) {
     const path = await this.pathsRepo.findOne({ where: { id, userId } });
     if (!path) throw new NotFoundException();
-    await this.pathsRepo.remove(path);
+    await this.pathsRepo.manager.transaction(async (m) => {
+      const sectionIds = (await m.find(LearningPathSection, { where: { pathId: id }, select: { id: true } })).map((x) => x.id);
+      await this.removeSectionsOf(m, sectionIds);
+      await m.remove(path);
+    });
     return { success: true };
+  }
+
+  /** Deletes sections together with their steps and the progress recorded on those steps. */
+  private async removeSectionsOf(m: EntityManager, sectionIds: number[]) {
+    if (sectionIds.length === 0) return;
+    const itemIds = (await m.find(LearningPathItem, { where: { sectionId: In(sectionIds) }, select: { id: true } })).map((x) => x.id);
+    if (itemIds.length) {
+      await m.delete(LearningPathProgress, { itemId: In(itemIds) });
+      await m.delete(LearningPathItem, { id: In(itemIds) });
+    }
+    await m.delete(LearningPathSection, { id: In(sectionIds) });
   }
 
   async createSection(pathId: number, userId: number, title: string) {
@@ -85,7 +131,7 @@ export class LearningPathsService {
     const path = await this.pathsRepo.findOne({ where: { id: section.pathId, userId } });
     if (!path) throw new ForbiddenException();
     
-    await this.sectionsRepo.remove(section);
+    await this.sectionsRepo.manager.transaction((m) => this.removeSectionsOf(m, [section.id]));
     return { success: true };
   }
 
@@ -120,7 +166,10 @@ export class LearningPathsService {
     const path = await this.pathsRepo.findOne({ where: { id: section?.pathId, userId } });
     if (!path) throw new ForbiddenException();
 
-    await this.itemsRepo.remove(item);
+    await this.itemsRepo.manager.transaction(async (m) => {
+      await m.delete(LearningPathProgress, { itemId: item.id });
+      await m.delete(LearningPathItem, { id: item.id });
+    });
     return { success: true };
   }
 
