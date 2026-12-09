@@ -1,3 +1,6 @@
+import { currentOwner } from '@/lib/dictation/owner';
+import { keepSavedLessons, loadSavedLessons, mergeSavedLessons, newestUpdate, type SavedLessonRow } from '@/lib/listening/savedLessons';
+
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
 
 function getAuthHeader(): Record<string, string> {
@@ -15,10 +18,19 @@ export interface SummaryEvaluation {
 }
 
 export const mediaApi = {
+  /** Only what changed since the copy held in this browser is downloaded (the captions of a lesson are not small). */
   async getUserVideos() {
-    const res = await fetch(`${API_BASE}/api/media/youtube`, { headers: getAuthHeader() });
+    const owner = currentOwner(window.localStorage, window.sessionStorage);
+    const held = loadSavedLessons<SavedLessonRow>(window.localStorage, owner);
+    const since = newestUpdate(held);
+    const res = await fetch(`${API_BASE}/api/media/youtube${since ? `?since=${encodeURIComponent(since)}` : ''}`, { headers: getAuthHeader() });
     if (!res.ok) throw new Error('Failed to load videos');
-    return res.json();
+    const body = await res.json();
+    // a server that does not know `since` answers with the whole list
+    const lessons = Array.isArray(body) ? body : Array.isArray(body?.ids) && Array.isArray(body?.changed) ? mergeSavedLessons(held, body.ids, body.changed) : null;
+    if (!lessons) throw new Error('Failed to load videos');
+    keepSavedLessons(window.localStorage, owner, lessons);
+    return lessons;
   },
 
   async saveVideoLesson(data: { youtubeVideoId: string; title: string; transcriptData: string; scoreCorrect?: number; scoreTotal?: number }) {

@@ -32,10 +32,18 @@ export function recordAttempt(map: ProgressMap, itemId: string, score: number, n
   };
 }
 
-export function summarize(map: ProgressMap, itemIds: string[]): { practised: number; total: number; averageBest: number } {
+/** An item only counts toward finishing a test from this accuracy: revealing the answers is not finishing it. */
+export const PASS_SCORE = 60;
+
+export function summarize(map: ProgressMap, itemIds: string[]): { practised: number; passed: number; total: number; averageBest: number } {
   const practised = itemIds.filter((id) => map[id]);
   const sum = practised.reduce((n, id) => n + map[id].best, 0);
-  return { practised: practised.length, total: itemIds.length, averageBest: practised.length ? Math.round(sum / practised.length) : 0 };
+  return {
+    practised: practised.length,
+    passed: practised.filter((id) => map[id].best >= PASS_SCORE).length,
+    total: itemIds.length,
+    averageBest: practised.length ? Math.round(sum / practised.length) : 0,
+  };
 }
 
 const isProgress = (v: unknown): v is ItemProgress =>

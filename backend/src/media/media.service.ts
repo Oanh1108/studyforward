@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { geminiFetch } from '../common/gemini.js';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, type FindOptionsSelect } from 'typeorm';
 import { UserVideoLesson, YoutubeTranscriptCache } from './media.entity.js';
 import {
   YoutubeTranscript,
@@ -33,6 +33,8 @@ export function describeTranscriptError(error: unknown): { message: string; code
 }
 
 const MAX_TRANSCRIPT_CHARS = 1_000_000;
+/** Saved lessons one learner may keep: each holds its captions, so the table cannot grow without end. */
+export const MAX_LESSONS_PER_USER = 200;
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const FALLBACK_RETRY_MS = 10 * 60 * 1000;
 // Rows stored before the language was asked for may hold any language, so English captions get their own key.
@@ -74,6 +76,21 @@ export class MediaService {
     return this.mediaRepo.find({ where: { userId }, order: { updatedAt: 'DESC' } });
   }
 
+  /**
+   * The saved lessons without resending the captions the caller already has: every id that still exists, and the
+   * lessons changed after `since` (the newest `updatedAt` the caller holds). Milliseconds only, as in a JavaScript Date.
+   */
+  async getUserVideosSince(userId: number, since: Date) {
+    const rows = await this.mediaRepo.find({ where: { userId }, select: { id: true } satisfies FindOptionsSelect<UserVideoLesson> });
+    const changed = await this.mediaRepo
+      .createQueryBuilder('v')
+      .where('v.userId = :userId', { userId })
+      .andWhere("date_trunc('milliseconds', v.updatedAt) > :since", { since })
+      .orderBy('v.updatedAt', 'DESC')
+      .getMany();
+    return { ids: rows.map((r) => r.id), changed };
+  }
+
   async getVideo(userId: number, id: number) {
     const video = Number.isInteger(id) ? await this.mediaRepo.findOne({ where: { id, userId } }) : null;
     if (!video) throw new NotFoundException('Video lesson not found');
@@ -94,6 +111,9 @@ export class MediaService {
     const scoreCorrect = sentCorrect === undefined || scoreTotal === undefined ? sentCorrect : Math.min(sentCorrect, scoreTotal);
 
     let video = await this.mediaRepo.findOne({ where: { userId, youtubeVideoId } });
+    if (!video && (await this.mediaRepo.count({ where: { userId } })) >= MAX_LESSONS_PER_USER) {
+      throw new BadRequestException(`Bạn đã lưu tối đa ${MAX_LESSONS_PER_USER} bài. Hãy xóa bớt bài cũ rồi lưu tiếp.`);
+    }
     if (video) {
       video.title = title || video.title;
       video.transcriptData = transcriptData || video.transcriptData;
@@ -118,24 +138,29 @@ export class MediaService {
     return { success: true };
   }
 
-  async fetchTranscript(videoId: string) {
+  /**
+   * `beforeExternalRequest` runs only when YouTube (or the paid service) has to be asked, not when stored captions
+   * answer: it is where a caller applies its limit, and it may throw to refuse.
+   */
+  async fetchTranscript(videoId: string, beforeExternalRequest?: () => void) {
     // The body is not validated upstream, and TypeORM drops an undefined condition: the cache would answer
     // with some other video's captions.
     if (typeof videoId !== 'string' || !videoId.trim()) throw new BadRequestException('Thiếu mã video.');
 
     let pending = this.pendingTranscripts.get(videoId);
     if (!pending) {
-      pending = this.loadTranscript(videoId).finally(() => this.pendingTranscripts.delete(videoId));
+      pending = this.loadTranscript(videoId, beforeExternalRequest).finally(() => this.pendingTranscripts.delete(videoId));
       this.pendingTranscripts.set(videoId, pending);
     }
     return { success: true, segments: await pending };
   }
 
-  private async loadTranscript(videoId: string): Promise<TranscriptSegment[]> {
+  private async loadTranscript(videoId: string, beforeExternalRequest?: () => void): Promise<TranscriptSegment[]> {
     const cached = await this.readCache(videoId);
     if (cached && Date.now() - cached.updatedAt.getTime() < CACHE_MAX_AGE_MS) return cached.segmentsJson;
 
     // Nothing stored, or old enough that the uploader may have corrected the captions since.
+    beforeExternalRequest?.();
     let segments: TranscriptSegment[];
     try {
       segments = await this.requestTranscript(videoId);
