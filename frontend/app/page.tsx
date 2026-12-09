@@ -14,8 +14,7 @@ import FeatureRing from '@/components/landing/FeatureRing';
 import ProductShots from '@/components/landing/ProductShots';
 import CountStat from '@/components/landing/CountStat';
 import Testimonials from '@/components/landing/Testimonials';
-import { DailyHeroSlogan, TetBentoGallery, TetHeroBadge, TetMarqueeRibbon, TetScrollProgress } from '@/components/landing/TetLandingShowcase';
-import { tetSeason } from '@/lib/tet';
+import { DailyHeroSlogan, TetBentoGallery, TetHeroBadge, TetMarqueeRibbon, TetOnly, TetScrollProgress } from '@/components/landing/TetLandingShowcase';
 
 const TITLE = 'Học tiếng Anh và luyện nghe TOEIC bằng nghe chép | StudyForward';
 const DESCRIPTION =
@@ -82,10 +81,9 @@ const structuredData = [
 ];
 
 export default function LandingPage() {
-  const isTet = Boolean(tetSeason(new Date()));
   return (
-    <div className={`lp ${isTet ? 'lp-tet' : ''} ${landingFontClasses} min-h-screen`}>
-      {isTet && <TetScrollProgress />}
+    <div className={`lp ${landingFontClasses} min-h-screen`}>
+      <TetOnly><TetScrollProgress /></TetOnly>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
       <AuthRedirect />
       <LandingHeader />
@@ -96,11 +94,9 @@ export default function LandingPage() {
         <div aria-hidden className="lp-mesh absolute inset-0 -z-10" />
         <section className="mx-auto grid w-full max-w-[1920px] items-center gap-14 px-5 pb-10 pt-28 sm:px-8 md:pt-32 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:pb-12">
           <div>
-            {isTet ? (
+            <TetOnly otherwise={<p className="lp-shine mb-7 inline-block text-sm font-semibold">Nghe chép TOEIC · Ôn tập SRS · Luyện nói với AI</p>}>
               <TetHeroBadge />
-            ) : (
-              <p className="lp-shine mb-7 inline-block text-sm font-semibold">Nghe chép TOEIC · Ôn tập SRS · Luyện nói với AI</p>
-            )}
+            </TetOnly>
 
             <DailyHeroSlogan />
 
@@ -119,8 +115,10 @@ export default function LandingPage() {
         </div>
 
         {/* TRY IT */}
-        {isTet && <TetMarqueeRibbon />}
-        {isTet && <TetBentoGallery />}
+        <TetOnly>
+          <TetMarqueeRibbon />
+          <TetBentoGallery />
+        </TetOnly>
         <section id="demo" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
           <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
             <div>

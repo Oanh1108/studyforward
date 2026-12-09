@@ -15,24 +15,111 @@ body {
 /* ===== DESIGN TOKENS ===== */
 :root {
   /* Colors */
-  --bg-base:        #f5f7ff;
-  --bg-subtle:      #eef3ff;
-  --bg-muted:       #e7edff;
-  --bg-card:        #ffffff;
-  --bg-overlay:     rgba(15,23,42,0.04);
+  /*
+   * The palette: Color Hunt https://colorhunt.co/palette/f4baa3f4f0e2a6c8e2619dc6 (light) and
+   * https://colorhunt.co/palette/131b2b2f4a635b91a3cfeae0 (dark). A holiday replaces these (see lib/palette.ts).
+   * Text colours are the palette's hues deepened until they clear 4.5:1.
+   */
+  --bg-base:        #f4f0e2;
+  --bg-subtle:      #ece7d5;
+  --bg-muted:       #e4dec8;
+  --bg-card:        #fbf9f2;
+  --bg-overlay:     rgba(30,50,72,0.04);
 
-  --border:         #dfe9ff;
-  --border-subtle:  #edf2ff;
+  --border:         #ddd6bf;
+  --border-subtle:  #e8e2cd;
 
-  --text-primary:   #101827;
-  --text-secondary: #52607a;
-  --text-muted:     #7b8aa5;
+  --text-primary:   #1e3248;
+  --text-secondary: #46607a;
+  --text-muted:     #4d647a;
   --text-inverse:   #ffffff;
 
-  --brand:          #4f7cff;
-  --brand-hover:    #3d6ef1;
-  --brand-light:    rgba(79,124,255,0.12);
-  --brand-text:     #264de2;
+  --brand:          #2a6a98;
+  --brand-hover:    #215578;
+  --brand-light:    rgba(97,157,198,0.2);
+  --brand-text:     #215578;
+  --on-brand:       #ffffff;
+  --accent:         #f4baa3;
+  --on-accent:      #3a1d12;
+  --band:           #2f4a63;
+  --band-ink:       #f4f0e2;
+  --wash-a:         rgba(97,157,198,0.3);
+  --wash-b:         rgba(244,186,163,0.4);
+  --mark-red:       #b23a22;
+  --ok-text:        #0d6a4b;
+  --hero-a:         #1d3043;
+  --hero-b:         #26475f;
+  --hero-c:         #2a6a98;
+  --cta:            #f4baa3;
+  --on-cta:         #3a1d12;
+
+  /* Tailwind's blue, indigo, sky, cyan, violet and purple scales follow the brand, so every component using them does too */
+  --color-blue-50: #f0f5f8;
+  --color-blue-100: #e1eaf1;
+  --color-blue-200: #c3d5e2;
+  --color-blue-300: #99b7ce;
+  --color-blue-400: #6694b5;
+  --color-blue-500: #447ca4;
+  --color-blue-600: #2a6a98;
+  --color-blue-700: #235980;
+  --color-blue-800: #1d4867;
+  --color-blue-900: #16374f;
+  --color-blue-950: #0f2637;
+  --color-indigo-50: #f0f5f8;
+  --color-indigo-100: #e1eaf1;
+  --color-indigo-200: #c3d5e2;
+  --color-indigo-300: #99b7ce;
+  --color-indigo-400: #6694b5;
+  --color-indigo-500: #447ca4;
+  --color-indigo-600: #2a6a98;
+  --color-indigo-700: #235980;
+  --color-indigo-800: #1d4867;
+  --color-indigo-900: #16374f;
+  --color-indigo-950: #0f2637;
+  --color-sky-50: #f0f5f8;
+  --color-sky-100: #e1eaf1;
+  --color-sky-200: #c3d5e2;
+  --color-sky-300: #99b7ce;
+  --color-sky-400: #6694b5;
+  --color-sky-500: #447ca4;
+  --color-sky-600: #2a6a98;
+  --color-sky-700: #235980;
+  --color-sky-800: #1d4867;
+  --color-sky-900: #16374f;
+  --color-sky-950: #0f2637;
+  --color-cyan-50: #f0f5f8;
+  --color-cyan-100: #e1eaf1;
+  --color-cyan-200: #c3d5e2;
+  --color-cyan-300: #99b7ce;
+  --color-cyan-400: #6694b5;
+  --color-cyan-500: #447ca4;
+  --color-cyan-600: #2a6a98;
+  --color-cyan-700: #235980;
+  --color-cyan-800: #1d4867;
+  --color-cyan-900: #16374f;
+  --color-cyan-950: #0f2637;
+  --color-violet-50: #f0f5f8;
+  --color-violet-100: #e1eaf1;
+  --color-violet-200: #c3d5e2;
+  --color-violet-300: #99b7ce;
+  --color-violet-400: #6694b5;
+  --color-violet-500: #447ca4;
+  --color-violet-600: #2a6a98;
+  --color-violet-700: #235980;
+  --color-violet-800: #1d4867;
+  --color-violet-900: #16374f;
+  --color-violet-950: #0f2637;
+  --color-purple-50: #f0f5f8;
+  --color-purple-100: #e1eaf1;
+  --color-purple-200: #c3d5e2;
+  --color-purple-300: #99b7ce;
+  --color-purple-400: #6694b5;
+  --color-purple-500: #447ca4;
+  --color-purple-600: #2a6a98;
+  --color-purple-700: #235980;
+  --color-purple-800: #1d4867;
+  --color-purple-900: #16374f;
+  --color-purple-950: #0f2637;
 
   --success:        #22c55e;
   --success-light:  #eafaf3;
@@ -98,24 +185,38 @@ body {
 }
 
 .dark {
-  --bg-base:        #070d18;
-  --bg-subtle:      #0f1729;
-  --bg-muted:       #121f34;
-  --bg-card:        #111b2d;
-  --bg-overlay:     rgba(148,163,184,0.08);
+  --bg-base:        #131b2b;
+  --bg-subtle:      #172033;
+  --bg-muted:       #1d2a40;
+  --bg-card:        #1a2639;
+  --bg-overlay:     rgba(207,234,224,0.08);
 
-  --border:         #1d2d43;
-  --border-subtle:  #162238;
+  --border:         #2b3b54;
+  --border-subtle:  #223149;
 
-  --text-primary:   #e6edf8;
-  --text-secondary: #b6c4d9;
-  --text-muted:     #7d8ca7;
-  --text-inverse:   #08111d;
+  --text-primary:   #e6f3ee;
+  --text-secondary: #a9c3c4;
+  --text-muted:     #8ba6ae;
+  --text-inverse:   #0d1420;
 
-  --brand:          #8aa9ff;
-  --brand-hover:    #a7bfff;
-  --brand-light:    rgba(138,169,255,0.14);
-  --brand-text:     #dfe9ff;
+  --brand:          #6fa8ba;
+  --brand-hover:    #8cbccb;
+  --brand-light:    rgba(91,145,163,0.22);
+  --brand-text:     #a9d0dc;
+  --on-brand:       #0d1420;
+  --accent:         #cfeae0;
+  --on-accent:      #10231f;
+  --band:           #0f1624;
+  --band-ink:       #cfeae0;
+  --wash-a:         rgba(91,145,163,0.28);
+  --wash-b:         rgba(47,74,99,0.55);
+  --mark-red:       #ff9a85;
+  --ok-text:        #6fdbae;
+  --hero-a:         #0f1624;
+  --hero-b:         #1c3347;
+  --hero-c:         #2f5f73;
+  --cta:            #cfeae0;
+  --on-cta:         #10231f;
 
   --success:        #34d399;
   --success-light:  rgba(52,211,153,0.12);
@@ -137,8 +238,8 @@ html { scroll-behavior: smooth; }
 body {
   font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background:
-    radial-gradient(circle at top left, rgba(79,124,255,0.12), transparent 22%),
-    radial-gradient(circle at bottom right, rgba(124,58,237,0.12), transparent 20%),
+    radial-gradient(circle at top left, var(--wash-a), transparent 24%),
+    radial-gradient(circle at bottom right, var(--wash-b), transparent 22%),
     var(--bg-base);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -211,8 +312,15 @@ body {
 }
 .input:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+  box-shadow: 0 0 0 3px var(--brand-light);
   background: var(--bg-card);
+}
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0px 1000px var(--bg-subtle) inset;
+  transition: background-color 5000s ease-in-out 0s;
 }
 .input::placeholder { color: var(--text-muted); }
 
@@ -314,24 +422,26 @@ body {
    Tokens are scoped to .lp so nothing else in the app is affected.
    Signature marks: highlighter yellow (what to remember), red pen (corrections), indigo (brand actions).
    ===================================================================== */
+/* The landing page reads the site's own palette variables (set above, and replaced by a holiday), so it never drifts from the app. */
 .lp {
-  /* Neutrals come straight from the app's own tokens so the landing and the product share one palette. */
   --lp-paper: var(--bg-base);
   --lp-card: var(--bg-card);
   --lp-ink: var(--text-primary);
   --lp-ink2: var(--text-secondary);
   --lp-line: var(--border);
-  /* Brand blue sampled from the logo (#4A79FC). Buttons use a slightly deeper step so white text clears AA (4.5:1). */
   --lp-logo-blue: #4a79fc;
-  --lp-brand: #3862e6; /* white text on it: 5.2:1 */
-  --lp-brand-hover: #2f5bd9;
-  --lp-on-brand: #ffffff;
-  --lp-mark: #4a79fc;
-  --lp-markink: #ffffff;
-  --lp-soft: rgba(74, 121, 252, 0.18);
-  --lp-red: #c01f2f;
-  --lp-ok: #0d6a4b;
-  --lp-band: #0e1a45;
+  --lp-brand: var(--brand);
+  --lp-brand-hover: var(--brand-hover);
+  --lp-on-brand: var(--on-brand);
+  --lp-mark: var(--accent);
+  --lp-markink: var(--on-accent);
+  --lp-soft: var(--brand-light);
+  --lp-red: var(--mark-red);
+  --lp-ok: var(--ok-text);
+  --lp-band: var(--band);
+  --lp-band-ink: var(--band-ink);
+  --lp-wash-a: var(--wash-a);
+  --lp-wash-b: var(--wash-b);
   background: var(--lp-paper);
   color: var(--lp-ink);
   font-family: var(--font-lp-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -339,37 +449,13 @@ body {
   /* entrance animations (scaled stamp, rotated sheet) may briefly poke past the edge; clip, not hidden, so sticky still works */
   overflow-x: clip;
 }
-.dark .lp {
-  --lp-brand: #8aa9ff;
-  --lp-brand-hover: #a7bfff;
-  --lp-on-brand: #0a1430;
-  --lp-mark: #8aa9ff;
-  --lp-markink: #0a1430;
-  --lp-soft: rgba(138, 169, 255, 0.22);
-  --lp-red: #ff7a85;
-  --lp-ok: #47d7a0;
-  --lp-band: #111f48;
-}
-.lp.lp-tet {
-  --lp-paper: #fff7f0;
-  --lp-card: #ffffff;
-  --lp-line: #f3dbcd;
-  --lp-brand: #c81e2c;
-  --lp-brand-hover: #a8141f;
-  --lp-on-brand: #ffffff;
-  --lp-mark: #f59e0b;
-  --lp-markink: #451a03;
-  --lp-soft: rgba(200, 30, 44, 0.12);
-  --lp-band: #5c0710;
-}
-.dark .lp.lp-tet {
-  --lp-paper: #160a0e;
-  --lp-card: #241016;
-  --lp-line: rgba(251, 191, 36, 0.18);
-  --lp-brand: #ef4444;
-  --lp-brand-hover: #f87171;
-  --lp-on-brand: #1a0508;
-  --lp-band: #28060a;
+/* Login, register and password pages sit on the same washed backdrop. */
+.lp-auth {
+  background:
+    radial-gradient(55% 60% at 85% 5%, var(--wash-a), transparent 70%),
+    radial-gradient(45% 50% at 5% 0%, var(--wash-b), transparent 70%),
+    var(--bg-base);
+  color: var(--text-primary);
 }
 @keyframes lp-tet-sweep {
   to { background-position: -200% center; }
@@ -407,7 +493,7 @@ body {
   }
 }
 .lp-tet-shiny {
-  background: linear-gradient(110deg, #b0121f 30%, #f59e0b 50%, #b0121f 70%);
+  background: linear-gradient(110deg, var(--lp-brand) 30%, var(--lp-red) 50%, var(--lp-brand) 70%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -415,7 +501,7 @@ body {
   animation: lp-tet-sweep 3.5s linear infinite;
 }
 .dark .lp-tet-shiny {
-  background: linear-gradient(110deg, #fcd34d 30%, #fffbe6 50%, #fcd34d 70%);
+  background: linear-gradient(110deg, var(--lp-brand) 30%, var(--lp-mark) 50%, var(--lp-brand) 70%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -532,22 +618,15 @@ html.lp-redirecting .lp { visibility: hidden; animation: lp-unhide 0s 2.5s forwa
 /* soft brand-blue mesh behind the hero, and the framed backdrop around the live demo */
 .lp-mesh {
   background:
-    radial-gradient(55% 60% at 80% 8%, rgba(74, 121, 252, 0.26), transparent 70%),
-    radial-gradient(45% 50% at 8% 0%, rgba(138, 169, 255, 0.30), transparent 70%),
-    radial-gradient(50% 40% at 50% 100%, rgba(74, 121, 252, 0.10), transparent 70%);
+    radial-gradient(55% 60% at 80% 8%, var(--lp-wash-a), transparent 70%),
+    radial-gradient(45% 50% at 8% 0%, var(--lp-wash-b), transparent 70%);
   -webkit-mask-image: linear-gradient(#000 55%, transparent);
   mask-image: linear-gradient(#000 55%, transparent);
 }
-.dark .lp .lp-mesh {
-  background:
-    radial-gradient(55% 60% at 80% 8%, rgba(74, 121, 252, 0.30), transparent 70%),
-    radial-gradient(45% 50% at 8% 0%, rgba(138, 169, 255, 0.16), transparent 70%),
-    radial-gradient(50% 40% at 50% 100%, rgba(74, 121, 252, 0.10), transparent 70%);
-}
 .lp-frame {
   background:
-    radial-gradient(70% 90% at 0% 0%, rgba(138, 169, 255, 0.28), transparent 65%),
-    radial-gradient(70% 90% at 100% 100%, rgba(74, 121, 252, 0.18), transparent 65%),
+    radial-gradient(70% 90% at 0% 0%, var(--lp-wash-b), transparent 65%),
+    radial-gradient(70% 90% at 100% 100%, var(--lp-wash-a), transparent 65%),
     var(--lp-soft);
 }
 

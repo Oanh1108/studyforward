@@ -16,6 +16,7 @@ import { CustomVocabulary } from './vocabulary/custom-vocabulary.entity.js';
 import { VocabularyFolder } from './vocabulary/vocabulary-folder.entity.js';
 import { VocabularyStudySession } from './vocabulary/vocabulary-study-session.entity.js';
 import { AdminLog } from './admin/admin-log.entity.js';
+import { SiteSetting } from './admin/site-setting.entity.js';
 import { Lesson } from './courses/lesson.entity.js';
 import { UserLessonProgress } from './courses/user-lesson-progress.entity.js';
 import { SpeakingPrompt } from './speaking/speaking-prompt.entity.js';
@@ -72,6 +73,7 @@ import { CommunicationModule } from './communication/communication.module.js';
             VocabularyFolder,
             VocabularyStudySession,
             AdminLog,
+            SiteSetting,
             Lesson,
             UserLessonProgress,
             CourseVideo,

@@ -3,6 +3,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, Flame, BookOpen, Headphones, Mic } from 'lucide-react';
 import { tetCountdown, tetSeason } from '@/lib/tet';
+import { useTetMusicContext } from '@/components/learning/tet/useTetMusic';
+import { holidayStatusText } from '@/lib/holidayThemes2027';
+
+/** Whether the Admin's holiday setting (not just today's date) currently calls for the Tết look. */
+export function useIsTetTheme(): boolean {
+  return useTetMusicContext()?.activeHoliday?.id === 'tet_2027';
+}
+
+/** Shows its children only while the site is in Tết mode, otherwise `otherwise`. */
+export function TetOnly({ children, otherwise = null }: { children: React.ReactNode; otherwise?: React.ReactNode }) {
+  return useIsTetTheme() ? <>{children}</> : <>{otherwise}</>;
+}
 
 const DAILY_SLOGANS: { lines: [string, string, string]; sub: string }[] = [
   { lines: ['Nghe.', 'Chép.', 'Nhớ.'], sub: 'Học tiếng Anh bằng cách nghe từng câu TOEIC, gõ lại từng từ, rồi ôn đúng lúc sắp quên.' },
@@ -38,25 +50,35 @@ const DAILY_SLOGANS: { lines: [string, string, string]; sub: string }[] = [
   { lines: ['Đơn giản.', 'Thực tế.', 'Bền vững.'], sub: 'Mọi tính năng cốt lõi đều miễn phí để ai cũng có thể tự học tiếng Anh bài bản.' },
 ];
 
-function getDailySloganIndex(date: Date): number {
+/** Slogans about spring: only for the Tết look, not for the other days of the year. */
+const SPRING_SLOGAN = /xuân/i;
+const OTHER_DAYS_SLOGANS = DAILY_SLOGANS.filter((s) => !SPRING_SLOGAN.test(`${s.lines.join(' ')} ${s.sub}`));
+
+function getDailySloganIndex(date: Date, pool: unknown[]): number {
   const dayNumber = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
-  return ((dayNumber % DAILY_SLOGANS.length) + DAILY_SLOGANS.length) % DAILY_SLOGANS.length;
+  return ((dayNumber % pool.length) + pool.length) % pool.length;
 }
 
 /** Daily rotating slogan so every calendar day displays a unique headline + subtitle without repeats. */
 export function DailyHeroSlogan() {
-  const [idx, setIdx] = useState(0);
-  const [todayLabel, setTodayLabel] = useState('Hôm nay');
-  const [isTet, setIsTet] = useState(false);
+  const [today, setToday] = useState<Date | null>(null);
+  const theme = useTetMusicContext();
+  // the holiday the site is dressed for (set by the Admin, or by the calendar); none on an ordinary day
+  const holiday = theme?.activeHoliday ?? null;
+  const isTet = holiday?.id === 'tet_2027';
 
   useEffect(() => {
-    const now = new Date();
-    setIdx(getDailySloganIndex(now));
-    setTodayLabel(now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }));
-    setIsTet(tetSeason(now) !== null);
+    setToday(new Date());
   }, []);
 
-  const slogan = DAILY_SLOGANS[idx];
+  const pool = isTet ? DAILY_SLOGANS : OTHER_DAYS_SLOGANS;
+  const slogan = pool[today ? getDailySloganIndex(today, pool) : 0];
+  const todayLabel = today ? today.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : 'Hôm nay';
+  // Tết keeps its own line; every other holiday says its greeting or counts the days; the Admin's own words win
+  const message =
+    holiday && today
+      ? theme?.siteTheme.customGreeting?.trim() || (isTet ? 'Thông điệp khai xuân hôm nay · Mỗi ngày một câu truyền cảm hứng mới để bạn giữ nhịp tự học tiếng Anh.' : holidayStatusText(holiday, today))
+      : null;
 
   return (
     <div>
@@ -69,16 +91,16 @@ export function DailyHeroSlogan() {
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs sm:text-sm font-extrabold tracking-tight transition-transform hover:-translate-y-0.5 ${
                   isLast
-                    ? 'bg-gradient-to-r from-[#c81e2c] to-[#e03e2d] text-white shadow-sm shadow-red-900/20'
-                    : 'border border-amber-400/50 bg-[var(--lp-card)]/90 text-[#881337] dark:text-amber-200'
+                    ? 'bg-[var(--lp-brand)] text-[var(--lp-on-brand)] shadow-sm'
+                    : 'border border-[var(--lp-mark)] bg-[var(--lp-card)] text-[var(--lp-ink)]'
                 }`}
               >
-                <span className={`text-[10px] tabular-nums ${isLast ? 'text-amber-200' : 'text-amber-600 dark:text-amber-400'}`}>
+                <span className={`text-[10px] tabular-nums ${isLast ? 'opacity-80' : 'text-[var(--lp-ink2)]'}`}>
                   0{i + 1}
                 </span>
                 {clean}
               </span>
-              {i < 2 && <span aria-hidden="true" className="text-xs font-bold text-amber-500">→</span>}
+              {i < 2 && <span aria-hidden="true" className="text-xs font-bold text-[var(--lp-brand)]">→</span>}
             </React.Fragment>
           );
         })}
@@ -88,17 +110,18 @@ export function DailyHeroSlogan() {
         <span className="sr-only">Học tiếng Anh và luyện nghe TOEIC bằng nghe chép: </span>{slogan.sub}
       </h1>
 
-      {isTet && (
-        <div className="mt-6 flex items-center gap-3.5 border-l-4 border-[#c81e2c] pl-4">
+      {holiday && message && (
+        <div className="mt-6 flex items-center gap-3.5 border-l-4 border-[var(--lp-brand)] pl-4">
           <div
             aria-hidden="true"
-            className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border-2 border-[#c81e2c] bg-[#c81e2c]/8 text-[9px] font-black leading-tight text-[#b0121f] dark:border-amber-400 dark:text-amber-300"
+            className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border-2 border-[var(--lp-brand)] bg-[var(--lp-soft)] text-[9px] font-black leading-tight text-[var(--lp-brand)]"
           >
             <span>NGÀY</span>
             <span className="tabular-nums text-[11px]">{todayLabel}</span>
           </div>
           <p className="text-sm font-medium leading-snug text-[var(--lp-ink2)]">
-            Thông điệp khai xuân hôm nay · Mỗi ngày một câu truyền cảm hứng mới để bạn giữ nhịp tự học tiếng Anh.
+            <span aria-hidden="true">{holiday.emoji} </span>
+            {message}
           </p>
         </div>
       )}
@@ -180,7 +203,7 @@ export function TetScrollProgress() {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px]">
       <div
-        className="h-full bg-gradient-to-r from-[#c81e2c] via-[#fbbf24] to-[#e11d48] transition-[width] duration-100"
+        className="h-full bg-gradient-to-r from-[var(--lp-brand)] to-[var(--lp-mark)] transition-[width] duration-100"
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -221,14 +244,14 @@ export function SpotlightTiltCard({
       ref={ref}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
-      className={`group relative overflow-hidden rounded-3xl border border-amber-300/40 bg-[var(--lp-card)] transition-transform duration-300 ease-out will-change-transform ${className}`}
+      className={`group relative overflow-hidden rounded-3xl border border-[var(--lp-line)] bg-[var(--lp-card)] transition-transform duration-300 ease-out will-change-transform ${className}`}
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
           background:
-            'radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(251, 191, 36, 0.22), rgba(200, 30, 44, 0.08) 45%, transparent 72%)',
+            'radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--lp-mark) 28%, transparent), color-mix(in srgb, var(--lp-brand) 8%, transparent) 45%, transparent 72%)',
         }}
       />
       {children}
@@ -248,8 +271,8 @@ export function TetHeroBadge() {
   }, []);
 
   return (
-    <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-gradient-to-r from-red-500/10 via-amber-400/15 to-red-500/10 px-4 py-1.5 text-xs sm:text-sm font-bold text-[#a8141f] shadow-xs dark:border-amber-300/30 dark:text-amber-200">
-      <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
+    <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--lp-mark)] bg-[var(--lp-soft)] px-4 py-1.5 text-xs sm:text-sm font-bold text-[var(--lp-brand)] shadow-xs">
+      <Sparkles className="h-4 w-4 text-[var(--lp-brand)] shrink-0" />
       <span className="lp-tet-shiny">{label}</span>
     </div>
   );
@@ -267,7 +290,7 @@ const MARQUEE_TAGS = [
 /** Continuous scrolling ribbon (React Bits Velocity/Marquee style). */
 export function TetMarqueeRibbon() {
   return (
-    <div aria-hidden="true" className="relative overflow-hidden border-y border-amber-300/35 bg-gradient-to-r from-[#7c0a14] via-[#b0121f] to-[#7c0a14] py-2.5 text-xs sm:text-sm font-bold text-amber-100">
+    <div aria-hidden="true" className="relative overflow-hidden border-y border-[var(--lp-mark)] bg-[var(--lp-band)] py-2.5 text-xs sm:text-sm font-bold text-[var(--lp-band-ink)]">
       <div className="lp-tet-marquee gap-10 whitespace-nowrap">
         {[...MARQUEE_TAGS, ...MARQUEE_TAGS].map((tag, i) => (
           <span key={i} className="inline-flex items-center gap-2 tracking-wide">
@@ -315,7 +338,7 @@ export function TetBentoGallery() {
     <section aria-label="Hoạt động học tập ngày Tết" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-12 lg:px-10">
       <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#c81e2c] dark:text-amber-300">
+          <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[var(--lp-brand)]">
             <Sparkles className="h-3.5 w-3.5" /> Khai Xuân 2027 · Trải nghiệm sống động
           </p>
           <h2 className="lp-h2 mt-2">Học tiếng Anh giữa không khí Tết chuyển động.</h2>

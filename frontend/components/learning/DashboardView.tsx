@@ -5,14 +5,14 @@ import { isDue, isNew } from "@/lib/vocabulary/srs";
 import React, { useState, useEffect } from "react";
 import { UserStats, Lesson } from "./types";
 import { IconFire, IconStar, IconCards, IconBook } from "./icons";
-import { ArrowRight, ChevronRight, Headphones, MessagesSquare, Mic, Compass, Plus, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, ChevronRight, Headphones, MessagesSquare, Mic, Compass, Palette, Plus, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { getLanguageInfo } from "@/lib/languages";
 import { learningPathsApi, LearningPath, LearningPathItem } from "@/lib/learningPathsApi";
 import { myVocabApi, MyVocabularyWord, StudySessionRecord } from "@/lib/myVocabApi";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
-import { tetCountdown, tetSeason } from "@/lib/tet";
+import { holidayStatusText, updateAdminSiteTheme } from "@/lib/holidayThemes2027";
 import { Sparks, TetLuck } from "./tet/TetDecor";
 import { useCountUp } from "./tet/useCountUp";
 import { RankCard } from "./leaderboard/RankCard";
@@ -24,7 +24,7 @@ interface DashboardViewProps {
   nextLesson?: Lesson | null;
   onStartLesson: (lesson: Lesson) => void;
   onNavigateTab: (
-    tab: "courses" | "vocabulary" | "speaking" | "communication" | "profile" | "paths" | "dictation" | "todos" | "srs",
+    tab: "courses" | "vocabulary" | "speaking" | "communication" | "profile" | "paths" | "dictation" | "todos" | "srs" | "admin",
   ) => void;
   onOpenVocabStudy?: (resume?: boolean, folderId?: number | null, sessionId?: string) => void;
 }
@@ -50,27 +50,9 @@ export function DashboardView({
   const [futureWords, setFutureWords] = useState<MyVocabularyWord[]>([]);
   const [allWordsCount, setAllWordsCount] = useState(0);
   const [incompleteSessions, setIncompleteSessions] = useState<StudySessionRecord[]>([]);
-  const [tetEnabled, setTetEnabled] = useState(true);
 
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem("dashboard:tet-theme") === "off") {
-        setTetEnabled(false);
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const toggleTetTheme = () => {
-    const next = !tetEnabled;
-    setTetEnabled(next);
-    try {
-      window.localStorage.setItem("dashboard:tet-theme", next ? "on" : "off");
-      window.dispatchEvent(new Event("tet-theme-change"));
-    } catch {
-      /* ignore */
-    }
+  const toggleHolidayTheme = (enable: boolean) => {
+    void updateAdminSiteTheme({ mode: enable ? "auto" : "default" }).catch(() => {});
   };
 
   useEffect(() => {
@@ -246,18 +228,18 @@ export function DashboardView({
     { tab: "communication", name: "Giao tiếp", Icon: MessagesSquare, festive: ["border-t-orange-500", "bg-orange-500/12 text-orange-600 dark:text-orange-300"] },
   ] as const;
 
-  // Dressed for Tet in the weeks around it, plain the rest of the year (or when toggled off)
-  const seasonalTet = tetSeason(new Date());
-  const tet = tetEnabled ? seasonalTet : null;
   const tetMusic = useTetMusicContext();
-  const hero = tet
+  const activeHoliday = tetMusic?.activeHoliday ?? null;
+  const isTet = activeHoliday?.id === "tet_2027";
+  const tet = activeHoliday;
+  const hero = activeHoliday
     ? {
-        card: "relative overflow-hidden xl:min-h-72 rounded-3xl border border-amber-300/60 bg-gradient-to-br from-[#7c0a14] via-[#aa1220] to-[#cb212a] p-5 text-white md:px-6 shadow-lg shadow-red-900/20",
+        card: `relative overflow-hidden xl:min-h-72 rounded-3xl border border-white/25 bg-gradient-to-br from-[var(--hero-a)] via-[var(--hero-b)] to-[var(--hero-c)] p-5 text-white md:px-6 shadow-lg shadow-black/15`,
         title: "text-white",
-        soft: "text-amber-50/80",
-        eyebrow: "text-amber-300",
-        tag: "bg-white/10 text-amber-200",
-        button: "bg-gradient-to-b from-[#ffe78f] to-[#eeae22] text-[#640810] shadow-lg shadow-black/25 transition-transform hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200",
+        soft: "text-white/85",
+        eyebrow: "text-[var(--band-ink)]",
+        tag: "bg-white/10 text-[var(--band-ink)]",
+        button: `bg-[var(--cta)] text-[var(--on-cta)] shadow-lg shadow-black/25 hover:brightness-105 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`,
         pulse: "bg-white/15",
       }
     : {
@@ -287,46 +269,69 @@ export function DashboardView({
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5">
         <div className="min-w-0 space-y-3">
           <section aria-label="Việc tiếp theo" className={hero.card}>
-            {/* the artwork has its own half; the text never runs under it */}
-            {tet && (
+            {isTet ? (
               <div aria-hidden="true" className="pointer-events-none">
                 <img src="/tet/hero.svg" alt="" width={525} height={288} className="absolute right-0 top-0 hidden xl:block" />
                 <img src="/tet/firecrackers.svg" alt="" width={120} height={120} className="absolute right-[21.5rem] -top-2 hidden xl:block" />
-                {/* the year's goat; on a narrow screen it peeks in from the corner */}
                 <img src="/tet/goat.svg" alt="" width={150} height={150} className="absolute right-1 top-1 h-20 w-20 motion-safe:animate-[tet-bob_3.4s_ease-in-out_infinite] xl:bottom-1 xl:right-[15.5rem] xl:top-auto xl:h-36 xl:w-36" />
               </div>
-            )}
-            {tet && (tetMusic || isAdmin) && (
+            ) : activeHoliday ? (
+              <div aria-hidden="true" className="pointer-events-none">
+                <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+                <div className="absolute right-8 bottom-4 hidden xl:flex h-36 w-36 items-center justify-center rounded-full border border-white/15 bg-white/10 text-7xl shadow-inner backdrop-blur-xs motion-safe:animate-[tet-bob_3.8s_ease-in-out_infinite]">
+                  {activeHoliday.emoji}
+                </div>
+              </div>
+            ) : null}
+            {activeHoliday && (isAdmin || (tetMusic?.hasMusic && tetMusic.siteTheme.musicEnabled)) && (
               <div className="relative z-10 mb-2 flex flex-wrap items-center justify-end gap-1.5 xl:absolute xl:right-5 xl:top-4 xl:mb-0">
-                {tetMusic && (
+                {tetMusic && tetMusic.siteTheme.musicEnabled && tetMusic.hasMusic && (
                   <button
                     type="button"
                     onClick={tetMusic.toggle}
                     className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-amber-300/95 px-3 text-xs font-extrabold text-red-900 shadow-sm backdrop-blur-xs transition-colors hover:bg-amber-200 cursor-pointer"
-                    title={tetMusic.enabled ? `Đang chọn: ${tetMusic.track.title} (bấm để tắt)` : "Bật nhạc Tết từ YouTube"}
+                    title={tetMusic.enabled ? `Đang chọn: ${tetMusic.track?.title ?? ''} (bấm để tắt)` : "Bật nhạc nền từ YouTube"}
                   >
                     {tetMusic.enabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                     <span>{tetMusic.enabled ? "Tắt nhạc" : "Bật nhạc"}</span>
                   </button>
                 )}
                 {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={toggleTetTheme}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-bold text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
-                    title="Chuyển về giao diện mặc định"
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    <span>Tắt Tết</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          window.sessionStorage.setItem("sf:admin-tab", "themes");
+                        } catch {}
+                        onNavigateTab("admin");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-bold text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
+                      title="Mở bộ quản lý chủ đề lễ hội 2027"
+                    >
+                      <Palette className="h-3 w-3" />
+                      <span>Chủ đề 2027</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleHolidayTheme(false)}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-bold text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
+                      title="Chuyển về giao diện mặc định"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>Tắt lễ hội</span>
+                    </button>
+                  </>
                 )}
               </div>
             )}
-            <div className={tet ? "relative xl:mr-[23rem] 2xl:mr-[27rem]" : undefined}>
-              {tet ? (
+            <div className={isTet ? "relative xl:mr-[23rem] 2xl:mr-[27rem]" : activeHoliday ? "relative xl:mr-[13rem]" : undefined}>
+              {activeHoliday ? (
                 <div className="mb-3 border-b border-white/15 pb-3 pr-20 xl:pr-0">
                   <h1 className="text-xl font-extrabold tracking-tight">Chào {stats.name || "bạn"}</h1>
-                  <p className="tet-shine mt-0.5 w-fit text-sm font-extrabold">✦ {tetCountdown(tet)}</p>
+                  <p className="tet-shine mt-0.5 w-fit text-sm font-extrabold">
+                    ✦ {holidayStatusText(activeHoliday, new Date(), tetMusic?.siteTheme.customGreeting)}
+                  </p>
                 </div>
               ) : (
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
@@ -336,14 +341,28 @@ export function DashboardView({
                       {[stats.currentLevel, langInfo?.name || "Tiếng Anh"].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  {isAdmin && seasonalTet && (
-                    <button
-                      type="button"
-                      onClick={toggleTetTheme}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1 text-xs font-bold text-red-700 transition-colors hover:bg-red-500/15 dark:text-red-300 cursor-pointer"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" /> Bật không khí Tết
-                    </button>
+                  {isAdmin && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            window.sessionStorage.setItem("sf:admin-tab", "themes");
+                          } catch {}
+                          onNavigateTab("admin");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1 text-xs font-bold text-[var(--brand-text)] transition-colors hover:bg-[var(--bg-muted)] cursor-pointer"
+                      >
+                        <Palette className="h-3.5 w-3.5" /> Chọn chủ đề lễ hội 2027
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleHolidayTheme(true)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1 text-xs font-bold text-red-700 transition-colors hover:bg-red-500/15 dark:text-red-300 cursor-pointer"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" /> Bật theo mùa
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -428,7 +447,7 @@ export function DashboardView({
             </div>
           </section>
 
-          {tet && <TetLuck />}
+          {isTet && <TetLuck />}
         </div>
 
         <aside className="space-y-3">

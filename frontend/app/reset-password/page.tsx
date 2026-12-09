@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, type FormEvent, Suspense } from "react";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { StudyForwardLogo } from "@/components/StudyForwardLogo";
+import { LockKeyhole, CheckCircle2 } from "lucide-react";
+import { AuthShell } from "@/components/auth/AuthShell";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
 
@@ -74,48 +74,43 @@ function ResetPasswordForm() {
 
   if (status === "success") {
     return (
-      <div className="w-full max-w-md mx-auto bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-8 shadow-xl animate-fade-up text-center">
-        <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center mx-auto mb-5">
-          <svg className="w-8 h-8 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-black tracking-tight text-[var(--text-primary)] mb-3">Mật khẩu đã được đặt lại!</h2>
-        <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-6">
-          Mật khẩu của bạn đã được cập nhật thành công. Bạn sẽ được chuyển đến trang đăng nhập trong vài giây...
-        </p>
+      <AuthShell
+        icon={<CheckCircle2 className="h-5 w-5" />}
+        title="Mật khẩu đã được đặt lại!"
+        subtitle="Mật khẩu của bạn đã được cập nhật thành công. Đang chuyển về trang đăng nhập..."
+      >
         <Link
           href="/login"
-          className="inline-flex items-center gap-2 py-3 px-6 rounded-xl bg-[#3862e6] hover:bg-[#2c4fc4] text-white font-bold text-sm shadow-md transition-all active:scale-95"
+          className="inline-flex w-full h-12 items-center justify-center gap-2 px-6 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-[var(--lp-on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95"
         >
           Đăng nhập ngay →
         </Link>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="w-full max-w-md mx-auto bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 sm:p-8 shadow-xl">
-      <div className="mb-6">
-        <div className="w-12 h-12 rounded-2xl bg-[#3862e6]/10 dark:bg-[#3862e6]/40 flex items-center justify-center mb-4">
-          <svg className="w-6 h-6 text-[#3862e6] dark:text-[#8aa9ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[var(--text-primary)]">
-          Đặt mật khẩu mới
-        </h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1.5 leading-relaxed">
-          Tạo mật khẩu mới an toàn, ít nhất 8 ký tự.
-        </p>
-      </div>
-
+    <AuthShell
+      icon={<LockKeyhole className="h-5 w-5" />}
+      title="Đặt mật khẩu mới"
+      subtitle="Tạo mật khẩu mới an toàn, ít nhất 8 ký tự."
+      footerLink={
+        <>
+          <Link href="/forgot-password" className="font-semibold text-[var(--brand-text)] hover:underline">
+            Yêu cầu liên kết mới
+          </Link>
+          {" · "}
+          <Link href="/login" className="font-semibold text-[var(--brand-text)] hover:underline">
+            Đăng nhập →
+          </Link>
+        </>
+      }
+    >
       {(status === "error" || !token) && (
-        <div className="mb-5 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-sm flex items-start gap-2.5 animate-fade-up" role="alert">
-          <span className="text-lg">⚠️</span>
+        <div className="mb-3.5 p-3 rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2 animate-fade-up" role="alert">
+          <span>⚠️</span>
           <div>
-            <strong className="font-bold">Không thể đặt lại mật khẩu</strong>
-            <div className="text-xs mt-0.5 leading-relaxed">{errorMsg}</div>
+            <strong className="font-bold">Không thể đặt lại mật khẩu:</strong> {errorMsg}
             {!token && (
               <Link href="/forgot-password" className="text-xs font-semibold underline mt-1 block">
                 Yêu cầu liên kết mới →
@@ -136,6 +131,7 @@ function ResetPasswordForm() {
               <input
                 id="reset-new-password"
                 type={showNewPass ? "text" : "password"}
+                autoFocus
                 autoComplete="new-password"
                 placeholder="Tối thiểu 8 ký tự"
                 value={newPassword}
@@ -145,7 +141,7 @@ function ResetPasswordForm() {
                   if (status === "error") setStatus("idle");
                 }}
                 disabled={status === "submitting"}
-                className={`input w-full pr-11 ${fieldErrors.new ? "border-rose-500" : ""}`}
+                className={`input w-full h-12 rounded-md text-[15px] pr-11 ${fieldErrors.new ? "border-rose-500" : ""}`}
               />
               <button
                 type="button"
@@ -185,7 +181,7 @@ function ResetPasswordForm() {
                   if (fieldErrors.confirm) setFieldErrors(p => ({ ...p, confirm: undefined }));
                 }}
                 disabled={status === "submitting"}
-                className={`input w-full pr-11 ${fieldErrors.confirm ? "border-rose-500" : ""}`}
+                className={`input w-full h-12 rounded-md text-[15px] pr-11 ${fieldErrors.confirm ? "border-rose-500" : ""}`}
               />
               <button
                 type="button"
@@ -223,7 +219,7 @@ function ResetPasswordForm() {
           <button
             type="submit"
             disabled={status === "submitting"}
-            className="w-full py-3.5 px-4 rounded-xl bg-[#3862e6] hover:bg-[#2c4fc4] disabled:opacity-60 text-white font-bold text-sm shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 mt-2"
+            className="w-full h-12 px-4 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-[var(--lp-on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
           >
             {status === "submitting" ? (
               <>
@@ -236,43 +232,20 @@ function ResetPasswordForm() {
           </button>
         </form>
       )}
-
-      <div className="mt-6 pt-5 border-t border-[var(--border)] text-center text-xs text-[var(--text-secondary)]">
-        <Link href="/forgot-password" className="font-semibold text-[#3862e6] dark:text-[#8aa9ff] hover:underline">
-          Yêu cầu liên kết mới
-        </Link>
-        {" · "}
-        <Link href="/login" className="font-semibold text-[#3862e6] dark:text-[#8aa9ff] hover:underline">
-          Đăng nhập
-        </Link>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen flex flex-col py-6 px-4 sm:px-8 bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors">
-      <div className="flex items-center justify-between w-full mb-4">
-        <div className="inline-flex items-center gap-2 transition-transform active:scale-95">
-          <StudyForwardLogo size="md" />
+    <Suspense
+      fallback={
+        <div className="min-h-dvh flex items-center justify-center">
+          <div className="w-7 h-7 border-2 border-[var(--brand)] border-t-transparent rounded-full animate-spin" />
         </div>
-        <ThemeToggle />
-      </div>
-
-      <div className="w-full max-w-md mx-auto my-auto">
-        <Suspense fallback={
-          <div className="w-full max-w-md mx-auto bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-8 shadow-xl flex items-center justify-center">
-            <div className="w-6 h-6 border-2 border-[#3862e6] border-t-transparent rounded-full animate-spin" />
-          </div>
-      }>
-        <ResetPasswordForm />
-      </Suspense>
-      </div>
-
-      <div className="text-center text-[11px] text-[var(--text-muted)] mt-6">
-        © 2026 StudyForward. Học tiếng Anh giao tiếp & luyện thi thông minh.
-      </div>
-    </div>
+      }
+    >
+      <ResetPasswordForm />
+    </Suspense>
   );
 }
