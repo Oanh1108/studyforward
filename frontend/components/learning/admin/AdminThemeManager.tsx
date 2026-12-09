@@ -58,7 +58,7 @@ export function AdminThemeManager() {
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-light)] px-3 py-1 text-xs font-extrabold text-[var(--brand-text)]">
               <Palette className="h-3.5 w-3.5" />
-              Quản lý Giao diện Chủ đề &amp; Lễ hội 2027
+              Quản lý Giao diện Chủ đề &amp; Lễ hội 2026 – 2027
             </div>
             <h2 className="mt-2 text-lg md:text-xl font-black text-[var(--text-primary)]">
               Đang hiển thị cho toàn bộ học viên:{' '}
@@ -70,7 +70,7 @@ export function AdminThemeManager() {
               Chế độ vận hành hiện tại:{' '}
               <strong>
                 {config.mode === 'auto'
-                  ? 'Tự động theo lịch lễ hội 2027'
+                  ? 'Tự động theo lịch lễ hội 2026 – 2027'
                   : config.mode === 'default'
                     ? 'Tắt toàn bộ chủ đề lễ hội (Mặc định)'
                     : 'Đang khóa thủ công vào 1 dịp lễ'}
@@ -82,7 +82,7 @@ export function AdminThemeManager() {
             <button
               type="button"
               disabled={savingMode !== null}
-              onClick={() => applyPatch({ mode: 'auto' }, 'auto', 'Đã chuyển sang chế độ Tự động theo lịch 2027')}
+              onClick={() => applyPatch({ mode: 'auto' }, 'auto', 'Đã chuyển sang chế độ Tự động theo lịch 2026 – 2027')}
               className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 config.mode === 'auto'
                   ? 'bg-[var(--brand)] text-white shadow-sm'
@@ -183,7 +183,7 @@ export function AdminThemeManager() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-extrabold text-[var(--text-primary)]">
-            Bộ sưu tập 8 Chủ đề Dịp lễ Năm 2027
+            Bộ sưu tập 8 Chủ đề Dịp lễ (2026 – 2027)
           </h3>
           <span className="text-xs text-[var(--text-muted)]">
             Bấm “Kích hoạt ngay” để đổi giao diện toàn trang ngay lập tức

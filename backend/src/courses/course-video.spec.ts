@@ -116,3 +116,51 @@ describe('playlist access', () => {
     expect(watches.upsert).not.toHaveBeenCalled();
   });
 });
+
+describe('bulk playlist access', () => {
+  function setup() {
+    const videos = { find: async () => [{ testName: 'Test 1' }, { testName: 'Test 2' }, { testName: 'Test 2' }] };
+    const upserts: Array<{ rows: unknown; keys: unknown }> = [];
+    const deletes: unknown[] = [];
+    const grants = {
+      upsert: async (rows: unknown, keys: unknown) => void upserts.push({ rows, keys }),
+      delete: async (where: unknown) => void deletes.push(where),
+    };
+    return { service: new CourseVideoService(videos as never, {} as never, grants as never), upserts, deletes };
+  }
+
+  it('grants one account every chosen playlist in one go, ignoring names that do not exist', async () => {
+    const { service, upserts } = setup();
+    const out = await service.setPlaylistAccessMany(['Test 1', ' Test 2 ', 'Test 1', 'Nope'], 7, true);
+    expect(out).toEqual({ success: true, allowed: true, count: 2 });
+    expect(upserts).toHaveLength(1);
+    expect(upserts[0].rows).toEqual([{ testName: 'Test 1', userId: 7 }, { testName: 'Test 2', userId: 7 }]);
+  });
+
+  it('makes several playlists private by withdrawing the public grant', async () => {
+    const { service, deletes } = setup();
+    await service.setPlaylistAccessMany(['Test 1', 'Test 2'], 0, false);
+    expect(deletes).toHaveLength(1);
+    expect(JSON.stringify(deletes[0])).toContain('"userId":0');
+  });
+
+  it('does nothing when none of the names is a playlist', async () => {
+    const { service, upserts, deletes } = setup();
+    expect(await service.setPlaylistAccessMany(['Nope'], 7, true)).toMatchObject({ count: 0 });
+    expect(upserts).toHaveLength(0);
+    expect(deletes).toHaveLength(0);
+  });
+
+  it('survives the validation pipe, and refuses an empty or oversized list', async () => {
+    const { BulkPlaylistAccessDto } = await import('./course-video.dto.js');
+    const pipe = new ValidationPipe({ whitelist: true, transform: true });
+    const ok = await pipe.transform({ testNames: ['Test 1'], userId: 0, allowed: true, extra: 1 }, { type: 'body', metatype: BulkPlaylistAccessDto });
+    expect(ok).toMatchObject({ testNames: ['Test 1'], userId: 0, allowed: true });
+    expect(ok).not.toHaveProperty('extra');
+    await expect(pipe.transform({ testNames: [], userId: 0, allowed: true }, { type: 'body', metatype: BulkPlaylistAccessDto })).rejects.toBeDefined();
+    await expect(
+      pipe.transform({ testNames: Array.from({ length: 201 }, (_, i) => `T${i}`), userId: 0, allowed: true }, { type: 'body', metatype: BulkPlaylistAccessDto }),
+    ).rejects.toBeDefined();
+    await expect(pipe.transform({ testNames: [''], userId: 0, allowed: true }, { type: 'body', metatype: BulkPlaylistAccessDto })).rejects.toBeDefined();
+  });
+});

@@ -97,7 +97,7 @@ export class MediaService {
     return video;
   }
 
-  async saveVideoLesson(userId: number, data: { youtubeVideoId: string; title: string; transcriptData: string; scoreCorrect?: number; scoreTotal?: number }) {
+  async saveVideoLesson(userId: number, data: { youtubeVideoId: string; title: string; transcriptData: string; scoreCorrect?: number; scoreTotal?: number }, retried = false): Promise<UserVideoLesson> {
     // Not validated upstream, and TypeORM drops an undefined condition: without this check a request with no video id
     // would overwrite whichever lesson of this user came first.
     const youtubeVideoId = data?.youtubeVideoId;
@@ -129,7 +129,13 @@ export class MediaService {
         scoreTotal: scoreTotal ?? 0,
       });
     }
-    return this.mediaRepo.save(video);
+    try {
+      return await this.mediaRepo.save(video);
+    } catch (error) {
+      // two saves of the same new video at once: the database refuses the second, which then updates the first
+      if (!retried && (error as { code?: string })?.code === '23505') return this.saveVideoLesson(userId, data, true);
+      throw error;
+    }
   }
 
   async deleteVideoLesson(userId: number, id: number) {

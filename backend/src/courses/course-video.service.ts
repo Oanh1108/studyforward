@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { CoursePlaylistAccess, CourseVideo, CourseVideoWatch, EVERYONE } from './course-video.entity.js';
 import type { CourseVideoDto } from './course-video.dto.js';
 
@@ -100,6 +100,17 @@ export class CourseVideoService {
     if (allowed) await this.access.upsert({ testName, userId }, ['userId', 'testName']);
     else await this.access.delete({ testName, userId });
     return { success: true, allowed };
+  }
+
+  /** The same grant (or withdrawal) for many playlists. Names that match no video are ignored. */
+  async setPlaylistAccessMany(testNames: string[], userId: number, allowed: boolean) {
+    const known = new Set((await this.videos.find({ select: { testName: true } })).map((v) => v.testName));
+    const names = [...new Set(testNames.map((n) => n.trim()))].filter((n) => known.has(n));
+    if (names.length > 0) {
+      if (allowed) await this.access.upsert(names.map((testName) => ({ testName, userId })), ['userId', 'testName']);
+      else await this.access.delete({ userId, testName: In(names) });
+    }
+    return { success: true, allowed, count: names.length };
   }
 
   private async allowedTests(userId: number) {

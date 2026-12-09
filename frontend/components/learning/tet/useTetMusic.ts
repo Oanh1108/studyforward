@@ -15,6 +15,8 @@ import {
 import { TetAtmosphere } from './TetDecor';
 
 const MUSIC_KEY = 'dashboard:tet-music';
+const VOLUME_KEY = 'dashboard:tet-music-volume';
+const DEFAULT_VOLUME = 35;
 
 interface YTPlayer {
   playVideo: () => void;
@@ -65,6 +67,11 @@ interface TetMusicContextValue {
   hasMusic: boolean;
   siteTheme: SiteThemeConfig;
   activeHoliday: HolidayTheme2027 | null;
+  /** 0–100, remembered on this device. */
+  volume: number;
+  setVolume: (volume: number) => void;
+  /** True where the music is allowed to play (signed in, a holiday with a playlist, not a quiet page). */
+  active: boolean;
   toggle: () => void;
   nextTrack: () => void;
   addSuppression: () => () => void;
@@ -85,6 +92,8 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
   const [trackIndex, setTrackIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [suppressions, setSuppressions] = useState(0);
+  const [volume, setVolumeState] = useState(DEFAULT_VOLUME);
+  const volumeRef = useRef(DEFAULT_VOLUME);
 
   const playerRef = useRef<YTPlayer | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -95,6 +104,12 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
     setSiteTheme(readCachedSiteTheme());
     try {
       if (window.localStorage.getItem(MUSIC_KEY) === 'off') setEnabled(false);
+      const saved = Number(window.localStorage.getItem(VOLUME_KEY));
+      if (window.localStorage.getItem(VOLUME_KEY) !== null && Number.isFinite(saved)) {
+        const v = Math.min(100, Math.max(0, Math.round(saved)));
+        volumeRef.current = v;
+        setVolumeState(v);
+      }
     } catch {
       /* ignore storage errors */
     }
@@ -139,6 +154,18 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
     });
   }, [playlistLength]);
 
+  const setVolume = useCallback((next: number) => {
+    const v = Math.min(100, Math.max(0, Math.round(next)));
+    volumeRef.current = v;
+    setVolumeState(v);
+    playerRef.current?.setVolume?.(v);
+    try {
+      window.localStorage.setItem(VOLUME_KEY, String(v));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const addSuppression = useCallback(() => {
     setSuppressions((n) => n + 1);
     return () => setSuppressions((n) => Math.max(0, n - 1));
@@ -170,7 +197,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
             onReady: (e) => {
               if (cancelled) return;
               playerRef.current = e.target;
-              e.target.setVolume?.(35);
+              e.target.setVolume?.(volumeRef.current);
               if (shouldPlayRef.current) {
                 e.target.playVideo();
               } else {
@@ -204,7 +231,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
     const p = playerRef.current;
     if (p) {
       if (shouldPlay) {
-        p.setVolume?.(35);
+        p.setVolume?.(volumeRef.current);
         p.playVideo();
       } else {
         p.pauseVideo();
@@ -215,7 +242,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
     const unlock = () => {
       const player = playerRef.current;
       if (player && shouldPlayRef.current && player.getPlayerState?.() !== 1) {
-        player.setVolume?.(35);
+        player.setVolume?.(volumeRef.current);
         player.playVideo();
       }
     };
@@ -238,7 +265,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
       const p = playerRef.current;
       if (p) {
         if (next && active) {
-          p.setVolume?.(35);
+          p.setVolume?.(volumeRef.current);
           p.playVideo();
         } else {
           p.pauseVideo();
@@ -250,7 +277,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
 
   return React.createElement(
     TetMusicContext.Provider,
-    { value: { enabled, playing, track, hasMusic, siteTheme, activeHoliday, toggle, nextTrack, addSuppression } },
+    { value: { enabled, playing, track, hasMusic, volume, setVolume, active, siteTheme, activeHoliday, toggle, nextTrack, addSuppression } },
     activeHoliday ? React.createElement(TetAtmosphere, { holiday: activeHoliday }) : null,
     children,
     mountAllowed

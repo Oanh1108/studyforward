@@ -1,3 +1,4 @@
+import { BOOK_LESSON_CONTENT } from './book-lessons.js';
 export interface KeyTerm {
   term: string;
   ipa?: string;
@@ -21,6 +22,8 @@ export interface LessonContent {
 
 /** Content for the seeded lessons, keyed by lesson id. Applied to lessons that have none yet. */
 export const DEFAULT_LESSON_CONTENT: Record<string, LessonContent> = {
+  ...BOOK_LESSON_CONTENT,
+
   'les-1': {
     sentence: {
       text: "Hi, I'm Anna, a marketing manager with five years of experience in digital campaigns.",

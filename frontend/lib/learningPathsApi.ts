@@ -30,7 +30,7 @@ export interface LearningPathItem {
   id: number;
   sectionId: number;
   title: string;
-  type: 'youtube' | 'vocab' | 'dictation' | 'shadowing';
+  type: 'youtube' | 'vocab' | 'dictation' | 'shadowing' | 'communication' | 'lesson';
   referenceId?: string;
   orderIndex: number;
   completed?: boolean;
@@ -72,6 +72,26 @@ export const learningPathsApi = {
   async deletePath(id: number): Promise<void> {
     const res = await fetch(`${API_BASE}/api/learning-paths/${id}`, { method: 'DELETE', headers: getAuthHeader() });
     if (!res.ok) throw new Error('Failed to delete path');
+  },
+
+  /** A whole path with its sections and steps, saved together by the server. */
+  async createPathWithSections(data: {
+    title: string;
+    description?: string;
+    goal?: string;
+    expectedLevel?: string;
+    sections: { title: string; items: { title: string; type: LearningPathItem['type']; referenceId?: string }[] }[];
+  }): Promise<LearningPath> {
+    const res = await fetch(`${API_BASE}/api/learning-paths/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.message || 'Failed to create path');
+    }
+    return res.json();
   },
 
   async createSection(pathId: number, title: string): Promise<LearningPathSection> {

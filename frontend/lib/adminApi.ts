@@ -5,8 +5,6 @@ export interface AdminStats {
   totalFolders: number;
   totalCustomWords: number;
   totalCurriculumWords: number;
-  totalStudyRecords: number;
-  recentLogs: AdminLogItem[];
 }
 
 export interface AdminUserItem {

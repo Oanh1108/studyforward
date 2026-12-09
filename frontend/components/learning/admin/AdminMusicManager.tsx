@@ -12,6 +12,8 @@ import {
   type SiteThemeConfig,
 } from '@/lib/holidayThemes2027';
 import { toast } from '@/lib/toastStore';
+import { TetMusicPlayer } from '@/components/learning/tet/TetMusicPlayer';
+import { useTetMusicContext } from '@/components/learning/tet/useTetMusic';
 
 const MAX_TRACKS = 30;
 
@@ -31,6 +33,7 @@ export function AdminMusicManager({
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState<'add' | 'save' | null>(null);
 
+  const music = useTetMusicContext();
   const holiday = HOLIDAYS_2027.find((h) => h.id === holidayId) ?? HOLIDAYS_2027[0];
   const tracks = tracksFor(holiday.id, config);
   const defaults = DEFAULT_MUSIC[holiday.id] ?? [];
@@ -98,6 +101,22 @@ export function AdminMusicManager({
         </p>
       </div>
 
+      {music?.active && music.track ? (
+        <TetMusicPlayer
+          title={music.track.title}
+          playing={music.playing}
+          enabled={music.enabled}
+          volume={music.volume}
+          onVolume={music.setVolume}
+          onToggle={music.toggle}
+          onNext={music.nextTrack}
+        />
+      ) : (
+        <p className="rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-muted)]">
+          Hiện chưa có nhạc đang phát (không có lễ nào đang bật, lễ đó chưa có bài, hoặc nhạc nền đang tắt ở nút phía trên).
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Chọn dịp lễ">
         {HOLIDAYS_2027.map((h) => {
           const n = tracksFor(h.id, config).length;
@@ -148,8 +167,10 @@ export function AdminMusicManager({
         </p>
       ) : (
         <ol className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
-          {tracks.map((t, i) => (
-            <li key={t.id} className="flex items-center gap-2 px-3 py-2">
+          {tracks.map((t, i) => {
+            const current = music?.activeHoliday?.id === holiday.id && music.track?.id === t.id;
+            return (
+            <li key={t.id} className={`flex items-center gap-2 px-3 py-2 ${current ? 'bg-[var(--brand-light)] font-bold' : ''}`}>
               <span className="w-5 text-center text-xs font-bold text-[var(--text-muted)]">{i + 1}</span>
               <img
                 src={`https://i.ytimg.com/vi/${t.id}/default.jpg`}
@@ -199,7 +220,8 @@ export function AdminMusicManager({
                 <Trash2 className="h-4 w-4" />
               </button>
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
 

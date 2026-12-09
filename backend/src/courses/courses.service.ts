@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Injectable, OnModuleInit, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { Lesson, CourseLevel, SkillType } from './lesson.entity.js';
+import { BOOK_LESSONS, BOOK_LESSON_CONTENT } from './book-lessons.js';
 import { DEFAULT_LESSON_CONTENT } from './lesson-content.js';
 import { UserLessonProgress } from './user-lesson-progress.entity.js';
 import { User } from '../users/user.entity.js';
@@ -9,7 +11,7 @@ import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { dayKey } from '../common/day.js';
 import { addStudyMinutes } from '../common/study-hours.js';
 
-export const INITIAL_LESSONS: Partial<Lesson>[] = [
+const BASE_LESSONS: Partial<Lesson>[] = [
   {
     id: 'les-1',
     unit: 1,
@@ -264,6 +266,8 @@ export const INITIAL_LESSONS: Partial<Lesson>[] = [
   },
 ];
 
+export const INITIAL_LESSONS: Partial<Lesson>[] = [...BASE_LESSONS, ...BOOK_LESSONS];
+
 @Injectable()
 export class CoursesService implements OnModuleInit {
   constructor(
@@ -287,6 +291,42 @@ export class CoursesService implements OnModuleInit {
       }
     }
     await this.applyDefaultContent();
+    await this.syncBookLessons();
+  }
+
+  /**
+   * The lessons of the two books belong to the system, so their text follows the code: when it is corrected, the
+   * lessons already in a database are corrected too (the other lessons are never touched).
+   */
+  private async syncBookLessons() {
+    const stored = await this.lessonRepo.find({ where: BOOK_LESSONS.map((l) => ({ id: l.id as string })) });
+    const byId = new Map(stored.map((l) => [l.id, l]));
+    for (const item of BOOK_LESSONS) {
+      const row = byId.get(item.id as string);
+      const content = BOOK_LESSON_CONTENT[item.id as string] ?? null;
+      if (!row) continue; // missing ones were just added above
+      const same =
+        row.title === item.title &&
+        row.subtitle === item.subtitle &&
+        row.skill === item.skill &&
+        row.level === item.level &&
+        row.unit === item.unit &&
+        row.orderIndex === item.orderIndex &&
+        row.durationMin === item.durationMin &&
+        isDeepStrictEqual(row.content, content);
+      if (!same) {
+        await this.lessonRepo.update(row.id, {
+          title: item.title,
+          subtitle: item.subtitle,
+          skill: item.skill,
+          level: item.level,
+          unit: item.unit,
+          orderIndex: item.orderIndex,
+          durationMin: item.durationMin,
+          content,
+        });
+      }
+    }
   }
 
   /** Fills in study material for seeded lessons that do not have any yet (also covers existing databases). */

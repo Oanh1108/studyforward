@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 import { VIDEO_KINDS, type VideoKind } from './course-video.entity.js';
 
@@ -60,6 +60,25 @@ export class PlaylistAccessDto {
   testName!: string;
 
   /** 0 means every account (a public playlist). */
+  @IsInt()
+  @Min(0)
+  userId!: number;
+
+  @IsBoolean()
+  allowed!: boolean;
+}
+
+/** The same grant or withdrawal for several playlists at once. */
+export class BulkPlaylistAccessDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(100, { each: true })
+  testNames!: string[];
+
+  /** 0 means every account (public). */
   @IsInt()
   @Min(0)
   userId!: number;

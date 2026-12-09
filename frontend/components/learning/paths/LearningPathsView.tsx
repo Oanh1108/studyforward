@@ -2,13 +2,24 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { pathItemTarget } from '@/lib/learningPathItem';
-import { ArrowRight, CheckCircle2, Compass, Layers, Loader2, Sparkles, Target, TrendingUp, ArrowLeft } from 'lucide-react';
+import { pathItemTarget, rememberPathTarget } from '@/lib/learningPathItem';
+import { ArrowRight, CheckCircle2, Compass, Layers, MessageCircle, Loader2, Sparkles, Target, TrendingUp, ArrowLeft } from 'lucide-react';
 import { learningPathsApi, LearningPath, LearningPathItem } from '@/lib/learningPathsApi';
+import { COURSE_TEMPLATES, type TemplateSection } from '@/lib/learningPathTemplates';
 import { Skeleton } from '../hub/primitives';
 import { IconPlus, IconClose, IconBook, IconCheck, IconPlay, IconLock } from '../icons';
 
-const PATH_TEMPLATES = [
+const PATH_TEMPLATES: {
+  title: string;
+  description: string;
+  goal: string;
+  expectedLevel: string;
+  tag: string;
+  accent: string;
+  icon: React.ComponentType<{ className?: string }>;
+  /** Own chapters and steps; templates without them start from STARTER_SECTIONS. */
+  sections?: TemplateSection[];
+}[] = [
   {
     title: 'Chinh phục TOEIC 650+ trong 60 ngày',
     description: 'Luyện nghe Part 1–4, từ vựng cốt lõi và chiến thuật đọc hiểu Part 5–7.',
@@ -45,6 +56,18 @@ const PATH_TEMPLATES = [
     accent: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
     icon: TrendingUp,
   },
+  ...COURSE_TEMPLATES.map((t, i) => ({
+    title: t.title,
+    description: t.description,
+    goal: t.goal,
+    expectedLevel: t.expectedLevel,
+    tag: t.tag,
+    accent: i === 0
+      ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/20'
+      : 'text-violet-600 dark:text-violet-400 bg-violet-500/10 border-violet-500/20',
+    icon: MessageCircle,
+    sections: t.sections,
+  })),
 ];
 
 const STARTER_SECTIONS: {
@@ -97,7 +120,7 @@ export function LearningPathsView() {
 
   // Edit item/section state
   const [newItemTitle, setNewItemTitle] = useState('');
-  const [newItemType, setNewItemType] = useState<'youtube' | 'vocab' | 'dictation' | 'shadowing'>('youtube');
+  const [newItemType, setNewItemType] = useState<LearningPathItem['type']>('youtube');
   const [newItemRef, setNewItemRef] = useState('');
   const [activeSectionId, setActiveSectionId] = useState<number | null>(null);
 
@@ -149,6 +172,19 @@ export function LearningPathsView() {
     if (creatingTemplate) return;
     setCreatingTemplate(tpl.title);
     try {
+      if (tpl.sections) {
+        // one request: the server saves the whole path, or none of it
+        const created = await learningPathsApi.createPathWithSections({
+          title: tpl.title,
+          description: tpl.description,
+          goal: tpl.goal,
+          expectedLevel: tpl.expectedLevel,
+          sections: tpl.sections,
+        });
+        await loadPaths();
+        if (created?.id) await loadPathDetails(created.id);
+        return;
+      }
       const created = await learningPathsApi.createPath({
         title: tpl.title,
         description: tpl.description,
@@ -212,7 +248,10 @@ export function LearningPathsView() {
   const handleOpenItem = (item: LearningPathItem) => {
     const target = pathItemTarget(item);
     if ('url' in target) window.open(target.url, '_blank', 'noopener,noreferrer');
-    else router.push(`/${target.tab}`);
+    else {
+      rememberPathTarget(target);
+      router.push(`/${target.tab}`);
+    }
   };
 
   const handleCreateItem = async (sectionId: number) => {
@@ -282,6 +321,8 @@ export function LearningPathsView() {
       case 'vocab': return <IconBook className="w-4 h-4 text-blue-500" />;
       case 'dictation': return <IconBook className="w-4 h-4 text-emerald-500" />;
       case 'shadowing': return <IconPlay className="w-4 h-4 text-indigo-500" />;
+      case 'communication': return <MessageCircle className="w-4 h-4 text-sky-500" />;
+      case 'lesson': return <IconBook className="w-4 h-4 text-violet-500" />;
       default: return <IconBook className="w-4 h-4 text-slate-500" />;
     }
   };
@@ -292,6 +333,8 @@ export function LearningPathsView() {
       case 'vocab': return 'Từ vựng';
       case 'dictation': return 'Chép chính tả';
       case 'shadowing': return 'Shadowing';
+      case 'communication': return 'Hội thoại AI';
+      case 'lesson': return 'Bài học khóa học';
       default: return 'Khác';
     }
   };
@@ -636,6 +679,7 @@ export function LearningPathsView() {
                                 <option value="vocab">Từ vựng</option>
                                 <option value="dictation">Chép chính tả</option>
                                 <option value="shadowing">Shadowing</option>
+                                <option value="communication">Hội thoại AI</option>
                               </select>
                               <input type="text" value={newItemRef} onChange={(e) => setNewItemRef(e.target.value)} placeholder="Link / ID..." className="input flex-1 py-1.5 text-xs" />
                             </div>

@@ -14,6 +14,13 @@ export class LearningPathsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post('bulk')
+  createPathWithSections(@Request() req: any, @Body() body: unknown) {
+    const userId = req.user?.id ?? req.user?.sub;
+    return this.service.createPathWithSections(userId, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get()
   getMyPaths(@Request() req: any) {
     const userId = req.user?.id ?? req.user?.sub;

@@ -41,28 +41,55 @@ import { StudyBoardsModule } from './study-boards/study-boards.module.js';
 import { StudyBoard } from './study-boards/study-board.entity.js';
 import { UserPresence } from './users/user-presence.entity.js';
 import { CommunicationModule } from './communication/communication.module.js';
+import { removeDuplicateVideoLessons } from './database/dedupe.js';
+
+/**
+ * "synchronize" is about to add the rule that one account saves a video once; copies already in the database would
+ * make that fail and stop the server, so they are cleared first (and kept aside, see removeDuplicateVideoLessons).
+ */
+async function removeDuplicatesBeforeSync(connection: { url?: string; host?: string; port?: number; username?: string; password?: string; database?: string; ssl: boolean | { rejectUnauthorized: boolean } }) {
+  const { Client } = await import('pg');
+  const client = new Client(
+    connection.url
+      ? { connectionString: connection.url, ssl: connection.ssl }
+      : { host: connection.host, port: connection.port, user: connection.username, password: connection.password, database: connection.database, ssl: connection.ssl },
+  );
+  await client.connect();
+  try {
+    const removed = await removeDuplicateVideoLessons(client);
+    if (removed > 0) console.warn(`[database] ${removed} bài YouTube trùng đã được gom lại (bản sao lưu: user_video_lessons_removed_duplicates).`);
+  } finally {
+    await client.end();
+  }
+}
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
-      useFactory: () => {
+      useFactory: async () => {
         const isProduction = process.env.NODE_ENV === 'production' || !!process.env.DATABASE_URL;
+        if (!process.env.DATABASE_URL && !process.env.DB_PASS) {
+          // no password is written in the code: it comes from the environment (.env locally)
+          throw new Error('Chưa đặt DB_PASS (hoặc DATABASE_URL) trong biến môi trường hoặc file .env.');
+        }
+        const connection = process.env.DATABASE_URL
+          ? {
+              url: process.env.DATABASE_URL,
+              ssl: { rejectUnauthorized: false },
+            }
+          : {
+              host: process.env.DB_HOST || 'localhost',
+              port: parseInt(process.env.DB_PORT || '5432', 10),
+              username: process.env.DB_USER || 'postgres',
+              password: process.env.DB_PASS,
+              database: process.env.DB_NAME || 'toeic_db',
+              ssl: isProduction ? { rejectUnauthorized: false } : false,
+            };
+        await removeDuplicatesBeforeSync(connection);
         return {
           type: 'postgres',
-          ...(process.env.DATABASE_URL
-            ? {
-                url: process.env.DATABASE_URL,
-                ssl: { rejectUnauthorized: false },
-              }
-            : {
-                host: process.env.DB_HOST || 'localhost',
-                port: parseInt(process.env.DB_PORT || '5432', 10),
-                username: process.env.DB_USER || 'postgres',
-                password: process.env.DB_PASS || '1008',
-                database: process.env.DB_NAME || 'toeic_db',
-                ssl: isProduction ? { rejectUnauthorized: false } : false,
-              }),
+          ...connection,
           entities: [
             User,
             UserActivityLog,

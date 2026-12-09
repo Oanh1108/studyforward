@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { BookOpen, Video } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { useSessionState } from '@/lib/sessionState';
+import { OPEN_LESSON_KEY } from '@/lib/learningPathItem';
 import { CoursesView } from '../CoursesView';
 import { focusRing } from '../dictation/PracticeParts';
 import type { Lesson } from '../types';
@@ -18,7 +19,14 @@ export function CoursesHub({ onStartLesson }: { onStartLesson: (lesson: Lesson) 
   const [section, setSection, restored] = useSessionState<Section>('courses:section', 'levels', sanitizeSection);
   // a link or a reload of /courses?video=… goes straight to the videos
   useEffect(() => {
-    if (restored && new URLSearchParams(window.location.search).has('video')) setSection('video');
+    if (!restored) return;
+    if (new URLSearchParams(window.location.search).has('video')) setSection('video');
+    // a learning path step that opens a lesson needs the lessons by level, even if the videos were open last time
+    try {
+      if (window.sessionStorage.getItem(OPEN_LESSON_KEY)) setSection('levels');
+    } catch {
+      /* no storage */
+    }
   }, [restored, setSection]);
   if (!restored) return <div className="min-h-96" aria-busy="true" />;
   // TOEIC is an English test

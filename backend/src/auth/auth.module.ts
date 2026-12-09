@@ -7,6 +7,7 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { RolesGuard } from './roles.guard.js';
 import { GoogleStrategy } from './google.strategy.js';
 import { UsersModule } from '../users/users.module.js';
+import { jwtSecret } from './jwt-secret.js';
 import { PasswordResetToken } from './password-reset-token.entity.js';
 
 @Global()
@@ -14,9 +15,9 @@ import { PasswordResetToken } from './password-reset-token.entity.js';
   imports: [
     UsersModule,
     TypeOrmModule.forFeature([PasswordResetToken]),
-    JwtModule.register({
-      secret: process.env.JWT_SECRET ?? 'toeic_master_super_secret_key_change_in_production',
-      signOptions: { expiresIn: '7d' },
+    // read when the module starts, after ConfigModule has loaded .env: the same moment as the key that checks tokens
+    JwtModule.registerAsync({
+      useFactory: () => ({ secret: jwtSecret(), signOptions: { expiresIn: '7d' } }),
     }),
   ],
   providers: [AuthService, JwtAuthGuard, RolesGuard, GoogleStrategy],
