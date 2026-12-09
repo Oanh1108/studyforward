@@ -12,10 +12,9 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
-import { existsSync, mkdirSync } from 'fs';
+import { memoryStorage } from 'multer';
 import type { Response } from 'express';
+import { imageType, removeStoredImage, storeImage, type ImageFolder } from '../common/image-store.js';
 import { AuthService } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -28,25 +27,21 @@ import { AuthGuard } from '@nestjs/passport';
 import { GoogleAuthExceptionFilter } from './google-auth.filter.js';
 import { UseFilters } from '@nestjs/common';
 
-// Ensure upload directory exists
-const UPLOAD_DIR = join(process.cwd(), 'uploads');
-if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
-const AVATARS_DIR = join(UPLOAD_DIR, 'avatars');
-if (!existsSync(AVATARS_DIR)) mkdirSync(AVATARS_DIR, { recursive: true });
-const COVERS_DIR = join(UPLOAD_DIR, 'covers');
-if (!existsSync(COVERS_DIR)) mkdirSync(COVERS_DIR, { recursive: true });
-
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const WRONG_TYPE = 'Chỉ chấp nhận ảnh định dạng JPG, PNG, WebP hoặc GIF.';
 
 const imageFileFilter = (_req: any, file: Express.Multer.File, cb: any) => {
   if (!ALLOWED_MIME.includes(file.mimetype)) {
-    return cb(
-      new BadRequestException('Chỉ chấp nhận ảnh định dạng JPG, PNG, WebP hoặc GIF.'),
-      false,
-    );
+    return cb(new BadRequestException(WRONG_TYPE), false);
   }
   cb(null, true);
+};
+
+const imageUpload = {
+  storage: memoryStorage(),
+  fileFilter: imageFileFilter,
+  limits: { fileSize: MAX_SIZE_BYTES },
 };
 
   @Controller('auth')
@@ -176,60 +171,39 @@ export class AuthController {
   // POST /api/auth/upload/avatar
   @UseGuards(JwtAuthGuard)
   @Post('upload/avatar')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: AVATARS_DIR,
-        filename: (_req: any, file, cb) => {
-          const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-          cb(null, `${unique}${extname(file.originalname)}`);
-        },
-      }),
-      fileFilter: imageFileFilter,
-      limits: { fileSize: MAX_SIZE_BYTES },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', imageUpload))
   async uploadAvatar(
     @Request() req: any,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    if (!file) throw new BadRequestException('Vui lòng chọn file ảnh.');
-
-    const backendUrl = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3002}`;
-    const avatarUrl = `${backendUrl}/uploads/avatars/${file.filename}`;
-
-    await this.usersService.updateProfile(req.user.id, { avatar: avatarUrl });
-
-    return { avatarUrl };
+    return { avatarUrl: await this.replaceImage(req.user.id, 'avatars', 'avatar', file) };
   }
 
   // POST /api/auth/upload/cover
   @UseGuards(JwtAuthGuard)
   @Post('upload/cover')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: COVERS_DIR,
-        filename: (_req: any, file, cb) => {
-          const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-          cb(null, `${unique}${extname(file.originalname)}`);
-        },
-      }),
-      fileFilter: imageFileFilter,
-      limits: { fileSize: MAX_SIZE_BYTES },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', imageUpload))
   async uploadCover(
     @Request() req: any,
     @UploadedFile() file: Express.Multer.File,
   ) {
+    return { coverUrl: await this.replaceImage(req.user.id, 'covers', 'coverImage', file) };
+  }
+
+  private async replaceImage(
+    userId: number,
+    folder: ImageFolder,
+    field: 'avatar' | 'coverImage',
+    file: Express.Multer.File | undefined,
+  ): Promise<string> {
     if (!file) throw new BadRequestException('Vui lòng chọn file ảnh.');
+    const type = imageType(file.buffer);
+    if (!type) throw new BadRequestException(WRONG_TYPE);
 
-    const backendUrl = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3002}`;
-    const coverUrl = `${backendUrl}/uploads/covers/${file.filename}`;
-
-    await this.usersService.updateProfile(req.user.id, { coverImage: coverUrl });
-
-    return { coverUrl };
+    const previous = (await this.usersService.findById(userId))?.[field];
+    const url = await storeImage(folder, userId, file.buffer, type);
+    await this.usersService.updateProfile(userId, { [field]: url });
+    await removeStoredImage(previous, folder, userId);
+    return url;
   }
 }
