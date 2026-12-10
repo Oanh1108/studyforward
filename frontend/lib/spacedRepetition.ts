@@ -186,6 +186,8 @@ export function getNextSpacedStep(currentDays: number = 1): { nextDays: number; 
 }
 
 import { getWordPhonetic } from "./phoneticDictionary";
+import { API_BASE } from './apiBase.ts';
+import { getAccessToken } from './authToken.ts';
 export { getWordPhonetic };
 
 export const POS_REGEX = /\((n|v|adj|adv|prep|conj|pron|num|art|phrase|phr v|phr|v,\s*n|n,\s*v|a)\)/gi;
@@ -893,10 +895,10 @@ export async function recordWordProgressToDb(payload: {
     } catch {}
   }
 
-  const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+  const token = getAccessToken() || localStorage.getItem("token");
   if (!token) return true;
 
-  const apiUrl = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+  const apiUrl = API_BASE;
   try {
     const res = await fetch(`${apiUrl}/api/vocabulary/record-learning`, {
       method: "POST",
@@ -925,10 +927,10 @@ export async function recordWordsBatchToDb(
   }>
 ): Promise<boolean> {
   if (typeof window === "undefined" || items.length === 0) return false;
-  const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+  const token = getAccessToken() || localStorage.getItem("token");
   if (!token) return false;
 
-  const apiUrl = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+  const apiUrl = API_BASE;
   try {
     const res = await fetch(`${apiUrl}/api/vocabulary/record-learning/batch`, {
       method: "POST",

@@ -1,8 +1,10 @@
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+import { getAccessToken } from './authToken.ts';
+import { API_BASE } from './apiBase.ts';
+const API_URL = API_BASE;
 
 function getAuthToken() {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+  return getAccessToken();
 }
 
 export interface PlacementQuestion {

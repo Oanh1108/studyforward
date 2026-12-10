@@ -2,10 +2,11 @@ import { upload } from '@vercel/blob/client';
 import type { CourseVideo, VideoForm } from './courses/videos';
 import { toPayload } from './courses/videos';
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+import { API_BASE } from './apiBase.ts';
+import { getAccessToken } from './authToken.ts';
 const UPLOAD_ROUTE = '/api/course-videos/upload';
 
-const token = () => (typeof window === 'undefined' ? '' : localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken') || '');
+const token = () => (typeof window === 'undefined' ? '' : getAccessToken() || '');
 
 async function send<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}/api/course-videos${path}`, {

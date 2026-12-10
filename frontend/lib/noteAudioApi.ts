@@ -1,4 +1,5 @@
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+import { API_BASE } from './apiBase.ts';
+import { getAccessToken } from './authToken.ts';
 const CACHE = 'note-audio';
 
 /** Where a list's file is kept in the browser, so listening again costs nothing. */
@@ -17,7 +18,7 @@ async function cached(words: string[]): Promise<Blob | null> {
 export async function noteAudio(words: string[]): Promise<Blob> {
   const kept = await cached(words);
   if (kept) return kept;
-  const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+  const token = getAccessToken();
   const res = await fetch(`${API_BASE}/api/notes/audio`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },

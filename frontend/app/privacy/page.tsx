@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Ban, Database, Share2 } from 'lucide-react';
 import LegalDoc, { type LegalHighlight, type LegalSection } from '@/components/landing/LegalDoc';
+import { COOKIE_AUTH } from '@/lib/authToken';
 
 export const metadata: Metadata = {
   title: 'Chính sách bảo mật',
@@ -18,13 +19,16 @@ const SECTIONS: LegalSection[] = [
       'Dữ liệu học tập: sổ từ vựng và thư mục, ghi chú, việc cần làm, bảng học tập, kết quả và tiến độ nghe chép, lịch sử ôn tập, lộ trình, mục tiêu và giờ nhắc học.',
       'Thống kê hoạt động: số phút học mỗi ngày, chuỗi ngày học, điểm XP, tổng thời gian học.',
       'Nhật ký thao tác của quản trị viên, chỉ liên quan đến việc quản lý hệ thống.',
+      'Trạng thái truy cập: khi bạn mở ứng dụng, dịch vụ ghi lại lần cuối bạn có mặt, thời điểm bắt đầu lượt truy cập hiện tại và việc bạn đang ở màn hình học hay không. Quản trị viên xem được tên, email và các mốc này của người dùng trong 7 ngày gần nhất để theo dõi hệ thống.',
       'Bảng đua top: tên hiển thị, ảnh đại diện, điểm XP, số phút học và chuỗi ngày học của bạn được người học khác đã đăng nhập nhìn thấy. Email không bao giờ hiện. Bạn có thể ẩn mình bất cứ lúc nào ngay trên trang Đua top.',
     ],
   },
   {
     title: 'Dữ liệu lưu trên trình duyệt của bạn',
     bullets: [
-      'Một cookie đăng nhập (accessToken) do máy chủ đặt ở chế độ httpOnly, cùng mã đăng nhập và thông tin hồ sơ cơ bản trong localStorage hoặc sessionStorage để giữ phiên đăng nhập.',
+      COOKIE_AUTH
+        ? 'Một cookie đăng nhập (accessToken) do máy chủ đặt ở chế độ httpOnly: mã đăng nhập nằm trong cookie này và mã chạy trong trang web không đọc được. Trình duyệt chỉ lưu thông tin hồ sơ cơ bản trong localStorage hoặc sessionStorage để biết bạn đã đăng nhập.'
+        : 'Một cookie đăng nhập (accessToken) do máy chủ đặt ở chế độ httpOnly, cùng mã đăng nhập và thông tin hồ sơ cơ bản trong localStorage hoặc sessionStorage để giữ phiên đăng nhập.',
       'Tùy chọn giao diện (sáng hoặc tối), ngôn ngữ học và một phần tiến độ nghe chép để danh sách đề hiển thị đúng khi bạn quay lại.',
       'Mô hình nhận diện giọng nói chạy trên thiết bị được trình duyệt lưu đệm sau lần tải đầu tiên.',
     ],

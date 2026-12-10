@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
+import { getAccessToken } from '@/lib/authToken';
 
 const HIDE_CLASS = 'lp-redirecting';
 
@@ -15,7 +16,7 @@ export default function AuthRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    const hasToken = !!(localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken'));
+    const hasToken = !!(getAccessToken());
     if (hasToken) document.documentElement.classList.add(HIDE_CLASS);
     return () => document.documentElement.classList.remove(HIDE_CLASS);
   }, []);

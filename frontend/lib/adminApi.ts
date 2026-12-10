@@ -18,6 +18,23 @@ export interface AdminUserItem {
   updatedAt?: string;
 }
 
+export interface PresenceEntry {
+  userId: number;
+  name: string;
+  email: string;
+  role: 'admin' | 'user';
+  status: 'studying' | 'online' | 'offline';
+  /** Start of the current visit, or of the last one once the user is offline. */
+  sessionStartedAt: string;
+  lastSeenAt: string;
+  studyMinutesToday: number;
+}
+
+export interface PresenceRoster {
+  serverNow: string;
+  entries: PresenceEntry[];
+}
+
 export interface AdminLogItem {
   id: number;
   adminId: number;
@@ -54,11 +71,12 @@ export interface CurriculumVocabItem {
   frequency?: number;
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+import { API_BASE } from './apiBase.ts';
+import { getAccessToken } from './authToken.ts';
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+  return getAccessToken();
 }
 
 async function requestAdminApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -192,6 +210,10 @@ export const adminApi = {
     });
   },
 
+  async getPresence(): Promise<PresenceRoster> {
+    return requestAdminApi('/api/admin/presence');
+  },
+
   // Audit Logs
   async getAuditLogs(params: { page?: number; limit?: number } = {}): Promise<{
     logs: AdminLogItem[];
@@ -205,5 +227,9 @@ export const adminApi = {
     if (params.limit) q.append('limit', String(params.limit));
 
     return requestAdminApi(`/api/admin/logs?${q.toString()}`);
+  },
+
+  async clearAuditLogs(): Promise<{ success: boolean; deleted: number; message: string }> {
+    return requestAdminApi('/api/admin/logs', { method: 'DELETE' });
   },
 };

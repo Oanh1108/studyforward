@@ -6,7 +6,7 @@ import { useState, useEffect, type FormEvent, Suspense } from "react";
 import { LockKeyhole, CheckCircle2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+import { API_BASE } from '@/lib/apiBase';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -81,7 +81,7 @@ function ResetPasswordForm() {
       >
         <Link
           href="/login"
-          className="inline-flex w-full h-12 items-center justify-center gap-2 px-6 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-[var(--lp-on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95"
+          className="inline-flex w-full h-12 items-center justify-center gap-2 px-6 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-[var(--on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95"
         >
           Đăng nhập ngay →
         </Link>
@@ -219,7 +219,7 @@ function ResetPasswordForm() {
           <button
             type="submit"
             disabled={status === "submitting"}
-            className="w-full h-12 px-4 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-[var(--lp-on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-12 px-4 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-[var(--on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
           >
             {status === "submitting" ? (
               <>

@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 
 import { SupportedLanguage } from "./languages";
 import { forgetTabPractice } from "@/lib/dictation/tabOwner";
+import { API_BASE } from './apiBase.ts';
+import { COOKIE_AUTH } from './authToken.ts';
+import { installApiFetch } from './apiFetch.ts';
 
 export interface AuthUser {
   id: number;
@@ -37,13 +40,46 @@ const AuthContext = createContext<AuthContextType | null>(null);
  */
 const SESSION_CHECK_TIMEOUT_MS = 8000;
 
+// In cookie mode every call to the API must carry the login cookie and no placeholder token (see apiFetch.ts).
+if (typeof window !== 'undefined' && COOKIE_AUTH) installApiFetch(API_BASE);
+
+/** The token this browser holds, or null. In cookie mode there is none: the httpOnly cookie is the login. */
+function storedToken(): string | null {
+  if (typeof window === 'undefined' || COOKIE_AUTH) return null;
+  return localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+}
+
+/** Keeps who is signed in (and, in classic mode, the token) where this browser keeps it: for good, or until the tab closes. */
+function persistLogin(tokenValue: string | undefined, profile: unknown, remember: boolean) {
+  const keep = remember ? localStorage : sessionStorage;
+  const drop = remember ? sessionStorage : localStorage;
+  if (!COOKIE_AUTH && tokenValue) keep.setItem('accessToken', tokenValue);
+  keep.setItem('user', JSON.stringify(profile));
+  drop.removeItem('accessToken');
+  drop.removeItem('user');
+  localStorage.setItem('rememberMe', remember ? 'true' : 'false');
+}
+
+/** An older version of the app kept the login token in storage. Hand it to the server for a cookie, then forget it. */
+async function adoptStoredLogin(): Promise<void> {
+  const legacy = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+  if (!legacy) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/session`, { method: 'POST', headers: { Authorization: `Bearer ${legacy}` }, credentials: 'include' });
+    if (res.ok || res.status === 401) {
+      localStorage.removeItem('accessToken');
+      sessionStorage.removeItem('accessToken');
+    }
+  } catch {
+    // offline: try again next time
+  }
+}
+
 function fetchWithTimeout(url: string, init: RequestInit, ms = SESSION_CHECK_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   return fetch(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
 }
-
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -75,14 +111,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const urlParams = new URLSearchParams(window.location.search);
       const urlToken = urlParams.get("token");
       
-      if (urlToken) {
-        localStorage.setItem("accessToken", urlToken);
+      const cameBackFromGoogle = urlParams.get("login_success") === "true";
+      if (urlToken && !COOKIE_AUTH) localStorage.setItem("accessToken", urlToken);
+      if (urlToken || cameBackFromGoogle) {
         // Remove token from URL for security
         window.history.replaceState({}, document.title, window.location.pathname);
       }
 
-      const storedToken = localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken");
-      setToken(storedToken);
+      const initialToken = storedToken();
+      setToken(initialToken);
 
       try {
         const storedUser = localStorage.getItem("user") || sessionStorage.getItem("user");
@@ -96,7 +133,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCurrentLanguage(savedLang);
       }
 
-      setIsLoading(!!storedToken);
+      // Classic mode: loading only while a stored token is being checked. Cookie mode: while a saved profile (or a
+      // return from Google) says somebody is probably signed in; a visitor with neither is checked quietly in the background.
+      const likelySignedIn = !!(localStorage.getItem("user") || sessionStorage.getItem("user")) || cameBackFromGoogle;
+      setIsLoading(COOKIE_AUTH ? likelySignedIn : !!initialToken);
     }
   }, []);
 
@@ -119,18 +159,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const activeToken = typeof window !== "undefined"
-      ? (localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken"))
-      : null;
+    const activeToken = storedToken();
 
-    if (activeToken) {
+    if (activeToken || COOKIE_AUTH) {
       try {
         await fetch(`${API_BASE}/api/auth/current-language`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${activeToken}`,
+            ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
           },
+          credentials: "include",
           body: JSON.stringify({ language: lang }),
         });
       } catch (err) {
@@ -154,8 +193,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Validate active session against backend
   const refreshSession = useCallback(async () => {
     if (typeof window === "undefined") return;
-    const activeToken = localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken");
-    if (!activeToken) {
+    const activeToken = storedToken();
+    if (!activeToken && !COOKIE_AUTH) {
       setUser(null);
       setToken(null);
       setIsLoading(false);
@@ -165,9 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetchWithTimeout(`${API_BASE}/api/auth/me`, {
         method: "GET",
-        headers: {
-          Authorization: `Bearer ${activeToken}`,
-        },
+        headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
         credentials: "include",
       });
 
@@ -175,6 +212,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const userData: AuthUser = await res.json();
         setUser(userData);
         setToken(activeToken);
+        if (COOKIE_AUTH) persistLogin(undefined, userData, localStorage.getItem("rememberMe") !== "false");
         if (userData.currentLanguage && ["en", "th", "ko", "zh", "ja"].includes(userData.currentLanguage)) {
           setCurrentLanguage(userData.currentLanguage);
           localStorage.setItem("studyforward_lang", userData.currentLanguage);
@@ -203,25 +241,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let isCancelled = false;
-    const activeToken = typeof window !== "undefined"
-      ? (localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken"))
-      : null;
-
-    if (!activeToken) {
+    if (typeof window === "undefined") return;
+    if (!COOKIE_AUTH && !storedToken()) {
       return;
     }
 
-    fetchWithTimeout(`${API_BASE}/api/auth/me`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${activeToken}` },
-      credentials: "include",
-    })
-      .then(async (res) => {
+    (COOKIE_AUTH ? adoptStoredLogin() : Promise.resolve())
+      .then(() => {
+        const activeToken = storedToken();
+        return fetchWithTimeout(`${API_BASE}/api/auth/me`, {
+          method: "GET",
+          headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
+          credentials: "include",
+        }).then((res) => ({ res, activeToken }));
+      })
+      .then(async ({ res, activeToken }) => {
         if (isCancelled) return;
         if (res.ok) {
           const userData: AuthUser = await res.json();
           setUser(userData);
           setToken(activeToken);
+          if (COOKIE_AUTH) persistLogin(undefined, userData, localStorage.getItem("rememberMe") !== "false");
           if (userData.currentLanguage && ["en", "th", "ko", "zh", "ja"].includes(userData.currentLanguage)) {
             setCurrentLanguage(userData.currentLanguage);
             localStorage.setItem("studyforward_lang", userData.currentLanguage);
@@ -261,7 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: errorMsg || "Email hoặc mật khẩu không chính xác." };
       }
 
-      const receivedToken: string = data.accessToken;
+      const receivedToken: string | undefined = data.accessToken;
       const receivedUser: AuthUser = data.user;
 
       if (receivedUser.currentLanguage && ["en", "th", "ko", "zh", "ja"].includes(receivedUser.currentLanguage)) {
@@ -270,22 +310,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Storage strategy based on rememberMe
-      if (rememberMe) {
-        localStorage.setItem("accessToken", receivedToken);
-        localStorage.setItem("user", JSON.stringify(receivedUser));
-        localStorage.setItem("rememberMe", "true");
-        sessionStorage.removeItem("accessToken");
-        sessionStorage.removeItem("user");
-      } else {
-        sessionStorage.setItem("accessToken", receivedToken);
-        sessionStorage.setItem("user", JSON.stringify(receivedUser));
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("user");
-        localStorage.setItem("rememberMe", "false");
-      }
+      persistLogin(receivedToken, receivedUser, rememberMe);
 
       setUser(receivedUser);
-      setToken(receivedToken);
+      setToken(COOKIE_AUTH ? null : (receivedToken ?? null));
 
       return { success: true };
     } catch {
@@ -310,14 +338,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: errorMsg || "Đăng ký không thành công. Vui lòng thử lại." };
       }
 
-      const receivedToken: string = data.accessToken;
+      const receivedToken: string | undefined = data.accessToken;
       const receivedUser: AuthUser = data.user;
 
-      localStorage.setItem("accessToken", receivedToken);
-      localStorage.setItem("user", JSON.stringify(receivedUser));
+      persistLogin(receivedToken, receivedUser, true);
 
       setUser(receivedUser);
-      setToken(receivedToken);
+      setToken(COOKIE_AUTH ? null : (receivedToken ?? null));
 
       return { success: true };
     } catch {
@@ -327,16 +354,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Logout handler
   const logout = async () => {
-    const activeToken = typeof window !== "undefined"
-      ? (localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken"))
-      : null;
+    const activeToken = storedToken();
     try {
-      if (activeToken) {
+      if (activeToken || COOKIE_AUTH) {
         await fetch(`${API_BASE}/api/auth/logout`, {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${activeToken}`,
-          },
+          headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
           credentials: "include",
         });
       }
