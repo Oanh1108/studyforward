@@ -8,6 +8,7 @@ const eslintConfig = defineConfig([
   // Advisory React-compiler rules: ~100 existing effects (data loading on mount, deps lists) predate them and a
   // blanket rewrite risks behaviour changes. Kept visible as warnings; new code should satisfy them.
   {
+    files: ["**/*.{ts,tsx,js,jsx}"],
     rules: {
       "react-hooks/set-state-in-effect": "warn",
       "react-hooks/exhaustive-deps": "warn",
@@ -20,6 +21,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "tmp/**",
+    "*.cjs",
+    "scratch.js",
+    "create_*.js",
   ]),
 ]);
 

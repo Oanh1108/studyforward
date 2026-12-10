@@ -43,3 +43,6 @@ next-env.d.ts
 # Playwright
 test-results/
 playwright-report/
+
+# a second Next build used by the cookie-login browser test
+.next-e2e/
