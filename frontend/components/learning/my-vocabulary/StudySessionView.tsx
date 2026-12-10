@@ -10,6 +10,10 @@ import {
   getPrimaryReading,
 } from '@/lib/languages';
 import { isDueForReview } from '@/lib/spacedRepetition';
+import { getWordMeaning, normalizeInputString } from '@/lib/vocabStudy';
+import type { StudyMode, StudyScope, WordCountOption, QuizType } from '@/lib/vocabStudy';
+
+export type { StudyMode, StudyScope, WordCountOption, QuizType };
 import { WordDisplay } from '../WordDisplay';
 import { Select } from '@/components/ui/Select';
 import { AlertTriangle, ArrowLeftRight, Eye, Headphones, Info, Keyboard, Layers, ListChecks, Check, Play, RotateCcw, Search, Shuffle, Volume2, X } from 'lucide-react';
@@ -28,10 +32,6 @@ const formatPos = (pos: string) => {
   return pos;
 };
 
-export type StudyMode = 'flashcard' | 'quiz' | 'typing' | 'listening';
-export type StudyScope = 'all' | 'new' | 'learning' | 'due';
-export type WordCountOption = '10' | '20' | '30' | 'all';
-export type QuizType = 'meaning' | 'synonym' | 'antonym' | 'mixed';
 export type SynonymTestMode = 'none' | 'one' | 'all';
 
 interface StudySessionViewProps {
@@ -77,26 +77,6 @@ interface SavedSessionState {
 export interface QuizChoice {
   id: string;
   text: string;
-}
-
-// Helper: Normalize Vietnamese & foreign meanings
-function getWordMeaning(item?: MyVocabularyWord | null): string {
-  if (!item) return "";
-  const w = item as MyVocabularyWord & {
-    vietnameseMeaning?: string;
-    definition?: string;
-    translation?: string;
-  };
-  const val = w.meaning || w.vietnameseMeaning || w.definition || w.translation;
-  return typeof val === 'string' ? val.trim() : "";
-}
-
-// Helper: Clean string for typing comparison (collapses multiple whitespaces, lowercases)
-function normalizeInputString(str: string): string {
-  return (str || "")
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
 }
 
 export function StudySessionView({
