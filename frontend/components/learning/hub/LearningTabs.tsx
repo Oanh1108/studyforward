@@ -1,13 +1,12 @@
 "use client";
 
 import React from 'react';
-import { Route, BookOpen, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, RotateCcw, StickyNote, ListChecks, Plane } from 'lucide-react';
+import { Video, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, RotateCcw, StickyNote, ListChecks, Plane } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { SideTab, SideTabs } from './SideTabs';
 
 export const LEARNING_TABS: SideTab[] = [
-  { id: 'paths', label: 'Lộ trình', href: '/paths', icon: Route },
-  { id: 'courses', label: 'Khóa học', href: '/courses', icon: BookOpen },
+  { id: 'courses', label: 'Video', href: '/courses', icon: Video },
   { id: 'dictation', label: 'Nghe chép', href: '/dictation', icon: Headphones },
   { id: 'speaking', label: 'Luyện nói', href: '/speaking', icon: Mic },
   { id: 'communication', label: 'Giao tiếp', href: '/communication', icon: MessagesSquare },
@@ -22,7 +21,7 @@ export const VOCABULARY_TABS: SideTab[] = [
 export const TOOLS_TABS: SideTab[] = [
   { id: 'notes', label: 'Ghi chú', href: '/notes', icon: StickyNote },
   { id: 'todos', label: 'To-do', href: '/todos', icon: ListChecks },
-  { id: 'focus', label: 'Chuyến bay', href: '/flights', icon: Plane },
+  { id: 'focus', label: 'Tập trung', href: '/flights', icon: Plane },
 ];
 
 /** Sidebar content for each section of the app, keyed by the group returned by getTabGroup. */

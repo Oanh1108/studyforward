@@ -31,7 +31,7 @@ export function AuthShell({
 
       {/* Spacious Centered Auth Card */}
       <main className="mx-auto my-2 w-full max-w-[620px]">
-        <div className="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)]/95 p-6 sm:px-9 sm:py-7 shadow-[0_20px_50px_color-mix(in_srgb,var(--lp-ink)_10%,transparent)] backdrop-blur-md">
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)]/95 p-6 sm:px-9 sm:py-7 shadow-[0_20px_50px_color-mix(in_srgb,var(--text-primary)_10%,transparent)] backdrop-blur-md">
           <TetAuthBanner />
 
           <div className="mb-5">

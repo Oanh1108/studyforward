@@ -14,6 +14,7 @@ import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
 import { holidayStatusText, updateAdminSiteTheme } from "@/lib/holidayThemes2027";
 import { Sparks, TetLuck } from "./tet/TetDecor";
+import { HolidayHeroArt, HolidayStudySpotlight } from "./tet/HolidayArt";
 import { useCountUp } from "./tet/useCountUp";
 import { RankCard } from "./leaderboard/RankCard";
 import { useTetMusicContext } from "./tet/useTetMusic";
@@ -224,10 +225,9 @@ export function DashboardView({
   const softButton = `cursor-pointer rounded-lg bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--brand-text)] hover:bg-[var(--bg-muted)] ${focus}`;
 
   const SHORTCUTS = [
-    { tab: "courses", name: "Khóa học", Icon: IconBook, festive: ["border-t-red-500", "bg-red-500/12 text-red-600 dark:text-red-300"] },
+    { tab: "courses", name: "Video", Icon: IconBook, festive: ["border-t-red-500", "bg-red-500/12 text-red-600 dark:text-red-300"] },
     { tab: "dictation", name: "Nghe chép", Icon: Headphones, festive: ["border-t-amber-500", "bg-amber-500/15 text-amber-700 dark:text-amber-300"] },
     { tab: "speaking", name: "Luyện nói", Icon: Mic, festive: ["border-t-emerald-500", "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"] },
-    { tab: "paths", name: "Lộ trình", Icon: Compass, festive: ["border-t-pink-500", "bg-pink-500/12 text-pink-600 dark:text-pink-300"] },
     { tab: "communication", name: "Giao tiếp", Icon: MessagesSquare, festive: ["border-t-orange-500", "bg-orange-500/12 text-orange-600 dark:text-orange-300"] },
   ] as const;
 
@@ -279,12 +279,7 @@ export function DashboardView({
                 <img src="/tet/goat.svg" alt="" width={150} height={150} className="absolute right-1 top-1 h-20 w-20 motion-safe:animate-[tet-bob_3.4s_ease-in-out_infinite] xl:bottom-1 xl:right-[15.5rem] xl:top-auto xl:h-36 xl:w-36" />
               </div>
             ) : activeHoliday ? (
-              <div aria-hidden="true" className="pointer-events-none">
-                <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
-                <div className="absolute right-8 bottom-4 hidden xl:flex h-36 w-36 items-center justify-center rounded-full border border-white/15 bg-white/10 text-7xl shadow-inner backdrop-blur-xs motion-safe:animate-[tet-bob_3.8s_ease-in-out_infinite]">
-                  {activeHoliday.emoji}
-                </div>
-              </div>
+              <HolidayHeroArt holiday={activeHoliday} />
             ) : null}
             {activeHoliday && (isAdmin || (tetMusic?.hasMusic && tetMusic.siteTheme.musicEnabled)) && (
               <div className="relative z-10 mb-2 flex flex-wrap items-center justify-end gap-1.5 xl:absolute xl:right-5 xl:top-4 xl:mb-0">
@@ -328,7 +323,7 @@ export function DashboardView({
                 )}
               </div>
             )}
-            <div className={isTet ? "relative xl:mr-[23rem] 2xl:mr-[27rem]" : activeHoliday ? "relative xl:mr-[13rem]" : undefined}>
+            <div className={isTet ? "relative xl:mr-[23rem] 2xl:mr-[27rem]" : activeHoliday ? "relative xl:mr-[22rem] 2xl:mr-[24rem]" : undefined}>
               {activeHoliday ? (
                 <div className="mb-3 border-b border-white/15 pb-3 pr-20 xl:pr-0">
                   <h1 className="text-xl font-extrabold tracking-tight">Chào {stats.name || "bạn"}</h1>
@@ -437,9 +432,9 @@ export function DashboardView({
                     e.currentTarget.style.setProperty("--mx", `${e.clientX - box.left}px`);
                     e.currentTarget.style.setProperty("--my", `${e.clientY - box.top}px`);
                   }}
-                  className={`group relative overflow-hidden ${card} flex cursor-pointer items-center gap-3 p-3 text-left transition-all hover:shadow-md motion-safe:hover:-translate-y-1 ${tet ? `border-t-4 ${festive[0]}` : "hover:border-[var(--brand)]"} ${focus}`}>
+                  className={`group relative overflow-hidden ${card} flex cursor-pointer items-center gap-3 p-3 text-left transition-all hover:shadow-md motion-safe:hover:-translate-y-1 ${isTet ? `border-t-4 ${festive[0]}` : activeHoliday ? "border-t-4 border-t-[var(--brand)] hover:border-[var(--brand)]" : "hover:border-[var(--brand)]"} ${focus}`}>
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(160px_circle_at_var(--mx,50%)_var(--my,50%),rgba(251,191,36,0.22),transparent_70%)] opacity-0 transition-opacity group-hover:opacity-100" />
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tet ? festive[1] : "bg-[var(--bg-subtle)] text-[var(--brand-text)]"}`}>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isTet ? festive[1] : "bg-[var(--brand-light)] text-[var(--brand-text)]"}`}>
                     <Icon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0">
@@ -450,7 +445,7 @@ export function DashboardView({
             </div>
           </section>
 
-          {isTet && <TetLuck />}
+          {isTet ? <TetLuck /> : activeHoliday ? <HolidayStudySpotlight holiday={activeHoliday} onOpenVocab={() => onNavigateTab("vocabulary")} /> : null}
         </div>
 
         <aside className="space-y-3">

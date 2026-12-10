@@ -130,7 +130,9 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/login') ||
     pathname.startsWith('/register') ||
     pathname.startsWith('/dictation') ||
-    pathname.startsWith('/speaking');
+    pathname.startsWith('/speaking') ||
+    pathname.startsWith('/vocabulary/study') ||
+    pathname.startsWith('/vocabulary/srs');
 
   const activeHoliday = mounted ? resolveActiveHoliday(siteTheme.mode, new Date()) : null;
   const playlist = activeHoliday ? tracksFor(activeHoliday.id, siteTheme) : [];

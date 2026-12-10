@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertCircle, FileAudio, Headphones, Loader2, Mic, MonitorPlay, Sparkles, Square, Upload, Wand2 } from 'lucide-react';
+import { AlertCircle, Check, FileAudio, Headphones, Loader2, Mic, MonitorPlay, Sparkles, Square, Upload, Wand2 } from 'lucide-react';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
 import { mediaApi } from '@/lib/mediaApi';
 import { toLessonSegments } from '@/lib/youtubeLessonState';
@@ -17,6 +17,7 @@ import { Select } from '@/components/ui/Select';
 import { useSpeechCapture } from '../useSpeechCapture';
 import { useStudyClock } from '../useStudyClock';
 import { focusRing, primaryButton, quietButton } from './PracticeParts';
+import { SentenceNote } from './SentenceNote';
 import { AudioClipPlayer, YouTubeClipPlayer } from './summary/ClipPlayers';
 import { SummaryResult } from './summary/SummaryResult';
 
@@ -109,6 +110,10 @@ export function SummaryPractice() {
   const [scores, setScores] = useState<Scores>({});
   const draft = drafts[lesson] ?? '';
   const result = results[lesson];
+  const [rightView, setRightView] = useState<'result' | 'draft'>('result');
+  useEffect(() => {
+    setRightView('result');
+  }, [lesson]);
   const words = countWords(draft);
   const missing = !original.trim() ? 'Chưa có nội dung gốc của đoạn nghe.' : words < 5 ? 'Viết hoặc nói ít nhất 5 từ.' : null;
 
@@ -204,19 +209,49 @@ export function SummaryPractice() {
         ? () => keep({ clipIndex: clipIndex + 1 })
         : undefined;
 
-  const chip = (key: string, selected: boolean, label: string, choose: () => void) => (
-    <button key={key} type="button" aria-pressed={selected} onClick={choose} className={`flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold tabular-nums cursor-pointer ${focusRing} ${selected ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-[var(--border)] text-[var(--text-primary)] hover:border-[var(--brand)]'}`}>
-      {label}
-      {scores[key] !== undefined && (
-        <span className={`rounded px-1 text-[10px] ${selected ? 'bg-white/25' : scores[key] >= 80 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>{scores[key]}%</span>
-      )}
-    </button>
-  );
+  const chip = (key: string, selected: boolean, label: string, choose: () => void) => {
+    const score = scores[key];
+    const done = score !== undefined;
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-pressed={selected}
+        onClick={choose}
+        title={done ? `Đã chấm: ${score}%` : 'Chưa chấm tóm tắt'}
+        className={`flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold tabular-nums cursor-pointer ${focusRing} ${
+          selected
+            ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
+            : done
+              ? score >= 80
+                ? 'border-emerald-500/35 bg-emerald-500/5 text-[var(--text-primary)] hover:border-[var(--brand)]'
+                : 'border-amber-500/35 bg-amber-500/5 text-[var(--text-primary)] hover:border-[var(--brand)]'
+              : 'border-[var(--border)] text-[var(--text-primary)] hover:border-[var(--brand)]'
+        }`}
+      >
+        {!done && <span className={`h-2 w-2 shrink-0 rounded-full border ${selected ? 'border-white/70' : 'border-[var(--text-muted)]/60'}`} aria-hidden="true" />}
+        <span>{label}</span>
+        {done && (
+          <span
+            className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] ${
+              selected
+                ? 'bg-white/25 text-white'
+                : score >= 80
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+            }`}
+          >
+            {score >= 80 && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
+            {score}%
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <section aria-labelledby="listen-title" className={`${card} space-y-3`}>
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+      <section aria-labelledby="listen-title" className={`${card} space-y-3 lg:col-start-1 lg:row-start-1`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="listen-title" className="text-base font-extrabold text-[var(--text-primary)]">1. Nghe</h2>
             <div role="group" aria-label="Nguồn bài nghe" className={segmented}>
@@ -239,8 +274,16 @@ export function SummaryPractice() {
                   ))}
                 </div>
               </div>
-              <div role="group" aria-label="Chọn đoạn" className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                {items.map((i, n) => chip(`toeic:${test.id}:${i.id}`, i.id === item.id, i.label.replace(/^Câu\s*/, ''), () => keep({ itemIndex: n })))}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                  <span className="font-semibold">Chọn đoạn nghe</span>
+                  <span className="tabular-nums font-medium text-[var(--text-muted)]">
+                    Đã chấm {items.filter((i) => scores[`toeic:${test.id}:${i.id}`] !== undefined).length}/{items.length} đoạn
+                  </span>
+                </div>
+                <div role="group" aria-label="Chọn đoạn" className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                  {items.map((i, n) => chip(`toeic:${test.id}:${i.id}`, i.id === item.id, i.label.replace(/^Câu\s*/, ''), () => keep({ itemIndex: n })))}
+                </div>
               </div>
               {toeicClip ? (
                 <AudioClipPlayer key={`${test.id}:${item.id}`} src={audioUrl(audioFor(test, part))} start={toeicClip.start} end={toeicClip.end} onError={() => setSourceError('Không tải được file nghe.')} />
@@ -310,57 +353,101 @@ export function SummaryPractice() {
           )}
         </section>
 
-        <section aria-labelledby="summary-title" className={`${card} space-y-3`}>
+        <section aria-labelledby="summary-title" className={`${card} space-y-3 lg:col-start-2 lg:row-start-1 lg:row-span-2`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="summary-title" className="text-base font-extrabold text-[var(--text-primary)]">2. Tóm tắt</h2>
-            <div role="group" aria-label="Ngôn ngữ tóm tắt" className={segmented}>
-              {([['vi', 'Tiếng Việt'], ['en', 'English']] as const).map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={language === id} disabled={mic.isRecording || mic.isTranscribing} onClick={() => keep({ language: id })} className={segment(language === id)}>{label}</button>
-              ))}
-            </div>
-          </div>
-
-          <textarea
-            rows={7}
-            value={draft}
-            maxLength={4000}
-            onChange={(e) => setDraft(lesson, () => e.target.value)}
-            placeholder={language === 'vi' ? 'Ai nói với ai? Chuyện gì? Sẽ làm gì tiếp?' : 'Who is speaking? What happened? What comes next?'}
-            aria-label="Bản tóm tắt của bạn"
-            className={`${field} text-base leading-7`}
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              {mic.supported && (
-                <button
-                  type="button"
-                  disabled={mic.isTranscribing}
-                  onClick={() => {
-                    if (!mic.isRecording) spokenFor.current = lesson;
-                    mic.toggle();
-                  }}
-                  className={`${quietButton} !min-h-10 ${mic.isRecording ? '!border-rose-600 !bg-rose-600 !text-white' : ''}`}
-                >
-                  {mic.isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : mic.isRecording ? <Square className="h-4 w-4 fill-current" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
-                  {mic.isTranscribing ? (mic.modelStatus === 'loading' ? `Đang tải mô hình ${Math.round(mic.modelProgress)}%` : 'Đang chép lời...') : mic.isRecording ? 'Dừng' : 'Nói'}
-                </button>
+            <h2 id="summary-title" className="text-base font-extrabold text-[var(--text-primary)]">
+              {result && rightView === 'result' ? '2. Kết quả' : '2. Tóm tắt'}
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {result && (
+                <div role="tablist" aria-label="Chế độ xem bài tóm tắt" className={segmented}>
+                  <button type="button" role="tab" aria-selected={rightView === 'result'} onClick={() => setRightView('result')} className={segment(rightView === 'result')}>
+                    Kết quả
+                  </button>
+                  <button type="button" role="tab" aria-selected={rightView === 'draft'} onClick={() => setRightView('draft')} className={segment(rightView === 'draft')}>
+                    Bài của bạn
+                  </button>
+                </div>
               )}
-              <span className="text-xs tabular-nums text-[var(--text-muted)]">{words} từ</span>
+              {(!result || rightView === 'draft') && (
+                <div role="group" aria-label="Ngôn ngữ tóm tắt" className={segmented}>
+                  {([['vi', 'Tiếng Việt'], ['en', 'English']] as const).map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={language === id} disabled={mic.isRecording || mic.isTranscribing} onClick={() => keep({ language: id })} className={segment(language === id)}>{label}</button>
+                  ))}
+                </div>
+              )}
             </div>
-            <button type="button" onClick={grade} disabled={grading.includes(lesson) || !!missing} className={`${primaryButton} !min-h-10`}>
-              {grading.includes(lesson) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
-              Chấm % hiểu bài
-            </button>
           </div>
-          {missing && <p className="text-right text-xs text-[var(--text-muted)]">{missing}</p>}
-          {(errors[lesson] || mic.error) && (
-            <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">{errors[lesson] || mic.error}</p>
+
+          {result && rightView === 'result' ? (
+            <SummaryResult result={result} original={original} onRetry={retry} onNext={next} embedded />
+          ) : (
+            <>
+              <textarea
+                rows={7}
+                value={draft}
+                maxLength={4000}
+                onChange={(e) => setDraft(lesson, () => e.target.value)}
+                placeholder={language === 'vi' ? 'Ai nói với ai? Chuyện gì? Sẽ làm gì tiếp?' : 'Who is speaking? What happened? What comes next?'}
+                aria-label="Bản tóm tắt của bạn"
+                className={`${field} min-h-[168px] max-h-[360px] resize-y text-base leading-7`}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {mic.supported && (
+                    <button
+                      type="button"
+                      disabled={mic.isTranscribing}
+                      title={language === 'vi' ? 'Ghi âm bằng Tiếng Việt' : 'Ghi âm bằng English'}
+                      onClick={() => {
+                        if (!mic.isRecording) spokenFor.current = lesson;
+                        mic.toggle();
+                      }}
+                      className={`${quietButton} !min-h-10 ${mic.isRecording ? '!border-rose-600 !bg-rose-600 !text-white' : ''}`}
+                    >
+                      {mic.isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : mic.isRecording ? <Square className="h-4 w-4 fill-current" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
+                      {mic.isTranscribing
+                        ? (mic.modelStatus === 'loading' ? `Đang tải mô hình ${Math.round(mic.modelProgress)}%` : 'Đang chép lời...')
+                        : mic.isRecording
+                          ? `Dừng (${language === 'vi' ? 'VI' : 'EN'})`
+                          : `Nói (${language === 'vi' ? 'VI' : 'EN'})`}
+                    </button>
+                  )}
+                  {mic.isRecording && (
+                    <span aria-hidden="true" className="inline-flex h-2.5 w-10 overflow-hidden rounded-full bg-rose-500/20">
+                      <span className="h-full rounded-full bg-rose-600 transition-[width] duration-75" style={{ width: `${Math.min(100, Math.max(15, Math.round(mic.level * 100)))}%` }} />
+                    </span>
+                  )}
+                  <span className="text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+                    {words < 5 ? `${words}/5 từ (tối thiểu 5 từ)` : `${words} từ`}
+                  </span>
+                </div>
+                <button type="button" onClick={grade} disabled={grading.includes(lesson) || !!missing} className={`${primaryButton} !min-h-10`}>
+                  {grading.includes(lesson) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                  Chấm % hiểu bài
+                </button>
+              </div>
+              {!original.trim() && (
+                <p className="text-right text-xs font-medium text-amber-700 dark:text-amber-300">Chưa có nội dung gốc của đoạn nghe.</p>
+              )}
+              {(errors[lesson] || mic.error) && (
+                <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">{errors[lesson] || mic.error}</p>
+              )}
+            </>
           )}
         </section>
-      </div>
 
-      {result && <SummaryResult result={result} original={original} onRetry={retry} onNext={next} />}
+      <section aria-labelledby="summary-note-title" className={`${card} space-y-3 lg:col-start-1 lg:row-start-2`}>
+        <h2 id="summary-note-title" className="text-base font-extrabold text-[var(--text-primary)]">3. Ghi chú</h2>
+        {/* one note for each stretch being summarized; it shows up on the Notes page like the others */}
+        <SentenceNote
+          key={lesson}
+          target={{ type: 'lesson', id: `summary:${lesson}`.slice(0, 200), name: `Tóm tắt · ${title}`.slice(0, 200), at: 0 }}
+          label="Ghi chú cho đoạn tóm tắt này"
+          placeholder="Ý chính, từ mới, câu hay muốn nhớ. Ghi mỗi dòng dạng 'từ: nghĩa' để tạo file nghe lại..."
+        />
+      </section>
     </div>
   );
 }

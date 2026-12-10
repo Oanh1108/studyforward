@@ -30,7 +30,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
   const answered = [1, 3]; // mock answered
 
   return (
-    <div className="min-h-screen" style={{ background: "var(--bg-subtle)" }}>
+    <div className="min-h-dvh" style={{ background: "var(--bg-subtle)" }}>
 
       {/* Sticky header */}
       <header className="sticky top-0 z-20 w-full backdrop-blur-md"

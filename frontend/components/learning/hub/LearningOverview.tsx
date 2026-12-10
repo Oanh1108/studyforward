@@ -126,12 +126,7 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
   const modes = useMemo(
     () => [
       {
-        href: '/paths', icon: Route, accent: tet ? TET_ACCENTS.pink : ACCENTS.purple, title: 'Lộ trình', desc: 'Học theo một kế hoạch rõ ràng', cta: 'Khám phá',
-        meta: pathSummaries && pathSummaries.length > 0 ? `${pathSummaries.length} lộ trình của bạn` : undefined,
-        progress: undefined as number | undefined,
-      },
-      {
-        href: '/courses', icon: BookOpen, accent: tet ? TET_ACCENTS.red : ACCENTS.blue, title: 'Khóa học', desc: 'Học theo chủ đề và trình độ', cta: 'Xem khóa học',
+        href: '/courses', icon: BookOpen, accent: tet ? TET_ACCENTS.red : ACCENTS.blue, title: 'Video', desc: 'Kho video bài giảng và luyện tập', cta: 'Xem video',
         meta: lessons.length > 0 ? `${completedLessons}/${lessons.length} bài đã hoàn thành` : undefined,
         progress: lessons.length > 0 ? (completedLessons / lessons.length) * 100 : undefined,
       },
@@ -139,7 +134,7 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
       { href: '/speaking', icon: Mic, accent: tet ? TET_ACCENTS.emerald : ACCENTS.indigo, title: 'Luyện nói', desc: 'Cải thiện phát âm và phản xạ', cta: 'Bắt đầu', meta: undefined, progress: undefined },
       { href: '/communication', icon: MessagesSquare, accent: tet ? TET_ACCENTS.orange : ACCENTS.violet, title: 'Giao tiếp', desc: 'Hội thoại theo tình huống', cta: 'Trò chuyện', meta: undefined, progress: undefined },
     ],
-    [pathSummaries, lessons.length, completedLessons, tet],
+    [lessons.length, completedLessons, tet],
   );
 
   const firstName = stats.name?.trim().split(/\s+/).slice(-1)[0];
@@ -147,12 +142,10 @@ export function LearningOverview({ stats, lessons, isLoadingData, onStartLesson 
   const dailyPct = hasGoal ? (stats.todayMinutes / stats.dailyGoalMinutes) * 100 : 0;
   const weekly = stats.weeklyDays ?? [];
 
-  const heroCta = activePath ? (
-    <Link href="/paths" className={heroBtn}><Play className="h-4 w-4" /> Tiếp tục học</Link>
-  ) : activeLesson ? (
+  const heroCta = activeLesson ? (
     <button onClick={() => onStartLesson(activeLesson)} className={heroBtn}><Play className="h-4 w-4" /> Tiếp tục học</button>
   ) : (
-    <Link href="/courses" className={heroBtn}><Sparkles className="h-4 w-4" /> Khám phá khóa học</Link>
+    <Link href="/courses" className={heroBtn}><Sparkles className="h-4 w-4" /> Khám phá kho video</Link>
   );
 
   return (

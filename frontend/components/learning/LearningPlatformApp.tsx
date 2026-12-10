@@ -11,8 +11,6 @@ import { DesktopSidebar } from '@/components/navigation/DesktopSidebar';
 import { MobileBottomBar } from '@/components/navigation/MobileBottomBar';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserMenu } from '@/components/navigation/UserMenu';
-import { OnlineBadge } from '@/components/presence/Presence';
-import { FloatingChat } from '@/components/chat/FloatingChat';
 import Link from 'next/link';
 import { DashboardView } from './DashboardView';
 import { CoursesHub } from './courses/CoursesHub';
@@ -28,10 +26,11 @@ import { ProgressTrackerView } from './analytics/ProgressTrackerView';
 import { LeaderboardView } from './leaderboard/LeaderboardView';
 import { NotesView } from './notes/NotesView';
 import { TodoListView } from './todos/TodoListView';
-import { FocusTimerView } from './focus/FocusTimerView';
+import { FocusPlayground } from './focus/FocusPlayground';
 import { LearningTabs, SECTION_NAV } from './hub/LearningTabs';
 import { SideTabs } from './hub/SideTabs';
 import { CommunicationView } from './communication/CommunicationView';
+import { FloatingChat } from '@/components/chat/FloatingChat';
 import { SrsView } from './srs/SrsView';
 import { IconPhone } from './icons';
 import { useAuth } from '@/lib/authContext';
@@ -44,9 +43,8 @@ interface LearningPlatformAppProps {
 const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>> = {
   dashboard: { title: 'Trang chủ' },
   overview: { title: 'Trang chủ' },
-  paths: { group: 'Học tập', title: 'Lộ trình' },
-  courses: { group: 'Học tập', title: 'Khóa học' },
-  dictation: { group: 'Học tập', title: 'Nghe chép' },
+  courses: { group: 'Học tập', title: 'Video' },
+  dictation: { group: 'Học tập', title: 'Luyện nghe' },
   speaking: { group: 'Học tập', title: 'Luyện nói' },
   communication: { group: 'Học tập', title: 'Giao tiếp' },
   vocabulary: { group: 'Từ vựng', title: 'Thư mục' },
@@ -54,7 +52,7 @@ const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>>
   srs: { group: 'Từ vựng', title: 'Ôn tập ngắt quãng' },
   notes: { group: 'Công cụ', title: 'Ghi chú' },
   todos: { group: 'Công cụ', title: 'To-do' },
-  focus: { group: 'Công cụ', title: 'Chuyến bay' },
+  focus: { group: 'Công cụ', title: 'Sân chơi tập trung' },
   analytics: { title: 'Tiến độ' },
   leaderboard: { title: 'Đua top' },
   admin: { title: 'Quản trị' },
@@ -241,7 +239,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       tools: [
         { id: 'notes', label: 'Ghi chú', href: '/notes' },
         { id: 'todos', label: 'To-do', href: '/todos' },
-        { id: 'focus', label: 'Chuyến bay', href: '/flights' },
+        { id: 'focus', label: 'Tập trung', href: '/flights' },
       ]
     };
 
@@ -335,7 +333,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
       case 'todos':
         return <TodoListView onNavigate={goToTab} />;
       case 'focus':
-        return <FocusTimerView onNavigate={goToTab} />;
+        return <FocusPlayground onNavigate={goToTab} dailyGoalMinutes={stats.dailyGoalMinutes} />;
       case 'profile':
         return <ProfileView stats={stats} onUpdateStats={handleUpdateStats} onNavigate={goToTab} />;
       case 'admin':
@@ -362,7 +360,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
 
   if (authLoading || !isAuthenticated) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-main)]">
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-[var(--bg-main)]">
         <div className="w-8 h-8 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
       </div>
     );
@@ -373,7 +371,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
   // ==========================================
   if (isMobileDeviceFrame) {
     return (
-      <div className="min-h-screen bg-slate-900 py-6 px-4 flex flex-col items-center justify-center">
+      <div className="min-h-dvh bg-slate-900 py-6 px-4 flex flex-col items-center justify-center">
         {/* Top Control Bar */}
         <div className="mb-4 flex items-center justify-between w-full max-w-[410px] text-white">
           <div className="flex items-center gap-2 text-xs font-bold">
@@ -438,7 +436,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
   const sectionNav = SECTION_NAV[getTabGroup(activeTab)];
   const pageInfo = PAGE_LABELS[activeTab];
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] flex flex-col md:flex-row transition-colors">
+    <div className="min-h-dvh bg-[var(--bg-base)] flex flex-col md:flex-row transition-colors">
       {/* Desktop Fixed Left Sidebar (Hướng 2) */}
       <DesktopSidebar activeTab={activeTab} onSelectTab={goToTab} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
 
@@ -469,7 +467,6 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
             ) : null}
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
-            <OnlineBadge />
             <ThemeToggle />
             <UserMenu
               stats={stats}

@@ -9,7 +9,7 @@ import { scoreTone, summarize } from '@/lib/speaking/practice';
 import { SentenceStage, type Graded } from './SentenceStage';
 
 const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] shadow-sm';
-const screen = 'min-h-screen bg-[var(--bg-base)]';
+const screen = 'min-h-dvh bg-[var(--bg-base)]';
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
 const primary = `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 font-bold text-white hover:bg-indigo-700 disabled:opacity-50 ${focus}`;
 /** A score from here up counts as read well. */
