@@ -16,6 +16,7 @@ import { CourseType } from './vocabulary.entity.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RateLimit } from '../common/rate-limit.js';
 import { SentenceVocabularyService } from './sentence-vocabulary.service.js';
+import { CustomWordProgressDto, MarkResultDto, MoveWordDto, ReanalyzeApplyDto, StudyWordDto, CreateFolderDto, CustomWordDto, CustomWordsBulkDto, RenameListDto, UpdateCustomWordDto, UpdateFolderDto } from './vocabulary.dto.js';
 
 /** An Excel import asks in batches of 20, so this covers a file of a couple of thousand rows. */
 const AI_CALLS_PER_WINDOW = 150;
@@ -50,7 +51,7 @@ export class VocabularyController {
   @Post('folders')
   createFolder(
     @Request() req: any,
-    @Body() body: { name: string; description?: string; color?: string; language?: string },
+    @Body() body: CreateFolderDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.createFolder(userId, body);
@@ -62,7 +63,7 @@ export class VocabularyController {
   updateFolder(
     @Request() req: any,
     @Param('id') id: string,
-    @Body() body: { name?: string; description?: string; color?: string; language?: string },
+    @Body() body: UpdateFolderDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.updateFolder(userId, Number(id), body);
@@ -163,10 +164,10 @@ export class VocabularyController {
   moveMyWord(
     @Request() req: any,
     @Param('id') id: string,
-    @Body() body: { targetFolderId: number | null },
+    @Body() body: MoveWordDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
-    return this.service.moveMyWord(userId, Number(id), body.targetFolderId);
+    return this.service.moveMyWord(userId, Number(id), body.targetFolderId ?? null);
   }
 
   // DELETE /api/vocabulary/my-words/:id (auth required)
@@ -183,7 +184,7 @@ export class VocabularyController {
   recordStudy(
     @Request() req: any,
     @Param('id') id: string,
-    @Body() body: { remembered?: boolean; rating?: string | number },
+    @Body() body: StudyWordDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     const ratingVal = body.rating !== undefined ? body.rating : Boolean(body.remembered);
@@ -308,7 +309,7 @@ export class VocabularyController {
   // POST /api/vocabulary/my-words/reanalyze/apply (auth required)
   @UseGuards(JwtAuthGuard)
   @Post('my-words/reanalyze/apply')
-  reanalyzeApply(@Request() req: any, @Body() body: { itemIds: number[] }) {
+  reanalyzeApply(@Request() req: any, @Body() body: ReanalyzeApplyDto) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.reanalyzeApply(userId, body.itemIds || []);
   }
@@ -413,7 +414,7 @@ export class VocabularyController {
   @Post('mark')
   mark(
     @Request() req: any,
-    @Body() body: { vocabularyId: number; correct: boolean },
+    @Body() body: MarkResultDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.markResult(userId, body.vocabularyId, body.correct);
@@ -431,7 +432,7 @@ export class VocabularyController {
   @Post('custom')
   addCustomWord(
     @Request() req: any,
-    @Body() body: { listName?: string; word: string; meaning?: string; example?: string },
+    @Body() body: CustomWordDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.addCustomWord(userId, body.listName ?? '', body.word, body.meaning, body.example);
@@ -441,7 +442,7 @@ export class VocabularyController {
   @Post('custom/bulk')
   addCustomWordsBulk(
     @Request() req: any,
-    @Body() body: { listName?: string; items: Array<{ word: string; meaning?: string; example?: string }> },
+    @Body() body: CustomWordsBulkDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.addCustomWordsBulk(userId, body.listName ?? '', body.items ?? []);
@@ -452,7 +453,7 @@ export class VocabularyController {
   updateCustomWord(
     @Request() req: any,
     @Param('id') id: string,
-    @Body() body: { word?: string; meaning?: string; example?: string },
+    @Body() body: UpdateCustomWordDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.updateCustomWord(userId, Number(id), body);
@@ -482,7 +483,7 @@ export class VocabularyController {
   @Patch('custom/list/rename')
   renameCustomList(
     @Request() req: any,
-    @Body() body: { oldName: string; newName: string },
+    @Body() body: RenameListDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.renameCustomList(userId, body.oldName, body.newName);
@@ -493,7 +494,7 @@ export class VocabularyController {
   updateCustomWordProgress(
     @Request() req: any,
     @Param('id') id: string,
-    @Body() body: { stage: number; intervalDays: number },
+    @Body() body: CustomWordProgressDto,
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.updateCustomWordProgress(

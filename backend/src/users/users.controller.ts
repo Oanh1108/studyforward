@@ -13,6 +13,7 @@ import { UsersService, UpdateUserProfileDto } from './users.service.js';
 import { PresenceService } from './presence.service.js';
 import { LeaderboardService } from './leaderboard.service.js';
 import { RateLimit } from '../common/rate-limit.js';
+import { ActivityDto, LeaderboardVisibilityDto, PresenceDto } from './users.dto.js';
 
 @Controller('users')
 export class UsersController {
@@ -31,18 +32,16 @@ export class UsersController {
 
   @Put('me/leaderboard')
   @UseGuards(JwtAuthGuard)
-  async setLeaderboardVisibility(@Request() req: any, @Body() body: { hidden?: boolean }) {
+  async setLeaderboardVisibility(@Request() req: any, @Body() body: LeaderboardVisibilityDto) {
     return this.leaderboardService.setHidden(req.user.id, body?.hidden === true);
   }
 
-  /** The open app checks in. Only an admin is told how many people are around. */
+  /** The open app checks in. The admin's roster reads these rows; nobody is told anything back. */
   @Post('me/presence')
   @UseGuards(JwtAuthGuard)
-  async checkIn(@Request() req: any, @Body() body: { studying?: boolean }) {
+  async checkIn(@Request() req: any, @Body() body: PresenceDto) {
     this.presenceLimit.take(req.user.id);
-    const studying = body?.studying === true;
-    if (req.user.role === 'admin') return this.presenceService.checkIn(req.user.id, studying);
-    await this.presenceService.touch(req.user.id, studying);
+    await this.presenceService.touch(req.user.id, body?.studying === true);
     return {};
   }
 
@@ -75,7 +74,7 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   async logActivity(
     @Request() req: any,
-    @Body() body: { minutes: number; xp?: number; wordsCount?: number },
+    @Body() body: ActivityDto,
   ) {
     const userId = req.user.id;
     // The browser reports a minute or so at a time. Anything larger, or far more often, is not studying.

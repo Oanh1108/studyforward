@@ -11,6 +11,8 @@ import {
   recordWordProgressToDb,
   SpacedWordItem,
 } from "@/lib/spacedRepetition";
+import { API_BASE } from '@/lib/apiBase';
+import { getAccessToken } from '@/lib/authToken';
 
 interface CustomWord {
   id: number;
@@ -146,10 +148,10 @@ export default function ListeningPracticePage() {
       try {
         const token =
           typeof window !== "undefined"
-            ? localStorage.getItem("accessToken") || localStorage.getItem("token")
+            ? getAccessToken() || localStorage.getItem("token")
             : null;
         if (!token) return;
-        const apiUrl = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+        const apiUrl = API_BASE;
         const res = await fetch(`${apiUrl}/api/vocabulary/custom`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -403,7 +405,7 @@ export default function ListeningPracticePage() {
   }, [targetHeadword]);
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: "var(--bg-subtle)" }}>
+    <div className="min-h-dvh flex flex-col" style={{ background: "var(--bg-subtle)" }}>
       {/* Top Header */}
       <header
         style={{ background: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}

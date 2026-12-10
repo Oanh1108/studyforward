@@ -16,7 +16,7 @@ function StudySessionContent() {
   const sessionId = searchParams.get('sessionId') || undefined;
 
   return (
-    <div className="flex flex-col h-screen bg-[var(--bg-main)]">
+    <div className="flex flex-col h-dvh bg-[var(--bg-main)]">
       <div className="flex-1 overflow-y-auto px-2">
         <StudySessionView 
           initialFolderId={initialFolderId} 
@@ -31,7 +31,7 @@ function StudySessionContent() {
 
 export default function StudyPage() {
   return (
-    <Suspense fallback={<div className="flex h-screen items-center justify-center">Đang tải...</div>}>
+    <Suspense fallback={<div className="flex h-dvh items-center justify-center">Đang tải...</div>}>
       <StudySessionContent />
     </Suspense>
   );

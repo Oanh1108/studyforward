@@ -7,6 +7,7 @@ import { UserPlus } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { useAuth } from "@/lib/authContext";
 import { warmBackend } from "@/lib/warmBackend";
+import { API_BASE } from '@/lib/apiBase';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -122,7 +123,7 @@ export default function RegisterPage() {
 
   if (authLoading || isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-dvh flex items-center justify-center">
         <div className="w-8 h-8 rounded-full border-4 border-[var(--brand)] border-t-transparent animate-spin"></div>
       </div>
     );
@@ -331,7 +332,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-12 px-4 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-[var(--lp-on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-12 px-4 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-[var(--on-brand)] font-bold text-[15px] shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -347,8 +348,7 @@ export default function RegisterPage() {
               type="button"
               onClick={() => {
                 setIsGoogleSubmitting(true);
-                const fallbackUrl = process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002';
-                const baseUrl = (process.env.NEXT_PUBLIC_API_URL || fallbackUrl).replace(/\/+$/, '');
+                const baseUrl = API_BASE;
                 // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- cross-origin API URL, not an internal route
                 window.location.href = `${baseUrl}/api/auth/google`;
               }}

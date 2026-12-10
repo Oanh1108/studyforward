@@ -8,6 +8,10 @@ export class FocusSession {
   @Column()
   userId: number;
 
+  /** Which place the learner studied in: a flight, a train ride, a café or the library. Older rows are flights. */
+  @Column({ type: 'varchar', length: 20, default: 'flight' })
+  mode: string;
+
   @Column()
   departure: string;
 

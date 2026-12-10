@@ -2,6 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractYouTubeId, parseTranscript } from './youtubeUtils.ts';
 
+test('extractYouTubeId reads shorts, live and trailing-slash links', () => {
+  assert.equal(extractYouTubeId('https://www.youtube.com/shorts/WCHYVu_7SPs'), 'WCHYVu_7SPs');
+  assert.equal(extractYouTubeId('https://www.youtube.com/live/WCHYVu_7SPs?si=x'), 'WCHYVu_7SPs');
+  assert.equal(extractYouTubeId('https://youtu.be/WCHYVu_7SPs/'), 'WCHYVu_7SPs');
+  assert.equal(extractYouTubeId('https://www.youtube.com/watch?v=WCHYVu_7SPs&t=30s'), 'WCHYVu_7SPs');
+  assert.equal(extractYouTubeId('https://www.youtube.com/playlist?list=PLabcdefghijk'), null);
+});
+
 test('extractYouTubeId reads watch, share and embed links', () => {
   assert.equal(extractYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
   assert.equal(extractYouTubeId('https://youtu.be/LGqxqxDysO4?si=gGQbZa5gi18_D4oq'), 'LGqxqxDysO4');

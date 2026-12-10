@@ -7,13 +7,17 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { COVER_TYPES, MAX_COVER_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES, isOwnUpload } from '@/lib/courses/videos';
 import { errorMessage } from '@/lib/errors';
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+import { API_BASE } from '@/lib/apiBase';
+import { COOKIE_SESSION_TOKEN } from '@/lib/authToken';
 
-/** Asks the API server who this token belongs to. */
-async function isAdmin(token: string | null): Promise<boolean> {
-  if (!token) return false;
+/** Asks the API server who is calling: by the token if the page sent a real one, otherwise by the login cookie that came with the request. */
+async function isAdmin(token: string | null, cookie: string | null): Promise<boolean> {
+  const headers: Record<string, string> = {};
+  if (token && token !== COOKIE_SESSION_TOKEN) headers.Authorization = `Bearer ${token}`;
+  else if (cookie) headers.cookie = cookie;
+  if (!headers.Authorization && !headers.cookie) return false;
   try {
-    const res = await fetch(`${API_BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+    const res = await fetch(`${API_BASE}/api/auth/me`, { headers, cache: 'no-store' });
     if (!res.ok) return false;
     const user = (await res.json()) as { role?: string };
     return user.role?.toLowerCase() === 'admin';
@@ -35,7 +39,7 @@ export async function POST(request: Request) {
       body,
       request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
-        if (!(await isAdmin(clientPayload))) throw new Error('Chỉ quản trị viên được tải video lên.');
+        if (!(await isAdmin(clientPayload, request.headers.get('cookie')))) throw new Error('Chỉ quản trị viên được tải video lên.');
         if (pathname.startsWith('course-covers/')) return { allowedContentTypes: COVER_TYPES, maximumSizeInBytes: MAX_COVER_BYTES, addRandomSuffix: true };
         if (!pathname.startsWith('course-videos/')) throw new Error('Đường dẫn không hợp lệ.');
         return { allowedContentTypes: VIDEO_TYPES, maximumSizeInBytes: MAX_UPLOAD_BYTES, addRandomSuffix: true };
@@ -49,7 +53,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? null;
-  if (!(await isAdmin(token))) return Response.json({ error: 'Không có quyền.' }, { status: 403 });
+  if (!(await isAdmin(token, request.headers.get('cookie')))) return Response.json({ error: 'Không có quyền.' }, { status: 403 });
   const url = new URL(request.url).searchParams.get('url');
   if (!isOwnUpload(url)) return Response.json({ error: 'Không phải file đã tải lên.' }, { status: 400 });
   try {

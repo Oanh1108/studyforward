@@ -12,6 +12,7 @@ import { MobileBottomBar } from '@/components/navigation/MobileBottomBar';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserMenu } from '@/components/navigation/UserMenu';
 import { OnlineBadge } from '@/components/presence/Presence';
+import { FloatingChat } from '@/components/chat/FloatingChat';
 import Link from 'next/link';
 import { DashboardView } from './DashboardView';
 import { CoursesHub } from './courses/CoursesHub';
@@ -498,6 +499,8 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
         activeTab={activeTab}
         onSelectTab={goToTab}
       />
+
+      <FloatingChat />
 
       {/* Interactive Lesson Modal Runner */}
       {activeLesson && (

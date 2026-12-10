@@ -12,4 +12,8 @@ export class UserPresence {
 
   @Column({ type: 'boolean', default: false })
   studying: boolean;
+
+  /** When the current visit began: a check-in after a gap longer than the online window starts a new one. */
+  @Column({ type: 'timestamptz', nullable: true })
+  sessionStartedAt: Date | null;
 }

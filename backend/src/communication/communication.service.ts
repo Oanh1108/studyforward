@@ -32,7 +32,7 @@ Rules:
 3. If the learner's last message has a mistake or sounds unnatural, put a better version in feedback.correction and a short explanation in Vietnamese in feedback.tip. Otherwise leave both empty. Do not correct inside your reply.
 4. Give 2-3 things the learner could say next, with Vietnamese meanings.
 5. Give 2-3 useful words or phrases from this moment, with IPA and Vietnamese meaning.
-6. In goalsDone, list the numbers of the goals the learner's own messages have achieved so far.
+6. In goalsDone, list the numbers of the goals the learner's own messages have achieved so far.${s.note ? `\n7. ${s.note}` : ''}
 
 Answer only with JSON:
 {"reply":"","replyVi":"Vietnamese translation of reply","suggestions":[{"en":"","vi":""}],"vocabulary":[{"word":"","ipa":"","meaning":""}],"feedback":{"correction":"","tip":""},"goalsDone":[]}`;

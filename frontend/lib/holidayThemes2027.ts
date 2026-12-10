@@ -1,4 +1,6 @@
 import type { Palette } from './palette';
+import { getAccessToken } from './authToken.ts';
+import { API_BASE } from './apiBase.ts';
 
 export type HolidayMode =
   | 'auto'
@@ -45,10 +47,10 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
     particle: 'sparkle',
     particleColors: ['#fbbf24', '#38bdf8', '#fde68a'],
     windowDays: [7, 3],
-    /** https://colorhunt.co/palette/0b1849124d1ce4b028ebede3 */
+    /** Curated Sapphire & Champagne Gold palette */
     palette: {
-      colors: ['#0b1849', '#124d1c', '#e4b028', '#ebede3'],
-      roles: { deep: 0, brand: 0, accent: 2, light: 3 },
+      colors: ['#0b1644', '#1d4ed8', '#fbbf24', '#f8fafc'],
+      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
   {
@@ -81,10 +83,10 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
     particle: 'rose',
     particleColors: ['#f472b6', '#fb7185', '#fbcfe8'],
     windowDays: [10, 2],
-    /** https://colorhunt.co/palette/cb7087edbecaffd6dcfff1e4 */
+    /** Curated Deep Rose & Blush Pink palette */
     palette: {
-      colors: ['#cb7087', '#edbeca', '#ffd6dc', '#fff1e4'],
-      roles: { deep: 0, brand: 0, accent: 1, light: 3 },
+      colors: ['#881337', '#be185d', '#fda4af', '#fff1f2'],
+      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
   {
@@ -99,10 +101,10 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
     particle: 'star',
     particleColors: ['#fbbf24', '#ef4444', '#fde047'],
     windowDays: [12, 3],
-    /** https://colorhunt.co/palette/f5f5dcfbc02dff8f00c62828 */
+    /** Curated Crimson & Gold Star palette */
     palette: {
-      colors: ['#f5f5dc', '#fbc02d', '#ff8f00', '#c62828'],
-      roles: { deep: 3, brand: 3, accent: 1, light: 0 },
+      colors: ['#7f1d1d', '#dc2626', '#fbbf24', '#fefce8'],
+      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
   {
@@ -117,10 +119,10 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
     particle: 'star',
     particleColors: ['#f59e0b', '#dc2626', '#fcd34d'],
     windowDays: [12, 3],
-    /** https://colorhunt.co/palette/972828e45742eb7f31fcad38 */
+    /** Curated Ceremonial Crimson & Autumn Gold palette */
     palette: {
-      colors: ['#972828', '#e45742', '#eb7f31', '#fcad38'],
-      roles: { deep: 0, brand: 0, accent: 3, light: 3 },
+      colors: ['#7c1d1d', '#b91c1c', '#f59e0b', '#fffbeb'],
+      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
   {
@@ -135,10 +137,10 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
     particle: 'lantern',
     particleColors: ['#f59e0b', '#fb923c', '#fde047'],
     windowDays: [14, 2],
-    /** https://colorhunt.co/palette/fef3e2f4ae52d4621a2a1a0e */
+    /** Curated Warm Lantern Amber & Moon Gold palette */
     palette: {
-      colors: ['#fef3e2', '#f4ae52', '#d4621a', '#2a1a0e'],
-      roles: { deep: 3, brand: 2, accent: 1, light: 0 },
+      colors: ['#7c2d12', '#c2410c', '#fbbf24', '#fffbeb'],
+      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
   {
@@ -153,10 +155,10 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
     particle: 'leaf',
     particleColors: ['#f97316', '#eab308', '#fb923c'],
     windowDays: [12, 2],
-    /** https://colorhunt.co/palette/1a4c59c18652e9c5a2ffeed9 */
+    /** Curated Deep Teal & Warm Amber Gold palette */
     palette: {
-      colors: ['#1a4c59', '#c18652', '#e9c5a2', '#ffeed9'],
-      roles: { deep: 0, brand: 0, accent: 1, light: 3 },
+      colors: ['#134e4a', '#0f766e', '#f59e0b', '#fffbeb'],
+      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
   {
@@ -171,10 +173,10 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
     particle: 'snow',
     particleColors: ['#93c5fd', '#fca5a5', '#cbd5e1'],
     windowDays: [18, 3],
-    /** https://colorhunt.co/palette/607456eee0ccba6a4c7b2525 */
+    /** Curated Deep Pine Emerald, Festive Gold & Snow palette (avoids muddy green+red RGB mix) */
     palette: {
-      colors: ['#607456', '#eee0cc', '#ba6a4c', '#7b2525'],
-      roles: { deep: 0, brand: 3, accent: 2, light: 1 },
+      colors: ['#062e24', '#0f5132', '#fbbf24', '#f8fafc'],
+      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
 ];
@@ -280,10 +282,6 @@ export function tracksFor(holidayId: string, config?: Pick<SiteThemeConfig, 'mus
 export const SITE_THEME_CACHE_KEY = 'sf:site-theme';
 const LEGACY_TET_KEY = 'dashboard:tet-theme';
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')
-).replace(/\/+$/, '');
 
 function dayDiff(targetIso: string, now: Date): number {
   const [y, m, d] = targetIso.split('-').map(Number);
@@ -410,7 +408,7 @@ export async function updateAdminSiteTheme(
 ): Promise<SiteThemeConfig> {
   const token =
     typeof window !== 'undefined'
-      ? localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken')
+      ? getAccessToken()
       : null;
   const res = await fetch(`${API_BASE}/api/admin/site-theme`, {
     method: 'PATCH',
@@ -433,7 +431,7 @@ export async function updateAdminSiteTheme(
 export async function lookupYoutubeForAdmin(url: string): Promise<{ id: string; title: string; author: string }> {
   const token =
     typeof window !== 'undefined'
-      ? localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken')
+      ? getAccessToken()
       : null;
   const res = await fetch(`${API_BASE}/api/admin/youtube-info?url=${encodeURIComponent(url)}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},

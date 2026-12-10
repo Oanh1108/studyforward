@@ -136,11 +136,12 @@ export interface BulkImportResponse {
   folderName?: string;
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://studyforward.onrender.com' : 'http://localhost:3002')).replace(/\/+$/, '');
+import { API_BASE } from './apiBase.ts';
+import { getAccessToken } from './authToken.ts';
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+  return getAccessToken();
 }
 
 async function requestApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {

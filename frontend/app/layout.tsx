@@ -47,11 +47,11 @@ export default function RootLayout({
         {/* Runs before first paint. (1) Applies the saved or system theme, so dark-mode visitors never see a light flash while ThemeProvider waits for hydration (same rule as ThemeProvider). (2) A saved login hides the landing page so a returning visitor does not see it flash before the redirect (see AuthRedirect). */}
         <script
           dangerouslySetInnerHTML={{
-            __html: "try{var d=document.documentElement,t=localStorage.getItem(\"theme\");if(t?t===\"dark\":matchMedia(\"(prefers-color-scheme: dark)\").matches)d.classList.add(\"dark\");if(localStorage.getItem(\"accessToken\")||sessionStorage.getItem(\"accessToken\"))d.classList.add(\"lp-redirecting\")}catch(e){}",
+            __html: "try{var d=document.documentElement,t=localStorage.getItem(\"theme\");if(t?t===\"dark\":matchMedia(\"(prefers-color-scheme: dark)\").matches)d.classList.add(\"dark\");if(localStorage.getItem(\"accessToken\")||sessionStorage.getItem(\"accessToken\")||localStorage.getItem(\"user\")||sessionStorage.getItem(\"user\"))d.classList.add(\"lp-redirecting\")}catch(e){}",
           }}
         />
       </head>
-      <body className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-300" suppressHydrationWarning>
+      <body className="min-h-dvh bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-300" suppressHydrationWarning>
         <AuthProvider>
           <ThemeProvider>
             <TetMusicProvider>
