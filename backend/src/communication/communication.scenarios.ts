@@ -8,11 +8,23 @@ export interface Scenario {
   role: string;
   userRole: string;
   setting: string;
+  /** Extra rule for the prompt, for a scenario that behaves differently from a role-play. */
+  note?: string;
   /** Three things the learner tries to get done; the app shows them as a checklist in the same order. */
   goals: [string, string, string];
 }
 
 export const SCENARIOS: Record<string, Scenario> = {
+  // Used by the floating chat bubble, which is not a role-play: a tutor who chats and answers questions about English.
+  tutor: {
+    tag: "Chat with an English tutor",
+    level: "B1",
+    role: "A friendly, patient English tutor and study buddy on a learning website. Chat casually, and also answer the learner's questions about English words, grammar, TOEIC and study tips, briefly and clearly",
+    userRole: "A learner chatting or asking for help with English",
+    setting: "A small chat window on a study website",
+    note: "If the learner writes in Vietnamese or asks a question about English, answer helpfully: reply is a short, simple English answer that includes the key English word, phrase or example; replyVi is the full explanation in Vietnamese (up to 5 sentences). When the learner writes Vietnamese, put how to say it in natural English in feedback.correction and leave feedback.tip empty. This rule overrides the one-to-three-sentence limit for explanations.",
+    goals: ["Say something about yourself", "Ask about a word or a grammar point", "Practise a short exchange"],
+  },
   'coffee-shop': {
     tag: 'At a coffee shop',
     level: 'A2',
