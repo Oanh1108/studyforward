@@ -8,7 +8,7 @@ import { StudyForwardLogo } from '@/components/StudyForwardLogo';
 
 export default function PlacementTestPage() {
   return (
-    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-primary)] font-sans transition-colors duration-300">
+    <div className="min-h-dvh bg-[var(--bg-main)] text-[var(--text-primary)] font-sans transition-colors duration-300">
       <header className="flex items-center justify-between p-4 md:px-8 border-b border-[var(--border)] bg-[var(--bg-card)] sticky top-0 z-40 shadow-sm">
         <div className="flex items-center gap-4">
           <StudyForwardLogo />

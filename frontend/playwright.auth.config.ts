@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // Browser tests of sign-in. They need a backend on :3999 (its own scratch database, AUTH_RATE_LIMIT=1000,
@@ -10,7 +11,7 @@ const PORT = 3124;
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /(cookie-auth|classic-auth|pages-smoke|listening-part2|vocab-study|vocab-list|vocab-import|farm|focus-link)\.spec\.ts/,
+  testMatch: /(cookie-auth|classic-auth|pages-smoke|listening-part2|vocab-study|vocab-list|vocab-import|farm|focus-link|chat-call)\.spec\.ts/,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   workers: 1,
@@ -23,5 +24,12 @@ export default defineConfig({
     timeout: 120_000,
     env: { NEXT_DIST_DIR: '.next-e2e' },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // A fake microphone that plays one short loud sound and then silence (for the call with the chat tutor), and no permission prompt.
+  projects: [{
+    name: 'chromium',
+    use: {
+      ...devices['Desktop Chrome'],
+      launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${resolve('e2e/fixtures/speech-then-silence.wav')}%noloop`] },
+    },
+  }],
 });

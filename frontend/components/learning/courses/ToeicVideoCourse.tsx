@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronLeft, ChevronRight, Compass, Download, Headphones, Globe, Lock, MoreVertical, Loader2, Pencil, Play, Plus, RefreshCw, Target, Trash2, Users, Video } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronLeft, ChevronRight, Compass, Download, Headphones, Globe, ListVideo, Lock, MoreVertical, Loader2, Pencil, Play, Plus, RefreshCw, Search, Target, Trash2, Users, Video, X } from 'lucide-react';
 import { courseVideosApi } from '@/lib/courseVideosApi';
 import { byTest, isAutoCover, isOwnUpload, kindOf, partLabel, yearOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
 import { useAuth } from '@/lib/authContext';
@@ -22,13 +22,19 @@ const videoInAddress = () => {
   const id = Number(new URLSearchParams(window.location.search).get('video'));
   return Number.isInteger(id) && id > 0 ? id : null;
 };
+/** Prefer real YouTube thumbnail over auto-generated gradient slides when a video has a youtubeId. */
+const thumbOf = (v: CourseVideo) => {
+  if (v.coverUrl && (!v.youtubeId || !isAutoCover(v.coverUrl))) return v.coverUrl;
+  if (v.youtubeId) return `https://img.youtube.com/vi/${v.youtubeId}/mqdefault.jpg`;
+  return v.coverUrl || '';
+};
 const menuItem = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold data-[focus]:bg-[var(--bg-subtle)] cursor-pointer';
 
 export function ToeicVideoCourse({
   onBackToLevels,
   modeSwitcher,
 }: {
-  onBackToLevels: () => void;
+  onBackToLevels?: () => void;
   modeSwitcher?: React.ReactNode;
 }) {
   const { isAdmin } = useAuth();
@@ -51,6 +57,10 @@ export function ToeicVideoCourse({
   const [editing, setEditing] = useState<CourseVideo | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CourseVideo | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
+  const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'browse' | 'studio'>('browse');
+  const [navTab, setNavTab] = useState<'home' | 'test' | 'theory' | 'watched'>('home');
+  const [unwatchedOnly, setUnwatchedOnly] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -65,24 +75,42 @@ export function ToeicVideoCourse({
   }, [load]);
 
   const every = videos ?? [];
-  const all = every.filter((v) => kindOf(v) === kind);
+  const all =
+    navTab === 'home'
+      ? every
+      : navTab === 'watched'
+        ? every.filter((v) => v.watched)
+        : every.filter((v) => kindOf(v) === navTab);
   // a playlist is the videos of one test; one whose last video was removed falls back to everything
   const selectedYear = all.some((v) => yearOf(v.testName) === year) ? year : null;
   const inYear = selectedYear === null ? all : all.filter((v) => yearOf(v.testName) === selectedYear);
   const selected = inYear.some((v) => v.testName === playlist) ? playlist : null;
   const inPlaylist = selected === null ? inYear : inYear.filter((v) => v.testName === selected);
-  const shown = part === 'all' ? inPlaylist : inPlaylist.filter((v) => v.part === part);
+  const byPart = part === 'all' ? inPlaylist : inPlaylist.filter((v) => v.part === part);
+  const byWatch = unwatchedOnly ? byPart.filter((v) => !v.watched) : byPart;
+  const q = search.trim().toLowerCase();
+  const shown = q
+    ? byWatch.filter(
+        (v) =>
+          v.title.toLowerCase().includes(q) ||
+          v.testName.toLowerCase().includes(q) ||
+          partLabel(v.part, kindOf(v)).toLowerCase().includes(q),
+      )
+    : byWatch;
   const watching = watchId !== null && (videos === null || every.some((v) => v.id === watchId));
   // a link or a reload may name a video of the other tab
   useEffect(() => {
     const named = videos?.find((v) => v.id === watchId);
     if (named) setKind(kindOf(named));
   }, [videos, watchId]);
-  const chooseKind = (next: VideoKind) => {
-    setKind(next);
+  const chooseNav = (next: 'home' | 'test' | 'theory' | 'watched') => {
+    setNavTab(next);
+    if (next === 'test' || next === 'theory') setKind(next);
     setPart('all');
     setPlaylist(null);
     setYear(null);
+    setUnwatchedOnly(false);
+    setViewMode('browse');
   };
   const active = shown.find((v) => v.id === watchId) ?? shown[0];
   const position = active ? shown.indexOf(active) : -1;
@@ -219,29 +247,105 @@ export function ToeicVideoCourse({
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3.5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           {watching && (
             <button
               type="button"
               onClick={toGrid}
               aria-label="Quay lại danh sách video"
               title="Quay lại danh sách video"
-              className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+              className="-ml-2 inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-bold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] cursor-pointer"
             >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Quay lại</span>
             </button>
           )}
-          <h1 className="min-w-0 truncate text-base font-extrabold tracking-tight text-[var(--text-primary)] md:text-lg">Video TOEIC</h1>
+
+          {!watching && every.length > 0 && (
+            <div role="tablist" aria-label="Phân loại video" className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1">
+              {(
+                [
+                  { id: 'home', label: 'Tất cả' },
+                  { id: 'test', label: 'Chữa đề' },
+                  { id: 'theory', label: 'Lý thuyết' },
+                  { id: 'watched', label: 'Đã xem' },
+                ] as const
+              ).map(({ id, label }) => {
+                const activeTab = viewMode === 'browse' && navTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab}
+                    onClick={() => chooseNav(id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      activeTab
+                        ? 'bg-[var(--brand)] text-[var(--on-brand)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!watching && every.length > 0 && (
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm video, đề..."
+                aria-label="Tìm kiếm video"
+                className="h-10 w-full rounded-full border border-[var(--border)] bg-[var(--bg-card)] pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Xóa tìm kiếm"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
           {modeSwitcher}
           {isAdmin && every.length > 0 && !watching && (
-            <button type="button" onClick={() => { setPicking((on) => !on); setPicked(new Set()); }} aria-pressed={picking} className={`${quietButton} ${picking ? '!border-[var(--brand)] !text-[var(--brand-text)]' : ''}`}>
-              <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong chọn nhiều đề' : 'Chọn nhiều đề'}
+            <>
+              <button
+                type="button"
+                onClick={() => setViewMode(viewMode === 'studio' ? 'browse' : 'studio')}
+                aria-pressed={viewMode === 'studio'}
+                className={`${quietButton} !min-h-10 ${viewMode === 'studio' ? '!border-[var(--brand)] !bg-[var(--brand-light)] !text-[var(--brand-text)]' : ''}`}
+              >
+                <ListVideo className="h-4 w-4" aria-hidden="true" /> Studio
+              </button>
+              {viewMode === 'browse' && (
+                <button
+                  type="button"
+                  onClick={() => { setPicking((on) => !on); setPicked(new Set()); }}
+                  aria-pressed={picking}
+                  className={`${quietButton} !min-h-10 ${picking ? '!border-[var(--brand)] !text-[var(--brand-text)]' : ''}`}
+                >
+                  <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong' : 'Cấp quyền'}
+                </button>
+              )}
+            </>
+          )}
+          {isAdmin && every.length > 0 && (
+            <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} !min-h-10`}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
             </button>
           )}
-          {isAdmin && every.length > 0 && addButton}
         </div>
       </header>
 
@@ -269,7 +373,7 @@ export function ToeicVideoCourse({
                 </h2>
                 <p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">
                   {isAdmin
-                    ? 'Chưa có video sửa đề nào — hãy thêm video đầu tiên bằng link YouTube hoặc tải file từ máy.'
+                    ? 'Chưa có video nào — hãy thêm video đầu tiên bằng link YouTube hoặc tải file từ máy.'
                     : 'Tài khoản của bạn chưa được cấp quyền xem video nào, hoặc kho video đang được cập nhật. Liên hệ quản trị viên để được cấp quyền; trong lúc đó bạn vẫn luyện được các kỹ năng bên dưới.'}
                 </p>
               </div>
@@ -315,24 +419,26 @@ export function ToeicVideoCourse({
               </span>
             </Link>
 
-            <button
-              type="button"
-              onClick={onBackToLevels}
-              className="group text-left p-4 rounded-2xl bg-[var(--bg-subtle)] hover:bg-indigo-500/10 border border-[var(--border)] hover:border-indigo-400/50 transition-all flex flex-col justify-between gap-3 cursor-pointer"
-            >
-              <div>
-                <span className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
-                  <Compass className="w-4 h-4" />
-                </span>
-                <div className="font-bold text-sm text-[var(--text-primary)]">Bài học theo cấp độ</div>
-                <div className="text-xs text-[var(--text-secondary)] mt-1">
-                  Củng cố ngữ pháp & chiến thuật làm bài từ A1–B2.
+            {onBackToLevels && (
+              <button
+                type="button"
+                onClick={onBackToLevels}
+                className="group text-left p-4 rounded-2xl bg-[var(--bg-subtle)] hover:bg-indigo-500/10 border border-[var(--border)] hover:border-indigo-400/50 transition-all flex flex-col justify-between gap-3 cursor-pointer"
+              >
+                <div>
+                  <span className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
+                    <Compass className="w-4 h-4" />
+                  </span>
+                  <div className="font-bold text-sm text-[var(--text-primary)]">Bài học theo cấp độ</div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-1">
+                    Củng cố ngữ pháp & chiến thuật làm bài từ A1–B2.
+                  </div>
                 </div>
-              </div>
-              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 group-hover:gap-1.5 transition-all">
-                Xem khóa học <ArrowRight className="w-3.5 h-3.5" />
-              </span>
-            </button>
+                <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 group-hover:gap-1.5 transition-all">
+                  Xem khóa học <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            )}
 
             <Link
               href="/placement-test"
@@ -354,201 +460,309 @@ export function ToeicVideoCourse({
           </div>
         </div>
       ) : !watching ? (
-        <>
-          <div role="tablist" aria-label="Loại video" className="flex gap-5 border-b border-[var(--border)]">
-            {([['test', 'Chữa đề'], ['theory', 'Lý thuyết']] as const).map(([id, name]) => (
-              <button key={id} type="button" role="tab" aria-selected={kind === id} onClick={() => chooseKind(id)} className={`-mb-px inline-flex min-h-10 items-center gap-1.5 border-b-2 px-1 text-sm font-bold cursor-pointer ${focusRing} ${kind === id ? 'border-[var(--brand)] text-[var(--brand-text)]' : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
-                {name}
-                <span className="rounded-full bg-[var(--bg-muted)] px-1.5 text-xs tabular-nums text-[var(--text-secondary)]">{every.filter((v) => kindOf(v) === id).length}</span>
+        <div className="space-y-4">
+          {/* Clean single-row filter bar: Playlist & Part dropdowns + Unwatched toggle */}
+          {all.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {filters(false)}
+              <button
+                type="button"
+                aria-pressed={unwatchedOnly}
+                onClick={() => setUnwatchedOnly((u) => !u)}
+                className={`min-h-9 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
+                  unwatchedOnly
+                    ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--on-brand)]'
+                    : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Chưa xem
               </button>
-            ))}
-          </div>
-          {all.length > 0 && filters(false)}
-          {isAdmin && picking && (
-            <div className={`${card} sticky top-2 z-10 flex flex-wrap items-center gap-2 p-3`} role="region" aria-label="Đổi quyền nhiều đề">
-              <span className="text-sm font-bold text-[var(--text-primary)]">{picked.size} đề đã chọn</span>
-              <button type="button" className={`${quietButton} !min-h-9`} onClick={() => setPicked(new Set(byTest(shown).map((g) => g.testName)))}>Chọn tất cả ({byTest(shown).length})</button>
-              <button type="button" className={`${quietButton} !min-h-9`} disabled={picked.size === 0} onClick={() => setPicked(new Set())}>Bỏ chọn</button>
-              <span className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
-              <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, true, 'Đã công khai')}>
-                <Globe className="h-4 w-4 text-emerald-500" aria-hidden="true" /> Công khai
-              </button>
-              <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, false, 'Đã chuyển sang riêng tư')}>
-                <Lock className="h-4 w-4" aria-hidden="true" /> Riêng tư
-              </button>
-              <button type="button" disabled={picked.size === 0 || bulkBusy} className={primaryButton} onClick={() => setBulkAccount(true)}>
-                <Users className="h-4 w-4" aria-hidden="true" /> Cấp cho tài khoản…
-              </button>
-              {bulkBusy && <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" aria-label="Đang lưu" />}
+              {isAdmin && selected !== null && accessControl(selected, !!inPlaylist[0]?.isPublic)}
             </div>
           )}
-          {shown.length === 0 ? (
-            <p className={`${card} p-10 text-center text-sm text-[var(--text-secondary)]`}>
-              {all.length > 0 ? 'Chưa có video cho phần này.' : kind === 'theory' ? (isAdmin ? 'Chưa có bài lý thuyết nào. Bấm "Thêm video" để thêm bài đầu tiên.' : 'Chưa có bài lý thuyết nào dành cho bạn.') : 'Chưa có video chữa đề nào dành cho bạn.'}
-            </p>
-          ) : (
-            byTest(shown).map((group) => {
-              const totalInGroup = all.filter((v) => v.testName === group.testName).length;
-              const watchedInGroup = all.filter((v) => v.testName === group.testName && v.watched).length;
-              const groupPct = totalInGroup > 0 ? Math.round((watchedInGroup / totalInGroup) * 100) : 0;
 
-              return (
-              <section key={group.testName} aria-label={group.testName} className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="text-sm font-extrabold text-[var(--text-primary)]">
-                      {group.testName}
-                    </h2>
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--bg-muted)]" aria-hidden="true">
-                        <div className="h-full rounded-full bg-emerald-500 transition-all duration-300" style={{ width: `${groupPct}%` }} />
-                      </div>
-                      <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
-                        đã xem {watchedInGroup}/{totalInGroup}
-                      </span>
-                    </div>
-                  </div>
-                  {isAdmin && (picking ? (
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
-                      <input
-                        type="checkbox"
-                        checked={picked.has(group.testName)}
-                        onChange={(e) => setPicked((now) => { const next = new Set(now); if (e.target.checked) next.add(group.testName); else next.delete(group.testName); return next; })}
-                        className="h-4 w-4 accent-[var(--brand)]"
-                      />
-                      {group.videos[0]?.isPublic ? 'Công khai' : 'Riêng tư'} · chọn đề này
-                    </label>
-                  ) : accessControl(group.testName, !!group.videos[0]?.isPublic))}
+          {isAdmin && (picking || viewMode === 'studio') && (
+              <div className={`${card} sticky top-2 z-10 flex flex-wrap items-center gap-2 p-3`} role="region" aria-label="Đổi quyền nhiều đề">
+                <span className="text-sm font-bold text-[var(--text-primary)]">{picked.size} đề đã chọn</span>
+                <button type="button" className={`${quietButton} !min-h-9`} onClick={() => setPicked(new Set(byTest(shown).map((g) => g.testName)))}>Chọn tất cả ({byTest(shown).length})</button>
+                <button type="button" className={`${quietButton} !min-h-9`} disabled={picked.size === 0} onClick={() => setPicked(new Set())}>Bỏ chọn</button>
+                <span className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
+                <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, true, 'Đã công khai')}>
+                  <Globe className="h-4 w-4 text-emerald-500" aria-hidden="true" /> Công khai
+                </button>
+                <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, false, 'Đã chuyển sang riêng tư')}>
+                  <Lock className="h-4 w-4" aria-hidden="true" /> Riêng tư
+                </button>
+                <button type="button" disabled={picked.size === 0 || bulkBusy} className={primaryButton} onClick={() => setBulkAccount(true)}>
+                  <Users className="h-4 w-4" aria-hidden="true" /> Cấp cho tài khoản…
+                </button>
+                {bulkBusy && <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" aria-label="Đang lưu" />}
+              </div>
+            )}
+
+            {shown.length === 0 ? (
+              <p className={`${card} p-10 text-center text-sm text-[var(--text-secondary)]`}>
+                {every.length > 0 ? 'Không tìm thấy video phù hợp.' : 'Chưa có video nào.'}
+              </p>
+            ) : viewMode === 'studio' && isAdmin ? (
+              /* YouTube Studio-style Management Table */
+              <div className={`${card} overflow-hidden`}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[680px] text-left text-sm">
+                    <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      <tr>
+                        <th className="w-10 px-4 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label="Chọn tất cả đề"
+                            checked={byTest(shown).length > 0 && byTest(shown).every((g) => picked.has(g.testName))}
+                            onChange={(e) => setPicked(e.target.checked ? new Set(byTest(shown).map((g) => g.testName)) : new Set())}
+                            className="h-4 w-4 accent-[var(--brand)]"
+                          />
+                        </th>
+                        <th className="px-3 py-3">Video</th>
+                        <th className="px-3 py-3">Danh sách phát</th>
+                        <th className="px-3 py-3">Part</th>
+                        <th className="px-3 py-3">Chế độ hiển thị</th>
+                        <th className="px-4 py-3 text-right">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {shown.map((v) => (
+                        <tr key={v.id} className="group hover:bg-[var(--bg-subtle)]/60">
+                          <td className="px-4 py-3 align-middle">
+                            <input
+                              type="checkbox"
+                              aria-label={`Chọn đề ${v.testName}`}
+                              checked={picked.has(v.testName)}
+                              onChange={(e) =>
+                                setPicked((now) => {
+                                  const next = new Set(now);
+                                  if (e.target.checked) next.add(v.testName);
+                                  else next.delete(v.testName);
+                                  return next;
+                                })
+                              }
+                              className="h-4 w-4 accent-[var(--brand)]"
+                            />
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => openVideo(v.id)}
+                                className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)] cursor-pointer"
+                              >
+                                {thumbOf(v) ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={thumbOf(v)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                ) : (
+                                  <Play className="mx-auto h-5 w-5 text-[var(--brand)]" />
+                                )}
+                              </button>
+                              <div className="min-w-0">
+                                <button type="button" onClick={() => openVideo(v.id)} className="line-clamp-1 text-left font-bold text-[var(--text-primary)] hover:text-[var(--brand-text)] cursor-pointer">
+                                  {v.title}
+                                </button>
+                                <p className="line-clamp-1 text-xs text-[var(--text-muted)]">
+                                  {v.description || (v.youtubeId ? `YouTube · ${v.youtubeId}` : 'Video tải lên')}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-xs font-semibold text-[var(--text-secondary)]">{v.testName}</td>
+                          <td className="px-3 py-3">
+                            <span className="inline-flex rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-bold text-[var(--text-secondary)]">
+                              {partLabel(v.part, kindOf(v))}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            <button
+                              type="button"
+                              onClick={() => setGranting(v.testName)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--brand)] cursor-pointer"
+                            >
+                              {v.isPublic ? <Globe className="h-3.5 w-3.5 text-emerald-500" /> : <Lock className="h-3.5 w-3.5" />}
+                              {v.isPublic ? 'Công khai' : 'Riêng tư'}
+                            </button>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button type="button" onClick={() => openVideo(v.id)} title="Xem" aria-label={`Xem ${v.title}`} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer">
+                                <Play className="h-4 w-4" />
+                              </button>
+                              <button type="button" onClick={() => setEditing(v)} title="Sửa" aria-label={`Sửa ${v.title}`} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer">
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button type="button" onClick={() => setDeleting(v)} title="Xóa" aria-label={`Xóa ${v.title}`} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-rose-500/10 hover:text-rose-600 cursor-pointer">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-            <ul className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-              {group.videos.map((v) => {
-                const autoCover = isAutoCover(v.coverUrl ?? '');
-                return (
-                <li key={v.id} className="min-w-0">
-                  <button type="button" onClick={() => openVideo(v.id)} className={`group block w-full rounded-xl text-left cursor-pointer ${focusRing}`}>
-                    <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-muted)] shadow-xs transition-shadow group-hover:shadow-md">
-                      {v.coverUrl || v.youtubeId ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={v.coverUrl || `https://img.youtube.com/vi/${v.youtubeId}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 motion-safe:group-hover:scale-105" />
-                      ) : (
-                        <Play className="h-10 w-10 text-[var(--brand)]" aria-hidden="true" />
-                      )}
-                      {/* Play cue on every video card */}
-                      <span
-                        aria-hidden="true"
-                        className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-transform duration-200 group-hover:scale-110 group-hover:bg-[var(--brand)]"
-                      >
-                        <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Playlist banner when a specific playlist is selected from the left sidebar */}
+                {selected !== null && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <h2 className="text-base font-extrabold text-[var(--text-primary)]">{selected}</h2>
+                      <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+                        đã xem {inPlaylist.filter((v) => v.watched).length}/{inPlaylist.length}
                       </span>
-                      {v.watched && (
-                        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
-                          <Check className="h-3 w-3" aria-hidden="true" /> Đã xem
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      {autoCover ? (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center rounded-md bg-[var(--brand-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">
-                            {partLabel(v.part, kind)}
-                          </span>
-                          <span className={`text-xs font-semibold ${v.watched ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'}`}>
-                            {v.watched ? '· Đã hoàn thành' : '· Bấm để xem'}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="space-y-0.5">
-                          <p className="line-clamp-1 text-sm font-bold leading-snug text-[var(--text-primary)]">{v.title}</p>
-                          <span className="inline-flex items-center rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                            {partLabel(v.part, kind)}
-                          </span>
-                        </div>
-                      )}
                     </div>
-                    {adminActions(v)}
+                    <div className="flex items-center gap-2">
+                      {isAdmin && accessControl(selected, !!inPlaylist[0]?.isPublic)}
+                      <button type="button" onClick={() => setPlaylist(null)} className="text-xs font-bold text-[var(--brand-text)] hover:underline cursor-pointer">
+                        Xem tất cả
+                      </button>
+                    </div>
                   </div>
-                </li>
-                );
-              })}
-            </ul>
-              </section>
-              );
-            })
-          )}
-        </>
+                )}
+
+                {/* Continuous YouTube Home Grid (4 cols on xl) */}
+                <ul className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {shown.map((v) => {
+                    const thumb = thumbOf(v);
+                    return (
+                    <li key={v.id} className="min-w-0">
+                      <button type="button" onClick={() => openVideo(v.id)} className={`group block w-full rounded-xl text-left cursor-pointer ${focusRing}`}>
+                        <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-[var(--border)]/80 bg-[var(--bg-muted)] shadow-2xs transition-all duration-200 group-hover:rounded-lg group-hover:shadow-md">
+                          {thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105" />
+                          ) : (
+                            <Play className="h-10 w-10 text-[var(--brand)]" aria-hidden="true" />
+                          )}
+                          {v.watched && (
+                            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-emerald-600/95 px-1.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                              <Check className="h-3 w-3" aria-hidden="true" /> Đã xem
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                      <div className="mt-2.5 flex items-start justify-between gap-2">
+                        <button type="button" onClick={() => openVideo(v.id)} className="flex min-w-0 flex-1 items-start text-left cursor-pointer">
+                          <span className="min-w-0 flex-1 space-y-1">
+                            <span className="line-clamp-2 block text-sm font-bold leading-snug text-[var(--text-primary)]">{v.title}</span>
+                            <span className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                              {v.part > 0 && (
+                                <span className="inline-flex items-center rounded-md bg-[var(--brand-light)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">
+                                  {partLabel(v.part, kindOf(v))}
+                                </span>
+                              )}
+                              <span className="truncate">
+                                {v.testName}{v.watched ? ' · Đã xem' : ''}
+                              </span>
+                            </span>
+                          </span>
+                        </button>
+                        {adminActions(v)}
+                      </div>
+                    </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-          <section aria-label="Trình phát" className={`${card} min-w-0 overflow-hidden`}>
+        /* YouTube-style Watch Layout: 16:9 theater player + description box on left, thumbnail playlist on right */
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
+          <section aria-label="Trình phát" className="min-w-0 space-y-3">
             {active ? (
               <>
-                <div className="bg-black">
-                <div className="mx-auto aspect-video w-full lg:max-w-[calc((100dvh-19rem)*16/9)]">
-                  {active.youtubeId ? (
-                    <iframe
-                      key={active.id}
-                      src={`https://www.youtube-nocookie.com/embed/${active.youtubeId}?rel=0`}
-                      title={active.title}
-                      allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                      allowFullScreen
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      className="h-full w-full border-0"
-                    />
-                  ) : (
-                    <video key={active.id} src={active.fileUrl!} poster={active.coverUrl || undefined} controls controlsList={isAdmin ? undefined : 'nodownload'} disablePictureInPicture={!isAdmin} onContextMenu={isAdmin ? undefined : (e) => e.preventDefault()} playsInline preload="metadata" onEnded={() => !active.watched && setWatched(active, true)} className="h-full w-full">
-                      Trình duyệt này không phát được video.
-                    </video>
-                  )}
+                <div className="overflow-hidden rounded-2xl bg-black shadow-lg">
+                  <div className="mx-auto aspect-video w-full lg:max-w-[calc((100dvh-16rem)*16/9)]">
+                    {active.youtubeId ? (
+                      <iframe
+                        key={active.id}
+                        src={`https://www.youtube-nocookie.com/embed/${active.youtubeId}?rel=0`}
+                        title={active.title}
+                        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                        allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        className="h-full w-full border-0"
+                      />
+                    ) : (
+                      <video key={active.id} src={active.fileUrl!} poster={active.coverUrl || undefined} controls controlsList={isAdmin ? undefined : 'nodownload'} disablePictureInPicture={!isAdmin} onContextMenu={isAdmin ? undefined : (e) => e.preventDefault()} playsInline preload="metadata" onEnded={() => !active.watched && setWatched(active, true)} className="h-full w-full">
+                        Trình duyệt này không phát được video.
+                      </video>
+                    )}
+                  </div>
                 </div>
-                </div>
-                <div className="space-y-2 px-4 py-3">
+
+                <div className="space-y-3">
+                  <h2 className="text-lg font-extrabold leading-snug text-[var(--text-primary)]">{active.title}</h2>
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
-                        {active.testName}
-                        <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[var(--brand-text)]">{partLabel(active.part, kind)}</span>
-                      </p>
-                      <h2 className="truncate text-base font-extrabold text-[var(--text-primary)]" title={active.title}>{active.title}</h2>
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--brand-light)] text-xs font-black text-[var(--brand-text)]">
+                        {active.part > 0 ? `P${active.part}` : 'TV'}
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-[var(--text-primary)]">{active.testName}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{partLabel(active.part, kind)}</p>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" aria-pressed={active.watched} onClick={() => setWatched(active, !active.watched)} className={`${quietButton} !min-h-10 ${active.watched ? '!border-emerald-400 !text-emerald-700 dark:!text-emerald-300' : ''}`}>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" aria-pressed={active.watched} onClick={() => setWatched(active, !active.watched)} className={`${quietButton} !min-h-9 !text-xs ${active.watched ? '!border-emerald-400 !text-emerald-700 dark:!text-emerald-300' : ''}`}>
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {active.watched ? 'Đã xem' : 'Đánh dấu đã xem'}
                       </button>
-                      <button type="button" disabled={position <= 0} onClick={() => switchVideo(shown[position - 1].id)} className={`${quietButton} !min-h-10`}>
+                      <button type="button" disabled={position <= 0} onClick={() => switchVideo(shown[position - 1].id)} className={`${quietButton} !min-h-9 !text-xs`}>
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Trước
                       </button>
-                      <button type="button" disabled={position >= shown.length - 1} onClick={() => switchVideo(shown[position + 1].id)} className={`${primaryButton} !min-h-10`}>
+                      <button type="button" disabled={position >= shown.length - 1} onClick={() => switchVideo(shown[position + 1].id)} className={`${primaryButton} !min-h-9 !text-xs`}>
                         Tiếp theo <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
-                  {active.description && <p className="max-h-20 overflow-y-auto whitespace-pre-line text-sm text-[var(--text-secondary)]">{active.description}</p>}
+
+                  {active.description && (
+                    <div className="rounded-2xl bg-[var(--bg-subtle)] p-3.5 text-sm leading-relaxed text-[var(--text-secondary)] whitespace-pre-line">
+                      {active.description}
+                    </div>
+                  )}
                 </div>
               </>
             ) : (
-              <p className="p-10 text-center text-sm text-[var(--text-secondary)]">Chưa có video cho phần này.</p>
+              <p className={`${card} p-10 text-center text-sm text-[var(--text-secondary)]`}>Chưa có video cho phần này.</p>
             )}
           </section>
 
-          <aside aria-label="Danh sách video" className={`${card} flex min-w-0 flex-col gap-3 p-4 lg:max-h-[calc(100dvh-11rem)]`}>
+          <aside aria-label="Danh sách video" className={`${card} flex min-w-0 flex-col gap-3 p-4 lg:max-h-[calc(100dvh-10rem)]`}>
             {filters(true)}
-            <div className="max-h-[32rem] min-h-24 space-y-4 overflow-y-auto lg:max-h-none lg:flex-1">
+            <div className="max-h-[32rem] min-h-24 space-y-4 overflow-y-auto pr-1 lg:max-h-none lg:flex-1">
               {byTest(shown).map((group) => (
                 <div key={group.testName}>
-                  <p className="mb-1.5 flex justify-between text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  <p className="mb-2 flex justify-between text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
                     {group.testName} <span>{group.videos.filter((v) => v.watched).length}/{group.videos.length}</span>
                   </p>
-                  <ul className="space-y-1.5">
+                  <ul className="space-y-2">
                     {group.videos.map((v) => (
-                      <li key={v.id} className={`flex items-center gap-1 rounded-2xl border pr-1.5 ${v.id === active?.id ? 'border-[var(--brand)] bg-[var(--brand-light)]' : 'border-[var(--border)]'}`}>
-                        <button type="button" onClick={() => switchVideo(v.id)} aria-current={v.id === active?.id} className={`flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-2.5 text-left ${focusRing}`}>
-                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${v.watched ? 'bg-emerald-500/15 text-emerald-600' : v.id === active?.id ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'}`}>
-                            {v.watched ? <Check className="h-4 w-4" aria-label="Đã xem" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                      <li key={v.id} className={`flex items-center gap-1 rounded-xl p-1 transition-colors ${v.id === active?.id ? 'bg-[var(--brand-light)]' : 'hover:bg-[var(--bg-subtle)]'}`}>
+                        <button type="button" onClick={() => switchVideo(v.id)} aria-current={v.id === active?.id} className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left cursor-pointer ${focusRing}`}>
+                          <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]/80 bg-[var(--bg-muted)]">
+                            {thumbOf(v) ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={thumbOf(v)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                            ) : (
+                              <Play className="mx-auto mt-3 h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
+                            )}
+                            {v.watched && (
+                              <span className="absolute left-1 top-1 rounded bg-emerald-600 px-1 py-0.5 text-[9px] font-bold text-white">
+                                ✓
+                              </span>
+                            )}
                           </span>
-                          <span className="min-w-0">
-                            <span className="block text-xs font-bold text-[var(--text-muted)]">{partLabel(v.part, kind)}</span>
-                            <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{v.title}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 block text-xs font-bold leading-snug text-[var(--text-primary)]">{v.title}</span>
+                            <span className="mt-0.5 block text-[11px] font-medium text-[var(--text-muted)]">{partLabel(v.part, kind)}</span>
                           </span>
                         </button>
                         {adminActions(v)}
@@ -588,7 +802,7 @@ export function ToeicVideoCourse({
         onClose={() => setDeleting(null)}
         onConfirm={remove}
         title="Xóa video?"
-        description={deleting ? <span>Video &quot;{deleting.title}&quot; sẽ bị gỡ khỏi khóa học.</span> : null}
+        description={deleting ? <span>Video &quot;{deleting.title}&quot; sẽ bị gỡ khỏi danh sách.</span> : null}
         cancelText="Hủy"
         confirmText="Xóa"
         isProcessing={busyDelete}

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Clock, Crown, Flag, Flame, Loader2, RefreshCw, Trophy } from 'lucide-react';
+import { ArrowRight, Clock, Crown, Flag, Flame, Loader2, RefreshCw, Sparkles, Trophy } from 'lucide-react';
 import { daysLeft, leaderboardApi, type Leaderboard, type Period, type Standing } from '@/lib/leaderboardApi';
+import { useTetMusicContext } from '../tet/useTetMusic';
 import { focusRing, primaryButton } from '../dictation/PracticeParts';
 import { Avatar } from './Avatar';
 
@@ -15,18 +16,21 @@ const PERIODS: { id: Period; label: string }[] = [
 const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)]';
 /** Podium places in the order they stand: second, first, third. */
 const PODIUM = [
-  { place: 2, avatar: 'h-12 w-12 text-sm ring-2 ring-slate-400', step: 'h-14 border-t-4 border-slate-400 bg-[var(--bg-subtle)] text-[var(--text-muted)]' },
-  { place: 1, avatar: 'h-16 w-16 text-lg ring-4 ring-amber-400', step: 'h-24 bg-gradient-to-b from-[#c81e2c] to-[#8f121c] text-white' },
-  { place: 3, avatar: 'h-12 w-12 text-sm ring-2 ring-orange-500', step: 'h-11 border-t-4 border-orange-500 bg-[var(--bg-subtle)] text-[var(--text-muted)]' },
+  { place: 2, avatar: 'h-12 w-12 text-sm ring-2 ring-slate-300 dark:ring-slate-500', step: 'h-14 border-t-4 border-slate-400 bg-[var(--bg-subtle)] text-[var(--text-secondary)]' },
+  { place: 1, avatar: 'h-16 w-16 text-lg ring-4 ring-amber-400', step: 'h-24 text-white shadow-sm' },
+  { place: 3, avatar: 'h-12 w-12 text-sm ring-2 ring-amber-500/80', step: 'h-11 border-t-4 border-amber-500 bg-[var(--bg-subtle)] text-[var(--text-secondary)]' },
 ];
 
-function Podium({ top }: { top: Standing[] }) {
+function Podium({ top, themed }: { top: Standing[]; themed: boolean }) {
   return (
-    <section aria-label="Bục dẫn đầu" className={`${card} px-4 pt-4`}>
+    <section aria-label="Bục dẫn đầu" className={`${card} p-4`}>
       <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">Bục dẫn đầu</h2>
       <ol className="mt-3 grid grid-cols-3 items-end gap-2">
         {PODIUM.map(({ place, avatar, step }) => {
           const who = top[place - 1];
+          const firstBg = place === 1
+            ? (themed ? 'bg-gradient-to-b from-[var(--hero-a)] via-[var(--hero-b)] to-[var(--hero-c)]' : 'bg-gradient-to-b from-[var(--brand)] to-[var(--brand-hover)]')
+            : '';
           return (
             <li key={place} className="flex min-w-0 flex-col items-center text-center">
               {place === 1 && <Crown className="mb-1 h-6 w-6 fill-amber-400 text-amber-500 motion-safe:animate-[tet-bob_3s_ease-in-out_infinite]" aria-hidden="true" />}
@@ -42,7 +46,7 @@ function Podium({ top }: { top: Standing[] }) {
                   <p className="mt-2 text-xs text-[var(--text-muted)]">Còn trống</p>
                 </>
               )}
-              <div className={`mt-2 flex w-full items-center justify-center rounded-t-2xl text-3xl font-black ${step}`}>{place}</div>
+              <div className={`mt-2 flex w-full items-center justify-center rounded-2xl text-3xl font-black ${step} ${firstBg}`}>{place}</div>
             </li>
           );
         })}
@@ -52,6 +56,7 @@ function Podium({ top }: { top: Standing[] }) {
 }
 
 export function LeaderboardView() {
+  const holiday = useTetMusicContext()?.activeHoliday ?? null;
   const [period, setPeriod] = useState<Period>('week');
   const [board, setBoard] = useState<Leaderboard | null>(null);
   const [failed, setFailed] = useState(false);
@@ -90,9 +95,17 @@ export function LeaderboardView() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 animate-fade-up">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          <Trophy className="h-6 w-6 text-amber-500" aria-hidden="true" /> Đua top
-        </h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            <Trophy className="h-6 w-6 text-amber-500" aria-hidden="true" /> Đua top
+          </h1>
+          {holiday && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand)]/25 bg-[var(--brand-light)] px-3 py-1 text-xs font-extrabold text-[var(--brand-text)]">
+              <span aria-hidden="true">{holiday.emoji}</span>
+              Giải đấu {holiday.shortName}
+            </span>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           {shown?.endsOn && (
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)]">
@@ -121,7 +134,7 @@ export function LeaderboardView() {
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <div className="min-w-0 space-y-4">
-            <Podium top={shown.top} />
+            <Podium top={shown.top} themed={Boolean(holiday)} />
 
             <section aria-label="Hạng của bạn" className={`${card} space-y-3 overflow-hidden border-t-4 border-t-[var(--brand)] p-5`}>
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">Hạng của bạn</h2>
@@ -136,7 +149,7 @@ export function LeaderboardView() {
                   {me.hidden ? (
                     <p className="text-sm text-[var(--text-secondary)]">Bạn đang ẩn nên không có hạng.</p>
                   ) : me.rank === 1 ? (
-                    <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">Bạn đang dẫn đầu. Giữ vững nhé!</p>
+                    <p className="text-sm font-bold text-[var(--ok-text)]">Bạn đang dẫn đầu. Giữ vững nhé!</p>
                   ) : me.next ? (
                     <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
                       <p className="text-sm font-bold text-[var(--text-primary)]">
@@ -169,9 +182,28 @@ export function LeaderboardView() {
               <span className="w-24 text-right">XP</span>
             </div>
             {shown.top.length === 0 ? (
-              <p className="p-10 text-center text-sm font-semibold text-[var(--text-secondary)]">Chưa ai ghi điểm trong thời gian này. Học một bài để dẫn đầu.</p>
+              <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-10 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
+                  <Sparkles className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <p className="text-sm font-semibold text-[var(--text-secondary)]">Chưa ai ghi điểm trong thời gian này. Học một bài để dẫn đầu.</p>
+                <Link href="/dictation" className={primaryButton}>
+                  Luyện ngay để ghi danh <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
             ) : rest.length === 0 ? (
-              <p className="p-10 text-center text-sm text-[var(--text-muted)]">Chưa có ai ở hạng 4 trở đi. Chỗ này đang đợi bạn bè của bạn.</p>
+              <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-10 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
+                  <Trophy className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-[var(--text-primary)]">Chưa có ai ở hạng 4 trở đi</p>
+                  <p className="text-xs text-[var(--text-muted)]">Hoàn thành bài nghe hoặc ôn từ vựng để tích XP và leo hạng.</p>
+                </div>
+                <Link href="/dictation" className={primaryButton}>
+                  Luyện ngay để lên hạng <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
             ) : (
               <ol start={4} className="max-h-[calc(100dvh-20rem)] min-h-64 divide-y divide-[var(--border)] overflow-y-auto">
                 {rest.map((s) => (
@@ -197,7 +229,7 @@ export function LeaderboardView() {
               {me.ranked && (
                 <label className="flex cursor-pointer items-center gap-2 font-semibold">
                   Hiện tên tôi
-                  <input type="checkbox" role="switch" checked={!me.hidden} disabled={saving} onChange={(e) => toggleHidden(!e.target.checked)} className="h-5 w-5 accent-emerald-600" />
+                  <input type="checkbox" role="switch" checked={!me.hidden} disabled={saving} onChange={(e) => toggleHidden(!e.target.checked)} className="h-5 w-5 accent-[var(--brand)]" />
                 </label>
               )}
             </div>

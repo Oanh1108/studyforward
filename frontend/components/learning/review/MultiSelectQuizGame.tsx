@@ -774,7 +774,7 @@ export function MultiSelectQuizGame({
                             : "border-[var(--border)] bg-[var(--bg-subtle)] opacity-40"
                           : isSelected
                           ? "bg-[var(--brand)] border-[var(--brand)] text-white shadow-xs"
-                          : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-2xs"
+                          : "border-[var(--border)] bg-[var(--bg-card)] shadow-2xs"
                       }`}
                       style={{ borderRadius: "4px" }}
                     >

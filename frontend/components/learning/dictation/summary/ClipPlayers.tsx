@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
 import { clock } from '@/lib/listening/summary';
 import { YouTubePlayer, type YouTubePlayerInstance } from '../../listening/YouTubePlayer';
 import { focusRing } from '../PracticeParts';
 
-const SPEEDS = [0.75, 1];
+const SPEEDS = [0.75, 1, 1.25];
 
 function SpeedButtons({ speed, onChoose }: { speed: number; onChoose: (s: number) => void }) {
   return (
@@ -46,14 +46,47 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
     return () => clearInterval(timer);
   }, [playing, start, stop]);
 
-  const toggle = () => {
+  const toggle = useCallback(() => {
     const el = audio.current;
     if (!el) return;
     if (!el.paused) return el.pause();
     if (el.currentTime < start || el.currentTime >= stop - 0.1) el.currentTime = start;
     el.playbackRate = speed;
     el.play().catch(() => onError?.());
-  };
+  }, [onError, speed, start, stop]);
+
+  const seekBy = useCallback(
+    (delta: number) => {
+      const el = audio.current;
+      if (!el) return;
+      const maxTime = Number.isFinite(stop) ? stop : el.duration || start;
+      const next = Math.min(Math.max(start, el.currentTime + delta), maxTime);
+      el.currentTime = next;
+      setPosition(Math.max(0, next - start));
+    },
+    [start, stop],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const tag = target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+      if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'A') {
+        e.preventDefault();
+        toggle();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        seekBy(-5);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        seekBy(5);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [seekBy, toggle]);
 
   return (
     <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
@@ -93,8 +126,28 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
           {clock(position)} / {clock(length)}
         </span>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-xs text-[var(--text-muted)]">Đã nghe {listens} lần</span>
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => seekBy(-5)}
+            aria-label="Lùi 5 giây"
+            title="Lùi 5 giây (←)"
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-card)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> 5s
+          </button>
+          <button
+            type="button"
+            onClick={() => seekBy(5)}
+            aria-label="Tiến 5 giây"
+            title="Tiến 5 giây (→)"
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-card)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+          >
+            5s <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <span className="ml-1 text-xs text-[var(--text-muted)]">Đã nghe {listens} lần</span>
+        </div>
         <SpeedButtons speed={speed} onChoose={(s) => { setSpeed(s); if (audio.current) audio.current.playbackRate = s; }} />
       </div>
     </div>

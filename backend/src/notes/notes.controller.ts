@@ -17,7 +17,13 @@ export class NotesController {
   async audio(@Request() req: any, @Body() body: { words?: unknown }) {
     const words = cleanItems(body?.words);
     this.audioLimit.take(req.user.id);
-    return { audio: await readAloud(words, process.env.GEMINI_API_KEY) };
+    try {
+      return { audio: await readAloud(words, process.env.GEMINI_API_KEY) };
+    } catch (error) {
+      // a file that could not be made spent no voice quota, so it does not count against the learner
+      this.audioLimit.refund(req.user.id);
+      throw error;
+    }
   }
 
   @UseGuards(JwtAuthGuard)

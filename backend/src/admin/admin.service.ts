@@ -2,11 +2,12 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { DataSource, LessThan, Repository, type EntityManager } from 'typeorm';
 import { User, UserRole } from '../users/user.entity.js';
 import { AdminLog, AdminAction } from './admin-log.entity.js';
 import { SiteSetting } from './site-setting.entity.js';
@@ -14,6 +15,15 @@ import { parseYoutubeId, sanitizeMusic, type HolidayMusic } from './site-theme.u
 import { Vocabulary, CourseType } from '../vocabulary/vocabulary.entity.js';
 import { CustomVocabulary } from '../vocabulary/custom-vocabulary.entity.js';
 import { VocabularyFolder } from '../vocabulary/vocabulary-folder.entity.js';
+import { UserVocabulary } from '../vocabulary/user-vocabulary.entity.js';
+import { removeStoredImage } from '../common/image-store.js';
+import { purgeUserData } from './user-data.js';
+import type { CreateCurriculumWordDto, UpdateCurriculumWordDto } from './dto/admin.dto.js';
+
+/** Escapes backslash, % and _ so an ILIKE search term is matched literally (Postgres escapes with a backslash). */
+export function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
 
 export interface AdminUserListItem {
   id: number;
@@ -43,6 +53,8 @@ export class AdminService {
     private customVocabRepo: Repository<CustomVocabulary>,
     @InjectRepository(VocabularyFolder)
     private folderRepo: Repository<VocabularyFolder>,
+    @InjectRepository(UserVocabulary)
+    private userVocabRepo: Repository<UserVocabulary>,
     private dataSource: DataSource,
   ) {}
 
@@ -53,9 +65,13 @@ export class AdminService {
     targetType: string,
     targetId: string | number | null,
     details?: any,
+    manager?: EntityManager,
   ) {
-    try {
-      const log = this.logRepo.create({
+    // Inside a transaction the entry commits or rolls back with the action and a failure aborts it;
+    // outside one it is best effort.
+    const repo = manager ? manager.getRepository(AdminLog) : this.logRepo;
+    const write = async () => {
+      const log = repo.create({
         adminId: admin.id,
         adminEmail: admin.email,
         adminName: admin.name,
@@ -64,7 +80,11 @@ export class AdminService {
         targetId: targetId ? String(targetId) : null,
         details: details ? (typeof details === 'string' ? details : JSON.stringify(details)) : null,
       });
-      await this.logRepo.save(log);
+      await repo.save(log);
+    };
+    if (manager) return write();
+    try {
+      await write();
     } catch (err) {
       this.logger.error(`Failed to record admin log: ${err}`);
     }
@@ -117,7 +137,7 @@ export class AdminService {
     const qb = this.userRepo.createQueryBuilder('u');
 
     if (params.search && params.search.trim()) {
-      const kw = `%${params.search.trim()}%`;
+      const kw = `%${escapeLike(params.search.trim())}%`;
       qb.andWhere('(u.name ILIKE :kw OR u.email ILIKE :kw)', { kw });
     }
 
@@ -159,36 +179,43 @@ export class AdminService {
     };
   }
 
+  /**
+   * Locks every admin row for the rest of the transaction and returns how many are active.
+   * Without the lock two admins demoting each other at once both count 2 and both succeed.
+   */
+  private async lockAdmins(manager: EntityManager): Promise<number> {
+    const admins = await manager.getRepository(User).find({
+      where: { role: UserRole.ADMIN },
+      lock: { mode: 'pessimistic_write' },
+    });
+    return admins.filter((a) => !a.isLocked).length;
+  }
+
+  private async findTarget(manager: EntityManager, id: number): Promise<User> {
+    const target = await manager.getRepository(User).findOne({ where: { id } });
+    if (!target) throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+    return target;
+  }
+
   // Set user lock status (Lock / Unlock)
   async setUserLockStatus(
     admin: { id: number; email: string; name: string },
     targetUserId: number,
     isLocked: boolean,
   ) {
-    // Run in transaction to prevent race conditions when checking last active admin
+    if (isLocked && admin.id === targetUserId) {
+      throw new BadRequestException('Bạn không thể tự khóa tài khoản của chính mình.');
+    }
     return this.dataSource.transaction(async (manager) => {
-      const userRepo = manager.getRepository(User);
-      const targetUser = await userRepo.findOne({ where: { id: targetUserId } });
+      const activeAdmins = await this.lockAdmins(manager);
+      const targetUser = await this.findTarget(manager, targetUserId);
 
-      if (!targetUser) {
-        throw new NotFoundException('Không tìm thấy tài khoản người dùng');
-      }
-
-      // Check protection of last active admin
-      if (isLocked && targetUser.role === UserRole.ADMIN && !targetUser.isLocked) {
-        const activeAdminsCount = await userRepo.count({
-          where: { role: UserRole.ADMIN, isLocked: false },
-        });
-
-        if (activeAdminsCount <= 1) {
-          throw new BadRequestException(
-            'Không thể khóa Admin hoạt động cuối cùng của hệ thống.',
-          );
-        }
+      if (isLocked && targetUser.role === UserRole.ADMIN && !targetUser.isLocked && activeAdmins <= 1) {
+        throw new BadRequestException('Không thể khóa Admin hoạt động cuối cùng của hệ thống.');
       }
 
       targetUser.isLocked = isLocked;
-      const saved = await userRepo.save(targetUser);
+      const saved = await manager.getRepository(User).save(targetUser);
 
       await this.recordLog(
         admin,
@@ -196,6 +223,7 @@ export class AdminService {
         'user',
         targetUserId,
         { targetEmail: targetUser.email, targetName: targetUser.name },
+        manager,
       );
 
       return {
@@ -218,13 +246,15 @@ export class AdminService {
     targetUserId: number,
     newRole: UserRole,
   ) {
+    if (!Object.values(UserRole).includes(newRole)) {
+      throw new BadRequestException('Vai trò không hợp lệ (chỉ nhận admin hoặc user).');
+    }
+    if (newRole === UserRole.USER && admin.id === targetUserId) {
+      throw new BadRequestException('Bạn không thể tự hạ quyền của chính mình.');
+    }
     return this.dataSource.transaction(async (manager) => {
-      const userRepo = manager.getRepository(User);
-      const targetUser = await userRepo.findOne({ where: { id: targetUserId } });
-
-      if (!targetUser) {
-        throw new NotFoundException('Không tìm thấy tài khoản người dùng');
-      }
+      const activeAdmins = await this.lockAdmins(manager);
+      const targetUser = await this.findTarget(manager, targetUserId);
 
       if (targetUser.role === newRole) {
         return {
@@ -241,21 +271,13 @@ export class AdminService {
       }
 
       // Demoting an admin to user: protect last active admin
-      if (targetUser.role === UserRole.ADMIN && newRole === UserRole.USER) {
-        const activeAdminsCount = await userRepo.count({
-          where: { role: UserRole.ADMIN, isLocked: false },
-        });
-
-        if (activeAdminsCount <= 1) {
-          throw new BadRequestException(
-            'Không thể hạ quyền Admin hoạt động cuối cùng của hệ thống.',
-          );
-        }
+      if (targetUser.role === UserRole.ADMIN && newRole === UserRole.USER && !targetUser.isLocked && activeAdmins <= 1) {
+        throw new BadRequestException('Không thể hạ quyền Admin hoạt động cuối cùng của hệ thống.');
       }
 
       const oldRole = targetUser.role;
       targetUser.role = newRole;
-      const saved = await userRepo.save(targetUser);
+      const saved = await manager.getRepository(User).save(targetUser);
 
       await this.recordLog(
         admin,
@@ -263,6 +285,7 @@ export class AdminService {
         'user',
         targetUserId,
         { oldRole, newRole, targetEmail: targetUser.email },
+        manager,
       );
 
       return {
@@ -279,33 +302,24 @@ export class AdminService {
     });
   }
 
-  // Delete user (with last admin guard)
+  // Delete user: the account and everything it owns, or nothing at all
   async deleteUser(
     admin: { id: number; email: string; name: string },
     targetUserId: number,
   ) {
-    return this.dataSource.transaction(async (manager) => {
-      const userRepo = manager.getRepository(User);
-      const targetUser = await userRepo.findOne({ where: { id: targetUserId } });
+    if (admin.id === targetUserId) {
+      throw new BadRequestException('Bạn không thể tự xóa tài khoản của chính mình.');
+    }
+    const removed = await this.dataSource.transaction(async (manager) => {
+      const activeAdmins = await this.lockAdmins(manager);
+      const targetUser = await this.findTarget(manager, targetUserId);
 
-      if (!targetUser) {
-        throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+      if (targetUser.role === UserRole.ADMIN && !targetUser.isLocked && activeAdmins <= 1) {
+        throw new BadRequestException('Không thể xóa Admin hoạt động cuối cùng của hệ thống.');
       }
 
-      // Check last admin guard
-      if (targetUser.role === UserRole.ADMIN) {
-        const activeAdminsCount = await userRepo.count({
-          where: { role: UserRole.ADMIN, isLocked: false },
-        });
-
-        if (activeAdminsCount <= 1) {
-          throw new BadRequestException(
-            'Không thể xóa Admin hoạt động cuối cùng của hệ thống.',
-          );
-        }
-      }
-
-      await userRepo.remove(targetUser);
+      await purgeUserData(manager, targetUserId);
+      await manager.getRepository(User).remove(targetUser);
 
       await this.recordLog(
         admin,
@@ -313,10 +327,20 @@ export class AdminService {
         'user',
         targetUserId,
         { email: targetUser.email, name: targetUser.name },
+        manager,
       );
-
-      return { success: true, message: 'Đã xóa tài khoản thành công' };
+      return { avatar: targetUser.avatar, coverImage: targetUser.coverImage };
     });
+
+    // Files live outside the database, so they go only once the account is really gone.
+    await removeStoredImage(removed.avatar, 'avatars', targetUserId).catch((err) =>
+      this.logger.warn(`Could not remove avatar of user ${targetUserId}: ${err}`),
+    );
+    await removeStoredImage(removed.coverImage, 'covers', targetUserId).catch((err) =>
+      this.logger.warn(`Could not remove cover of user ${targetUserId}: ${err}`),
+    );
+
+    return { success: true, message: 'Đã xóa tài khoản thành công' };
   }
 
   // ==========================================
@@ -349,7 +373,7 @@ export class AdminService {
     }
 
     if (params.search && params.search.trim()) {
-      const kw = `%${params.search.trim()}%`;
+      const kw = `%${escapeLike(params.search.trim())}%`;
       qb.andWhere('(v.word ILIKE :kw OR v.meaning ILIKE :kw OR v.pinyin ILIKE :kw OR v.kana ILIKE :kw)', { kw });
     }
 
@@ -367,36 +391,47 @@ export class AdminService {
     };
   }
 
+  /** A shared word is unique per language, course and topic, ignoring case. */
+  private async assertNotDuplicate(
+    word: string,
+    language: string,
+    course: CourseType,
+    topic: string,
+    exceptId?: number,
+  ) {
+    const qb = this.vocabRepo
+      .createQueryBuilder('v')
+      .where('LOWER(v.word) = LOWER(:word)', { word })
+      .andWhere('v.language = :language', { language })
+      .andWhere('v.course = :course', { course })
+      .andWhere('v.topic = :topic', { topic });
+    if (exceptId !== undefined) qb.andWhere('v.id <> :exceptId', { exceptId });
+    if (await qb.getCount()) {
+      throw new ConflictException(`Từ "${word}" đã có trong chủ đề này.`);
+    }
+  }
+
   async createCurriculumWord(
     admin: { id: number; email: string; name: string },
-    dto: {
-      course?: CourseType;
-      topic: string;
-      word: string;
-      meaning: string;
-      language?: string;
-      reading?: string;
-      ipa?: string;
-      pinyin?: string;
-      kana?: string;
-      romaji?: string;
-      romaja?: string;
-      thaiReading?: string;
-      partOfSpeech?: string;
-      exampleEn?: string;
-      exampleVi?: string;
-    },
+    dto: CreateCurriculumWordDto,
   ) {
-    if (!dto.word?.trim()) throw new BadRequestException('Từ vựng không được để trống');
-    if (!dto.meaning?.trim()) throw new BadRequestException('Nghĩa không được để trống');
-    if (!dto.topic?.trim()) throw new BadRequestException('Chủ đề không được để trống');
+    const word = dto.word?.trim();
+    const meaning = dto.meaning?.trim();
+    const topic = dto.topic?.trim();
+    if (!word) throw new BadRequestException('Từ vựng không được để trống');
+    if (!meaning) throw new BadRequestException('Nghĩa không được để trống');
+    if (!topic) throw new BadRequestException('Chủ đề không được để trống');
+
+    const language = dto.language?.trim() || 'en';
+    const course = dto.course || CourseType.TOEIC;
+    await this.assertNotDuplicate(word, language, course, topic);
 
     const item = this.vocabRepo.create({
-      language: dto.language?.trim() || 'en',
-      course: dto.course || CourseType.TOEIC,
-      topic: dto.topic.trim(),
-      word: dto.word.trim(),
-      meaning: dto.meaning.trim(),
+      language,
+      course,
+      topic,
+      word,
+      meaning,
       phonetic: dto.ipa?.trim() || '',
       reading: dto.reading?.trim() || dto.ipa?.trim() || dto.pinyin?.trim() || dto.kana?.trim() || dto.romaji?.trim() || dto.romaja?.trim() || dto.thaiReading?.trim() || null,
       pinyin: dto.pinyin?.trim() || null,
@@ -426,31 +461,25 @@ export class AdminService {
   async updateCurriculumWord(
     admin: { id: number; email: string; name: string },
     id: number,
-    dto: Partial<{
-      course: CourseType;
-      topic: string;
-      word: string;
-      meaning: string;
-      language: string;
-      reading: string;
-      ipa: string;
-      pinyin: string;
-      kana: string;
-      romaji: string;
-      romaja: string;
-      thaiReading: string;
-      partOfSpeech: string;
-      exampleEn: string;
-      exampleVi: string;
-    }>,
+    dto: UpdateCurriculumWordDto,
   ) {
     const item = await this.vocabRepo.findOne({ where: { id } });
     if (!item) throw new NotFoundException('Không tìm thấy từ vựng dùng chung');
 
-    if (dto.word !== undefined) item.word = dto.word.trim();
-    if (dto.meaning !== undefined) item.meaning = dto.meaning.trim();
-    if (dto.topic !== undefined) item.topic = dto.topic.trim();
-    if (dto.language !== undefined) item.language = dto.language.trim();
+    const required = (value: string | undefined, label: string) => {
+      if (value === undefined) return undefined;
+      const text = value.trim();
+      if (!text) throw new BadRequestException(`${label} không được để trống`);
+      return text;
+    };
+    const word = required(dto.word, 'Từ vựng');
+    const meaning = required(dto.meaning, 'Nghĩa');
+    const topic = required(dto.topic, 'Chủ đề');
+
+    if (word !== undefined) item.word = word;
+    if (meaning !== undefined) item.meaning = meaning;
+    if (topic !== undefined) item.topic = topic;
+    if (dto.language !== undefined) item.language = dto.language.trim() || item.language;
     if (dto.reading !== undefined) item.reading = dto.reading.trim();
     if (dto.ipa !== undefined) item.phonetic = dto.ipa.trim();
     if (dto.pinyin !== undefined) item.pinyin = dto.pinyin.trim();
@@ -463,6 +492,7 @@ export class AdminService {
     if (dto.exampleVi !== undefined) item.exampleTranslation = dto.exampleVi.trim();
     if (dto.course !== undefined) item.course = dto.course;
 
+    await this.assertNotDuplicate(item.word, item.language, item.course, item.topic, item.id);
     const saved = await this.vocabRepo.save(item);
 
     await this.recordLog(
@@ -483,6 +513,8 @@ export class AdminService {
     const item = await this.vocabRepo.findOne({ where: { id } });
     if (!item) throw new NotFoundException('Không tìm thấy từ vựng dùng chung');
 
+    // Learners' review progress on this word goes with it (foreign key cascade), so say how many.
+    const learnersAffected = await this.userVocabRepo.count({ where: { vocabularyId: id } });
     const wordName = item.word;
     await this.vocabRepo.remove(item);
 
@@ -491,10 +523,16 @@ export class AdminService {
       AdminAction.DELETE_SHARED_VOCAB,
       'shared_vocab',
       id,
-      { word: wordName },
+      { word: wordName, learnersAffected },
     );
 
-    return { success: true, message: `Đã xóa từ vựng "${wordName}"` };
+    return {
+      success: true,
+      learnersAffected,
+      message: learnersAffected
+        ? `Đã xóa từ vựng "${wordName}" (mất tiến độ ôn của ${learnersAffected} người học)`
+        : `Đã xóa từ vựng "${wordName}"`,
+    };
   }
 
   // ==========================================
@@ -520,6 +558,27 @@ export class AdminService {
     };
   }
 
+  /** Entries younger than this stay: the log must not be wiped by the people it records. */
+  static readonly AUDIT_KEEP_DAYS = 90;
+
+  /** Deletes audit entries older than AUDIT_KEEP_DAYS, and records who did it. */
+  async clearAuditLogs(admin: { id: number; email: string; name: string }, now = new Date()) {
+    const cutoff = new Date(now.getTime() - AdminService.AUDIT_KEEP_DAYS * 86_400_000);
+    const result = await this.logRepo.delete({ createdAt: LessThan(cutoff) });
+    const deleted = result.affected ?? 0;
+    await this.recordLog(admin, 'CLEAR_AUDIT_LOGS', 'AUDIT_LOG', null, {
+      deleted,
+      olderThanDays: AdminService.AUDIT_KEEP_DAYS,
+    });
+    return {
+      success: true,
+      deleted,
+      message: deleted
+        ? `Đã xóa ${deleted} bản ghi cũ hơn ${AdminService.AUDIT_KEEP_DAYS} ngày`
+        : `Không có bản ghi nào cũ hơn ${AdminService.AUDIT_KEEP_DAYS} ngày để xóa`,
+    };
+  }
+
   // ==========================================
   // 5. SITE & 2027 HOLIDAY THEME MANAGEMENT
   // ==========================================
@@ -536,17 +595,16 @@ export class AdminService {
     'christmas_2027',
   ]);
 
-  async getSiteTheme(): Promise<{
+  private parseSiteTheme(row: SiteSetting | null): {
     mode: string;
     musicEnabled: boolean;
     customGreeting: string;
     music: HolidayMusic;
     updatedAt: string | null;
-  }> {
+  } {
     const fallback = { mode: 'auto', musicEnabled: true, customGreeting: '', music: {} as HolidayMusic, updatedAt: null };
+    if (!row) return fallback;
     try {
-      const row = await this.settingRepo.findOne({ where: { key: 'site_theme' } });
-      if (!row) return fallback;
       const parsed = JSON.parse(row.value) as Partial<{
         mode: string;
         musicEnabled: boolean;
@@ -564,48 +622,44 @@ export class AdminService {
         music: sanitizeMusic(parsed.music),
         updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
       };
-    } catch {
+    } catch (err) {
+      this.logger.warn(`Stored site theme is unreadable, using defaults: ${err}`);
       return fallback;
     }
   }
 
+  async getSiteTheme() {
+    return this.parseSiteTheme(await this.settingRepo.findOne({ where: { key: 'site_theme' } }));
+  }
+
   async updateSiteTheme(
-    admin: { id: number; email: string; name: string },
+    _admin: { id: number; email: string; name: string },
     input: { mode?: string; musicEnabled?: boolean; customGreeting?: string; music?: unknown },
   ) {
-    const current = await this.getSiteTheme();
-    const mode =
-      input.mode !== undefined
-        ? AdminService.ALLOWED_THEME_MODES.has(input.mode)
-          ? input.mode
-          : (() => {
-              throw new BadRequestException('Chế độ giao diện lễ hội không hợp lệ.');
-            })()
-        : current.mode;
-    const musicEnabled = input.musicEnabled !== undefined ? Boolean(input.musicEnabled) : current.musicEnabled;
-    const customGreeting =
-      input.customGreeting !== undefined
-        ? String(input.customGreeting).trim().slice(0, 140)
-        : current.customGreeting;
-    // Only the holidays that were sent change; a holiday sent as an empty list plays no music at all,
-    // and one that is absent from the saved map uses the built-in playlist.
-    const music: HolidayMusic = input.music !== undefined ? { ...current.music, ...sanitizeMusic(input.music) } : current.music;
+    if (input.mode !== undefined && !AdminService.ALLOWED_THEME_MODES.has(input.mode)) {
+      throw new BadRequestException('Chế độ giao diện lễ hội không hợp lệ.');
+    }
+    // Read, merge and write under a row lock so two admins saving at once cannot overwrite each other.
+    // Not written to the audit log on purpose: it fires on every save and drowned out real actions.
+    return this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(SiteSetting);
+      const current = this.parseSiteTheme(
+        await repo.findOne({ where: { key: 'site_theme' }, lock: { mode: 'pessimistic_write' } }),
+      );
+      const mode = input.mode !== undefined ? input.mode : current.mode;
+      const musicEnabled = input.musicEnabled !== undefined ? Boolean(input.musicEnabled) : current.musicEnabled;
+      const customGreeting =
+        input.customGreeting !== undefined
+          ? String(input.customGreeting).trim().slice(0, 140)
+          : current.customGreeting;
+      // Only the holidays that were sent change; a holiday sent as an empty list plays no music at all,
+      // and one that is absent from the saved map uses the built-in playlist.
+      const music: HolidayMusic =
+        input.music !== undefined ? { ...current.music, ...sanitizeMusic(input.music) } : current.music;
 
-    const payload = { mode, musicEnabled, customGreeting, music };
-    await this.settingRepo.save(
-      this.settingRepo.create({
-        key: 'site_theme',
-        value: JSON.stringify(payload),
-      }),
-    );
-
-    await this.recordLog(admin, 'UPDATE_SITE_THEME', 'SITE_THEME', mode, {
-      mode,
-      musicEnabled,
-      customGreeting,
-      musicCounts: Object.fromEntries(Object.entries(music).map(([k, v]) => [k, v.length])),
+      await repo.save(repo.create({ key: 'site_theme', value: JSON.stringify({ mode, musicEnabled, customGreeting, music }) }));
+      return this.parseSiteTheme(await repo.findOne({ where: { key: 'site_theme' } }));
     });
-    return this.getSiteTheme();
   }
 
   /** Checks a YouTube video through its public oEmbed endpoint: it must exist and allow embedding. */

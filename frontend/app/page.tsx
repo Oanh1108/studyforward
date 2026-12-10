@@ -82,7 +82,7 @@ const structuredData = [
 
 export default function LandingPage() {
   return (
-    <div className={`lp ${landingFontClasses} min-h-screen`}>
+    <div className={`lp ${landingFontClasses} min-h-dvh`}>
       <TetOnly><TetScrollProgress /></TetOnly>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
       <AuthRedirect />

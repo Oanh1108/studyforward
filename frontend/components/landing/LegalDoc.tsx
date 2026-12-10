@@ -34,7 +34,7 @@ export default function LegalDoc({
   const other = current === 'privacy' ? { href: '/terms', label: 'Điều khoản sử dụng' } : { href: '/privacy', label: 'Chính sách bảo mật' };
 
   return (
-    <div className={`lp ${landingFontClasses} min-h-screen`}>
+    <div className={`lp ${landingFontClasses} min-h-dvh`}>
       <header className="sticky top-0 z-40 border-b border-[var(--lp-line)] bg-[var(--lp-paper)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-[72px] w-full max-w-[1920px] items-center justify-between px-5 sm:px-8 lg:px-10">
           <LandingLogo />

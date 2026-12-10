@@ -1,9 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader2, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { Check, Headphones, Loader2, Plus } from 'lucide-react';
 import { notesApi } from '@/lib/notesApi';
 import { sentenceWords } from '@/lib/dictation/words';
+import { collectWords } from '@/lib/listening/noteWords';
+import { AudioFile, keepAudioSet } from '../notes/NoteAudio';
+import { MAX_FILE_WORDS } from '@/lib/listening/audioSet';
+import { NOTES_TAB_KEY } from '@/lib/notesTab';
 
 /** Where a note belongs: one sentence of one lesson. It shows up on the Notes page too. */
 export interface NoteTarget {
@@ -23,12 +28,17 @@ export function SentenceNote({
   translation,
   missedWords = [],
   onHasNote,
+  placeholder = 'Chỗ mình nghe nhầm, quy tắc nối âm, từ cần nhớ...',
+  label = 'Ghi chú cho câu này',
 }: {
   target: NoteTarget;
   sentence?: string;
   translation?: string | null;
   missedWords?: string[];
   onHasNote?: (has: boolean) => void;
+  /** The hint in the empty box, and what a screen reader calls it. */
+  placeholder?: string;
+  label?: string;
 }) {
   const [text, setText] = useState('');
   const [state, setState] = useState<State>('loading');
@@ -42,6 +52,10 @@ export function SentenceNote({
 
   const missedSet = useMemo(() => new Set(missedWords.map((w) => w.toLowerCase())), [missedWords]);
   const quickWords = useMemo(() => (sentence ? sentenceWords(sentence) : []), [sentence]);
+  // the English words written so far, read aloud by the file below
+  // each word once, and no more than one file can read
+  const allNoted = useMemo(() => collectWords([{ content: text }], Infinity), [text]);
+  const noted = useMemo(() => allNoted.slice(0, MAX_FILE_WORDS), [allNoted]);
 
   const appendSnippet = (snippet: string) => {
     const cur = latest.current;
@@ -153,7 +167,7 @@ export function SentenceNote({
 
       <textarea
         ref={textareaRef}
-        aria-label="Ghi chú cho câu này"
+        aria-label={label}
         value={text}
         disabled={state === 'loading' || state === 'unloaded'}
         onChange={(e) => {
@@ -167,7 +181,7 @@ export function SentenceNote({
         onKeyUp={(e) => e.stopPropagation()}
         rows={5}
         maxLength={10000}
-        placeholder="Chỗ mình nghe nhầm, quy tắc nối âm, từ cần nhớ..."
+        placeholder={placeholder}
         className="w-full resize-none rounded-2xl border border-transparent bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none"
       />
       <p role="status" className="flex min-h-5 items-center gap-1.5 text-xs text-[var(--text-muted)]">
@@ -195,6 +209,40 @@ export function SentenceNote({
           'Tự lưu khi bạn bấm ra ngoài hoặc sang câu khác.'
         )}
       </p>
+
+      {noted.length > 0 && (
+        <section aria-label="Nghe lại từ đã ghi" className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
+              <Headphones className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" /> Nghe lại từ đã ghi
+              <span className="font-semibold text-[var(--text-muted)]">{noted.length} từ</span>
+            </h4>
+            <Link
+              href="/notes"
+              onClick={() => {
+                try {
+                  window.sessionStorage.setItem(NOTES_TAB_KEY, 'audio');
+                } catch {
+                  /* the Notes page then opens on the written notes */
+                }
+              }}
+              className="text-xs font-bold text-[var(--brand)] underline"
+            >
+              Xem các bộ đã lưu
+            </Link>
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">Mỗi dòng dạng &quot;từ: nghĩa&quot; được đọc hai lần. Tạo file để nghe lại hoặc tải về máy.
+            {allNoted.length > noted.length && <span className="font-semibold text-amber-700 dark:text-amber-300"> Một file đọc tối đa {MAX_FILE_WORDS} từ, nên {allNoted.length - noted.length} từ cuối chưa được đọc.</span>}
+          </p>
+          <AudioFile
+            words={noted}
+            name={target.name}
+            onSave={async () => {
+              await keepAudioSet(target.name, noted);
+            }}
+          />
+        </section>
+      )}
     </div>
   );
 }

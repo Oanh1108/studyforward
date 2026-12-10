@@ -23,6 +23,6 @@ import { UserVocabulary } from '../vocabulary/user-vocabulary.entity.js';
   ],
   controllers: [UsersController],
   providers: [UsersService, PresenceService, LeaderboardService],
-  exports: [UsersService],
+  exports: [UsersService, PresenceService],
 })
 export class UsersModule {}

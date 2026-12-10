@@ -8,7 +8,9 @@ export const toeic2023Test08: ToeicTest = {
   "title": "ETS 2023 · Test 8",
   "audio": {
     "1": "/audio/toeic/2023/test-08/part-1.mp3",
-    "2": "/audio/toeic/2023/test-08/part-2.mp3"
+    "2": "/audio/toeic/2023/test-08/part-2.mp3",
+    "3": "/audio/toeic/2023/test-08/part-3.mp3",
+    "4": "/audio/toeic/2023/test-08/part-4.mp3"
   },
   "items": [
     {
@@ -1442,6 +1444,2027 @@ export const toeic2023Test08: ToeicTest = {
           "clip": {
             "start": 548.56,
             "end": 552.61
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q32",
+      "part": 3,
+      "label": "Câu 32–34",
+      "accents": [
+        "M-Cn",
+        "W-Am"
+      ],
+      "segments": [
+        {
+          "id": "p3-q32-1",
+          "text": "Hi Ling, I'm calling about the apartments you showed me last week.",
+          "speaker": "M",
+          "clip": {
+            "start": 36.97,
+            "end": 41.2
+          }
+        },
+        {
+          "id": "p3-q32-2",
+          "text": "Hello, Jinyu.",
+          "speaker": "W",
+          "clip": {
+            "start": 41.2,
+            "end": 42.36
+          }
+        },
+        {
+          "id": "p3-q32-3",
+          "text": "Did you like any of them?",
+          "speaker": "W",
+          "clip": {
+            "start": 42.36,
+            "end": 44.06
+          }
+        },
+        {
+          "id": "p3-q32-4",
+          "text": "Yes, I liked the one that was outside of town.",
+          "speaker": "M",
+          "clip": {
+            "start": 44.06,
+            "end": 47.08
+          }
+        },
+        {
+          "id": "p3-q32-5",
+          "text": "It was so big, I would love to have that extra space.",
+          "speaker": "M",
+          "clip": {
+            "start": 47.08,
+            "end": 50.93
+          }
+        },
+        {
+          "id": "p3-q32-6",
+          "text": "My current place is too small.",
+          "speaker": "M",
+          "clip": {
+            "start": 50.93,
+            "end": 53.17
+          }
+        },
+        {
+          "id": "p3-q32-7",
+          "text": "Oh, unfortunately that apartment's already been rented.",
+          "speaker": "W",
+          "clip": {
+            "start": 53.17,
+            "end": 57.16
+          }
+        },
+        {
+          "id": "p3-q32-8",
+          "text": "But there's another one available in the same neighborhood, and it's nice and big.",
+          "speaker": "W",
+          "clip": {
+            "start": 57.16,
+            "end": 61.92
+          }
+        },
+        {
+          "id": "p3-q32-9",
+          "text": "Would you like me to book a showing?",
+          "speaker": "W",
+          "clip": {
+            "start": 61.92,
+            "end": 63.73
+          }
+        },
+        {
+          "id": "p3-q32-10",
+          "text": "Yes, please.",
+          "speaker": "M",
+          "clip": {
+            "start": 63.73,
+            "end": 64.94
+          }
+        },
+        {
+          "id": "p3-q32-11",
+          "text": "I'm available every morning this week.",
+          "speaker": "M",
+          "clip": {
+            "start": 64.94,
+            "end": 67.8
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q35",
+      "part": 3,
+      "label": "Câu 35–37",
+      "accents": [
+        "M-Au",
+        "W-Br"
+      ],
+      "segments": [
+        {
+          "id": "p3-q35-1",
+          "text": "We're getting a shipment of medical equipment today.",
+          "speaker": "M",
+          "clip": {
+            "start": 112.77,
+            "end": 116.01
+          }
+        },
+        {
+          "id": "p3-q35-2",
+          "text": "The new autorefractor machines for eye exams are coming in.",
+          "speaker": "M",
+          "clip": {
+            "start": 116.01,
+            "end": 120.15
+          }
+        },
+        {
+          "id": "p3-q35-3",
+          "text": "Great. They're going to make our patients' exams much more accurate.",
+          "speaker": "W",
+          "clip": {
+            "start": 120.15,
+            "end": 124.37
+          }
+        },
+        {
+          "id": "p3-q35-4",
+          "text": "I can unpack them when they get here.",
+          "speaker": "M",
+          "clip": {
+            "start": 124.37,
+            "end": 126.47
+          }
+        },
+        {
+          "id": "p3-q35-5",
+          "text": "That's OK.",
+          "speaker": "W",
+          "clip": {
+            "start": 126.47,
+            "end": 127.63
+          }
+        },
+        {
+          "id": "p3-q35-6",
+          "text": "Just put them in the storage closet overnight.",
+          "speaker": "W",
+          "clip": {
+            "start": 127.63,
+            "end": 130.26
+          }
+        },
+        {
+          "id": "p3-q35-7",
+          "text": "A company representative is coming in tomorrow and will need them then.",
+          "speaker": "W",
+          "clip": {
+            "start": 130.26,
+            "end": 134.44
+          }
+        },
+        {
+          "id": "p3-q35-8",
+          "text": "What time is the representative coming?",
+          "speaker": "M",
+          "clip": {
+            "start": 134.44,
+            "end": 136.72
+          }
+        },
+        {
+          "id": "p3-q35-9",
+          "text": "He's coming at 6 pm after the clinic closes.",
+          "speaker": "W",
+          "clip": {
+            "start": 136.72,
+            "end": 140.26
+          }
+        },
+        {
+          "id": "p3-q35-10",
+          "text": "He'll be showing us how to use the new equipment.",
+          "speaker": "W",
+          "clip": {
+            "start": 140.26,
+            "end": 144.06
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q38",
+      "part": 3,
+      "label": "Câu 38–40",
+      "accents": [
+        "M-Au",
+        "W-Am"
+      ],
+      "segments": [
+        {
+          "id": "p3-q38-1",
+          "text": "Hi, Liliana.",
+          "speaker": "M",
+          "clip": {
+            "start": 188.97,
+            "end": 190.48
+          }
+        },
+        {
+          "id": "p3-q38-2",
+          "text": "I've only worked here at the factory for six months, but I'm wondering if it's possible to change positions.",
+          "speaker": "M",
+          "clip": {
+            "start": 190.48,
+            "end": 196.45
+          }
+        },
+        {
+          "id": "p3-q38-3",
+          "text": "You've been here quite a while.",
+          "speaker": "M",
+          "clip": {
+            "start": 196.45,
+            "end": 198.02
+          }
+        },
+        {
+          "id": "p3-q38-4",
+          "text": "What do you think?",
+          "speaker": "M",
+          "clip": {
+            "start": 198.02,
+            "end": 199.18
+          }
+        },
+        {
+          "id": "p3-q38-5",
+          "text": "Good! I definitely encourage you to work your way up.",
+          "speaker": "W",
+          "clip": {
+            "start": 199.18,
+            "end": 203.28
+          }
+        },
+        {
+          "id": "p3-q38-6",
+          "text": "I'll celebrate fifteen years of employment here next month.",
+          "speaker": "W",
+          "clip": {
+            "start": 203.28,
+            "end": 207.42
+          }
+        },
+        {
+          "id": "p3-q38-7",
+          "text": "Congratulations! Right now I'm working as a package handler, but I'd like to be an assembly technician.",
+          "speaker": "M",
+          "clip": {
+            "start": 207.42,
+            "end": 214.52
+          }
+        },
+        {
+          "id": "p3-q38-8",
+          "text": "What do I need to do?",
+          "speaker": "M",
+          "clip": {
+            "start": 214.52,
+            "end": 215.98
+          }
+        },
+        {
+          "id": "p3-q38-9",
+          "text": "Well, the first step would be to talk to your supervisor.",
+          "speaker": "W",
+          "clip": {
+            "start": 215.98,
+            "end": 219.41
+          }
+        },
+        {
+          "id": "p3-q38-10",
+          "text": "He'll be able to give you more details.",
+          "speaker": "W",
+          "clip": {
+            "start": 219.41,
+            "end": 221.64
+          }
+        },
+        {
+          "id": "p3-q38-11",
+          "text": "Thanks. Actually, I think he's in his office now.",
+          "speaker": "M",
+          "clip": {
+            "start": 221.89,
+            "end": 226.64
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q41",
+      "part": 3,
+      "label": "Câu 41–43",
+      "accents": [
+        "M-Cn",
+        "W-Br"
+      ],
+      "segments": [
+        {
+          "id": "p3-q41-1",
+          "text": "Hi, my name is Hector Murray and I'm a customer at your bank.",
+          "speaker": "M",
+          "clip": {
+            "start": 270.35,
+            "end": 274.42
+          }
+        },
+        {
+          "id": "p3-q41-2",
+          "text": "I'm calling about getting a small business loan.",
+          "speaker": "M",
+          "clip": {
+            "start": 274.42,
+            "end": 277.2
+          }
+        },
+        {
+          "id": "p3-q41-3",
+          "text": "My business is expanding and I need an additional vehicle.",
+          "speaker": "M",
+          "clip": {
+            "start": 277.2,
+            "end": 280.81
+          }
+        },
+        {
+          "id": "p3-q41-4",
+          "text": "Sure, we can help you with that.",
+          "speaker": "W",
+          "clip": {
+            "start": 280.81,
+            "end": 282.98
+          }
+        },
+        {
+          "id": "p3-q41-5",
+          "text": "We'll need some financial information.",
+          "speaker": "W",
+          "clip": {
+            "start": 282.98,
+            "end": 285.16
+          }
+        },
+        {
+          "id": "p3-q41-6",
+          "text": "Your updated business plan, bank statements and income and payroll tax statements.",
+          "speaker": "W",
+          "clip": {
+            "start": 285.16,
+            "end": 290.1
+          }
+        },
+        {
+          "id": "p3-q41-7",
+          "text": "OK, should I make an appointment to go over the information with you in person?",
+          "speaker": "M",
+          "clip": {
+            "start": 290.1,
+            "end": 294.64
+          }
+        },
+        {
+          "id": "p3-q41-8",
+          "text": "No, there's no need to come in.",
+          "speaker": "W",
+          "clip": {
+            "start": 294.64,
+            "end": 296.72
+          }
+        },
+        {
+          "id": "p3-q41-9",
+          "text": "You can just fill out our online application form.",
+          "speaker": "W",
+          "clip": {
+            "start": 296.72,
+            "end": 299.28
+          }
+        },
+        {
+          "id": "p3-q41-10",
+          "text": "I'll send you the link.",
+          "speaker": "W",
+          "clip": {
+            "start": 299.28,
+            "end": 302.34
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q44",
+      "part": 3,
+      "label": "Câu 44–46",
+      "accents": [
+        "W-Br",
+        "M-Au"
+      ],
+      "segments": [
+        {
+          "id": "p3-q44-1",
+          "text": "Hi, Mr. Schneider.",
+          "speaker": "W",
+          "clip": {
+            "start": 352.79,
+            "end": 354.53
+          }
+        },
+        {
+          "id": "p3-q44-2",
+          "text": "Thanks for agreeing to show me around your new facility.",
+          "speaker": "W",
+          "clip": {
+            "start": 354.53,
+            "end": 357.33
+          }
+        },
+        {
+          "id": "p3-q44-3",
+          "text": "It will really help me with the article I'm writing.",
+          "speaker": "W",
+          "clip": {
+            "start": 357.33,
+            "end": 360.13
+          }
+        },
+        {
+          "id": "p3-q44-4",
+          "text": "I think my magazine's readers will enjoy learning about indoor hydroponic farming.",
+          "speaker": "W",
+          "clip": {
+            "start": 360.13,
+            "end": 364.57
+          }
+        },
+        {
+          "id": "p3-q44-5",
+          "text": "It's my pleasure.",
+          "speaker": "M",
+          "clip": {
+            "start": 364.57,
+            "end": 366.1
+          }
+        },
+        {
+          "id": "p3-q44-6",
+          "text": "When we grow plants in water rather than soil, we actually end up needing much less water to grow the same amount of food.",
+          "speaker": "M",
+          "clip": {
+            "start": 366.1,
+            "end": 373.95
+          }
+        },
+        {
+          "id": "p3-q44-7",
+          "text": "That surprises most people.",
+          "speaker": "M",
+          "clip": {
+            "start": 373.95,
+            "end": 376.01
+          }
+        },
+        {
+          "id": "p3-q44-8",
+          "text": "Interesting. I'll be sure to include that information.",
+          "speaker": "W",
+          "clip": {
+            "start": 376.01,
+            "end": 379.72
+          }
+        },
+        {
+          "id": "p3-q44-9",
+          "text": "By the way, is it all right if I take some pictures of your setup?",
+          "speaker": "W",
+          "clip": {
+            "start": 379.72,
+            "end": 383.17
+          }
+        },
+        {
+          "id": "p3-q44-10",
+          "text": "I brought a camera.",
+          "speaker": "W",
+          "clip": {
+            "start": 383.17,
+            "end": 384.63
+          }
+        },
+        {
+          "id": "p3-q44-11",
+          "text": "Of course.",
+          "speaker": "M",
+          "clip": {
+            "start": 384.63,
+            "end": 385.87
+          }
+        },
+        {
+          "id": "p3-q44-12",
+          "text": "Let's get started.",
+          "speaker": "M",
+          "clip": {
+            "start": 385.87,
+            "end": 389.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q47",
+      "part": 3,
+      "label": "Câu 47–49",
+      "accents": [
+        "M-Au",
+        "W-Br"
+      ],
+      "segments": [
+        {
+          "id": "p3-q47-1",
+          "text": "Ms. Becker, I've walked around your property and I think your home is a good candidate for solar panels.",
+          "speaker": "M",
+          "clip": {
+            "start": 434.45,
+            "end": 440.89
+          }
+        },
+        {
+          "id": "p3-q47-2",
+          "text": "I can probably install them next month.",
+          "speaker": "M",
+          "clip": {
+            "start": 440.89,
+            "end": 443.47
+          }
+        },
+        {
+          "id": "p3-q47-3",
+          "text": "Great! But aren't there too many trees around my house?",
+          "speaker": "W",
+          "clip": {
+            "start": 443.47,
+            "end": 447.1
+          }
+        },
+        {
+          "id": "p3-q47-4",
+          "text": "Well, there's a spot in your back garden that gets enough sunlight to put some solar panels, if you cut just a few of the branches off that maple tree.",
+          "speaker": "M",
+          "clip": {
+            "start": 447.1,
+            "end": 456.13
+          }
+        },
+        {
+          "id": "p3-q47-5",
+          "text": "That tree's actually on my neighbors' property, so I'd better make sure it's OK.",
+          "speaker": "W",
+          "clip": {
+            "start": 456.13,
+            "end": 461.23
+          }
+        },
+        {
+          "id": "p3-q47-6",
+          "text": "I'll ask them later.",
+          "speaker": "W",
+          "clip": {
+            "start": 461.23,
+            "end": 462.64
+          }
+        },
+        {
+          "id": "p3-q47-7",
+          "text": "By the way, my garage is pretty small, so I'm concerned about the size of the ten-kilowatt battery that goes with the panels.",
+          "speaker": "W",
+          "clip": {
+            "start": 462.85,
+            "end": 469.96
+          }
+        },
+        {
+          "id": "p3-q47-8",
+          "text": "Can you look in there to make sure it'll fit?",
+          "speaker": "W",
+          "clip": {
+            "start": 469.96,
+            "end": 472.88
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q50",
+      "part": 3,
+      "label": "Câu 50–52",
+      "accents": [
+        "M-Au",
+        "W-Am",
+        "W-Br"
+      ],
+      "segments": [
+        {
+          "id": "p3-q50-1",
+          "text": "Astrid and Ulrike, do you have a few minutes before the lunch crowd arrives?",
+          "speaker": "M",
+          "clip": {
+            "start": 517.77,
+            "end": 522.44
+          }
+        },
+        {
+          "id": "p3-q50-2",
+          "text": "Sure, Mr. Smith.",
+          "speaker": "W1",
+          "clip": {
+            "start": 522.44,
+            "end": 524.15
+          }
+        },
+        {
+          "id": "p3-q50-3",
+          "text": "Is this about our new menu?",
+          "speaker": "W1",
+          "clip": {
+            "start": 524.15,
+            "end": 525.99
+          }
+        },
+        {
+          "id": "p3-q50-4",
+          "text": "No, not that.",
+          "speaker": "M",
+          "clip": {
+            "start": 525.99,
+            "end": 527.43
+          }
+        },
+        {
+          "id": "p3-q50-5",
+          "text": "The refrigerator near the chef's station wasn't closed properly last night.",
+          "speaker": "M",
+          "clip": {
+            "start": 527.43,
+            "end": 532.07
+          }
+        },
+        {
+          "id": "p3-q50-6",
+          "text": "Oh no, I think that was me.",
+          "speaker": "W1",
+          "clip": {
+            "start": 532.07,
+            "end": 535.01
+          }
+        },
+        {
+          "id": "p3-q50-7",
+          "text": "I put the leftover salad in there.",
+          "speaker": "W1",
+          "clip": {
+            "start": 535.01,
+            "end": 537.4
+          }
+        },
+        {
+          "id": "p3-q50-8",
+          "text": "And I should have checked to make sure it was shut before closing the restaurant.",
+          "speaker": "W2",
+          "clip": {
+            "start": 537.4,
+            "end": 541.41
+          }
+        },
+        {
+          "id": "p3-q50-9",
+          "text": "It's OK, but a repair person is coming to see if there's something that can be done to make it easier to close securely.",
+          "speaker": "M",
+          "clip": {
+            "start": 541.41,
+            "end": 548.83
+          }
+        },
+        {
+          "id": "p3-q50-10",
+          "text": "I have to go to the bank, so could you let him in when he arrives and help him out?",
+          "speaker": "M",
+          "clip": {
+            "start": 548.83,
+            "end": 555.32
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q53",
+      "part": 3,
+      "label": "Câu 53–55",
+      "accents": [
+        "W-Br",
+        "M-Cn"
+      ],
+      "segments": [
+        {
+          "id": "p3-q53-1",
+          "text": "Hi, Adam.",
+          "speaker": "W",
+          "clip": {
+            "start": 598.47,
+            "end": 599.74
+          }
+        },
+        {
+          "id": "p3-q53-2",
+          "text": "During one part of our market research team meeting tomorrow, we'll need to share some information about recent consumer trends.",
+          "speaker": "W",
+          "clip": {
+            "start": 599.74,
+            "end": 606.73
+          }
+        },
+        {
+          "id": "p3-q53-3",
+          "text": "Could you create some attractive slides with this information?",
+          "speaker": "W",
+          "clip": {
+            "start": 606.73,
+            "end": 610.15
+          }
+        },
+        {
+          "id": "p3-q53-4",
+          "text": "Fabrice is exceptionally good with graphics.",
+          "speaker": "M",
+          "clip": {
+            "start": 610.15,
+            "end": 612.87
+          }
+        },
+        {
+          "id": "p3-q53-5",
+          "text": "Oh, in that case, let me ask him.",
+          "speaker": "W",
+          "clip": {
+            "start": 612.87,
+            "end": 615.4
+          }
+        },
+        {
+          "id": "p3-q53-6",
+          "text": "But as promised, I have started looking closely at what our competitors are doing to attract clients.",
+          "speaker": "M",
+          "clip": {
+            "start": 615.4,
+            "end": 621.47
+          }
+        },
+        {
+          "id": "p3-q53-7",
+          "text": "So after lunch today, I can share some ideas with you about how we might incorporate those strategies in our own work.",
+          "speaker": "M",
+          "clip": {
+            "start": 621.47,
+            "end": 628.11
+          }
+        },
+        {
+          "id": "p3-q53-8",
+          "text": "Great. I definitely want to hear more about that.",
+          "speaker": "W",
+          "clip": {
+            "start": 628.11,
+            "end": 632.1
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q56",
+      "part": 3,
+      "label": "Câu 56–58",
+      "accents": [
+        "W-Am",
+        "M-Au",
+        "M-Cn"
+      ],
+      "segments": [
+        {
+          "id": "p3-q56-1",
+          "text": "It's almost 11 o'clock.",
+          "speaker": "W",
+          "clip": {
+            "start": 680.27,
+            "end": 682.59
+          }
+        },
+        {
+          "id": "p3-q56-2",
+          "text": "I'm worried that we'll fall behind schedule.",
+          "speaker": "W",
+          "clip": {
+            "start": 682.59,
+            "end": 685.52
+          }
+        },
+        {
+          "id": "p3-q56-3",
+          "text": "We need to have the drywall installed in this house by tomorrow.",
+          "speaker": "W",
+          "clip": {
+            "start": 685.52,
+            "end": 689.24
+          }
+        },
+        {
+          "id": "p3-q56-4",
+          "text": "Don't worry.",
+          "speaker": "M1",
+          "clip": {
+            "start": 689.24,
+            "end": 690.22
+          }
+        },
+        {
+          "id": "p3-q56-5",
+          "text": "The delivery truck just pulled up in front a few minutes ago.",
+          "speaker": "M1",
+          "clip": {
+            "start": 690.22,
+            "end": 693.86
+          }
+        },
+        {
+          "id": "p3-q56-6",
+          "text": "OK, that's a relief.",
+          "speaker": "W",
+          "clip": {
+            "start": 693.86,
+            "end": 695.57
+          }
+        },
+        {
+          "id": "p3-q56-7",
+          "text": "Let's head outside.",
+          "speaker": "W",
+          "clip": {
+            "start": 695.57,
+            "end": 697.16
+          }
+        },
+        {
+          "id": "p3-q56-8",
+          "text": "Hi, I'm Gregor.",
+          "speaker": "M2",
+          "clip": {
+            "start": 697.37,
+            "end": 698.86
+          }
+        },
+        {
+          "id": "p3-q56-9",
+          "text": "Apologies for the delay.",
+          "speaker": "M2",
+          "clip": {
+            "start": 698.86,
+            "end": 700.54
+          }
+        },
+        {
+          "id": "p3-q56-10",
+          "text": "Traffic was an absolute nightmare on Route 37 North.",
+          "speaker": "M2",
+          "clip": {
+            "start": 700.54,
+            "end": 704.2
+          }
+        },
+        {
+          "id": "p3-q56-11",
+          "text": "Where should I unload the materials?",
+          "speaker": "M2",
+          "clip": {
+            "start": 704.2,
+            "end": 706.3
+          }
+        },
+        {
+          "id": "p3-q56-12",
+          "text": "You'll need to maneuver your truck over to the back entrance.",
+          "speaker": "M1",
+          "clip": {
+            "start": 706.3,
+            "end": 709.64
+          }
+        },
+        {
+          "id": "p3-q56-13",
+          "text": "That won't be a problem.",
+          "speaker": "M2",
+          "clip": {
+            "start": 709.65,
+            "end": 711.2
+          }
+        },
+        {
+          "id": "p3-q56-14",
+          "text": "Could one of you guide me in?",
+          "speaker": "M2",
+          "clip": {
+            "start": 711.2,
+            "end": 712.92
+          }
+        },
+        {
+          "id": "p3-q56-15",
+          "text": "Sure, I'll do it.",
+          "speaker": "W",
+          "clip": {
+            "start": 712.92,
+            "end": 714.17
+          }
+        },
+        {
+          "id": "p3-q56-16",
+          "text": "It's a tight spot, so just keep me in sight in your rearview mirror.",
+          "speaker": "W",
+          "clip": {
+            "start": 714.17,
+            "end": 718.46
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q59",
+      "part": 3,
+      "label": "Câu 59–61",
+      "accents": [
+        "W-Br",
+        "M-Au"
+      ],
+      "segments": [
+        {
+          "id": "p3-q59-1",
+          "text": "Hi, I'm here for the 2 o'clock weightlifting class, but there's no one in the studio.",
+          "speaker": "W",
+          "clip": {
+            "start": 762.87,
+            "end": 768.17
+          }
+        },
+        {
+          "id": "p3-q59-2",
+          "text": "That class was cancelled.",
+          "speaker": "M",
+          "clip": {
+            "start": 768.17,
+            "end": 770.13
+          }
+        },
+        {
+          "id": "p3-q59-3",
+          "text": "The trainer injured her ankle and she'll be out for at least a week.",
+          "speaker": "M",
+          "clip": {
+            "start": 770.13,
+            "end": 774.31
+          }
+        },
+        {
+          "id": "p3-q59-4",
+          "text": "I thought I sent out an e-mail to all of her students this morning.",
+          "speaker": "M",
+          "clip": {
+            "start": 774.31,
+            "end": 778.2
+          }
+        },
+        {
+          "id": "p3-q59-5",
+          "text": "Oh, I signed up only yesterday.",
+          "speaker": "W",
+          "clip": {
+            "start": 778.2,
+            "end": 781.02
+          }
+        },
+        {
+          "id": "p3-q59-6",
+          "text": "I see.",
+          "speaker": "M",
+          "clip": {
+            "start": 781.02,
+            "end": 782.19
+          }
+        },
+        {
+          "id": "p3-q59-7",
+          "text": "I'm sorry about that.",
+          "speaker": "M",
+          "clip": {
+            "start": 782.19,
+            "end": 783.93
+          }
+        },
+        {
+          "id": "p3-q59-8",
+          "text": "E-mail lists usually take 24 hours to update.",
+          "speaker": "M",
+          "clip": {
+            "start": 783.93,
+            "end": 788.12
+          }
+        },
+        {
+          "id": "p3-q59-9",
+          "text": "Now we're offering several other classes this afternoon.",
+          "speaker": "M",
+          "clip": {
+            "start": 788.12,
+            "end": 792.11
+          }
+        },
+        {
+          "id": "p3-q59-10",
+          "text": "Look at this chart.",
+          "speaker": "M",
+          "clip": {
+            "start": 792.11,
+            "end": 793.4
+          }
+        },
+        {
+          "id": "p3-q59-11",
+          "text": "Would you like to try one of these?",
+          "speaker": "M",
+          "clip": {
+            "start": 793.4,
+            "end": 797.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q62",
+      "part": 3,
+      "label": "Câu 62–64",
+      "accents": [
+        "W-Am",
+        "M-Cn"
+      ],
+      "segments": [
+        {
+          "id": "p3-q62-1",
+          "text": "Welcome to Maddox Automotive Supplies.",
+          "speaker": "W",
+          "clip": {
+            "start": 844.05,
+            "end": 846.49
+          }
+        },
+        {
+          "id": "p3-q62-2",
+          "text": "Can I help you find something?",
+          "speaker": "W",
+          "clip": {
+            "start": 846.49,
+            "end": 848.24
+          }
+        },
+        {
+          "id": "p3-q62-3",
+          "text": "Yes, I want to buy a new set of winter tires for my car.",
+          "speaker": "M",
+          "clip": {
+            "start": 848.24,
+            "end": 852.04
+          }
+        },
+        {
+          "id": "p3-q62-4",
+          "text": "Where can I find them?",
+          "speaker": "M",
+          "clip": {
+            "start": 852.04,
+            "end": 853.49
+          }
+        },
+        {
+          "id": "p3-q62-5",
+          "text": "Winter tires are near the back of the store in the section farthest from the entrance.",
+          "speaker": "W",
+          "clip": {
+            "start": 853.49,
+            "end": 858.56
+          }
+        },
+        {
+          "id": "p3-q62-6",
+          "text": "Great, thank you.",
+          "speaker": "M",
+          "clip": {
+            "start": 858.56,
+            "end": 859.94
+          }
+        },
+        {
+          "id": "p3-q62-7",
+          "text": "Of course.",
+          "speaker": "W",
+          "clip": {
+            "start": 859.94,
+            "end": 860.98
+          }
+        },
+        {
+          "id": "p3-q62-8",
+          "text": "Also in case you're interested, here's our December flyer.",
+          "speaker": "W",
+          "clip": {
+            "start": 860.98,
+            "end": 864.49
+          }
+        },
+        {
+          "id": "p3-q62-9",
+          "text": "It has a list of all the items that are currently being sold at a reduced price.",
+          "speaker": "W",
+          "clip": {
+            "start": 864.49,
+            "end": 870.02
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q65",
+      "part": 3,
+      "label": "Câu 65–67",
+      "accents": [
+        "M-Au",
+        "W-Am"
+      ],
+      "segments": [
+        {
+          "id": "p3-q65-1",
+          "text": "Thanks for helping me with this service event.",
+          "speaker": "M",
+          "clip": {
+            "start": 927.29,
+            "end": 929.8
+          }
+        },
+        {
+          "id": "p3-q65-2",
+          "text": "I'm so glad we'll finally have a reading area in our community center.",
+          "speaker": "M",
+          "clip": {
+            "start": 929.8,
+            "end": 934.3
+          }
+        },
+        {
+          "id": "p3-q65-3",
+          "text": "Yes, it'll be a great addition and this old storage space is perfect for it.",
+          "speaker": "W",
+          "clip": {
+            "start": 934.3,
+            "end": 939.5
+          }
+        },
+        {
+          "id": "p3-q65-4",
+          "text": "I made a list of things to do this morning and assigned everyone a task.",
+          "speaker": "M",
+          "clip": {
+            "start": 939.5,
+            "end": 944.11
+          }
+        },
+        {
+          "id": "p3-q65-5",
+          "text": "Here it is.",
+          "speaker": "M",
+          "clip": {
+            "start": 944.11,
+            "end": 945.31
+          }
+        },
+        {
+          "id": "p3-q65-6",
+          "text": "OK, I'll start clearing off these wooden shelves to make room for books.",
+          "speaker": "W",
+          "clip": {
+            "start": 945.31,
+            "end": 950.12
+          }
+        },
+        {
+          "id": "p3-q65-7",
+          "text": "Oh, a community member donated a sofa yesterday.",
+          "speaker": "M",
+          "clip": {
+            "start": 950.12,
+            "end": 953.92
+          }
+        },
+        {
+          "id": "p3-q65-8",
+          "text": "It'll look good in our new reading room.",
+          "speaker": "M",
+          "clip": {
+            "start": 953.92,
+            "end": 956.58
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3-q68",
+      "part": 3,
+      "label": "Câu 68–70",
+      "accents": [
+        "W-Br",
+        "M-Cn"
+      ],
+      "segments": [
+        {
+          "id": "p3-q68-1",
+          "text": "Hi, my company is having a holiday party today and I'd like to buy a cake.",
+          "speaker": "W",
+          "clip": {
+            "start": 1007.11,
+            "end": 1011.64
+          }
+        },
+        {
+          "id": "p3-q68-2",
+          "text": "What do you have available?",
+          "speaker": "W",
+          "clip": {
+            "start": 1011.69,
+            "end": 1013.29
+          }
+        },
+        {
+          "id": "p3-q68-3",
+          "text": "We have a cake menu with some different options.",
+          "speaker": "M",
+          "clip": {
+            "start": 1013.29,
+            "end": 1015.98
+          }
+        },
+        {
+          "id": "p3-q68-4",
+          "text": "Here's what we're offering today.",
+          "speaker": "M",
+          "clip": {
+            "start": 1015.98,
+            "end": 1018
+          }
+        },
+        {
+          "id": "p3-q68-5",
+          "text": "Let's see.",
+          "speaker": "W",
+          "clip": {
+            "start": 1018,
+            "end": 1019.28
+          }
+        },
+        {
+          "id": "p3-q68-6",
+          "text": "A lot of my coworkers like fruit, and this one fits my budget.",
+          "speaker": "W",
+          "clip": {
+            "start": 1019.28,
+            "end": 1023.46
+          }
+        },
+        {
+          "id": "p3-q68-7",
+          "text": "So I'll take this one with the strawberries on top.",
+          "speaker": "W",
+          "clip": {
+            "start": 1023.46,
+            "end": 1026.39
+          }
+        },
+        {
+          "id": "p3-q68-8",
+          "text": "Great. I'll package that up for you right away.",
+          "speaker": "M",
+          "clip": {
+            "start": 1026.39,
+            "end": 1029.46
+          }
+        },
+        {
+          "id": "p3-q68-9",
+          "text": "Would you like me to write a custom message on it?",
+          "speaker": "M",
+          "clip": {
+            "start": 1029.46,
+            "end": 1032.15
+          }
+        },
+        {
+          "id": "p3-q68-10",
+          "text": "There's no extra charge.",
+          "speaker": "M",
+          "clip": {
+            "start": 1032.15,
+            "end": 1033.88
+          }
+        },
+        {
+          "id": "p3-q68-11",
+          "text": "No, thank you.",
+          "speaker": "W",
+          "clip": {
+            "start": 1033.88,
+            "end": 1035.05
+          }
+        },
+        {
+          "id": "p3-q68-12",
+          "text": "Just package it as is.",
+          "speaker": "W",
+          "clip": {
+            "start": 1035.05,
+            "end": 1037.32
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q71",
+      "part": 4,
+      "label": "Câu 71–73",
+      "accents": [
+        "M-Au"
+      ],
+      "segments": [
+        {
+          "id": "p4-q71-1",
+          "text": "Hello listeners and welcome to my podcast.",
+          "clip": {
+            "start": 35.21,
+            "end": 38.3
+          }
+        },
+        {
+          "id": "p4-q71-2",
+          "text": "With me today is the national chess champion Olga Popova.",
+          "clip": {
+            "start": 38.3,
+            "end": 42.8
+          }
+        },
+        {
+          "id": "p4-q71-3",
+          "text": "Just last month, Olga successfully defended her title for the second time.",
+          "clip": {
+            "start": 42.8,
+            "end": 47.95
+          }
+        },
+        {
+          "id": "p4-q71-4",
+          "text": "So the fact that she is just 21 years old is especially impressive.",
+          "clip": {
+            "start": 47.95,
+            "end": 53.3
+          }
+        },
+        {
+          "id": "p4-q71-5",
+          "text": "She's still the youngest national champion ever.",
+          "clip": {
+            "start": 53.3,
+            "end": 56.29
+          }
+        },
+        {
+          "id": "p4-q71-6",
+          "text": "Olga recently signed a lucrative deal to promote her favorite energy drink.",
+          "clip": {
+            "start": 56.29,
+            "end": 60.94
+          }
+        },
+        {
+          "id": "p4-q71-7",
+          "text": "I'll start our discussion today by asking her to tell us a little more about that.",
+          "clip": {
+            "start": 60.94,
+            "end": 67.76
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q74",
+      "part": 4,
+      "label": "Câu 74–76",
+      "accents": [
+        "W-Am"
+      ],
+      "segments": [
+        {
+          "id": "p4-q74-1",
+          "text": "Thanks for stopping by our booth to learn more about career opportunities at Mosconi Accounting.",
+          "clip": {
+            "start": 111.43,
+            "end": 117.4
+          }
+        },
+        {
+          "id": "p4-q74-2",
+          "text": "We've been in business for over three decades.",
+          "clip": {
+            "start": 117.4,
+            "end": 120.28
+          }
+        },
+        {
+          "id": "p4-q74-3",
+          "text": "One of the things I most appreciate about working for this company is that employees are allowed to make their own work schedules.",
+          "clip": {
+            "start": 120.28,
+            "end": 127.58
+          }
+        },
+        {
+          "id": "p4-q74-4",
+          "text": "We're looking for job candidates with five or more years of experience.",
+          "clip": {
+            "start": 127.58,
+            "end": 132.38
+          }
+        },
+        {
+          "id": "p4-q74-5",
+          "text": "If you think you're a strong candidate, please sign up for an interview on one of the tablets on the table in front of you.",
+          "clip": {
+            "start": 132.38,
+            "end": 141
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q77",
+      "part": 4,
+      "label": "Câu 77–79",
+      "accents": [
+        "M-Au"
+      ],
+      "segments": [
+        {
+          "id": "p4-q77-1",
+          "text": "Ladies and gentlemen, the play will begin soon.",
+          "clip": {
+            "start": 185.75,
+            "end": 188.68
+          }
+        },
+        {
+          "id": "p4-q77-2",
+          "text": "Please note that Arnaud Clement will not appear in tonight's performance.",
+          "clip": {
+            "start": 188.68,
+            "end": 193.26
+          }
+        },
+        {
+          "id": "p4-q77-3",
+          "text": "The role of Mr. Bertrand will be played by his understudy, Olivier Lambert.",
+          "clip": {
+            "start": 193.26,
+            "end": 199.03
+          }
+        },
+        {
+          "id": "p4-q77-4",
+          "text": "We apologize for this last-minute change.",
+          "clip": {
+            "start": 199.03,
+            "end": 201.74
+          }
+        },
+        {
+          "id": "p4-q77-5",
+          "text": "There will be a twenty-minute intermission between the first and second acts.",
+          "clip": {
+            "start": 201.74,
+            "end": 206.22
+          }
+        },
+        {
+          "id": "p4-q77-6",
+          "text": "Refreshments will be available in the lobby at that time.",
+          "clip": {
+            "start": 206.22,
+            "end": 209.74
+          }
+        },
+        {
+          "id": "p4-q77-7",
+          "text": "Now please take a moment to silence your mobile phones and any other electronic devices.",
+          "clip": {
+            "start": 209.74,
+            "end": 215.81
+          }
+        },
+        {
+          "id": "p4-q77-8",
+          "text": "We hope that you enjoy tonight's performance.",
+          "clip": {
+            "start": 215.81,
+            "end": 218.9
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q80",
+      "part": 4,
+      "label": "Câu 80–82",
+      "accents": [
+        "W-Br"
+      ],
+      "segments": [
+        {
+          "id": "p4-q80-1",
+          "text": "Hi, Babatunde.",
+          "clip": {
+            "start": 263.49,
+            "end": 264.72
+          }
+        },
+        {
+          "id": "p4-q80-2",
+          "text": "The storm last night brought down some branches onto Trent Avenue and no cars can get through.",
+          "clip": {
+            "start": 264.87,
+            "end": 270.38
+          }
+        },
+        {
+          "id": "p4-q80-3",
+          "text": "There's debris from the storm on some other roadways as well, but that's the main route into the city center.",
+          "clip": {
+            "start": 270.38,
+            "end": 276.86
+          }
+        },
+        {
+          "id": "p4-q80-4",
+          "text": "Make sure to take a bucket truck and a few additional service people with you.",
+          "clip": {
+            "start": 276.86,
+            "end": 280.67
+          }
+        },
+        {
+          "id": "p4-q80-5",
+          "text": "Oh, and remember that we have a meeting with a roadway maintenance director at 3 o'clock.",
+          "clip": {
+            "start": 280.67,
+            "end": 285.78
+          }
+        },
+        {
+          "id": "p4-q80-6",
+          "text": "She wants to discuss some tasks for an upcoming repaving project.",
+          "clip": {
+            "start": 285.78,
+            "end": 289.9
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q83",
+      "part": 4,
+      "label": "Câu 83–85",
+      "accents": [
+        "W-Am"
+      ],
+      "segments": [
+        {
+          "id": "p4-q83-1",
+          "text": "As lifeguards here at the pool, you'll each begin your shift by checking the pool's chemical balance.",
+          "clip": {
+            "start": 347.11,
+            "end": 353.47
+          }
+        },
+        {
+          "id": "p4-q83-2",
+          "text": "This task is important because it ensures our pool equipment stays in good condition and doesn't corrode.",
+          "clip": {
+            "start": 353.47,
+            "end": 360.68
+          }
+        },
+        {
+          "id": "p4-q83-3",
+          "text": "Here's how it's done.",
+          "clip": {
+            "start": 360.68,
+            "end": 362.44
+          }
+        },
+        {
+          "id": "p4-q83-4",
+          "text": "Take a test strip from this box, then hold the strip in the water, like this, for about 5 seconds.",
+          "clip": {
+            "start": 362.44,
+            "end": 369.64
+          }
+        },
+        {
+          "id": "p4-q83-5",
+          "text": "The color will tell you whether the pH level is within acceptable range.",
+          "clip": {
+            "start": 369.64,
+            "end": 374.36
+          }
+        },
+        {
+          "id": "p4-q83-6",
+          "text": "A blue color on this strip indicates that the water is OK.",
+          "clip": {
+            "start": 374.36,
+            "end": 378.61
+          }
+        },
+        {
+          "id": "p4-q83-7",
+          "text": "Now I'll show you where we store the chemicals in case you need them later.",
+          "clip": {
+            "start": 378.61,
+            "end": 384.76
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q86",
+      "part": 4,
+      "label": "Câu 86–88",
+      "accents": [
+        "M-Cn"
+      ],
+      "segments": [
+        {
+          "id": "p4-q86-1",
+          "text": "Thank you Fritz for having me on your podcast to introduce my new movie.",
+          "clip": {
+            "start": 428.05,
+            "end": 432.49
+          }
+        },
+        {
+          "id": "p4-q86-2",
+          "text": "I decided to direct this film because it's an inspiring story.",
+          "clip": {
+            "start": 432.49,
+            "end": 436.64
+          }
+        },
+        {
+          "id": "p4-q86-3",
+          "text": "People will get to learn about the bravery and survival strategies needed for an expedition to a place with extremely cold conditions.",
+          "clip": {
+            "start": 436.64,
+            "end": 444.47
+          }
+        },
+        {
+          "id": "p4-q86-4",
+          "text": "The Ice Falls expedition of 1901 took place back in a time without the sort of equipment and instruments we have today.",
+          "clip": {
+            "start": 444.47,
+            "end": 452.26
+          }
+        },
+        {
+          "id": "p4-q86-5",
+          "text": "Is the film 100% accurate?",
+          "clip": {
+            "start": 452.26,
+            "end": 454.89
+          }
+        },
+        {
+          "id": "p4-q86-6",
+          "text": "Well, we have no way of knowing everything that happened.",
+          "clip": {
+            "start": 454.89,
+            "end": 458.66
+          }
+        },
+        {
+          "id": "p4-q86-7",
+          "text": "But we did use information from diaries kept by the Ice Falls crew.",
+          "clip": {
+            "start": 458.66,
+            "end": 463.82
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q89",
+      "part": 4,
+      "label": "Câu 89–91",
+      "accents": [
+        "W-Am"
+      ],
+      "segments": [
+        {
+          "id": "p4-q89-1",
+          "text": "As the mayor of our city, I'd like to thank you for joining us to celebrate the first day of construction for the Garfield Bridge.",
+          "clip": {
+            "start": 508.87,
+            "end": 517.53
+          }
+        },
+        {
+          "id": "p4-q89-2",
+          "text": "In less than two years, the ground we're all standing on right now will be the entrance to the south end of the bridge, linking the communities on both sides of the river.",
+          "clip": {
+            "start": 517.53,
+            "end": 529.05
+          }
+        },
+        {
+          "id": "p4-q89-3",
+          "text": "Not only will the bridge be functional, it'll also be attractive.",
+          "clip": {
+            "start": 529.05,
+            "end": 533.64
+          }
+        },
+        {
+          "id": "p4-q89-4",
+          "text": "Asako Tamura, who designed the famous Molina Bridge, was our principal architect.",
+          "clip": {
+            "start": 533.64,
+            "end": 539.3
+          }
+        },
+        {
+          "id": "p4-q89-5",
+          "text": "Now I'd like to invite Ms. Tamura to be the first person to sign the ceremonial shovel, which will be used to initiate construction.",
+          "clip": {
+            "start": 539.3,
+            "end": 548.9
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q92",
+      "part": 4,
+      "label": "Câu 92–94",
+      "accents": [
+        "M-Cn"
+      ],
+      "segments": [
+        {
+          "id": "p4-q92-1",
+          "text": "Thanks for signing up for this guided hike in Kiftaynee State Park.",
+          "clip": {
+            "start": 592.91,
+            "end": 597.27
+          }
+        },
+        {
+          "id": "p4-q92-2",
+          "text": "Our park includes several sites of archaeological interests that have attracted a lot of attention.",
+          "clip": {
+            "start": 597.27,
+            "end": 602.73
+          }
+        },
+        {
+          "id": "p4-q92-3",
+          "text": "This afternoon's Hike on Vista Trail will take us through areas where our early ancestors lived and farmed long ago.",
+          "clip": {
+            "start": 602.73,
+            "end": 609.9
+          }
+        },
+        {
+          "id": "p4-q92-4",
+          "text": "I know that some of you expressed interest in the Claremont Trail.",
+          "clip": {
+            "start": 609.9,
+            "end": 613.29
+          }
+        },
+        {
+          "id": "p4-q92-5",
+          "text": "That's quite a long hike and remember our park closes at four.",
+          "clip": {
+            "start": 613.29,
+            "end": 618.14
+          }
+        },
+        {
+          "id": "p4-q92-6",
+          "text": "If you'd like to go on that hike on a future date, then please arrive during the morning.",
+          "clip": {
+            "start": 618.14,
+            "end": 623.25
+          }
+        },
+        {
+          "id": "p4-q92-7",
+          "text": "Also, for those of you who think you'll be back often, consider buying a yearly pass.",
+          "clip": {
+            "start": 623.25,
+            "end": 628.33
+          }
+        },
+        {
+          "id": "p4-q92-8",
+          "text": "It'll be cheaper than paying for each visit.",
+          "clip": {
+            "start": 628.33,
+            "end": 630.98
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q95",
+      "part": 4,
+      "label": "Câu 95–97",
+      "accents": [
+        "W-Br"
+      ],
+      "segments": [
+        {
+          "id": "p4-q95-1",
+          "text": "I've been going through all our bills and identifying where our business can cut costs.",
+          "clip": {
+            "start": 680.37,
+            "end": 685.63
+          }
+        },
+        {
+          "id": "p4-q95-2",
+          "text": "We can certainly be smarter about some purchases and we can also work to keep our electricity bill down.",
+          "clip": {
+            "start": 685.63,
+            "end": 691.92
+          }
+        },
+        {
+          "id": "p4-q95-3",
+          "text": "It's never exceeded 300 euros a month before, but it did once this year.",
+          "clip": {
+            "start": 691.92,
+            "end": 696.95
+          }
+        },
+        {
+          "id": "p4-q95-4",
+          "text": "I was surprised to see that.",
+          "clip": {
+            "start": 696.95,
+            "end": 699
+          }
+        },
+        {
+          "id": "p4-q95-5",
+          "text": "I think the biggest savings however will come from approaching our long-term suppliers about lowering their prices.",
+          "clip": {
+            "start": 699,
+            "end": 704.94
+          }
+        },
+        {
+          "id": "p4-q95-6",
+          "text": "I'll spend some time this afternoon investigating what other suppliers charge.",
+          "clip": {
+            "start": 704.94,
+            "end": 709.6
+          }
+        },
+        {
+          "id": "p4-q95-7",
+          "text": "If I find better prices, we'll have more negotiating power.",
+          "clip": {
+            "start": 709.6,
+            "end": 714.64
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4-q98",
+      "part": 4,
+      "label": "Câu 98–100",
+      "accents": [
+        "W-Am"
+      ],
+      "segments": [
+        {
+          "id": "p4-q98-1",
+          "text": "Good morning!",
+          "clip": {
+            "start": 764.85,
+            "end": 766.23
+          }
+        },
+        {
+          "id": "p4-q98-2",
+          "text": "Thank you for visiting our booth at the trade show.",
+          "clip": {
+            "start": 766.23,
+            "end": 769.2
+          }
+        },
+        {
+          "id": "p4-q98-3",
+          "text": "Today I'm going to demonstrate how to use the Gregerson Quickblast to steam your vegetables to perfection.",
+          "clip": {
+            "start": 769.2,
+            "end": 776.02
+          }
+        },
+        {
+          "id": "p4-q98-4",
+          "text": "Let's start with some fresh asparagus.",
+          "clip": {
+            "start": 776.07,
+            "end": 778.88
+          }
+        },
+        {
+          "id": "p4-q98-5",
+          "text": "For this recipe, you'll need asparagus spears, a tablespoon of butter, a pinch of salt and water.",
+          "clip": {
+            "start": 778.88,
+            "end": 785.57
+          }
+        },
+        {
+          "id": "p4-q98-6",
+          "text": "Bring the water, butter and salt to a boil.",
+          "clip": {
+            "start": 785.57,
+            "end": 788.82
+          }
+        },
+        {
+          "id": "p4-q98-7",
+          "text": "Place the vegetables in the top half of the device.",
+          "clip": {
+            "start": 788.82,
+            "end": 792.16
+          }
+        },
+        {
+          "id": "p4-q98-8",
+          "text": "Now set the timer for the recommended cook time.",
+          "clip": {
+            "start": 792.16,
+            "end": 795.41
+          }
+        },
+        {
+          "id": "p4-q98-9",
+          "text": "While we wait, please take a coupon for a 20% discount on the Quickblast at any local store.",
+          "clip": {
+            "start": 795.41,
+            "end": 804.12
           }
         }
       ]

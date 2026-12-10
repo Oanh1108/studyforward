@@ -4,7 +4,19 @@ import { AlertCircle, ArrowRight, CheckCircle2, RotateCcw } from 'lucide-react';
 import type { SummaryEvaluation } from '@/lib/mediaApi';
 import { primaryButton, quietButton } from '../PracticeParts';
 
-export function SummaryResult({ result, original, onRetry, onNext }: { result: SummaryEvaluation; original: string; onRetry: () => void; onNext?: () => void }) {
+export function SummaryResult({
+  result,
+  original,
+  onRetry,
+  onNext,
+  embedded = false,
+}: {
+  result: SummaryEvaluation;
+  original: string;
+  onRetry: () => void;
+  onNext?: () => void;
+  embedded?: boolean;
+}) {
   const tone = result.score >= 80 ? '#10b981' : result.score >= 50 ? '#f59e0b' : '#e11d48';
   const lists = [
     { title: 'Bạn đã nắm', points: result.coveredPoints, Icon: CheckCircle2, color: 'text-emerald-700 dark:text-emerald-300' },
@@ -12,7 +24,10 @@ export function SummaryResult({ result, original, onRetry, onNext }: { result: S
   ];
 
   return (
-    <section aria-label="Kết quả" className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 animate-fade-up">
+    <section
+      aria-label="Kết quả"
+      className={embedded ? 'space-y-4 animate-fade-up' : 'space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 animate-fade-up'}
+    >
       <div className="flex items-center gap-4">
         <div role="img" aria-label={`Hiểu ${result.score}%`} className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(${tone} ${result.score}%, var(--bg-muted) 0)` }}>
           <div className="flex h-[78px] w-[78px] items-center justify-center rounded-full bg-[var(--bg-card)] text-2xl font-black tabular-nums text-[var(--text-primary)]">{result.score}%</div>

@@ -322,13 +322,13 @@ export function DiscoverVocabularyView() {
                 <p className="text-xs text-indigo-600/80 dark:text-indigo-300/80 mt-0.5">Làm các bài tập nhỏ để ghi nhớ nghĩa và cách dùng từ hiệu quả hơn.</p>
               </div>
               <div className="flex gap-2 shrink-0">
-                <button onClick={() => startPractice('meaning')} className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:shadow-md transition-all">
+                <button onClick={() => startPractice('meaning')} className="px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border)] rounded-lg text-xs font-bold text-[var(--brand-text)] hover:border-[var(--brand)] hover:shadow-md transition-all cursor-pointer">
                   Nhận biết nghĩa
                 </button>
-                <button onClick={() => startPractice('fill')} className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:shadow-md transition-all">
+                <button onClick={() => startPractice('fill')} className="px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border)] rounded-lg text-xs font-bold text-[var(--brand-text)] hover:border-[var(--brand)] hover:shadow-md transition-all cursor-pointer">
                   Điền từ
                 </button>
-                <button onClick={() => startPractice('recall')} className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:shadow-md transition-all">
+                <button onClick={() => startPractice('recall')} className="px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border)] rounded-lg text-xs font-bold text-[var(--brand-text)] hover:border-[var(--brand)] hover:shadow-md transition-all cursor-pointer">
                   Nhớ lại từ
                 </button>
               </div>

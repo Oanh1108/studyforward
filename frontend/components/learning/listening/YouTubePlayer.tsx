@@ -10,6 +10,9 @@ export interface YouTubePlayerInstance {
   getCurrentTime: () => number;
   /** 1 while playing. */
   getPlayerState?: () => number;
+  setVolume?: (volume: number) => void;
+  mute?: () => void;
+  unMute?: () => void;
   getVideoData?: () => { title?: string };
   destroy?: () => void;
   unloadModule?: (name: string) => void;
@@ -73,13 +76,14 @@ interface YouTubePlayerProps {
   onReady: (player: YouTubePlayerInstance | null) => void;
   /** A YouTube error number, or 0 when the player itself could not be loaded. */
   onError: (code: number) => void;
+  onEnded?: () => void;
 }
 
-export function YouTubePlayer({ videoId, onReady, onError }: YouTubePlayerProps) {
+export function YouTubePlayer({ videoId, onReady, onError, onEnded }: YouTubePlayerProps) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onReady, onError });
+  const callbacks = useRef({ onReady, onError, onEnded });
   useEffect(() => {
-    callbacks.current = { onReady, onError };
+    callbacks.current = { onReady, onError, onEnded };
   });
 
   useEffect(() => {
@@ -102,7 +106,11 @@ export function YouTubePlayer({ videoId, onReady, onError }: YouTubePlayerProps)
               callbacks.current.onReady(event.target);
             },
             // captions load when playback starts, so they are removed again then
-            onStateChange: (event) => !gone && hideCaptions(event.target),
+            onStateChange: (event) => {
+              if (gone) return;
+              hideCaptions(event.target);
+              if (event.target.getPlayerState?.() === 0) callbacks.current.onEnded?.();
+            },
             onError: (event) => !gone && callbacks.current.onError(event.data),
           },
         });

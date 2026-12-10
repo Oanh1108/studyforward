@@ -417,7 +417,7 @@ function Games() {
 
 export default function ReviewPage() {
   return (
-    <div className="min-h-screen bg-[var(--bg-subtle)]">
+    <div className="min-h-dvh bg-[var(--bg-subtle)]">
       <Suspense fallback={null}>
         <Games />
       </Suspense>

@@ -323,6 +323,11 @@ body {
   transition: background-color 5000s ease-in-out 0s;
 }
 .input::placeholder { color: var(--text-muted); }
+/* Hide native password reveal/clear icons (e.g. Microsoft Edge) so custom toggle icons never overlap. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
 
 .badge {
   display: inline-flex;
@@ -452,8 +457,8 @@ body {
 /* Login, register and password pages sit on the same washed backdrop. */
 .lp-auth {
   background:
-    radial-gradient(55% 60% at 85% 5%, var(--wash-a), transparent 70%),
-    radial-gradient(45% 50% at 5% 0%, var(--wash-b), transparent 70%),
+    radial-gradient(55% 60% at 85% 5%, color-mix(in srgb, var(--brand) 18%, transparent), transparent 70%),
+    radial-gradient(45% 50% at 5% 0%, var(--brand-light), transparent 70%),
     var(--bg-base);
   color: var(--text-primary);
 }

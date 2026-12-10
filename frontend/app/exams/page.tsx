@@ -21,7 +21,7 @@ const filters = ["Tất cả", "Cơ bản", "Trung cấp", "Nâng cao", "Mini Te
 
 export default function ExamsPage() {
   return (
-    <div className="min-h-screen" style={{ background: "var(--bg-subtle)" }}>
+    <div className="min-h-dvh" style={{ background: "var(--bg-subtle)" }}>
       <header style={{ background: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}
         className="sticky top-0 z-10 w-full backdrop-blur-md">
         <div className="w-full px-6 sm:px-8 h-14 flex items-center justify-between">

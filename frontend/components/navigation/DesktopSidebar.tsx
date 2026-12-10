@@ -84,7 +84,7 @@ export function DesktopSidebar({ activeTab, onSelectTab, collapsed, onToggleColl
   return (
     <aside
       aria-label="Điều hướng chính"
-      className={`hidden md:flex sticky top-0 z-40 h-screen shrink-0 flex-col bg-[var(--bg-card)]/95 backdrop-blur-xl transition-[width] duration-200 select-none ${
+      className={`hidden md:flex sticky top-0 z-40 h-dvh shrink-0 flex-col bg-[var(--bg-card)]/95 backdrop-blur-xl transition-[width] duration-200 select-none ${
         collapsed ? 'w-[68px]' : 'w-56 xl:w-60'
       }`}
     >

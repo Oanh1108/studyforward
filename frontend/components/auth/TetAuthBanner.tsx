@@ -14,7 +14,7 @@ export function TetAuthBanner() {
   const status = holidayStatusText(holiday, new Date(), ctx?.siteTheme.customGreeting);
 
   return (
-    <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2">
+    <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--brand)]/25 bg-[var(--brand-light)]/50 px-4 py-2.5 shadow-2xs">
       <p className="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px] font-extrabold text-[var(--brand-text)]">
         <Sparkles className="h-4 w-4 shrink-0 text-[var(--brand)]" />
         <span>{holiday.shortName}</span>
@@ -31,7 +31,7 @@ export function TetAuthBanner() {
           className="pointer-events-none h-8 w-8 shrink-0"
         />
       ) : (
-        <span aria-hidden="true" className="text-xl leading-none shrink-0">
+        <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-card)] text-lg leading-none shadow-2xs">
           {holiday.emoji}
         </span>
       )}

@@ -15,7 +15,6 @@ import {
 import { StudyForwardLogo } from '@/components/StudyForwardLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserMenu } from './UserMenu';
-import { OnlineBadge } from '@/components/presence/Presence';
 import { getTabGroup } from '@/components/learning/Navigation';
 
 export interface AppHeaderProps {
@@ -95,7 +94,6 @@ export function AppHeader({
               RIGHT: Theme + Avatar
              ========================================= */}
           <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
-            <OnlineBadge />
             <ThemeToggle />
 
             {/* User Account Avatar & Dropdown */}
