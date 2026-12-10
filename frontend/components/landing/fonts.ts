@@ -13,7 +13,8 @@ export const bodyFont = Be_Vietnam_Pro({
 
 export const displayFont = Bricolage_Grotesque({
   subsets: ['latin', 'vietnamese'],
-  weight: ['700', '800'],
+  // one weight: with two, Turbopack cannot fetch the font ("queries have exactly one entry") and a clean build fails
+  weight: '800',
   variable: '--font-lp-display',
   display: 'swap',
 });
