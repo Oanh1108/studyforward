@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post, Request, UseGuards } from '@nestjs/common'
 import { DictationService } from './dictation.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RateLimit } from '../common/rate-limit.js';
+import { ImportProgressDto, RecordScoreDto } from './dictation.dto.js';
 
 @Controller('dictation/progress')
 @UseGuards(JwtAuthGuard)
@@ -18,13 +19,13 @@ export class DictationController {
   }
 
   @Post('record')
-  record(@Request() req: any, @Body() body: { itemKey?: string; score?: number }) {
+  record(@Request() req: any, @Body() body: RecordScoreDto) {
     this.records.take(req.user.id);
     return this.service.record(req.user?.id ?? req.user?.sub, body?.itemKey, body?.score);
   }
 
   @Post('import')
-  importMany(@Request() req: any, @Body() body: { items?: unknown }) {
+  importMany(@Request() req: any, @Body() body: ImportProgressDto) {
     this.imports.take(req.user.id);
     return this.service.importMany(req.user?.id ?? req.user?.sub, body?.items);
   }

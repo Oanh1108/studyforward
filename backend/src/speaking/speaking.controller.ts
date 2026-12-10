@@ -13,6 +13,7 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { SpeakingService } from './speaking.service.js';
 import { RateLimit } from '../common/rate-limit.js';
+import { SeedPromptsDto, SessionProgressDto, TranscribeDto } from './speaking.dto.js';
 
 @Controller('speaking')
 export class SpeakingController {
@@ -42,7 +43,7 @@ export class SpeakingController {
   @Post('seed')
   @UseGuards(JwtAuthGuard)
   async seedAiPrompts(
-    @Body() body: { topic: string; level: string; language?: string }
+    @Body() body: SeedPromptsDto
   ) {
     return this.speakingService.seedAiPrompts(body.topic, body.level, body.language || 'en');
   }
@@ -115,7 +116,7 @@ export class SpeakingController {
   @UseGuards(JwtAuthGuard)
   async transcribeAudio(
     @Request() req: any,
-    @Body() body: { audioBase64: string; mimeType: string; language?: string },
+    @Body() body: TranscribeDto,
   ) {
     this.transcriptions.take(req.user.id);
     return this.speakingService.transcribeAudio(body.audioBase64, body.mimeType, body.language || 'en');
@@ -126,7 +127,7 @@ export class SpeakingController {
   async updateSessionProgress(
     @Request() req: any,
     @Param('id') sessionId: string,
-    @Body() body: { newIndex: number },
+    @Body() body: SessionProgressDto,
   ) {
     return this.speakingService.updateSessionProgress(req.user.id, sessionId, body.newIndex);
   }

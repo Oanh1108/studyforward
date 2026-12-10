@@ -2,6 +2,7 @@ import { Controller, Get, Post, Delete, Param, Body, Query, UseGuards, Request, 
 import { MediaService } from './media.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RateLimit } from '../common/rate-limit.js';
+import { EvaluateSummaryDto, SaveVideoLessonDto } from './media.dto.js';
 
 @Controller('media')
 export class MediaController {
@@ -45,7 +46,7 @@ export class MediaController {
   @Post('evaluate-summary')
   async evaluateSummary(
     @Request() req: any,
-    @Body() body: { transcript: string; summary: string; language?: 'vi' | 'en'; title?: string },
+    @Body() body: EvaluateSummaryDto,
   ) {
     this.gradingTries.take(req.user.id);
     this.gradings.take(req.user.id);
@@ -61,7 +62,7 @@ export class MediaController {
   @Post('youtube')
   saveVideoLesson(
     @Request() req: any,
-    @Body() body: { youtubeVideoId: string; title: string; transcriptData: string; scoreCorrect?: number; scoreTotal?: number }
+    @Body() body: SaveVideoLessonDto
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     this.saves.take(userId);
