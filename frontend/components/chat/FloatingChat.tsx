@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Mic, RotateCcw, Send, Sparkles, Square, Volume2, X } from 'lucide-react';
+import { Bot, Mic, Phone, PhoneOff, RotateCcw, Send, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { communicationApi } from '@/lib/communicationApi';
 import { useSpeechCapture } from '@/components/learning/useSpeechCapture';
+import { useVoiceCall } from './useVoiceCall';
 
 interface Msg {
   role: 'user' | 'model';
@@ -61,18 +62,6 @@ export function FloatingChat() {
   useEffect(() => {
     if (open) bottom.current?.scrollIntoView({ block: 'end' });
   }, [open, messages.length, loading]);
-  // What the microphone heard goes into the box, so it can be fixed before sending.
-  useEffect(() => {
-    if (speech.finalTranscript) {
-      setText(speech.finalTranscript.slice(0, 1000));
-      inputRef.current?.focus();
-    }
-  }, [speech.finalTranscript]);
-  // Closing the window must not leave the microphone on.
-  useEffect(() => {
-    if (!open && speech.isRecording) void speech.toggle();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
@@ -80,17 +69,19 @@ export function FloatingChat() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const sendText = async (rawBody: string) => {
+  const sendText = async (rawBody: string): Promise<string | null> => {
     const body = rawBody.trim();
-    if (!body || loading) return;
+    if (!body || loading) return null;
     const next: Msg[] = [...messages, { role: 'user', text: body }];
     setMessages(next);
     setText('');
     setError('');
     setLoading(true);
+    let replied: string | null = null;
     try {
       const res = await communicationApi.chat('tutor', next.map(({ role, text }) => ({ role, text })));
       const fix = res.feedback?.correction?.trim();
+      replied = res.reply;
       setMessages((prev) => {
         const out = [...prev];
         // the correction belongs under the learner's own message
@@ -102,7 +93,28 @@ export function FloatingChat() {
     } finally {
       setLoading(false);
     }
+    return replied;
   };
+
+  const call = useVoiceCall(speech, sendText);
+  const lastTutor = [...messages].reverse().find((m) => m.role === 'model');
+
+  // What the microphone heard goes into the box, so it can be fixed before sending.
+  useEffect(() => {
+    if (speech.finalTranscript && call.state === 'off') {
+      setText(speech.finalTranscript.slice(0, 1000));
+      inputRef.current?.focus();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speech.finalTranscript]);
+  // Closing the window must not leave the microphone on.
+  useEffect(() => {
+    if (!open) {
+      if (call.state !== 'off') call.end();
+      else if (speech.isRecording) void speech.toggle();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,6 +148,18 @@ export function FloatingChat() {
               <div className="text-sm font-extrabold leading-tight">Gia sư AI</div>
               <div className="mt-0.5 text-[11px] opacity-85">Hỏi bài hoặc luyện nói tiếng Anh</div>
             </div>
+            {call.canCall && (
+              <button
+                type="button"
+                onClick={call.start}
+                disabled={call.state !== 'off' || loading}
+                title="Gọi thoại với gia sư AI"
+                aria-label="Gọi thoại với gia sư AI"
+                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold transition-colors hover:bg-white/25 disabled:opacity-50 cursor-pointer"
+              >
+                <Phone className="h-3 w-3" aria-hidden /> Gọi
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { setMessages([GREETING]); setFlipped(new Set()); setError(''); }}
@@ -154,163 +178,238 @@ export function FloatingChat() {
             </button>
           </header>
 
-          {/* Messages */}
-          <div className="flex-1 space-y-3.5 overflow-y-auto bg-[var(--bg-base)]/40 p-3.5" aria-live="polite">
-            {messages.map((m, i) => {
-              // A learner who asked in Vietnamese is shown the Vietnamese answer straight away.
-              const viOpen = (m.role === 'model' && !!m.textVi && VIETNAMESE.test(messages[i - 1]?.text ?? '')) !== flipped.has(i);
-              return (
-                <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div className={`flex max-w-[88%] items-end gap-2 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                    {m.role === 'model' && (
-                      <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]">
-                        <Bot className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                    )}
-                    <div
-                      className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-xs ${
-                        m.role === 'user'
-                          ? 'rounded-br-sm bg-[var(--brand)] text-[var(--on-brand)]'
-                          : 'rounded-bl-sm border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {m.text}
-                    </div>
+          {call.state !== 'off' && (
+            <div className="flex flex-1 flex-col items-center justify-between gap-4 bg-[var(--bg-base)]/40 px-5 py-6 text-center" role="status" aria-live="polite" data-testid="call-view">
+              <div className="flex flex-1 flex-col items-center justify-center gap-4">
+                <button
+                  type="button"
+                  onClick={call.state === 'speaking' ? call.interrupt : undefined}
+                  aria-label={call.state === 'speaking' ? 'Ngắt lời gia sư để nói' : 'Gia sư AI'}
+                  title={call.state === 'speaking' ? 'Bấm để ngắt lời' : undefined}
+                  className={`relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-[var(--brand)] to-[var(--brand-hover)] text-[var(--on-brand)] shadow-lg ${call.state === 'speaking' ? 'cursor-pointer' : 'cursor-default'}`}
+                >
+                  <span
+                    className={`absolute inset-0 rounded-full border-4 border-[var(--brand)]/40 ${call.state === 'speaking' ? 'animate-ping' : ''}`}
+                    style={call.state === 'listening' ? { transform: `scale(${1 + Math.min(1, speech.level) * 0.35})`, transition: 'transform 80ms' } : undefined}
+                    aria-hidden="true"
+                  />
+                  {call.state === 'thinking' ? (
+                    <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:-0.3s]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:-0.15s]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-current" />
+                    </span>
+                  ) : call.state === 'speaking' ? (
+                    <Volume2 className="h-10 w-10" aria-hidden />
+                  ) : (
+                    <Mic className="h-10 w-10" aria-hidden />
+                  )}
+                </button>
+                <p className="text-sm font-extrabold text-[var(--text-primary)]">
+                  {call.state === 'listening'
+                    ? speech.isTranscribing
+                      ? speech.modelStatus === 'loading'
+                        ? `Đang tải bộ nhận giọng nói lần đầu${speech.modelProgress ? ` (${Math.round(speech.modelProgress)}%)` : ''}...`
+                        : 'Đang nghe lại câu bạn nói...'
+                      : speech.isRecording
+                        ? 'Đang nghe bạn nói...'
+                        : 'Đang bật micro...'
+                    : call.state === 'thinking'
+                      ? 'Gia sư đang suy nghĩ...'
+                      : 'Gia sư đang nói (bấm vào vòng tròn để ngắt lời)'}
+                </p>
+                {call.heard && (
+                  <p className="max-w-full rounded-2xl bg-[var(--brand)]/10 px-3.5 py-2 text-sm text-[var(--text-primary)]"><span className="font-bold">Bạn:</span> {call.heard}</p>
+                )}
+                {call.state !== 'listening' && lastTutor && (
+                  <div className="max-h-32 max-w-full overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2 text-left text-sm text-[var(--text-primary)]">
+                    <p>{lastTutor.text}</p>
+                    {lastTutor.textVi && VIETNAMESE.test(call.heard) && <p className="mt-1 text-xs text-[var(--text-secondary)]">{lastTutor.textVi}</p>}
                   </div>
-
-                  {m.correction && (
-                    <div className="mt-1.5 max-w-[85%] rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs leading-relaxed text-emerald-800 dark:text-emerald-200">
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300">
-                        <Sparkles className="h-3 w-3 shrink-0" aria-hidden /> Nên nói:
-                      </span>{' '}
-                      <b className="font-bold">{m.correction}</b>
-                      {m.tip ? <span className="opacity-90"> — {m.tip}</span> : ''}
-                    </div>
-                  )}
-
-                  {m.role === 'model' && (
-                    <div className="mt-1.5 flex items-center gap-2 pl-9">
-                      <button
-                        type="button"
-                        onClick={() => speakOut(m.text)}
-                        title="Nghe phát âm"
-                        aria-label="Nghe phát âm"
-                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--brand)] hover:text-[var(--brand-text)] cursor-pointer"
-                      >
-                        <Volume2 className="h-3 w-3" aria-hidden /> Nghe
-                      </button>
-                      {m.textVi && (
-                        <button
-                          type="button"
-                          onClick={() => setFlipped((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; })}
-                          className="rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--brand-text)] hover:border-[var(--brand)] cursor-pointer"
-                        >
-                          {viOpen ? 'Ẩn nghĩa' : 'Xem nghĩa'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {viOpen && (
-                    <p className="mt-1.5 ml-9 max-w-[82%] whitespace-pre-wrap rounded-r-xl border-l-[3px] border-[var(--brand)] bg-[var(--bg-subtle)] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      {m.textVi}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Quick starter suggestions on fresh chat */}
-            {messages.length === 1 && !loading && (
-              <div className="flex flex-wrap gap-1.5 pl-9 pt-1">
-                {QUICK_PROMPTS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => void sendText(q)}
-                    className="rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)] cursor-pointer"
-                  >
-                    {q}
-                  </button>
-                ))}
+                )}
+                {(call.notice || error) && <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{call.notice || error}</p>}
               </div>
-            )}
-
-            {loading && (
-              <div className="flex items-end gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]">
-                  <Bot className="h-3.5 w-3.5" aria-hidden />
-                </span>
-                <div className="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-3">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--text-muted)] [animation-delay:-0.3s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--text-muted)] [animation-delay:-0.15s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--text-muted)]" />
-                </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={call.finishTalking}
+                  disabled={call.state !== 'listening' || !speech.isRecording}
+                  className="rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--brand)] hover:text-[var(--brand-text)] disabled:opacity-40 cursor-pointer"
+                >
+                  Nói xong
+                </button>
+                <button
+                  type="button"
+                  onClick={call.end}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-5 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-rose-700 cursor-pointer"
+                >
+                  <PhoneOff className="h-4 w-4" aria-hidden /> Kết thúc
+                </button>
               </div>
-            )}
-            {error && <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>}
-            <div ref={bottom} />
-          </div>
-
-          {(speech.isRecording || speech.isTranscribing || speech.error) && (
-            <p role="status" className={`flex items-center gap-2 border-t border-[var(--border)] bg-[var(--bg-card)] px-4 pt-2 text-xs font-semibold ${speech.error && !speech.isRecording && !speech.isTranscribing ? 'text-rose-600' : 'text-[var(--brand-text)]'}`}>
-              {speech.isRecording && <span className="h-2 shrink-0 rounded-full bg-rose-500 transition-all" style={{ width: `${8 + Math.min(1, speech.level) * 40}px` }} aria-hidden="true" />}
-              {speech.isRecording
-                ? 'Đang ghi âm. Bấm nút vuông khi nói xong.'
-                : speech.isTranscribing
-                  ? speech.modelStatus === 'loading'
-                    ? `Đang tải bộ nhận giọng nói lần đầu${speech.modelProgress ? ` (${Math.round(speech.modelProgress)}%)` : ''}...`
-                    : 'Đang chuyển giọng nói thành chữ...'
-                  : speech.error}
-            </p>
+            </div>
           )}
 
-          {/* Input Bar */}
-          <form onSubmit={send} className="border-t border-[var(--border)] bg-[var(--bg-card)] p-3">
-            <div className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-1.5 focus-within:border-[var(--brand)] focus-within:bg-[var(--bg-card)]">
-              <button
-                type="button"
-                onClick={() => setSpeakLang((l) => (l === 'en' ? 'vi' : 'en'))}
-                disabled={speech.isRecording || speech.isTranscribing}
-                aria-label={`Ngôn ngữ nói: ${speakLang === 'en' ? 'tiếng Anh' : 'tiếng Việt'}. Bấm để đổi`}
-                title="Đổi ngôn ngữ nói (EN / VI)"
-                className="shrink-0 rounded-full bg-[var(--bg-card)] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--text-secondary)] shadow-2xs hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
-              >
-                {speakLang === 'en' ? 'EN' : 'VI'}
-              </button>
-              <button
-                type="button"
-                onClick={speech.toggle}
-                disabled={!speech.supported || speech.isTranscribing}
-                aria-label={speech.isRecording ? 'Dừng ghi âm' : 'Nói bằng micro'}
-                title={speech.supported ? 'Nói bằng micro' : 'Trình duyệt này không ghi âm được'}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 cursor-pointer ${
-                  speech.isRecording
-                    ? 'animate-pulse bg-rose-600 text-white'
-                    : 'text-[var(--brand-text)] hover:bg-[var(--brand-light)]'
-                }`}
-              >
-                {speech.isRecording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
-              </button>
-              <input
-                ref={inputRef}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                maxLength={1000}
-                placeholder="Nhập tin nhắn…"
-                aria-label="Tin nhắn"
-                className="min-w-0 flex-1 bg-transparent px-1.5 py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
-              />
-              <button
-                type="submit"
-                disabled={loading || !text.trim()}
-                aria-label="Gửi"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--on-brand)] shadow-sm transition-all hover:bg-[var(--brand-hover)] disabled:bg-[var(--bg-muted)] disabled:text-[var(--text-muted)] disabled:shadow-none cursor-pointer"
-              >
-                <Send className="h-4 w-4" />
-              </button>
+          {call.state === 'off' && (
+            <>
+            {/* Messages */}
+            <div className="flex-1 space-y-3.5 overflow-y-auto bg-[var(--bg-base)]/40 p-3.5" aria-live="polite">
+              {messages.map((m, i) => {
+                // A learner who asked in Vietnamese is shown the Vietnamese answer straight away.
+                const viOpen = (m.role === 'model' && !!m.textVi && VIETNAMESE.test(messages[i - 1]?.text ?? '')) !== flipped.has(i);
+                return (
+                  <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                    <div className={`flex max-w-[88%] items-end gap-2 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                      {m.role === 'model' && (
+                        <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]">
+                          <Bot className="h-3.5 w-3.5" aria-hidden />
+                        </span>
+                      )}
+                      <div
+                        className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-xs ${
+                          m.role === 'user'
+                            ? 'rounded-br-sm bg-[var(--brand)] text-[var(--on-brand)]'
+                            : 'rounded-bl-sm border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+                    </div>
+
+                    {m.correction && (
+                      <div className="mt-1.5 max-w-[85%] rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs leading-relaxed text-emerald-800 dark:text-emerald-200">
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300">
+                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden /> Nên nói:
+                        </span>{' '}
+                        <b className="font-bold">{m.correction}</b>
+                        {m.tip ? <span className="opacity-90"> — {m.tip}</span> : ''}
+                      </div>
+                    )}
+
+                    {m.role === 'model' && (
+                      <div className="mt-1.5 flex items-center gap-2 pl-9">
+                        <button
+                          type="button"
+                          onClick={() => speakOut(m.text)}
+                          title="Nghe phát âm"
+                          aria-label="Nghe phát âm"
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--brand)] hover:text-[var(--brand-text)] cursor-pointer"
+                        >
+                          <Volume2 className="h-3 w-3" aria-hidden /> Nghe
+                        </button>
+                        {m.textVi && (
+                          <button
+                            type="button"
+                            onClick={() => setFlipped((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; })}
+                            className="rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--brand-text)] hover:border-[var(--brand)] cursor-pointer"
+                          >
+                            {viOpen ? 'Ẩn nghĩa' : 'Xem nghĩa'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {viOpen && (
+                      <p className="mt-1.5 ml-9 max-w-[82%] whitespace-pre-wrap rounded-r-xl border-l-[3px] border-[var(--brand)] bg-[var(--bg-subtle)] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                        {m.textVi}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Quick starter suggestions on fresh chat */}
+              {messages.length === 1 && !loading && (
+                <div className="flex flex-wrap gap-1.5 pl-9 pt-1">
+                  {QUICK_PROMPTS.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => void sendText(q)}
+                      className="rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)] cursor-pointer"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {loading && (
+                <div className="flex items-end gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]">
+                    <Bot className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  <div className="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-3">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--text-muted)] [animation-delay:-0.3s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--text-muted)] [animation-delay:-0.15s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--text-muted)]" />
+                  </div>
+                </div>
+              )}
+              {error && <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+              <div ref={bottom} />
             </div>
-          </form>
+
+            {(speech.isRecording || speech.isTranscribing || speech.error) && (
+              <p role="status" className={`flex items-center gap-2 border-t border-[var(--border)] bg-[var(--bg-card)] px-4 pt-2 text-xs font-semibold ${speech.error && !speech.isRecording && !speech.isTranscribing ? 'text-rose-600' : 'text-[var(--brand-text)]'}`}>
+                {speech.isRecording && <span className="h-2 shrink-0 rounded-full bg-rose-500 transition-all" style={{ width: `${8 + Math.min(1, speech.level) * 40}px` }} aria-hidden="true" />}
+                {speech.isRecording
+                  ? 'Đang ghi âm. Bấm nút vuông khi nói xong.'
+                  : speech.isTranscribing
+                    ? speech.modelStatus === 'loading'
+                      ? `Đang tải bộ nhận giọng nói lần đầu${speech.modelProgress ? ` (${Math.round(speech.modelProgress)}%)` : ''}...`
+                      : 'Đang chuyển giọng nói thành chữ...'
+                    : speech.error}
+              </p>
+            )}
+
+            {/* Input Bar */}
+            <form onSubmit={send} className="border-t border-[var(--border)] bg-[var(--bg-card)] p-3">
+              <div className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-1.5 focus-within:border-[var(--brand)] focus-within:bg-[var(--bg-card)]">
+                <button
+                  type="button"
+                  onClick={() => setSpeakLang((l) => (l === 'en' ? 'vi' : 'en'))}
+                  disabled={speech.isRecording || speech.isTranscribing}
+                  aria-label={`Ngôn ngữ nói: ${speakLang === 'en' ? 'tiếng Anh' : 'tiếng Việt'}. Bấm để đổi`}
+                  title="Đổi ngôn ngữ nói (EN / VI)"
+                  className="shrink-0 rounded-full bg-[var(--bg-card)] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--text-secondary)] shadow-2xs hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+                >
+                  {speakLang === 'en' ? 'EN' : 'VI'}
+                </button>
+                <button
+                  type="button"
+                  onClick={speech.toggle}
+                  disabled={!speech.supported || speech.isTranscribing}
+                  aria-label={speech.isRecording ? 'Dừng ghi âm' : 'Nói bằng micro'}
+                  title={speech.supported ? 'Nói bằng micro' : 'Trình duyệt này không ghi âm được'}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 cursor-pointer ${
+                    speech.isRecording
+                      ? 'animate-pulse bg-rose-600 text-white'
+                      : 'text-[var(--brand-text)] hover:bg-[var(--brand-light)]'
+                  }`}
+                >
+                  {speech.isRecording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
+                </button>
+                <input
+                  ref={inputRef}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  maxLength={1000}
+                  placeholder="Nhập tin nhắn…"
+                  aria-label="Tin nhắn"
+                  className="min-w-0 flex-1 bg-transparent px-1.5 py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={loading || !text.trim()}
+                  aria-label="Gửi"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--on-brand)] shadow-sm transition-all hover:bg-[var(--brand-hover)] disabled:bg-[var(--bg-muted)] disabled:text-[var(--text-muted)] disabled:shadow-none cursor-pointer"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </div>
+            </form>
+            </>
+          )}
         </section>
       )}
 
