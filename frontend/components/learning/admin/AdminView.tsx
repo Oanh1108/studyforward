@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { PresenceCards } from '@/components/presence/Presence';
+import { Lock, LockOpen, ShieldMinus, ShieldPlus, Trash2 } from 'lucide-react';
+import { PresenceRoster } from '@/components/presence/PresenceRoster';
 import {
   adminApi,
   AdminStats,
   AdminUserItem,
   CurriculumVocabItem,
-  AdminLogItem,
 } from '@/lib/adminApi';
 import { useAuth } from '@/lib/authContext';
 import { LANGUAGE_LIST, SupportedLanguage, getLanguageInfo } from '@/lib/languages';
@@ -19,7 +19,7 @@ export function AdminView() {
   const { user } = useAuth();
 
   // Active sub-tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'curriculum' | 'logs' | 'themes'>(() => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'curriculum' | 'themes'>(() => {
     if (typeof window !== 'undefined') {
       const target = window.sessionStorage.getItem('sf:admin-tab');
       if (target === 'themes') {
@@ -53,13 +53,6 @@ export function AdminView() {
   const [vocabTopicFilter, setVocabTopicFilter] = useState('all');
   const [vocabLanguageFilter, setVocabLanguageFilter] = useState<string>('all');
   const [vocabLoading, setVocabLoading] = useState(false);
-
-  // Logs state
-  const [logs, setLogs] = useState<AdminLogItem[]>([]);
-  const [logsTotal, setLogsTotal] = useState(0);
-  const [logsPage, setLogsPage] = useState(1);
-  const [logsTotalPages, setLogsTotalPages] = useState(1);
-  const [logsLoading, setLogsLoading] = useState(false);
 
   // Modal Dialogs
   const [confirmModal, setConfirmModal] = useState<{
@@ -182,31 +175,12 @@ export function AdminView() {
     }
   }, [vocabSearch, vocabTopicFilter, vocabLanguageFilter, vocabPage]);
 
-  // Fetch Logs
-  const fetchLogs = useCallback(async () => {
-    setLogsLoading(true);
-    try {
-      const data = await adminApi.getAuditLogs({
-        page: logsPage,
-        limit: 15,
-      });
-      setLogs(data.logs);
-      setLogsTotal(data.total);
-      setLogsTotalPages(data.totalPages);
-    } catch (err) {
-      showToast(errorMessage(err, 'Không thể tải nhật ký thao tác'), 'error');
-    } finally {
-      setLogsLoading(false);
-    }
-  }, [logsPage]);
-
   // Initial & Tab Switch Loader
   useEffect(() => {
     if (activeTab === 'overview') fetchStats();
     if (activeTab === 'users') fetchUsers();
     if (activeTab === 'curriculum') fetchCurriculum();
-    if (activeTab === 'logs') fetchLogs();
-  }, [activeTab, fetchStats, fetchUsers, fetchCurriculum, fetchLogs]);
+  }, [activeTab, fetchStats, fetchUsers, fetchCurriculum]);
 
   // Handle User Lock / Unlock
   const handleToggleLock = (targetUser: AdminUserItem) => {
@@ -253,6 +227,31 @@ export function AdminView() {
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         } catch (err) {
           showToast(errorMessage(err, 'Thao tác thất bại'), 'error');
+        } finally {
+          setIsSubmittingAction(false);
+        }
+      },
+    });
+  };
+
+  // Handle Delete User
+  const handleDeleteUser = (targetUser: AdminUserItem) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Xác nhận xóa tài khoản',
+      message: `Xóa vĩnh viễn tài khoản "${targetUser.name}" (${targetUser.email}) cùng toàn bộ dữ liệu học của họ: từ vựng, ghi chú, tiến độ, lộ trình, ảnh đại diện. Không thể khôi phục. Nếu chỉ muốn chặn đăng nhập, hãy dùng nút Khóa.`,
+      actionLabel: 'Xóa vĩnh viễn',
+      actionType: 'danger',
+      onConfirm: async () => {
+        try {
+          setIsSubmittingAction(true);
+          const res = await adminApi.deleteUser(targetUser.id);
+          showToast(res.message || `Đã xóa tài khoản ${targetUser.email}`);
+          fetchUsers();
+          fetchStats();
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        } catch (err) {
+          showToast(errorMessage(err, 'Không thể xóa tài khoản'), 'error');
         } finally {
           setIsSubmittingAction(false);
         }
@@ -371,20 +370,6 @@ export function AdminView() {
             Quản lý tài khoản người dùng, giám sát an toàn hệ thống và bộ từ vựng khóa học dùng chung.
           </p>
         </div>
-
-        {/* Refresh button */}
-        <button
-          onClick={() => {
-            if (activeTab === 'overview') fetchStats();
-            if (activeTab === 'users') fetchUsers();
-            if (activeTab === 'curriculum') fetchCurriculum();
-            if (activeTab === 'logs') fetchLogs();
-          }}
-          className="px-3.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-secondary)] self-start sm:self-auto flex items-center gap-1.5 transition-all shadow-sm"
-        >
-          <span>🔄</span>
-          <span>Làm mới</span>
-        </button>
       </div>
 
       {/* Navigation Sub-Tabs */}
@@ -393,7 +378,6 @@ export function AdminView() {
           { id: 'overview', label: 'Tổng quan', icon: '📊' },
           { id: 'users', label: 'Tài khoản', icon: '👥' },
           { id: 'curriculum', label: 'Nội dung dùng chung', icon: '📚' },
-          { id: 'logs', label: 'Nhật ký thao tác', icon: '📝' },
           { id: 'themes', label: 'Giao diện Lễ hội 2027', icon: '🎨' },
         ] as const).map((tab) => (
           <button
@@ -423,20 +407,12 @@ export function AdminView() {
             </div>
           ) : stats ? (
             <>
-              <PresenceCards />
-
               {/* KPI Cards Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
                   <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase">Tổng tài khoản</div>
                   <div className="text-2xl md:text-3xl font-black text-blue-600 mt-1">{stats.totalUsers}</div>
                   <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Người học đăng ký</div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
-                  <div className="text-[11px] font-bold text-indigo-500 uppercase">Quản trị viên</div>
-                  <div className="text-2xl md:text-3xl font-black text-indigo-600 mt-1">{stats.totalAdmins}</div>
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Quyền Admin</div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
@@ -446,23 +422,13 @@ export function AdminView() {
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
-                  <div className="text-[11px] font-bold text-amber-500 uppercase">Thư mục từ vựng</div>
-                  <div className="text-2xl md:text-3xl font-black text-amber-600 mt-1">{stats.totalFolders}</div>
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Bộ sưu tập cá nhân</div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
-                  <div className="text-[11px] font-bold text-emerald-500 uppercase">Từ vựng cá nhân</div>
-                  <div className="text-2xl md:text-3xl font-black text-emerald-600 mt-1">{stats.totalCustomWords}</div>
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Người dùng tự tạo/Excel</div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
                   <div className="text-[11px] font-bold text-cyan-500 uppercase">Từ vựng khóa học</div>
                   <div className="text-2xl md:text-3xl font-black text-cyan-600 mt-1">{stats.totalCurriculumWords}</div>
                   <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Nội dung dùng chung</div>
                 </div>
               </div>
+
+              <PresenceRoster />
             </>
           ) : null}
         </div>
@@ -546,7 +512,7 @@ export function AdminView() {
                     <th className="p-3 min-w-[100px]">Vai trò</th>
                     <th className="p-3 min-w-[110px]">Trạng thái</th>
                     <th className="p-3 min-w-[120px]">Ngày tạo</th>
-                    <th className="p-3 min-w-[150px] text-right">Thao tác</th>
+                    <th className="p-3 min-w-[140px] text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -587,32 +553,49 @@ export function AdminView() {
                       <td className="p-3 text-[var(--text-muted)] whitespace-nowrap">
                         {new Date(u.createdAt).toLocaleDateString('vi-VN')}
                       </td>
-                      <td className="p-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="p-3 text-center">
+                        {user?.id === u.id ? (
+                          <span className="text-[11px] font-semibold text-[var(--text-muted)]">Tài khoản của bạn</span>
+                        ) : (
+                        <div className="flex items-center justify-center gap-1.5">
                           {/* Toggle Lock Button */}
                           <button
                             type="button"
                             onClick={() => handleToggleLock(u)}
-                            className={`w-24 shrink-0 inline-flex items-center justify-center whitespace-nowrap px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                            className={`w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg transition-all focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
                               u.isLocked
                                 ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600'
                                 : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600'
                             }`}
                             title={u.isLocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
+                            aria-label={u.isLocked ? `Mở khóa ${u.email}` : `Khóa ${u.email}`}
                           >
-                            {u.isLocked ? '🔓 Mở khóa' : '🔒 Khóa'}
+                            {u.isLocked ? <LockOpen className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
                           </button>
 
                           {/* Change Role Button */}
                           <button
                             type="button"
                             onClick={() => handleChangeRole(u)}
-                            className="w-28 shrink-0 inline-flex items-center justify-center whitespace-nowrap px-2 py-1 rounded-lg text-[11px] font-bold bg-[var(--bg-subtle)] hover:bg-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all"
-                            title="Đổi vai trò USER ↔ ADMIN"
+                            className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg transition-all focus-visible:outline-2 focus-visible:outline-[var(--brand)] bg-[var(--bg-subtle)] hover:bg-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                            title={u.role === 'admin' ? 'Hạ quyền xuống USER' : 'Nâng lên ADMIN'}
+                            aria-label={u.role === 'admin' ? `Hạ quyền ${u.email} xuống USER` : `Nâng ${u.email} lên ADMIN`}
                           >
-                            {u.role === 'admin' ? 'Hạ quyền USER' : 'Nâng ADMIN'}
+                            {u.role === 'admin' ? <ShieldMinus className="h-4 w-4" aria-hidden="true" /> : <ShieldPlus className="h-4 w-4" aria-hidden="true" />}
+                          </button>
+
+                          {/* Delete Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUser(u)}
+                            className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg transition-all focus-visible:outline-2 focus-visible:outline-[var(--brand)] border border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
+                            title="Xóa vĩnh viễn tài khoản và dữ liệu của họ"
+                            aria-label={`Xóa ${u.email}`}
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -890,100 +873,6 @@ export function AdminView() {
               <button
                 disabled={vocabPage >= vocabTotalPages}
                 onClick={() => setVocabPage((p) => p + 1)}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 font-semibold"
-              >
-                Sau →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================
-          SUB-TAB 4: NHẬT KÝ THAO TÁC (AUDIT LOGS)
-         ======================================================== */}
-      {activeTab === 'logs' && (
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl p-4 md:p-5 space-y-4 shadow-sm">
-          <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
-            <h3 className="font-bold text-sm text-[var(--text-primary)]">
-              Nhật ký kiểm toán hệ thống ({logsTotal} bản ghi)
-            </h3>
-            <span className="text-xs text-[var(--text-muted)]">
-              Ghi lại mọi thao tác của quản trị viên theo thời gian thực
-            </span>
-          </div>
-
-          {logsLoading ? (
-            <div className="p-8 text-center space-y-2">
-              <span className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin inline-block" />
-              <p className="text-xs text-[var(--text-muted)]">Đang tải nhật ký...</p>
-            </div>
-          ) : logs.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-              Chưa có nhật ký nào được ghi lại.
-            </div>
-          ) : (
-            <div className="overflow-x-auto border border-[var(--border)] rounded-xl">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-bold border-b border-[var(--border)]">
-                  <tr>
-                    <th className="p-3 w-12 text-center">ID</th>
-                    <th className="p-3 min-w-[150px]">Thời gian</th>
-                    <th className="p-3 min-w-[180px]">Quản trị viên</th>
-                    <th className="p-3 min-w-[140px]">Hành động</th>
-                    <th className="p-3 min-w-[110px]">Đối tượng</th>
-                    <th className="p-3 min-w-[200px]">Chi tiết</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[var(--bg-subtle)] transition-colors">
-                      <td className="p-3 text-center text-[var(--text-muted)] font-mono">
-                        {log.id}
-                      </td>
-                      <td className="p-3 text-[var(--text-muted)] whitespace-nowrap">
-                        {new Date(log.createdAt).toLocaleString('vi-VN')}
-                      </td>
-                      <td className="p-3 font-semibold text-[var(--text-primary)]">
-                        {log.adminEmail}
-                      </td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="p-3 text-[var(--text-secondary)] font-mono">
-                        {log.targetType} #{log.targetId}
-                      </td>
-                      <td className="p-3 text-[var(--text-muted)] max-w-sm truncate">
-                        {log.details || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Logs Pagination */}
-          <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs text-[var(--text-secondary)]">
-            <div>
-              Tổng số: <strong>{logsTotal}</strong> bản ghi
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={logsPage <= 1}
-                onClick={() => setLogsPage((p) => Math.max(p - 1, 1))}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 font-semibold"
-              >
-                ← Trước
-              </button>
-              <span className="font-bold">
-                Trang {logsPage} / {logsTotalPages || 1}
-              </span>
-              <button
-                disabled={logsPage >= logsTotalPages}
-                onClick={() => setLogsPage((p) => p + 1)}
                 className="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 font-semibold"
               >
                 Sau →

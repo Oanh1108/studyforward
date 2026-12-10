@@ -7,26 +7,43 @@ import {
   Param,
   Query,
   Body,
+  ParseIntPipe,
   UseGuards,
   Request,
 } from '@nestjs/common';
 import { AdminService } from './admin.service.js';
+import { PresenceService } from '../users/presence.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { UserRole } from '../users/user.entity.js';
 import { CourseType } from '../vocabulary/vocabulary.entity.js';
+import {
+  ChangeUserRoleDto,
+  CreateCurriculumWordDto,
+  SetUserLockDto,
+  UpdateCurriculumWordDto,
+} from './dto/admin.dto.js';
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class AdminController {
-  constructor(private adminService: AdminService) {}
+  constructor(
+    private adminService: AdminService,
+    private presenceService: PresenceService,
+  ) {}
 
   // 1. Overview Stats (Aggregate level only)
   @Get('stats')
   getStats() {
     return this.adminService.getOverviewStats();
+  }
+
+  // Who is online right now and who has left, with how long each stayed
+  @Get('presence')
+  getPresence() {
+    return this.presenceService.roster();
   }
 
   // 2. User Management
@@ -50,27 +67,27 @@ export class AdminController {
   @Patch('users/:id/lock')
   setUserLock(
     @Request() req: any,
-    @Param('id') id: string,
-    @Body() body: { isLocked: boolean },
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: SetUserLockDto,
   ) {
-    return this.adminService.setUserLockStatus(req.user, Number(id), Boolean(body.isLocked));
+    return this.adminService.setUserLockStatus(req.user, id, body.isLocked);
   }
 
   @Patch('users/:id/role')
   setUserRole(
     @Request() req: any,
-    @Param('id') id: string,
-    @Body() body: { role: UserRole },
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: ChangeUserRoleDto,
   ) {
-    return this.adminService.changeUserRole(req.user, Number(id), body.role);
+    return this.adminService.changeUserRole(req.user, id, body.role);
   }
 
   @Delete('users/:id')
   deleteUser(
     @Request() req: any,
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
   ) {
-    return this.adminService.deleteUser(req.user, Number(id));
+    return this.adminService.deleteUser(req.user, id);
   }
 
   // 3. Shared Curriculum Vocab Management
@@ -96,24 +113,7 @@ export class AdminController {
   @Post('curriculum-vocab')
   createCurriculumWord(
     @Request() req: any,
-    @Body()
-    body: {
-      course?: CourseType;
-      topic: string;
-      word: string;
-      meaning: string;
-      language?: string;
-      reading?: string;
-      ipa?: string;
-      pinyin?: string;
-      kana?: string;
-      romaji?: string;
-      romaja?: string;
-      thaiReading?: string;
-      partOfSpeech?: string;
-      exampleEn?: string;
-      exampleVi?: string;
-    },
+    @Body() body: CreateCurriculumWordDto,
   ) {
     return this.adminService.createCurriculumWord(req.user, body);
   }
@@ -121,18 +121,18 @@ export class AdminController {
   @Patch('curriculum-vocab/:id')
   updateCurriculumWord(
     @Request() req: any,
-    @Param('id') id: string,
-    @Body() body: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: UpdateCurriculumWordDto,
   ) {
-    return this.adminService.updateCurriculumWord(req.user, Number(id), body);
+    return this.adminService.updateCurriculumWord(req.user, id, body);
   }
 
   @Delete('curriculum-vocab/:id')
   deleteCurriculumWord(
     @Request() req: any,
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
   ) {
-    return this.adminService.deleteCurriculumWord(req.user, Number(id));
+    return this.adminService.deleteCurriculumWord(req.user, id);
   }
 
   // 4. Audit Logs
@@ -145,6 +145,11 @@ export class AdminController {
       page: page ? Number(page) : 1,
       limit: limit ? Number(limit) : 20,
     });
+  }
+
+  @Delete('logs')
+  clearAuditLogs(@Request() req: any) {
+    return this.adminService.clearAuditLogs(req.user);
   }
 
   // 5. Site & 2027 Holiday Theme Management
