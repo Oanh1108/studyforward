@@ -17,6 +17,8 @@ const PER_WINDOW = 30;
 const PER_DAY = 300;
 const XP_PER_MESSAGE = 2;
 const XP_MESSAGES_PER_DAY = 30;
+// A learner is waiting on the reply: stop trying other models after this long and show the "busy" message instead.
+const REPLY_TIME_LIMIT_MS = 20_000;
 
 const systemPrompt = (s: Scenario) => `You are an English conversation partner role-playing a realistic situation.
 Situation: ${s.tag}
@@ -127,7 +129,7 @@ export class CommunicationService {
           contents: toContents(messages),
           generationConfig: { responseMimeType: 'application/json', temperature: 0.7, maxOutputTokens: 1500 },
         }),
-      });
+      }, REPLY_TIME_LIMIT_MS);
       if (!response.ok) throw new Error(`Gemini answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
       const data = await response.json();
       return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? 'null');
