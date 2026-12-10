@@ -5,11 +5,14 @@ import { BookmarkPlus, Check, Download, Headphones, Loader2, Volume2 } from 'luc
 import { notesApi, type StudyNote } from '@/lib/notesApi';
 import { noteAudio } from '@/lib/noteAudioApi';
 import { collectWords } from '@/lib/listening/noteWords';
+import { AUDIO_NOTE, MAX_FILE_WORDS, saveAudioSet } from '@/lib/listening/audioSet';
 import { errorMessage } from '@/lib/errors';
 import { primaryButton, quietButton } from '../dictation/PracticeParts';
 
-/** The notes tab that keeps a saved word list uses this type, so it never mixes with written notes. */
-export const AUDIO_NOTE = 'audio';
+export { AUDIO_NOTE, MAX_FILE_WORDS };
+
+/** Keeps a word list under "Nghe lại" once (see saveAudioSet). Returns false when it was already there. */
+export const keepAudioSet = (name: string, words: string[]) => saveAudioSet(notesApi, name, words);
 
 /** Makes, plays and downloads the file of one word list. */
 export function AudioFile({ words, name, onSave }: { words: string[]; name: string; onSave?: () => Promise<void> }) {
@@ -131,8 +134,7 @@ export function NotedWords({ name, only, onSaved }: { name: string; only?: (note
             words={chosen}
             name={name}
             onSave={async () => {
-              await notesApi.createNote({ content: chosen.join('\n'), targetType: AUDIO_NOTE as StudyNote['targetType'], targetName: name });
-              onSaved?.();
+              if (await keepAudioSet(name, chosen)) onSaved?.();
             }}
           />
         </>

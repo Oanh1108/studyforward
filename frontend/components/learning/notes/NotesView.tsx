@@ -18,6 +18,7 @@ import {
 import { jumpFor, requestJump } from '@/lib/dictation/noteJump';
 import { notesApi, StudyNote } from '@/lib/notesApi';
 import { AUDIO_NOTE, NotedWords } from './NoteAudio';
+import { takeNotesTab } from '@/lib/notesTab';
 import { SavedAudio } from './SavedAudio';
 import { ActiveTab } from '../types';
 
@@ -97,6 +98,11 @@ export function NotesView({
   const [categoryFilter, setCategoryFilter] = useState<NoteCategory>('all');
   // written notes, or the saved word lists to listen to
   const [tab, setTab] = useState<'notes' | 'audio'>('notes');
+  // a link from a lesson's note box can ask for the saved listening files
+  useEffect(() => {
+    const asked = takeNotesTab(window.sessionStorage);
+    if (asked) setTab(asked);
+  }, []);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [isEditing, setIsEditing] = useState<number | null>(null);
