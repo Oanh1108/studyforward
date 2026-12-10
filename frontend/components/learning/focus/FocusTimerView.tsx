@@ -21,9 +21,21 @@ import {
   Check,
   History,
   X,
+  Lightbulb,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
-import { focusApi, FocusSession } from '@/lib/focusApi';
+import { focusApi, FocusSession, type CabinPassenger } from '@/lib/focusApi';
 import { ActiveTab } from '../types';
+import { ChillMusicControl } from './ChillMusicControl';
+import { SeatMapPicker, seatCodeOf } from './SeatMapPicker';
+import { YouTubePlayer, type YouTubePlayerInstance } from '../listening/YouTubePlayer';
+
+const FLIGHT_YOUTUBE_SCENES = [
+  { id: '1aUd91YCKNI', label: 'Học trên máy bay' },
+  { id: 'JLieBjGe5Pc', label: 'Bay đêm' },
+  { id: 'Jz4EW9cpT3w', label: 'Cửa sổ mây' },
+] as const;
 
 const STORAGE_KEY = 'sf_focus_session';
 
@@ -37,6 +49,7 @@ interface FocusState {
   status: 'running' | 'paused';
   flightCode?: string;
   seat?: string;
+  topic?: string;
 }
 
 interface AirportPreset {
@@ -367,7 +380,7 @@ function SeatSelector({
   );
 }
 
-export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
+export function FocusTimerView({ onBack }: { onNavigate?: (tab: ActiveTab) => void; onBack?: () => void }) {
   const initialSaved = useMemo(() => readSavedSession(), []);
 
   // Setup & active session fields (initialized lazily from localStorage)
@@ -376,7 +389,27 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
   const [duration, setDuration] = useState(() => initialSaved?.targetMinutes ?? 25);
   const [seat, setSeat] = useState(() => initialSaved?.seat ?? SEATS[1]);
   const [flightCode, setFlightCode] = useState(() => initialSaved?.flightCode ?? 'SF-204');
+  const [topic, setTopic] = useState(() => initialSaved?.topic ?? '');
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [leftView, setLeftView] = useState<'scene' | 'radar' | 'cabin'>('scene');
+  const [readingLamp, setReadingLamp] = useState(true);
+  const [immersive, setImmersive] = useState(false);
+  const [passengers, setPassengers] = useState<CabinPassenger[]>([]);
+  const [seatWarning, setSeatWarning] = useState<string | null>(null);
+  const cabinVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [ytSceneIdx, setYtSceneIdx] = useState(0);
+  const [ytMuted, setYtMuted] = useState(true);
+  const [ytFailed, setYtFailed] = useState(false);
+  const ytPlayerRef = useRef<YouTubePlayerInstance | null>(null);
+
+  useEffect(() => {
+    if (!immersive) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setImmersive(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [immersive]);
 
   // Timer state
   const [isActive, setIsActive] = useState(() => Boolean(initialSaved));
@@ -394,6 +427,59 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
   const [history, setHistory] = useState<FocusSession[]>([]);
   const [showLogbook, setShowLogbook] = useState(false);
   const [showAbortModal, setShowAbortModal] = useState(false);
+
+  // Sync cabin video & YouTube scene playback with flight pause / reduceMotion
+  useEffect(() => {
+    const vid = cabinVideoRef.current;
+    if (vid) {
+      if (isPaused || reduceMotion) vid.pause();
+      else vid.play().catch(() => {});
+    }
+    const yt = ytPlayerRef.current;
+    if (yt) {
+      if (isPaused || reduceMotion) yt.pauseVideo();
+      else yt.playVideo();
+    }
+  }, [isPaused, reduceMotion, leftView, isActive]);
+
+  useEffect(() => {
+    const yt = ytPlayerRef.current;
+    if (!yt) return;
+    if (ytMuted) yt.mute?.();
+    else {
+      yt.unMute?.();
+      yt.setVolume?.(65);
+    }
+  }, [ytMuted]);
+
+  // Poll live passengers in the cabin (and heartbeat while flying)
+  useEffect(() => {
+    let alive = true;
+    const syncCabin = async () => {
+      if (isActive) {
+        const res = await focusApi.boardCabin({
+          mode: 'flight',
+          seat,
+          flightCode,
+          departure,
+          destination,
+          targetMinutes: duration,
+          startedAt: readSavedSession()?.startTime ?? Date.now(),
+          topic,
+        });
+        if (alive && res.passengers.length) setPassengers(res.passengers);
+      } else {
+        const list = await focusApi.getCabin('flight');
+        if (alive) setPassengers(list);
+      }
+    };
+    void syncCabin();
+    const timer = setInterval(syncCabin, isActive ? 30_000 : 20_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [isActive, seat, flightCode, departure, destination, duration, topic]);
   const [completedBanner, setCompletedBanner] = useState<{
     departure: string;
     destination: string;
@@ -477,6 +563,7 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
       setShowAbortModal(false);
       stopCabinAudio();
       localStorage.removeItem(STORAGE_KEY);
+      void focusApi.leaveCabin();
 
       const now =
         status === 'completed'
@@ -566,7 +653,7 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
     setFlightCode(code);
     setCompletedBanner(null);
 
-    const state: FocusState = {
+      const state: FocusState = {
       departure: departure.trim() || 'Hà Nội',
       destination: destination.trim() || 'Tokyo',
       targetMinutes: duration,
@@ -576,7 +663,26 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
       status: 'running',
       flightCode: code,
       seat,
+      topic: topic.trim(),
     };
+    setSeatWarning(null);
+    void focusApi
+      .boardCabin({
+        mode: 'flight',
+        seat,
+        flightCode: code,
+        departure: state.departure,
+        destination: state.destination,
+        targetMinutes: duration,
+        startedAt: state.startTime,
+        topic: state.topic,
+      })
+      .then((res) => {
+        if (res.passengers.length) setPassengers(res.passengers);
+        if (!res.ok && res.takenBy) {
+          setSeatWarning(`Ghế ${seatCodeOf(seat)} vừa có ${res.takenBy} chọn trước; bạn vẫn có thể đổi ghế trong khoang.`);
+        }
+      });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     setNowTs(state.startTime);
     setIsActive(true);
@@ -674,21 +780,28 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
   const arcPos = getArcPosition(pct);
 
   return (
-    <div className="w-full space-y-5 animate-fade-up px-2 pb-10">
+    <div className="w-full space-y-3 animate-fade-up pb-6">
       {/* Compact Header */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-end gap-2.5">
         <div>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-2xl font-black text-[var(--text-primary)] tracking-tight">
-              Chuyến bay Tập trung
-            </h2>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              Đặt vé cho phiên học không gián đoạn — cất cánh và chỉ hạ cánh khi hoàn thành.
-            </p>
-          </div>
+          <h2 className="text-xl sm:text-2xl font-black text-[var(--text-primary)] tracking-tight">
+            Chuyến bay Tập trung
+          </h2>
+          <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">
+            Đặt vé cho phiên học không gián đoạn — cất cánh và chỉ hạ cánh khi hoàn thành.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] border border-[var(--border)] px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+            >
+              ← Sân chơi
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowLogbook(true)}
@@ -931,6 +1044,33 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
               </div>
             </div>
 
+            {/* Seat Map Picker + Study Topic */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)]/40 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[var(--text-primary)]">Chọn ghế ngồi theo vé máy bay</h3>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Nhấn vào ghế trống để chọn chỗ ngồi trước khi lên máy bay.
+                  </p>
+                </div>
+                <input
+                  type="text"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  maxLength={80}
+                  placeholder="Bạn học gì trên chuyến bay? (không bắt buộc)"
+                  aria-label="Chủ đề học trên chuyến bay"
+                  className="w-full sm:w-72 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none"
+                />
+              </div>
+              <SeatMapPicker
+                mode="pick"
+                selectedSeat={seat}
+                passengers={passengers}
+                onSelect={setSeat}
+              />
+            </div>
+
             {/* Boarding CTA */}
             <div className="flex justify-center pt-1">
               <button
@@ -946,7 +1086,13 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
         </div>
       ) : (
         /* ================= IN-FLIGHT ENTERTAINMENT / COCKPIT SCREEN ================= */
-        <div className="bg-gradient-to-b from-[#070d1f] via-[#0b1530] to-[#081024] text-white border border-slate-700/60 rounded-3xl shadow-2xl overflow-hidden">
+        <div
+          className={
+            immersive
+              ? 'fixed inset-0 z-50 flex flex-col justify-center overflow-y-auto bg-[#040814] p-4 md:p-8'
+              : 'bg-gradient-to-b from-[#070d1f] via-[#0b1530] to-[#081024] text-white border border-slate-700/60 rounded-3xl shadow-2xl overflow-hidden'
+          }
+        >
           {/* Top Aircraft Status Strip (IFE Header) */}
           <div className="px-5 py-3 bg-slate-900/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
@@ -1004,34 +1150,252 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
                 )}
                 Âm thanh cabin
               </button>
+              <ChillMusicControl variant="flight" />
+              <button
+                type="button"
+                onClick={() => setReadingLamp((v) => !v)}
+                aria-pressed={readingLamp}
+                title={readingLamp ? 'Tắt đèn đọc sách' : 'Bật đèn đọc sách'}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                  readingLamp
+                    ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
+                    : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:text-white'
+                }`}
+              >
+                <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setImmersive((v) => !v)}
+                aria-pressed={immersive}
+                title={immersive ? 'Thu nhỏ (Esc)' : 'Toàn màn hình tập trung'}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white cursor-pointer"
+              >
+                {immersive ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}
+              </button>
             </div>
           </div>
 
           {/* Main 2-Column IFE Display */}
-          <div className="p-5 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Left: Realistic Live Radar & World Map (7 cols) */}
-            <div className="lg:col-span-7 h-full flex flex-col justify-between bg-[#060c1c] border border-sky-500/20 rounded-2xl p-4 relative overflow-hidden">
+          <div className="p-4 md:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left: Animated Window Scene or Live Radar (7 cols) */}
+            <div className="lg:col-span-7 h-full flex flex-col justify-between bg-[#060c1c] border border-[#38bdf8]/20 rounded-2xl p-3.5 relative overflow-hidden">
               {/* Map Header Overlay */}
-              <div className="flex items-center justify-between mb-2">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-sky-400">
-                    Flight Tracker • Bản đồ bay trực tiếp
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#38bdf8]">
+                    {leftView === 'scene'
+                      ? 'Cabin Window • Khung cảnh cửa sổ'
+                      : leftView === 'cabin'
+                        ? 'Passenger Cabin • Khoang hành khách'
+                        : 'Flight Tracker • Bản đồ bay trực tiếp'}
                   </div>
                   <div className="text-sm font-bold text-slate-200 mt-0.5">
                     {departure} ({depCode}) → {destination} ({dstCode})
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs font-black text-emerald-400 tabular-nums">
-                    {Math.round(pct)}%
+                <div className="flex items-center gap-3">
+                  <div role="tablist" aria-label="Chế độ hiển thị chuyến bay" className="inline-flex rounded-lg border border-white/10 bg-white/5 p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={leftView === 'scene'}
+                      onClick={() => setLeftView('scene')}
+                      className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                        leftView === 'scene' ? 'bg-[#38bdf8] text-slate-950' : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      Cửa sổ
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={leftView === 'radar'}
+                      onClick={() => setLeftView('radar')}
+                      className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                        leftView === 'radar' ? 'bg-[#38bdf8] text-slate-950' : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      Radar
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={leftView === 'cabin'}
+                      onClick={() => setLeftView('cabin')}
+                      className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                        leftView === 'cabin' ? 'bg-[#38bdf8] text-slate-950' : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      Khoang ({passengers.length})
+                    </button>
                   </div>
-                  <div className="text-[11px] text-slate-400 tabular-nums">
-                    Còn {remainingDistanceKm.toLocaleString('en-US')} km
+                  <div className="text-right">
+                    <div className="text-xs font-black text-emerald-400 tabular-nums">
+                      {Math.round(pct)}%
+                    </div>
+                    <div className="text-[11px] text-slate-400 tabular-nums">
+                      Còn {remainingDistanceKm.toLocaleString('en-US')} km
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* SVG Radar Map with Grid & Great-Circle Arc */}
+              {leftView === 'cabin' ? (
+                <div className="my-1 flex-1 overflow-y-auto rounded-xl border border-white/10 bg-[#081024] p-3">
+                  {seatWarning && (
+                    <p className="mb-2 rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-200">
+                      {seatWarning}
+                    </p>
+                  )}
+                  <SeatMapPicker mode="live" dark selectedSeat={seat} passengers={passengers} />
+                </div>
+              ) : leftView === 'scene' ? (
+                <div
+                  data-focus-paused={isPaused || reduceMotion ? 'true' : 'false'}
+                  className="relative flex-1 min-h-56 overflow-hidden rounded-xl border border-white/10 my-1 bg-[#081024]"
+                >
+                  {/* Real YouTube airplane study video (falls back to local loop/image when reduceMotion or offline) */}
+                  {reduceMotion ? (
+                    <img
+                      src="/images/focus/flight.jpg"
+                      alt={`Khung cảnh cửa sổ chuyến bay ${depCode} đến ${dstCode}`}
+                      className={`h-full w-full object-cover ${isPaused ? 'brightness-75' : readingLamp ? 'brightness-105' : 'brightness-90'}`}
+                    />
+                  ) : !ytFailed ? (
+                    <div className={`relative h-full w-full min-h-60 transition-[filter] duration-700 ${isPaused ? 'brightness-75' : ''}`}>
+                      <YouTubePlayer
+                        videoId={FLIGHT_YOUTUBE_SCENES[ytSceneIdx].id}
+                        onReady={(player) => {
+                          ytPlayerRef.current = player;
+                          if (player) {
+                            if (ytMuted) player.mute?.();
+                            else {
+                              player.unMute?.();
+                              player.setVolume?.(65);
+                            }
+                            if (!isPaused) player.playVideo();
+                          }
+                        }}
+                        onEnded={() => {
+                          ytPlayerRef.current?.seekTo(0, true);
+                          ytPlayerRef.current?.playVideo();
+                        }}
+                        onError={() => setYtFailed(true)}
+                      />
+                      {/* Scene switcher & video sound toggle */}
+                      <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
+                        <div className="inline-flex rounded-full border border-white/15 bg-black/60 p-0.5 text-[10px] font-bold backdrop-blur-xs">
+                          {FLIGHT_YOUTUBE_SCENES.map((sc, idx) => (
+                            <button
+                              key={sc.id}
+                              type="button"
+                              onClick={() => {
+                                setYtFailed(false);
+                                setYtSceneIdx(idx);
+                              }}
+                              className={`rounded-full px-2 py-0.5 transition-colors cursor-pointer ${
+                                ytSceneIdx === idx ? 'bg-[#38bdf8] text-slate-950' : 'text-slate-200 hover:text-white'
+                              }`}
+                            >
+                              {sc.label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setYtMuted((m) => !m)}
+                          title={ytMuted ? 'Bật tiếng gốc video' : 'Tắt tiếng gốc video'}
+                          aria-label={ytMuted ? 'Bật tiếng gốc video' : 'Tắt tiếng gốc video'}
+                          className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-black/60 text-slate-200 hover:text-white backdrop-blur-xs cursor-pointer"
+                        >
+                          {ytMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3 text-[#38bdf8]" />}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <video
+                      ref={cabinVideoRef}
+                      src="/videos/focus/flight-cabin.mp4"
+                      poster="/images/focus/flight.jpg"
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className={`h-full w-full object-cover transition-[filter] duration-700 ${
+                        isPaused ? 'brightness-75' : readingLamp ? 'brightness-105' : 'brightness-90'
+                      }`}
+                    />
+                  )}
+
+                  {/* Dynamic sky & drifting clouds only for local cabin fallback */}
+                  {(reduceMotion || ytFailed) && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-[21%] top-[15%] h-[50%] w-[24%] overflow-hidden rounded-[44%]"
+                    style={{
+                      background:
+                        pct < 20
+                          ? 'linear-gradient(180deg, rgba(88,28,135,0.22), rgba(249,115,22,0.18))'
+                          : pct >= 80
+                            ? 'linear-gradient(180deg, rgba(56,189,248,0.18), rgba(251,191,36,0.24))'
+                            : 'linear-gradient(180deg, rgba(15,23,42,0.18), rgba(30,58,138,0.12))',
+                    }}
+                  >
+                    <span className="fs-anim fs-star absolute left-[22%] top-[18%] h-1 w-1 rounded-full bg-white/90 shadow-[0_0_6px_#fff]" />
+                    <span className="fs-anim fs-star t2 absolute left-[68%] top-[28%] h-1 w-1 rounded-full bg-sky-200/90 shadow-[0_0_5px_#bae6fd]" />
+                    <span className="fs-anim fs-star absolute left-[45%] top-[12%] h-0.5 w-0.5 rounded-full bg-amber-100/80" />
+                    <div className="fs-anim fs-cloud-drift absolute top-[48%] h-7 w-24 rounded-full bg-white/18 blur-md" />
+                    <div className="fs-anim fs-cloud-drift slow absolute top-[62%] h-8 w-28 rounded-full bg-sky-100/14 blur-md" />
+                  </div>
+                  )}
+
+                  {/* Warm overhead reading lamp glow onto the study notebook */}
+                  {readingLamp && (reduceMotion || ytFailed) && (
+                    <div
+                      aria-hidden="true"
+                      className="fs-anim fs-lamp-glow pointer-events-none absolute left-[35%] top-[6%] h-[78%] w-[36%] mix-blend-screen"
+                      style={{
+                        background:
+                          'radial-gradient(ellipse at 55% 15%, rgba(253,224,71,0.26) 0%, rgba(251,146,60,0.12) 45%, transparent 75%)',
+                      }}
+                    />
+                  )}
+
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060c1c]/85 via-transparent to-[#060c1c]/20" />
+
+                  {/* Captain / cabin status chip */}
+                  <div className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-xs">
+                    <span className={`h-1.5 w-1.5 rounded-full ${isPaused ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                    {isPaused
+                      ? 'Đang tạm giữ độ cao · Nhấn Tiếp tục để bay tiếp'
+                      : pct < 15
+                        ? 'Cơ trưởng: Chúc bạn phiên học thật tập trung'
+                        : pct < 85
+                          ? 'Đang bay êm ở tầng bình lưu · Giữ vững nhịp nhé'
+                          : 'Chuẩn bị hạ cánh · Hoàn tất những ý cuối cùng'}
+                  </div>
+
+                  {/* Mini flight route bar with moving plane */}
+                  <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2.5 text-[11px] font-bold text-slate-200">
+                    <span className="rounded-full bg-black/55 px-2.5 py-1 backdrop-blur-xs">{depCode}</span>
+                    <div className="relative h-1.5 flex-1 rounded-full bg-white/20">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] to-[#34d399] transition-[width] duration-700"
+                        style={{ width: `${pct}%` }}
+                      />
+                      <span
+                        className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-[#38bdf8] text-slate-950 shadow-[0_0_10px_rgba(56,189,248,0.7)] transition-[left] duration-700"
+                        style={{ left: `${Math.min(98, Math.max(2, pct))}%` }}
+                      >
+                        <Plane className="h-3 w-3 rotate-45" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-black/55 px-2.5 py-1 backdrop-blur-xs">{dstCode}</span>
+                  </div>
+                </div>
+              ) : (
+              /* SVG Radar Map with Grid & Great-Circle Arc */
               <div className="flex-1 flex items-center my-1">
                 <svg viewBox="0 0 500 175" className="w-full h-48 md:h-56">
                 <defs>
@@ -1133,6 +1497,7 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
                 </g>
                 </svg>
               </div>
+              )}
 
               {/* Linear Flight Progress Footer */}
               <div className="mt-2 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
@@ -1142,22 +1507,22 @@ export function FocusTimerView({}: { onNavigate?: (tab: ActiveTab) => void }) {
             </div>
 
             {/* Right: Countdown + Flight Instruments + Controls (5 cols) */}
-            <div className="lg:col-span-5 h-full flex flex-col justify-between space-y-4">
+            <div className="lg:col-span-5 h-full flex flex-col justify-between space-y-3">
               {/* Countdown Display */}
-              <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-4 text-center">
-                <div className="text-[11px] font-bold uppercase tracking-widest text-sky-400 mb-1">
+              <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-3.5 text-center">
+                <div className="text-[11px] font-bold uppercase tracking-widest text-[#38bdf8] mb-1">
                   Thời gian còn lại đến {dstCode}
                 </div>
                 <div
-                  className={`text-5xl md:text-6xl font-black tabular-nums tracking-tight ${
+                  className={`text-5xl font-black tabular-nums tracking-tight ${
                     isPaused ? 'text-slate-400' : 'text-white'
                   }`}
                 >
                   {m.toString().padStart(2, '0')}:{s.toString().padStart(2, '0')}
                 </div>
-                <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-3">
+                <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2.5">
                   <div
-                    className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-700"
+                    className="h-full bg-gradient-to-r from-[#38bdf8] to-[#34d399] rounded-full transition-all duration-700"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
