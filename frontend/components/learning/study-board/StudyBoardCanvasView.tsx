@@ -1,56 +1,148 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Tldraw } from '@tldraw/tldraw';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Tldraw, getSnapshot, toRichText, createShapeId, type Editor, type TLShapePartial } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
-import { studyBoardsApi } from '@/lib/studyBoardsApi';
-import { ArrowLeft, Save, CheckCircle2, AlertCircle, LayoutGrid } from 'lucide-react';
+import { BoardApiError, studyBoardsApi } from '@/lib/studyBoardsApi';
+import { STARTER_SHAPES, isTemplateKey, templateStorageKey } from '@/lib/studyBoardTemplates';
+import { ArrowLeft, Save, CheckCircle2, AlertCircle, LayoutGrid, RefreshCw } from 'lucide-react';
 
-interface StudyBoardEditor {
-  getInstanceState: () => { isGridMode: boolean };
-  updateInstanceState: (state: { isGridMode: boolean }) => void;
-  store: {
-    getSnapshot?: () => unknown;
-    loadSnapshot?: (snapshot: unknown) => void;
-    listen: (cb: () => void) => () => void;
-  };
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+const SAVE_DELAY_MS = 2000;
+
+/** What the drawing keeps on the server: the document (shapes, pages), not the camera or the selection. */
+const documentOf = (editor: Editor) => getSnapshot(editor.store).document;
+
+/** Puts a template's starter content on an empty board. */
+function seedTemplate(editor: Editor, key: keyof typeof STARTER_SHAPES) {
+  const shapes: TLShapePartial[] = STARTER_SHAPES[key].map((s) => {
+    const id = createShapeId();
+    if (s.kind === 'box') return { id, type: 'geo', x: s.x, y: s.y, props: { geo: 'rectangle', w: s.w, h: s.h, color: s.color, richText: toRichText(s.text), size: 'm' } } as TLShapePartial;
+    if (s.kind === 'text') return { id, type: 'text', x: s.x, y: s.y, props: { color: s.color, richText: toRichText(s.text) } } as TLShapePartial;
+    if (s.kind === 'note') return { id, type: 'note', x: s.x, y: s.y, props: { color: s.color, richText: toRichText(s.text) } } as TLShapePartial;
+    return { id, type: 'arrow', x: s.x, y: s.y, props: { color: s.color, start: { x: 0, y: 0 }, end: { x: s.dx, y: s.dy } } } as TLShapePartial;
+  });
+  editor.createShapes(shapes);
+  editor.zoomToFit({ animation: { duration: 0 } });
 }
 
-export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string, onBack: () => void }) {
+/** The board covers the whole window. Inside the page it would sit under the side bar and its back button could not be clicked. */
+const fullScreen = (node: ReactNode) => createPortal(node, document.body);
+
+export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string; onBack: () => void }) {
   const [boardData, setBoardData] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
-  const [savingStatus, setSavingStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [loadError, setLoadError] = useState<'gone' | 'failed' | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [savingStatus, setSavingStatus] = useState<SaveStatus>('idle');
   const [boardName, setBoardName] = useState('');
-  const [editor, setEditor] = useState<StudyBoardEditor | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [isGrid, setIsGrid] = useState(false);
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const editorRef = useRef<Editor | null>(null);
+  const versionRef = useRef(0);
+  const dirtyRef = useRef(false);
+  const inflightRef = useRef<Promise<boolean> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    studyBoardsApi.getBoard(boardId).then(res => {
-      setBoardData(res.data || {});
-      setBoardName(res.name);
-      setLoading(false);
-    });
+    let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    setLoadError(null);
+    studyBoardsApi
+      .getBoard(boardId)
+      .then((res) => {
+        if (!active) return;
+        versionRef.current = res.version;
+        setBoardData(res.data || {});
+        setBoardName(res.name);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        // 404 (deleted) and 400 (not a board id at all) will never come back; anything else may
+        setLoadError(err instanceof BoardApiError && (err.status === 404 || err.status === 400) ? 'gone' : 'failed');
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [boardId, attempt]);
+
+  /** Sends the drawing now if it changed. Resolves true when nothing is left unsaved. Never overlaps itself. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    while (inflightRef.current) await inflightRef.current;
+    const current = editorRef.current;
+    if (!dirtyRef.current || !current) return true;
+    dirtyRef.current = false;
+    setSavingStatus('saving');
+    const run = (async () => {
+      try {
+        const saved = await studyBoardsApi.updateBoardData(boardId, documentOf(current), versionRef.current);
+        versionRef.current = saved.version;
+        setSavingStatus(dirtyRef.current ? 'saving' : 'saved');
+        if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = setTimeout(() => setSavingStatus((s) => (s === 'saved' ? 'idle' : s)), 2000);
+        return true;
+      } catch (err) {
+        dirtyRef.current = true; // still unsaved
+        setSavingStatus(err instanceof BoardApiError && err.status === 409 ? 'conflict' : 'error');
+        return false;
+      } finally {
+        inflightRef.current = null;
+      }
+    })();
+    inflightRef.current = run;
+    return run;
   }, [boardId]);
 
-  const saveToBackend = useCallback(
-    (editor: StudyBoardEditor) => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
+  const scheduleSave = useCallback(() => {
+    dirtyRef.current = true;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+  }, [flush]);
+
+  // leaving the page: save what is pending, and warn while something is still unsaved
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (dirtyRef.current || inflightRef.current) {
+        void flush();
+        e.preventDefault();
       }
-      
-      saveTimeoutRef.current = setTimeout(async () => {
-        setSavingStatus('saving');
-        try {
-          const data = editor.store.getSnapshot?.();
-          await studyBoardsApi.updateBoardData(boardId, data, 0);
-          setSavingStatus('saved');
-          setTimeout(() => setSavingStatus('idle'), 2000);
-        } catch {
-          setSavingStatus('error');
-        }
-      }, 2000);
-    },
-    [boardId]
-  );
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+      void flush();
+    };
+  }, [flush]);
+
+  const handleBack = async () => {
+    const saved = await flush();
+    if (!saved && !window.confirm('Chưa lưu được thay đổi mới nhất lên máy chủ. Rời đi bây giờ có thể mất phần vừa vẽ. Vẫn rời đi?')) return;
+    onBack();
+  };
+
+  /** After a conflict: drop what this tab has and take the version saved elsewhere. */
+  const reloadFromServer = async () => {
+    try {
+      const fresh = await studyBoardsApi.getBoard(boardId);
+      versionRef.current = fresh.version;
+      dirtyRef.current = false;
+      if (editorRef.current && fresh.data && Object.keys(fresh.data).length > 0) {
+        editorRef.current.loadSnapshot({ document: fresh.data as never });
+      }
+      setSavingStatus('idle');
+    } catch {
+      setSavingStatus('error');
+    }
+  };
 
   const toggleGrid = () => {
     if (!editor) return;
@@ -59,48 +151,104 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string, onB
     setIsGrid(next);
   };
 
-  if (loading) return <div className="flex-1 flex items-center justify-center"><div className="w-8 h-8 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div></div>;
+  if (loading) {
+    return fullScreen(
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-main)]">
+        <div role="status" aria-label="Đang tải bảng" className="w-8 h-8 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
 
-  return (
+  if (loadError) {
+    return fullScreen(
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-main)] p-6">
+        <div role="alert" className="w-full max-w-sm space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 text-center">
+          <h2 className="text-lg font-black text-[var(--text-primary)]">{loadError === 'gone' ? 'Bảng này không còn nữa' : 'Không mở được bảng'}</h2>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {loadError === 'gone' ? 'Bảng đã bị xóa hoặc không thuộc về bạn.' : 'Kết nối tới máy chủ đang gặp sự cố. Bản vẽ của bạn vẫn an toàn.'}
+          </p>
+          <div className="flex justify-center gap-2.5">
+            {loadError === 'failed' && (
+              <button type="button" onClick={() => setAttempt((n) => n + 1)} className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-700">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" /> Thử lại
+              </button>
+            )}
+            <button type="button" onClick={onBack} className="cursor-pointer rounded-xl px-4 py-2 text-sm font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
+              Về danh sách bảng
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return fullScreen(
     <div className="fixed inset-0 z-[100] bg-[var(--bg-main)] flex flex-col">
       <div className="h-14 border-b border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-between px-4 shrink-0">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="p-2 hover:bg-[var(--bg-subtle)] rounded-xl text-[var(--text-secondary)]">
+          <button type="button" onClick={() => void handleBack()} aria-label="Quay lại danh sách bảng" className="p-2 hover:bg-[var(--bg-subtle)] rounded-xl text-[var(--text-secondary)] cursor-pointer">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="font-bold text-[var(--text-primary)]">{boardName}</div>
         </div>
         <div className="flex items-center gap-4 text-sm font-medium">
-          <button 
-            onClick={toggleGrid} 
+          <button
+            type="button"
+            onClick={toggleGrid}
             title="Bật/Tắt nền kẻ ô vuông"
-            className={`p-2 rounded-xl transition-all flex items-center gap-2 ${isGrid ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-400' : 'hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)]'}`}
+            aria-label="Bật hoặc tắt nền kẻ ô vuông"
+            className={`p-2 rounded-xl transition-all flex items-center gap-2 cursor-pointer ${isGrid ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-400' : 'hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)]'}`}
           >
             <LayoutGrid className="w-4 h-4" />
           </button>
-          
+
           <div className="w-px h-6 bg-[var(--border)] mx-1"></div>
-          
-          {savingStatus === 'saving' && <span className="flex items-center gap-1.5 text-amber-500"><Save className="w-4 h-4 animate-pulse" /> Đang lưu...</span>}
-          {savingStatus === 'saved' && <span className="flex items-center gap-1.5 text-emerald-500"><CheckCircle2 className="w-4 h-4" /> Đã lưu</span>}
-          {savingStatus === 'error' && <span className="flex items-center gap-1.5 text-rose-500"><AlertCircle className="w-4 h-4" /> Lỗi lưu!</span>}
+
+          <div role="status" aria-live="polite" data-testid="save-status" className="flex items-center">
+            {savingStatus === 'saving' && <span className="flex items-center gap-1.5 text-amber-500"><Save className="w-4 h-4 animate-pulse" /> Đang lưu...</span>}
+            {savingStatus === 'saved' && <span className="flex items-center gap-1.5 text-emerald-500"><CheckCircle2 className="w-4 h-4" /> Đã lưu</span>}
+            {savingStatus === 'error' && (
+              <span className="flex items-center gap-2 text-rose-500">
+                <AlertCircle className="w-4 h-4" /> Lỗi lưu!
+                <button type="button" onClick={() => void flush()} className="cursor-pointer rounded-lg px-2 py-0.5 font-bold underline hover:bg-[var(--bg-subtle)]">Lưu lại</button>
+              </span>
+            )}
+            {savingStatus === 'conflict' && (
+              <span className="flex items-center gap-2 text-rose-500">
+                <AlertCircle className="w-4 h-4" /> Bảng đã được lưu ở nơi khác
+                <button type="button" onClick={() => void reloadFromServer()} className="cursor-pointer rounded-lg px-2 py-0.5 font-bold underline hover:bg-[var(--bg-subtle)]">Tải bản mới</button>
+              </span>
+            )}
+          </div>
         </div>
       </div>
-      
+
       <div className="flex-1 relative">
         <Tldraw
           persistenceKey={`studyboard-${boardId}`}
-          onMount={(editor) => {
-            const boardEditor = editor as unknown as StudyBoardEditor;
-            setEditor(boardEditor);
-            setIsGrid(boardEditor.getInstanceState().isGridMode);
-            if (boardData && Object.keys(boardData).length > 0) {
-              // @ts-expect-error -- tldraw store.loadSnapshot typing mismatch
-              editor.store.loadSnapshot(boardData);
+          onMount={(mounted) => {
+            editorRef.current = mounted;
+            setEditor(mounted);
+            setIsGrid(mounted.getInstanceState().isGridMode);
+            const onServer = boardData && Object.keys(boardData).length > 0;
+            if (onServer) {
+              // the server's copy is the one every device shares
+              mounted.loadSnapshot({ document: boardData as never });
+            } else if (mounted.getCurrentPageShapeIds().size > 0) {
+              // drawn before drawings were saved to the server: send the local copy up once
+              scheduleSave();
+            } else {
+              // a new board made from a template: fill it once, then forget the choice
+              const key = sessionStorage.getItem(templateStorageKey(boardId));
+              sessionStorage.removeItem(templateStorageKey(boardId));
+              if (isTemplateKey(key)) {
+                seedTemplate(mounted, key);
+                scheduleSave();
+              }
             }
-            boardEditor.store.listen(() => {
-              saveToBackend(boardEditor);
-            });
+            // only the user's own changes to the drawing count: moving the camera or selecting is not a reason to save
+            const stop = mounted.store.listen(scheduleSave, { source: 'user', scope: 'document' });
+            return stop; // editorRef stays: the pending save on leaving still needs the store
           }}
         />
       </div>

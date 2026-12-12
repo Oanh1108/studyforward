@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Mic, Phone, PhoneOff, RotateCcw, Send, Sparkles, Square, Volume2, X } from 'lucide-react';
+import { Bot, Headphones, Mic, Phone, PhoneOff, RotateCcw, Send, Sparkles, Square, Volume2, X } from 'lucide-react';
+import { REVIEW_MS } from './useVoiceCall';
+import { ReadAgainPanel } from './ReadAgainPanel';
 import { communicationApi } from '@/lib/communicationApi';
 import { useSpeechCapture } from '@/components/learning/useSpeechCapture';
 import { useVoiceCall } from './useVoiceCall';
@@ -43,11 +45,17 @@ export function FloatingChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([GREETING]);
   const [text, setText] = useState('');
+  // the sentence in the box came from the microphone, so the person may want to hear themselves or say it again
+  const [fromMic, setFromMic] = useState(false);
+  // which message's correction is being read aloud (one at a time: they share the microphone)
+  const [practiceIdx, setPracticeIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [flipped, setFlipped] = useState<Set<number>>(new Set());
   const [speakLang, setSpeakLang] = useState<'en' | 'vi'>('en');
-  const speech = useSpeechCapture(speakLang);
+  // The tutor's last message is sent along as a hint ("furniture" is easier to hear after a question about furniture).
+  const lastTutorRef = useRef<string | undefined>(undefined);
+  const speech = useSpeechCapture(speakLang, false, { engine: 'server', context: () => lastTutorRef.current });
   const ready = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -75,6 +83,7 @@ export function FloatingChat() {
     const next: Msg[] = [...messages, { role: 'user', text: body }];
     setMessages(next);
     setText('');
+    setFromMic(false);
     setError('');
     setLoading(true);
     let replied: string | null = null;
@@ -98,11 +107,15 @@ export function FloatingChat() {
 
   const call = useVoiceCall(speech, sendText);
   const lastTutor = [...messages].reverse().find((m) => m.role === 'model');
+  useEffect(() => {
+    lastTutorRef.current = lastTutor?.text;
+  });
 
   // What the microphone heard goes into the box, so it can be fixed before sending.
   useEffect(() => {
     if (speech.finalTranscript && call.state === 'off') {
       setText(speech.finalTranscript.slice(0, 1000));
+      setFromMic(true);
       inputRef.current?.focus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,6 +128,19 @@ export function FloatingChat() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  /** Plays the person's own last recording back. */
+  const hearMyself = () => {
+    if (!speech.recordingUrl) return;
+    const audio = new Audio(speech.recordingUrl);
+    void audio.play().catch(() => {});
+  };
+
+  const sayAgain = () => {
+    setText('');
+    setFromMic(false);
+    if (!speech.isRecording && !speech.isTranscribing) void speech.toggle();
+  };
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,7 +157,7 @@ export function FloatingChat() {
   };
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
+    <div className="floating-chat-root fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
       {open && (
         <section
           role="dialog"
@@ -152,21 +178,22 @@ export function FloatingChat() {
               <button
                 type="button"
                 onClick={call.start}
-                disabled={call.state !== 'off' || loading}
+                disabled={call.state !== 'off' || loading || practiceIdx !== null}
                 title="Gọi thoại với gia sư AI"
                 aria-label="Gọi thoại với gia sư AI"
-                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold transition-colors hover:bg-white/25 disabled:opacity-50 cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25 disabled:opacity-50 cursor-pointer"
               >
-                <Phone className="h-3 w-3" aria-hidden /> Gọi
+                <Phone className="h-4 w-4" aria-hidden />
               </button>
             )}
             <button
               type="button"
               onClick={() => { setMessages([GREETING]); setFlipped(new Set()); setError(''); }}
               title="Bắt đầu cuộc trò chuyện mới"
-              className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold transition-colors hover:bg-white/25 cursor-pointer"
+              aria-label="Làm mới cuộc trò chuyện"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25 cursor-pointer"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden /> Làm mới
+              <RotateCcw className="h-4 w-4" aria-hidden />
             </button>
             <button
               type="button"
@@ -214,14 +241,42 @@ export function FloatingChat() {
                       : speech.isRecording
                         ? 'Đang nghe bạn nói...'
                         : 'Đang bật micro...'
+                    : call.state === 'review'
+                      ? 'Máy nghe được câu này. Đúng chưa?'
                     : call.state === 'thinking'
                       ? 'Gia sư đang suy nghĩ...'
                       : 'Gia sư đang nói (bấm vào vòng tròn để ngắt lời)'}
                 </p>
-                {call.heard && (
+                {call.state === 'review' && (
+                  <div className="w-full space-y-2.5 text-left" data-testid="call-review">
+                    <label htmlFor="call-draft" className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Máy nghe được (sửa nếu sai)</label>
+                    <textarea
+                      id="call-draft"
+                      rows={3}
+                      value={call.draft}
+                      onFocus={call.holdReview}
+                      onChange={(e) => { call.holdReview(); call.setDraft(e.target.value.slice(0, 1000)); }}
+                      className="w-full resize-none rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+                    />
+                    {!call.held && (
+                      <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                        <div className="h-full origin-left rounded-full bg-[var(--brand)]" style={{ animation: `review-countdown ${REVIEW_MS}ms linear forwards` }} />
+                      </div>
+                    )}
+                    <p className="text-xs text-[var(--text-muted)]">{call.held ? 'Đã dừng đếm. Bấm Gửi khi sẵn sàng.' : 'Sẽ tự gửi sau vài giây. Bấm vào ô để sửa trước.'}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => call.deliver()} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--brand)] px-4 py-2 text-xs font-extrabold text-[var(--on-brand)] hover:bg-[var(--brand-hover)]"><Send className="h-3.5 w-3.5" aria-hidden /> Gửi</button>
+                      <button type="button" onClick={call.retry} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--brand)]"><Mic className="h-3.5 w-3.5" aria-hidden /> Nói lại</button>
+                      {speech.recordingUrl && (
+                        <button type="button" onClick={hearMyself} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--brand)]"><Headphones className="h-3.5 w-3.5" aria-hidden /> Nghe lại giọng tôi</button>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {call.heard && call.state !== 'review' && (
                   <p className="max-w-full rounded-2xl bg-[var(--brand)]/10 px-3.5 py-2 text-sm text-[var(--text-primary)]"><span className="font-bold">Bạn:</span> {call.heard}</p>
                 )}
-                {call.state !== 'listening' && lastTutor && (
+                {call.state !== 'listening' && call.state !== 'review' && lastTutor && (
                   <div className="max-h-32 max-w-full overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2 text-left text-sm text-[var(--text-primary)]">
                     <p>{lastTutor.text}</p>
                     {lastTutor.textVi && VIETNAMESE.test(call.heard) && <p className="mt-1 text-xs text-[var(--text-secondary)]">{lastTutor.textVi}</p>}
@@ -282,7 +337,19 @@ export function FloatingChat() {
                         </span>{' '}
                         <b className="font-bold">{m.correction}</b>
                         {m.tip ? <span className="opacity-90"> — {m.tip}</span> : ''}
+                        {practiceIdx !== i && (
+                          <button
+                            type="button"
+                            onClick={() => { if (speech.isRecording) void speech.toggle(); setPracticeIdx(i); }}
+                            className="ml-2 inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white hover:bg-emerald-700"
+                          >
+                            <Mic className="h-3 w-3" aria-hidden /> Đọc lại câu này
+                          </button>
+                        )}
                       </div>
+                    )}
+                    {m.correction && practiceIdx === i && (
+                      <ReadAgainPanel target={m.correction} onListen={speakOut} onClose={() => setPracticeIdx(null)} />
                     )}
 
                     {m.role === 'model' && (
@@ -362,6 +429,16 @@ export function FloatingChat() {
               </p>
             )}
 
+            {fromMic && text.trim() && !speech.isRecording && !speech.isTranscribing && (
+              <div data-testid="mic-check" className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] bg-[var(--bg-card)] px-3 pt-2 text-xs">
+                <span className="font-semibold text-[var(--text-secondary)]">Máy nghe được câu này. Sai thì sửa hoặc nói lại.</span>
+                {speech.recordingUrl && (
+                  <button type="button" onClick={hearMyself} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-bold text-[var(--text-secondary)] hover:border-[var(--brand)]"><Headphones className="h-3 w-3" aria-hidden /> Nghe lại</button>
+                )}
+                <button type="button" onClick={sayAgain} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-bold text-[var(--text-secondary)] hover:border-[var(--brand)]"><Mic className="h-3 w-3" aria-hidden /> Nói lại</button>
+              </div>
+            )}
+
             {/* Input Bar */}
             <form onSubmit={send} className="border-t border-[var(--border)] bg-[var(--bg-card)] p-3">
               <div className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-1.5 focus-within:border-[var(--brand)] focus-within:bg-[var(--bg-card)]">
@@ -369,16 +446,20 @@ export function FloatingChat() {
                   type="button"
                   onClick={() => setSpeakLang((l) => (l === 'en' ? 'vi' : 'en'))}
                   disabled={speech.isRecording || speech.isTranscribing}
-                  aria-label={`Ngôn ngữ nói: ${speakLang === 'en' ? 'tiếng Anh' : 'tiếng Việt'}. Bấm để đổi`}
-                  title="Đổi ngôn ngữ nói (EN / VI)"
-                  className="shrink-0 rounded-full bg-[var(--bg-card)] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--text-secondary)] shadow-2xs hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+                  aria-label={`Ngôn ngữ nói: ${speakLang === 'en' ? 'tiếng Anh (EN)' : 'tiếng Việt (VN)'}. Bấm để đổi`}
+                  title="Bấm để đổi ngôn ngữ nói (EN / VN)"
+                  className={`min-w-[2.4rem] shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold shadow-xs transition-all hover:brightness-105 disabled:opacity-40 cursor-pointer ${
+                    speakLang === 'en'
+                      ? 'bg-[var(--brand)] text-[var(--on-brand)]'
+                      : 'bg-amber-500 text-slate-950'
+                  }`}
                 >
-                  {speakLang === 'en' ? 'EN' : 'VI'}
+                  {speakLang === 'en' ? 'EN' : 'VN'}
                 </button>
                 <button
                   type="button"
                   onClick={speech.toggle}
-                  disabled={!speech.supported || speech.isTranscribing}
+                  disabled={!speech.supported || speech.isTranscribing || practiceIdx !== null}
                   aria-label={speech.isRecording ? 'Dừng ghi âm' : 'Nói bằng micro'}
                   title={speech.supported ? 'Nói bằng micro' : 'Trình duyệt này không ghi âm được'}
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 cursor-pointer ${

@@ -227,7 +227,7 @@ export function TodoListView({
   return (
     <div className="w-full space-y-5 animate-fade-up pb-10">
       {/* ================= CLEAN PLANNER HEADER (NO GRADIENT BANNER) ================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <ListChecks className="w-5 h-5" />

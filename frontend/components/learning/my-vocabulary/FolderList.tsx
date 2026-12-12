@@ -171,10 +171,10 @@ export function FolderList({
 
   return (
     <div className="space-y-7 animate-fade-up pb-12">
-      {/* ================= HERO SECTION ================= */}
-      <header className="relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 sm:p-6 shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_290px] xl:grid-cols-[1fr_330px] gap-6 items-center">
-          <div className="space-y-4">
+      {/* ================= HERO SECTION (TRANSPARENT CANVAS) ================= */}
+      <header className="relative py-1">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] items-center gap-6">
+          <div className="flex flex-col justify-between gap-5">
             <div>
               <h1 className="text-2xl sm:text-[28px] font-black tracking-tight text-[var(--text-primary)]">
                 Từ vựng của tôi
@@ -184,36 +184,38 @@ export function FolderList({
               </p>
             </div>
 
-            {/* Clean inline stats */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
+            {/* Balanced stat tiles */}
+            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
               <button
                 type="button"
                 onClick={() => onSelect('all')}
-                className={`inline-flex items-center gap-1.5 font-bold text-[var(--text-primary)] hover:text-[var(--brand-text)] transition-colors cursor-pointer ${focusRing}`}
+                className={`group flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]/90 backdrop-blur-xs shadow-2xs hover:border-[var(--brand)]/50 hover:bg-[var(--bg-card)] px-4 py-2.5 text-left transition-colors cursor-pointer ${focusRing}`}
               >
-                <span>{totalWords} từ vựng</span>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                <span className="text-xl font-black tabular-nums text-[var(--text-primary)]">{totalWords}</span>
+                <span className="text-xs font-semibold text-[var(--text-secondary)] group-hover:text-[var(--brand-text)]">
+                  từ vựng <ArrowRight className="inline h-3 w-3 ml-0.5" />
+                </span>
               </button>
-              <span aria-hidden="true" className="text-[var(--border)]">•</span>
-              <span>
-                <strong className="font-bold text-[var(--text-primary)]">{folders.length}</strong> thư mục
-              </span>
+
+              <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]/90 backdrop-blur-xs shadow-2xs px-4 py-2.5">
+                <span className="text-xl font-black tabular-nums text-[var(--text-primary)]">{folders.length}</span>
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">thư mục</span>
+              </div>
+
               {unassignedCount > 0 && (
-                <>
-                  <span aria-hidden="true" className="text-[var(--border)]">•</span>
-                  <button
-                    type="button"
-                    onClick={() => onSelect('unassigned')}
-                    className={`font-bold text-amber-700 dark:text-amber-300 hover:underline underline-offset-4 cursor-pointer ${focusRing}`}
-                  >
-                    {unassignedCount} từ chưa phân loại
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => onSelect('unassigned')}
+                  className={`col-span-2 sm:col-span-1 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-800 dark:text-amber-200 transition-colors cursor-pointer ${focusRing}`}
+                >
+                  <span>{unassignedCount} chưa phân loại</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
               )}
             </div>
 
             {/* Cohesive action cluster */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5">
               {totalWords > 0 && (
                 <button
                   type="button"
@@ -245,13 +247,13 @@ export function FolderList({
             </div>
           </div>
 
-          <div className="hidden lg:block overflow-hidden rounded-2xl border border-[var(--border)]/60 bg-[var(--bg-subtle)]">
+          <div className="relative hidden lg:block aspect-[16/9] overflow-hidden rounded-2xl border border-[var(--border)]/60 bg-[var(--bg-subtle)] shadow-sm">
             <Image
               src="/images/vocab-hero.jpg"
               alt="Góc học từ vựng"
-              width={660}
-              height={372}
-              className="w-full aspect-video object-cover"
+              fill
+              sizes="(min-width: 1024px) 38vw, 100vw"
+              className="object-cover"
             />
           </div>
         </div>
@@ -481,16 +483,7 @@ export function FolderList({
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between gap-3 pt-1">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[var(--text-primary)]">
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: folderColor }}
-                        />
-                        {folder.wordCount} <span className="text-xs font-medium text-[var(--text-muted)]">từ</span>
-                      </span>
-
+                    <div className="flex items-center justify-end pt-1">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-light)] px-3.5 py-2 text-xs font-bold text-[var(--brand-text)] group-hover:bg-[var(--brand)] group-hover:text-[var(--on-brand)] transition-colors">
                         <Play className="h-3 w-3 fill-current" />
                         Vào học ngay

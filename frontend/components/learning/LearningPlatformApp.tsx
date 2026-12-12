@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { ActiveTab, Lesson, UserStats } from './types';
 import { userStatsApi } from '@/lib/userStatsApi';
 import { coursesApi } from '@/lib/coursesApi';
@@ -9,8 +9,6 @@ import { TopHeader } from './TopHeader';
 import { AppHeader } from '@/components/navigation/AppHeader';
 import { DesktopSidebar } from '@/components/navigation/DesktopSidebar';
 import { MobileBottomBar } from '@/components/navigation/MobileBottomBar';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { UserMenu } from '@/components/navigation/UserMenu';
 import Link from 'next/link';
 import { DashboardView } from './DashboardView';
 import { CoursesHub } from './courses/CoursesHub';
@@ -24,6 +22,7 @@ import { DictationView } from './listening/DictationView';
 import { LearningPathsView } from './paths/LearningPathsView';
 import { ProgressTrackerView } from './analytics/ProgressTrackerView';
 import { LeaderboardView } from './leaderboard/LeaderboardView';
+import { StudyRoomView } from './community/StudyRoomView';
 import { NotesView } from './notes/NotesView';
 import { TodoListView } from './todos/TodoListView';
 import { FocusPlayground } from './focus/FocusPlayground';
@@ -55,6 +54,7 @@ const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>>
   focus: { group: 'Công cụ', title: 'Sân chơi tập trung' },
   analytics: { title: 'Tiến độ' },
   leaderboard: { title: 'Đua top' },
+  community: { title: 'Phòng học chung' },
   admin: { title: 'Quản trị' },
   profile: { title: 'Hồ sơ cá nhân' },
 };
@@ -63,8 +63,10 @@ const TAB_ROUTES: Partial<Record<ActiveTab, string>> = {
   dashboard: '/dashboard', overview: '/dashboard', paths: '/paths', courses: '/courses', dictation: '/dictation',
   speaking: '/speaking', communication: '/communication', vocabulary: '/vocabulary', study_board: '/study-board',
   srs: '/vocabulary/srs', notes: '/notes', todos: '/todos', focus: '/flights', profile: '/profile',
-  analytics: '/analytics', admin: '/admin', leaderboard: '/leaderboard',
+  analytics: '/analytics', admin: '/admin', leaderboard: '/leaderboard', community: '/community',
 };
+
+let clientHydrated = false;
 
 export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatformAppProps) {
   const { user, isAdmin, currentLanguage, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -99,19 +101,28 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
   const [isMobileDeviceFrame, setIsMobileDeviceFrame] = useState<boolean>(false);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
-
-  useEffect(() => {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (!clientHydrated || typeof window === 'undefined') return true;
     try {
-      if (window.localStorage.getItem('sf-sidebar-collapsed') === '1') {
-        setSidebarCollapsed(true);
-      }
+      return window.localStorage.getItem('sf-sidebar-collapsed') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [sidebarAnimated, setSidebarAnimated] = useState<boolean>(false);
+
+  useLayoutEffect(() => {
+    clientHydrated = true;
+    try {
+      const wantOpen = window.localStorage.getItem('sf-sidebar-collapsed') === '0';
+      setSidebarCollapsed(!wantOpen);
     } catch {
       /* ignore */
     }
   }, []);
 
   const toggleSidebar = useCallback(() => {
+    setSidebarAnimated(true);
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -328,6 +339,8 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
         return <ProgressTrackerView onNavigate={goToTab} />;
       case 'leaderboard':
         return <LeaderboardView />;
+      case 'community':
+        return <StudyRoomView />;
       case 'notes':
         return <NotesView onNavigate={goToTab} />;
       case 'todos':
@@ -434,13 +447,15 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
   // FULL WEB / MOBILE RESPONSIVE LAYOUT
   // ==========================================
   const sectionNav = SECTION_NAV[getTabGroup(activeTab)];
-  const pageInfo = PAGE_LABELS[activeTab];
   return (
     <div className="min-h-dvh bg-[var(--bg-base)] flex flex-col md:flex-row transition-colors">
       {/* Desktop Fixed Left Sidebar (Hướng 2) */}
-      <DesktopSidebar activeTab={activeTab} onSelectTab={goToTab} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
+      <DesktopSidebar activeTab={activeTab} onSelectTab={goToTab} stats={stats} collapsed={sidebarCollapsed} animateWidth={sidebarAnimated} onToggleCollapse={toggleSidebar} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className="flex min-w-0 flex-1 flex-col"
+        style={{ backgroundImage: 'radial-gradient(900px 360px at 85% -6%, var(--brand-light), transparent 70%)' }}
+      >
         {/* Mobile Top Header */}
         <div className="md:hidden">
           <AppHeader
@@ -455,29 +470,8 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
           )}
         </div>
 
-        {/* Desktop Minimal Utility Bar */}
-        <div className="hidden md:flex sticky top-0 z-30 h-14 w-full items-center justify-between gap-4 bg-[var(--bg-base)]/80 px-6 backdrop-blur-md">
-          <div className="flex items-center gap-2 text-sm min-w-0">
-            {pageInfo?.group ? (
-              <>
-                <span className="font-medium text-[var(--text-muted)]">{pageInfo.group}</span>
-                <span aria-hidden="true" className="text-[var(--text-muted)]/60">›</span>
-                <span className="truncate font-bold text-[var(--text-primary)]">{pageInfo.title}</span>
-              </>
-            ) : null}
-          </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            <ThemeToggle />
-            <UserMenu
-              stats={stats}
-              onAvatarClick={() => goToTab('profile')}
-              onNavigateTab={goToTab}
-            />
-          </div>
-        </div>
-
         {/* Main Content Area */}
-        <main className="relative z-10 flex-1 w-full p-4 md:p-6 lg:p-8 flex flex-col pb-24 md:pb-10">
+        <main className="flex-1 w-full p-4 md:px-6 md:py-5 lg:px-8 lg:py-6 flex flex-col pb-24 md:pb-10">
           {sectionNav ? (
             <div className="flex min-w-0 flex-1 flex-col">
               {renderTabContent()}

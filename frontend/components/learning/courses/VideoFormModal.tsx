@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, Loader2, UploadCloud, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Info, Loader2, UploadCloud, X } from 'lucide-react';
 import { courseVideosApi } from '@/lib/courseVideosApi';
 import {
   MAX_UPLOAD_BYTES, VIDEO_TYPES, colorOfCover, colorOfTest, coverText, emptyForm, formOf, formProblem, isAutoCover, isOwnUpload, partLabel, type CourseVideo, type SourceKind, type VideoForm, type VideoKind,
@@ -10,8 +10,11 @@ import {
 import { Select } from '@/components/ui/Select';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
 import { errorMessage } from '@/lib/errors';
+import { toast } from '@/lib/toastStore';
 import { focusRing, primaryButton, quietButton } from '../dictation/PracticeParts';
+import { AccessField } from './AccessField';
 import { CoverField } from './CoverField';
+import { useAccessDraft } from './useAccessDraft';
 import { drawCover } from './drawCover';
 import { YouTubeCheck } from './YouTubeCheck';
 
@@ -40,6 +43,7 @@ export function VideoFormModal({
 }) {
   const [initial] = useState<VideoForm>(() => (video ? formOf(video) : emptyForm(defaultTestName, defaultKind)));
   const [form, setForm] = useState<VideoForm>(initial);
+  const [step, setStep] = useState<1 | 2>(1);
   const [showDescription, setShowDescription] = useState(() => !!initial.description);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** The details the current drawn cover was made from. */
@@ -54,6 +58,7 @@ export function VideoFormModal({
   /** Files sent to storage in this dialog; those not saved are removed again. */
   const uploaded = useRef<string[]>([]);
   const uploading = progress !== null;
+  const access = useAccessDraft(form.testName);
   const set = (patch: Partial<VideoForm>) => setForm((f) => ({ ...f, ...patch }));
 
   useEffect(() => {
@@ -120,7 +125,15 @@ export function VideoFormModal({
       for (const url of [...uploaded.current, video?.fileUrl, video?.coverUrl]) {
         if (url && isOwnUpload(url) && !kept.includes(url)) courseVideosApi.deleteUpload(url);
       }
-      onSaved({ ...saved, watched: video?.watched ?? false });
+      // access belongs to the playlist, which exists once the video is saved; a failure here must not undo the save
+      let isPublic = saved.isPublic;
+      try {
+        await access.apply(saved.testName);
+        isPublic = access.loadFailed ? isPublic : access.isPublic;
+      } catch (err) {
+        toast.error(`Đã lưu video nhưng chưa cấp được quyền xem: ${errorMessage(err, 'thử lại ở nút Cấp quyền.')}`);
+      }
+      onSaved({ ...saved, watched: video?.watched ?? false, isPublic });
     } catch (err) {
       setError(errorMessage(err, 'Không lưu được video.'));
       setSaving(false);
@@ -132,19 +145,37 @@ export function VideoFormModal({
       <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="video-form-title" className="flex max-h-[92dvh] w-full max-w-4xl flex-col rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl">
         <header className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
           <div>
-            <h2 id="video-form-title" className="text-lg font-extrabold text-[var(--text-primary)]">{video ? 'Sửa video' : 'Thêm video'}</h2>
-            <p className="text-sm text-[var(--text-secondary)]">Video chữa đề hoặc bài giảng lý thuyết TOEIC.</p>
+            <div className="flex items-center gap-2.5">
+              <h2 id="video-form-title" className="text-lg font-extrabold text-[var(--text-primary)]">{video ? 'Sửa video' : 'Thêm video'}</h2>
+              <span className="rounded-full bg-[var(--brand-light)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-text)]">
+                Bước {step}/2 · {step === 1 ? 'Thông tin' : 'Quyền xem'}
+              </span>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {step === 1 ? 'Video chữa đề hoặc bài giảng lý thuyết TOEIC.' : 'Chọn ai có thể xem danh sách phát này.'}
+            </p>
           </div>
           <button type="button" onClick={close} aria-label="Đóng" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] ${focusRing}`}>
             <X className="h-5 w-5" />
           </button>
         </header>
 
+        {step === 1 ? (
         <div className="grid min-h-0 gap-5 overflow-y-auto px-5 py-4 md:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-3">
-          <div role="group" aria-label="Loại video" className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
+          <div role="group" aria-label="Loại video" className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
             {([['test', 'Chữa đề'], ['theory', 'Lý thuyết']] as const).map(([id, name]) => (
-              <button key={id} type="button" aria-pressed={form.kind === id} onClick={() => set({ kind: id })} className={`min-h-9 rounded-lg text-sm font-bold ${focusRing} ${form.kind === id ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm' : 'text-[var(--text-secondary)]'}`}>
+              <button
+                key={id}
+                type="button"
+                aria-pressed={form.kind === id}
+                onClick={() => set({ kind: id })}
+                className={`min-h-9 rounded-lg text-sm font-bold transition-colors cursor-pointer ${focusRing} ${
+                  form.kind === id
+                    ? 'bg-[var(--brand)] text-[var(--on-brand)] shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
                 {name}
               </button>
             ))}
@@ -165,9 +196,20 @@ export function VideoFormModal({
           </div>
           <div>
             <span className={label}>Nguồn video</span>
-            <div role="group" aria-label="Nguồn video" className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
+            <div role="group" aria-label="Nguồn video" className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
               {SOURCES.map((s) => (
-                <button key={s.value} type="button" disabled={uploading} aria-pressed={form.source === s.value} onClick={() => { set({ source: s.value }); setError(null); }} className={`min-h-9 rounded-lg px-1 text-xs font-bold sm:text-sm ${focusRing} ${form.source === s.value ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm' : 'text-[var(--text-secondary)]'}`}>
+                <button
+                  key={s.value}
+                  type="button"
+                  disabled={uploading}
+                  aria-pressed={form.source === s.value}
+                  onClick={() => { set({ source: s.value }); setError(null); }}
+                  className={`min-h-9 rounded-lg px-1 text-xs font-bold transition-colors cursor-pointer sm:text-sm ${focusRing} ${
+                    form.source === s.value
+                      ? 'bg-[var(--brand)] text-[var(--on-brand)] shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
                   {s.label}
                 </button>
               ))}
@@ -253,6 +295,18 @@ export function VideoFormModal({
             onBusy={setCoverBusy}
           />
         </div>
+        ) : (
+          <div className="min-h-0 space-y-4 overflow-y-auto px-5 py-5">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+              <p className="truncate text-sm font-bold text-[var(--text-primary)]">{form.title}</p>
+              <p className="truncate text-xs text-[var(--text-secondary)]">
+                {form.testName} · {partLabel(form.part, form.kind)}
+              </p>
+            </div>
+            <AccessField draft={access} disabled={saving} />
+            {error && <p role="alert" className="text-sm font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
+          </div>
+        )}
 
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
           {confirmDiscard ? (
@@ -261,9 +315,28 @@ export function VideoFormModal({
               <button type="button" onClick={() => setConfirmDiscard(false)} className={quietButton}>Sửa tiếp</button>
               <button type="button" onClick={discard} className={`${quietButton} !border-rose-400 !text-rose-600 dark:!text-rose-400`}>Bỏ thay đổi</button>
             </>
-          ) : (
+          ) : step === 1 ? (
             <>
               <button type="button" onClick={close} disabled={uploading || saving || coverBusy} className={quietButton}>Hủy</button>
+              <button
+                type="button"
+                disabled={uploading || saving || coverBusy}
+                onClick={() => {
+                  const problem = formProblem(form);
+                  if (problem) return setError(problem);
+                  setError(null);
+                  setStep(2);
+                }}
+                className={primaryButton}
+              >
+                Tiếp theo <ArrowRight className="h-4 w-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => { setError(null); setStep(1); }} disabled={saving} className={quietButton}>
+                <ArrowLeft className="h-4 w-4" /> Quay lại
+              </button>
               <button type="submit" disabled={uploading || saving || coverBusy} className={primaryButton}>
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />} Lưu
               </button>

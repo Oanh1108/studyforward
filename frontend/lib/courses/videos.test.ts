@@ -26,6 +26,8 @@ test('only files in our own video folder are ours to delete', () => {
   assert.equal(isOwnUpload('https://abc123.public.blob.vercel-storage.com/course-videos/x.mp4'), true);
   assert.equal(isOwnUpload('https://abc123.public.blob.vercel-storage.com/audio/toeic/a.mp3'), false);
   assert.equal(isOwnUpload('https://example.com/course-videos/x.mp4'), false);
+  assert.equal(isOwnUpload('https://abc123.public.blob.vercel-storage.com/library-audio/a.mp3'), true);
+  assert.equal(isOwnUpload('https://abc123.public.blob.vercel-storage.com/library-files/a.pdf'), true);
   assert.equal(isOwnUpload(null), false);
 });
 

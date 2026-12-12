@@ -8,7 +8,7 @@ import { API_BASE } from '@/lib/apiBase';
 import { getAccessToken } from '@/lib/authToken';
 const EVERY_MS = 60_000;
 /** Screens where being there means studying. */
-const STUDY_SCREENS = /^\/(communication|courses|dictation|exams|flights|learning|listening|notes|paths|placement-test|speaking|study-board|vocabulary)(\/|$)/;
+const STUDY_SCREENS = /^\/(communication|courses|dictation|exams|flights|learning|listening|notes|paths|speaking|study-board|vocabulary)(\/|$)/;
 
 /** Checks in once a minute while a signed-in user has the app in front of them. */
 export function PresenceProvider({ children }: { children: React.ReactNode }) {

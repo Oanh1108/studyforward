@@ -127,4 +127,23 @@ export const coverText = (form: { title: string; testName: string; part: number;
 });
 
 /** Whether an address is a file this site uploaded to its own storage (which can then be deleted with the video). */
-export const isOwnUpload = (url: string | null) => !!url && /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/course-(videos|covers)\//i.test(url);
+export const isOwnUpload = (url: string | null) => !!url && /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/(course-(videos|covers)|library-(audio|files))\//i.test(url);
+
+/** Recordings and downloadable files an admin adds to the listening, speaking and conversation lessons. */
+export const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
+export const AUDIO_TYPES = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/webm'];
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+export const FILE_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain',
+  'application/zip',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+];

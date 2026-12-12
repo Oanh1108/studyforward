@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Video, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, RotateCcw, StickyNote, ListChecks, Plane } from 'lucide-react';
+import { Video, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, StickyNote, ListChecks, Plane } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { SideTab, SideTabs } from './SideTabs';
 
@@ -15,7 +15,6 @@ export const LEARNING_TABS: SideTab[] = [
 export const VOCABULARY_TABS: SideTab[] = [
   { id: 'vocabulary', label: 'Thư mục', href: '/vocabulary', icon: FolderOpen },
   { id: 'study_board', label: 'Bảng học từ', href: '/study-board', icon: LayoutGrid },
-  { id: 'srs', label: 'Ôn tập ngắt quãng', href: '/vocabulary/srs', icon: RotateCcw },
 ];
 
 export const TOOLS_TABS: SideTab[] = [

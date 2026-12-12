@@ -84,16 +84,35 @@ export function SentenceStage({
   const busy = speech.isTranscribing || grading;
   const words = prompt.sentence.split(/\s+/).filter(Boolean);
 
+  /** The recording an admin uploaded for this sentence, while it plays. */
+  const modelRef = useRef<HTMLAudioElement | null>(null);
+
+  /** Says the sentence: with the admin's recording if there is one, otherwise with the device's voice. */
+  const sayModel = (rate: number): Promise<{ success: boolean; message?: string }> => {
+    if (!prompt.audioUrl) return speakText(prompt.sentence, prompt.language, rate);
+    return new Promise((resolve) => {
+      const audio = new Audio(prompt.audioUrl!);
+      audio.playbackRate = rate;
+      modelRef.current = audio;
+      audio.onended = () => resolve({ success: true });
+      audio.onpause = () => resolve({ success: true });
+      audio.onerror = () => resolve({ success: false, message: 'Không phát được audio mẫu.' });
+      audio.play().catch(() => resolve({ success: false, message: 'Không phát được audio mẫu.' }));
+    });
+  };
+
   /** Stops anything being played, so it is not recorded or talked over. */
   const hush = () => {
     compareRun.current++;
     setComparing(false);
     audioRef.current?.pause();
+    modelRef.current?.pause();
     window.speechSynthesis?.cancel();
   };
   useEffect(
     () => () => {
       compareRun.current++;
+      modelRef.current?.pause();
       window.speechSynthesis?.cancel();
     },
     [],
@@ -101,7 +120,7 @@ export function SentenceStage({
 
   const listen = async (rate: number) => {
     hush();
-    const res = await speakText(prompt.sentence, prompt.language, rate);
+    const res = await sayModel(rate);
     setVoiceNote(res.success ? null : res.message ?? 'Thiết bị này không phát được giọng đọc.');
   };
 
@@ -130,7 +149,7 @@ export function SentenceStage({
     hush();
     const run = compareRun.current;
     setComparing(true);
-    await speakText(prompt.sentence, prompt.language, 0.95);
+    await sayModel(0.95);
     if (run !== compareRun.current) return; // something else was pressed meanwhile
     setComparing(false);
     if (!audioRef.current) return;
