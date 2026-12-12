@@ -5,7 +5,7 @@ import { isDue, isNew } from "@/lib/vocabulary/srs";
 import React, { useState, useEffect } from "react";
 import { UserStats, Lesson } from "./types";
 import { IconFire, IconStar, IconCards, IconBook } from "./icons";
-import { ArrowRight, ChevronRight, Headphones, MessagesSquare, Mic, Compass, Palette, Plus, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, ChevronRight, Headphones, MessagesSquare, Mic, Compass, Palette, Plus, Sparkles, Users, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { getLanguageInfo } from "@/lib/languages";
 import { learningPathsApi, LearningPath, LearningPathItem } from "@/lib/learningPathsApi";
@@ -25,7 +25,7 @@ interface DashboardViewProps {
   nextLesson?: Lesson | null;
   onStartLesson: (lesson: Lesson) => void;
   onNavigateTab: (
-    tab: "courses" | "vocabulary" | "speaking" | "communication" | "profile" | "paths" | "dictation" | "todos" | "srs" | "admin",
+    tab: "courses" | "vocabulary" | "speaking" | "communication" | "profile" | "paths" | "dictation" | "todos" | "srs" | "admin" | "community",
   ) => void;
   onOpenVocabStudy?: (resume?: boolean, folderId?: number | null, sessionId?: string) => void;
 }
@@ -219,16 +219,18 @@ export function DashboardView({
     };
   })();
 
-  const card = "rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]";
+  const card = "rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-sm)]";
   const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]";
   const link = `cursor-pointer rounded text-xs font-bold text-[var(--brand-text)] hover:underline ${focus}`;
   const softButton = `cursor-pointer rounded-lg bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--brand-text)] hover:bg-[var(--bg-muted)] ${focus}`;
 
   const SHORTCUTS = [
-    { tab: "courses", name: "Video", Icon: IconBook, festive: ["border-t-red-500", "bg-red-500/12 text-red-600 dark:text-red-300"] },
-    { tab: "dictation", name: "Nghe chép", Icon: Headphones, festive: ["border-t-amber-500", "bg-amber-500/15 text-amber-700 dark:text-amber-300"] },
-    { tab: "speaking", name: "Luyện nói", Icon: Mic, festive: ["border-t-emerald-500", "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"] },
-    { tab: "communication", name: "Giao tiếp", Icon: MessagesSquare, festive: ["border-t-orange-500", "bg-orange-500/12 text-orange-600 dark:text-orange-300"] },
+    { tab: "courses", name: "Video", hint: "Bài giảng & chữa đề", Icon: IconBook, festive: ["border-t-red-500", "bg-red-500/12 text-red-600 dark:text-red-300"] },
+    { tab: "dictation", name: "Nghe chép", hint: "Chép & Shadowing", Icon: Headphones, festive: ["border-t-amber-500", "bg-amber-500/15 text-amber-700 dark:text-amber-300"] },
+    { tab: "speaking", name: "Luyện nói", hint: "Phát âm cùng AI", Icon: Mic, festive: ["border-t-emerald-500", "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"] },
+    { tab: "communication", name: "Giao tiếp", hint: "Phản xạ hội thoại", Icon: MessagesSquare, festive: ["border-t-orange-500", "bg-orange-500/12 text-orange-600 dark:text-orange-300"] },
+    { tab: "vocabulary", name: "Từ vựng", hint: "Thư mục & Ôn tập", Icon: IconCards, festive: ["border-t-sky-500", "bg-sky-500/12 text-sky-600 dark:text-sky-300"] },
+    { tab: "community", name: "Phòng học chung", hint: "Học cùng các bạn", Icon: Users, festive: ["border-t-violet-500", "bg-violet-500/12 text-violet-600 dark:text-violet-300"] },
   ] as const;
 
   const tetMusic = useTetMusicContext();
@@ -246,19 +248,19 @@ export function DashboardView({
         pulse: "bg-white/15",
       }
     : {
-        card: `${card} p-6`,
+        card: `relative overflow-hidden rounded-3xl border border-[var(--brand)]/20 bg-gradient-to-br from-[var(--bg-card)] via-[var(--bg-card)] to-[var(--brand-light)]/55 p-6 shadow-[var(--shadow-sm)]`,
         title: "text-[var(--text-primary)]",
         soft: "text-[var(--text-secondary)]",
         eyebrow: "text-[var(--brand-text)]",
         tag: "bg-[var(--bg-subtle)] text-[var(--brand-text)]",
-        button: `bg-[var(--brand)] text-[var(--text-inverse)] hover:bg-[var(--brand-hover)] ${focus}`,
+        button: `btn-primary ${focus}`,
         pulse: "bg-[var(--bg-muted)]",
       };
 
   const ACHIEVEMENTS = [
-    { name: "Chuỗi ngày học", value: `${streak} ngày`, Icon: IconFire, tone: "text-amber-500" },
-    { name: "Từ đã thuộc", value: `${learned} từ`, Icon: IconCards, tone: "text-[var(--brand)]" },
-    { name: "Điểm kinh nghiệm", value: `${xp.toLocaleString()} XP`, Icon: IconStar, tone: "text-yellow-500" },
+    { name: "Chuỗi ngày học", value: `${streak} ngày`, Icon: IconFire, tone: "text-amber-600 dark:text-amber-400", badge: "bg-amber-500/12" },
+    { name: "Từ đã thuộc", value: `${learned} từ`, Icon: IconCards, tone: "text-[var(--brand-text)]", badge: "bg-[var(--brand-light)]" },
+    { name: "Điểm kinh nghiệm", value: `${xp.toLocaleString()} XP`, Icon: IconStar, tone: "text-yellow-600 dark:text-yellow-400", badge: "bg-yellow-500/12" },
   ];
 
   // further down the page: what else is waiting, apart from the main action
@@ -287,11 +289,11 @@ export function DashboardView({
                   <button
                     type="button"
                     onClick={tetMusic.toggle}
-                    className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-amber-300/95 px-3 text-xs font-extrabold text-red-900 shadow-sm backdrop-blur-xs transition-colors hover:bg-amber-200 cursor-pointer"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-300/95 text-red-900 shadow-sm backdrop-blur-xs transition-colors hover:bg-amber-200 cursor-pointer"
+                    aria-label={tetMusic.enabled ? "Tắt nhạc" : "Bật nhạc"}
                     title={tetMusic.enabled ? `Đang chọn: ${tetMusic.track?.title ?? ''} (bấm để tắt)` : "Bật nhạc nền từ YouTube"}
                   >
                     {tetMusic.enabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                    <span>{tetMusic.enabled ? "Tắt nhạc" : "Bật nhạc"}</span>
                   </button>
                 )}
                 {isAdmin && (
@@ -304,20 +306,20 @@ export function DashboardView({
                         } catch {}
                         onNavigateTab("admin");
                       }}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-bold text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/25 text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
+                      aria-label="Chủ đề 2027"
                       title="Mở bộ quản lý chủ đề lễ hội 2027"
                     >
-                      <Palette className="h-3 w-3" />
-                      <span>Chủ đề 2027</span>
+                      <Palette className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => toggleHolidayTheme(false)}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-bold text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/25 text-amber-50 backdrop-blur-xs transition-colors hover:bg-black/40 cursor-pointer"
+                      aria-label="Tắt lễ hội"
                       title="Chuyển về giao diện mặc định"
                     >
-                      <Sparkles className="h-3 w-3" />
-                      <span>Tắt lễ hội</span>
+                      <Sparkles className="h-4 w-4" />
                     </button>
                   </>
                 )}
@@ -421,8 +423,8 @@ export function DashboardView({
 
           <section aria-labelledby="shortcuts-title">
             <h2 id="shortcuts-title" className="sr-only">Lối tắt học tập</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-              {SHORTCUTS.map(({ tab, name, Icon, festive }) => (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {SHORTCUTS.map(({ tab, name, hint, Icon, festive }) => (
                 <button
                   key={tab}
                   type="button"
@@ -432,13 +434,14 @@ export function DashboardView({
                     e.currentTarget.style.setProperty("--mx", `${e.clientX - box.left}px`);
                     e.currentTarget.style.setProperty("--my", `${e.clientY - box.top}px`);
                   }}
-                  className={`group relative overflow-hidden ${card} flex cursor-pointer items-center gap-3 p-3 text-left transition-all hover:shadow-md motion-safe:hover:-translate-y-1 ${isTet ? `border-t-4 ${festive[0]}` : activeHoliday ? "border-t-4 border-t-[var(--brand)] hover:border-[var(--brand)]" : "hover:border-[var(--brand)]"} ${focus}`}>
+                  className={`group relative overflow-hidden ${card} flex cursor-pointer items-center gap-3 p-3.5 text-left transition-all hover:shadow-[var(--shadow-md)] motion-safe:hover:-translate-y-1 ${isTet ? `border-t-4 ${festive[0]}` : activeHoliday ? "border-t-4 border-t-[var(--brand)] hover:border-[var(--brand)]" : "hover:border-[var(--brand)]/50"} ${focus}`}>
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(160px_circle_at_var(--mx,50%)_var(--my,50%),rgba(251,191,36,0.22),transparent_70%)] opacity-0 transition-opacity group-hover:opacity-100" />
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isTet ? festive[1] : "bg-[var(--brand-light)] text-[var(--brand-text)]"}`}>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105 ${isTet ? festive[1] : "bg-[var(--brand-light)] text-[var(--brand-text)]"}`}>
                     <Icon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{name}</span>
+                    <span className="block truncate text-[11px] text-[var(--text-muted)]">{hint}</span>
                   </span>
                 </button>
               ))}
@@ -455,33 +458,57 @@ export function DashboardView({
               <h2 id="goal-title" className="text-sm font-extrabold text-[var(--text-primary)]">Mục tiêu hôm nay</h2>
               <button type="button" onClick={() => onNavigateTab("profile")} className={link}>Chỉnh mục tiêu</button>
             </div>
-            <div className="mt-2 flex items-baseline justify-between gap-2 tabular-nums">
-              <p className="text-2xl font-extrabold text-[var(--text-primary)]">
-                {stats.todayMinutes} <span className="text-sm font-semibold text-[var(--text-muted)]">/ {stats.dailyGoalMinutes} phút</span>
-              </p>
-              {progressPercent >= 100 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                  ✓ Hoàn thành
+            <div className="mt-3 flex items-center gap-3.5">
+              {/* Circular SVG progress ring */}
+              <div className="relative flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
+                <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56">
+                  <circle cx="28" cy="28" r="22" fill="none" stroke="var(--bg-subtle)" strokeWidth="6" />
+                  <circle
+                    cx="28"
+                    cy="28"
+                    r="22"
+                    fill="none"
+                    stroke={progressPercent >= 100 ? "#10b981" : "var(--brand)"}
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 22}
+                    strokeDashoffset={2 * Math.PI * 22 * (1 - progressPercent / 100)}
+                    className="transition-all duration-500"
+                  />
+                </svg>
+                <span className="absolute text-xs font-extrabold tabular-nums text-[var(--text-primary)]">
+                  {progressPercent}%
                 </span>
-              ) : (
-                <p className="text-xs font-bold text-[var(--text-muted)]">{progressPercent}%</p>
-              )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-1.5 tabular-nums">
+                  <p className="text-xl font-extrabold leading-none text-[var(--text-primary)]">
+                    {stats.todayMinutes} <span className="text-xs font-semibold text-[var(--text-muted)]">/ {stats.dailyGoalMinutes} phút</span>
+                  </p>
+                  {progressPercent >= 100 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      ✓ Đạt
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  {progressPercent >= 100 ? "Tuyệt vời! Đã hoàn thành chỉ tiêu." : `Còn ${Math.max(0, stats.dailyGoalMinutes - stats.todayMinutes)} phút nữa hôm nay.`}
+                </p>
+              </div>
             </div>
-            <div role="progressbar" aria-label="Mục tiêu hôm nay" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-              <div className={`h-full rounded-full transition-all duration-500 ${tet ? "bg-gradient-to-r from-red-600 to-amber-400" : "bg-[var(--brand)]"}`} style={{ width: `${progressPercent}%` }} />
-            </div>
-            <p className="mt-2 text-xs text-[var(--text-secondary)]">
-              {progressPercent >= 100 ? "Tuyệt vời! Đã hoàn thành chỉ tiêu." : `Còn ${Math.max(0, stats.dailyGoalMinutes - stats.todayMinutes)} phút để đạt mục tiêu.`}
-            </p>
           </section>
 
-          <section aria-labelledby="achievements-title" className={`${card} px-4 py-3`}>
+          <section aria-labelledby="achievements-title" className={`${card} p-4`}>
             <h2 id="achievements-title" className="text-sm font-extrabold text-[var(--text-primary)]">Thành tích của bạn</h2>
-            <dl className="mt-1 divide-y divide-[var(--border)]">
-              {ACHIEVEMENTS.map(({ name, value, Icon, tone }) => (
-                <div key={name} className="flex items-center justify-between gap-2 py-2 text-sm">
-                  <dt className="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <Icon className={`h-4 w-4 ${tone}`} /> {name}
+            <dl className="mt-2.5 space-y-2">
+              {ACHIEVEMENTS.map(({ name, value, Icon, tone, badge }) => (
+                <div key={name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-subtle)]/70 px-3 py-2 text-sm">
+                  <dt className="flex items-center gap-2.5 text-xs font-semibold text-[var(--text-secondary)]">
+                    <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${badge}`}>
+                      <Icon className={`h-3.5 w-3.5 ${tone}`} />
+                    </span>
+                    {name}
                   </dt>
                   <dd className="font-extrabold tabular-nums text-[var(--text-primary)]">{value}</dd>
                 </div>
