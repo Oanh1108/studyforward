@@ -245,7 +245,7 @@ export function ShadowingPanel({
   };
 
   return (
-    <div className="space-y-4 border-t border-[var(--border)] px-5 pb-5 pt-5 md:px-8 md:pb-6 lg:flex lg:flex-col lg:justify-center lg:border-l lg:border-t-0 lg:p-8">
+    <div className="space-y-4 px-5 pb-5 pt-5 md:px-8 md:pb-7">
       {/* Transcript card for shadowing */}
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
         <div className="mb-2 flex items-center justify-between gap-2">

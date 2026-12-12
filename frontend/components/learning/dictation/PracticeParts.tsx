@@ -31,10 +31,10 @@ export function PracticeHeader({ title, subtitle, position, total, onExit }: { t
       </button>
       <div className="min-w-0 text-center">
         <h1 className="truncate text-base font-extrabold tracking-tight text-[var(--text-primary)] md:text-lg">{title}</h1>
-        {subtitle && <p className="truncate text-xs text-[var(--text-muted)]">{subtitle}</p>}
+        {subtitle && <p className="truncate text-xs text-[var(--text-secondary)]">{subtitle}</p>}
       </div>
-      <p className="shrink-0 rounded-full bg-[var(--brand-light)] px-3 py-1.5 text-sm font-bold tabular-nums text-[var(--brand-text)]" aria-label={`Câu ${position + 1} trên ${total}`}>
-        {position + 1}<span className="font-semibold opacity-60"> / {total}</span>
+      <p className="shrink-0 rounded-full bg-[var(--brand-light)] px-3 py-1.5 text-sm font-bold tabular-nums text-[var(--brand-text)]" aria-label={`Đoạn ${position + 1} trên ${total}`}>
+        Đoạn {position + 1}<span className="font-semibold opacity-70">/{total}</span>
       </p>
     </header>
   );
@@ -46,7 +46,7 @@ const MAX_MARKS = 24;
 /** One mark per sentence for a short session, one continuous bar for a long one. */
 export function ProgressTrack({ scores, current }: { scores: (number | undefined)[]; current: number }) {
   const tone = (score: number | undefined, i: number) =>
-    score === undefined ? (i === current ? 'bg-[var(--brand)]' : 'bg-[var(--bg-muted)]') : score >= 100 ? 'bg-emerald-500' : 'bg-amber-400';
+    score === undefined ? (i === current ? 'bg-[var(--brand)]' : 'bg-[var(--border)]') : score >= 100 ? 'bg-emerald-500' : 'bg-amber-400';
 
   if (scores.length <= MAX_MARKS) {
     return (
@@ -59,7 +59,7 @@ export function ProgressTrack({ scores, current }: { scores: (number | undefined
   }
   const answered = scores.filter((s) => s !== undefined).length;
   return (
-    <div role="progressbar" aria-label="Tiến độ bài luyện" aria-valuemin={0} aria-valuemax={scores.length} aria-valuenow={answered} className="mb-5 h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+    <div role="progressbar" aria-label="Tiến độ bài luyện" aria-valuemin={0} aria-valuemax={scores.length} aria-valuenow={answered} className="mb-5 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
       <div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${(answered / scores.length) * 100}%` }} />
     </div>
   );

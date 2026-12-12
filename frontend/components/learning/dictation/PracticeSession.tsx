@@ -51,6 +51,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { play, stop, seek, setRate, isPlaying, notice, progress, duration, volume, setVolume } = useSegmentPlayer();
   const [speedOpen, setSpeedOpen] = useState(false);
+  const [volumeOpen, setVolumeOpen] = useState(false);
   const [practiceMode, setPracticeMode] = useState<'dictation' | 'shadowing'>(spec.initialMode ?? 'dictation');
   const [loopShadow, setLoopShadow] = useState(false);
   const [usedMicScoring, setUsedMicScoring] = useState(false);
@@ -253,26 +254,29 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   };
 
   return (
-    <div className="w-full animate-fade-up">
+    <div className="mx-auto w-full max-w-4xl animate-fade-up">
+      {/* 5: the heading and progress get a backing, as the list before it has */}
+      <div className="mb-4 rounded-2xl bg-[var(--bg-card)]/75 px-4 pt-3 backdrop-blur-sm">
       <PracticeHeader title={spec.title} subtitle={spec.subtitle} position={index} total={queue.length} onExit={exit} />
       <ProgressTrack scores={queue.map((s) => outcomes.find((o) => o.segmentId === s.id)?.score)} current={index} />
+      </div>
 
-      <section className="overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] rounded-[28px] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]">
+      <section className="rounded-[28px] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]">
         {/* Listen */}
-        <div className="bg-gradient-to-b from-[var(--brand-light)] to-transparent px-5 pb-6 pt-5 md:px-8 lg:flex lg:flex-col lg:bg-gradient-to-br lg:p-8">
+        <div className="px-5 pt-5 md:px-8 md:pt-7">
           <div className="mb-4 flex min-h-7 flex-wrap items-center justify-between gap-2">
             <p className="flex flex-wrap gap-2">{context.map((c) => <Chip key={c}>{c}</Chip>)}</p>
-            <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-0.5 shadow-2xs" role="tablist" aria-label="Chế độ luyện tập">
+            <div className="inline-flex rounded-full bg-[var(--border)] p-1" role="tablist" aria-label="Chế độ luyện tập">
               <button
                 type="button"
                 role="tab"
                 aria-selected={practiceMode === 'dictation'}
                 onClick={() => setPracticeMode('dictation')}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
-                  practiceMode === 'dictation' ? 'bg-[var(--brand)] text-[var(--on-brand)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  practiceMode === 'dictation' ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Headphones className="h-3.5 w-3.5" /> Nghe chép
+                <Headphones className="h-3.5 w-3.5" /> Chép chính tả
               </button>
               <button
                 type="button"
@@ -280,7 +284,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                 aria-selected={practiceMode === 'shadowing'}
                 onClick={() => setPracticeMode('shadowing')}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
-                  practiceMode === 'shadowing' ? 'bg-[var(--brand)] text-[var(--on-brand)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  practiceMode === 'shadowing' ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Mic className="h-3.5 w-3.5" /> Shadowing
@@ -291,7 +295,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
 
           <div
             className="relative flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2.5 shadow-[var(--shadow-sm)] md:gap-4 md:px-4"
-            onKeyDown={(e) => e.key === 'Escape' && speedOpen && (e.stopPropagation(), setSpeedOpen(false))}
+            onKeyDown={(e) => e.key === 'Escape' && (speedOpen || volumeOpen) && (e.stopPropagation(), setSpeedOpen(false), setVolumeOpen(false))}
           >
             <button
               type="button"
@@ -329,7 +333,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
               }}
               className={`group relative flex h-6 min-w-0 flex-1 touch-none items-center rounded-full ${duration > 0 ? 'cursor-pointer' : ''} ${focusRing}`}
             >
-              <div className="relative h-1.5 w-full rounded-full bg-[var(--bg-muted)]">
+              <div className="relative h-1.5 w-full rounded-full bg-[var(--border)]">
                 {duration > 0 ? (
                   <>
                     <div className="absolute inset-y-0 left-0 rounded-full bg-[var(--brand)]" style={{ width: `${progress * 100}%` }} />
@@ -349,31 +353,51 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
               {duration > 0 && <span className="hidden sm:inline"> / {formatTime(duration)}</span>}
             </span>
 
-            <div className="hidden shrink-0 items-center gap-2 sm:flex">
+            <div className="relative hidden shrink-0 sm:block">
               <button
                 type="button"
-                onClick={() => setVolume(volume > 0 ? 0 : 1)}
-                aria-label={volume > 0 ? 'Tắt tiếng' : 'Bật tiếng'}
+                onClick={() => {
+                  setVolumeOpen((v) => !v);
+                  setSpeedOpen(false);
+                }}
+                aria-label={`Âm lượng, đang ${Math.round(volume * 100)}%`}
+                aria-haspopup="true"
+                aria-expanded={volumeOpen}
+                title="Âm lượng"
                 className={`flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${focusRing}`}
               >
                 {volume > 0 ? <Volume2 className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px]" />}
               </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={volume}
-                onChange={(e) => setVolume(Number(e.target.value))}
-                aria-label="Âm lượng"
-                className="h-1.5 w-20 cursor-pointer accent-[var(--brand)] md:w-24"
-              />
+              {volumeOpen && (
+                <div role="group" aria-label="Chỉnh âm lượng" className="absolute right-0 top-full z-10 mt-2 flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 shadow-[var(--shadow-md)]">
+                  <button
+                    type="button"
+                    onClick={() => setVolume(volume > 0 ? 0 : 1)}
+                    className={`min-h-9 shrink-0 rounded-xl px-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${focusRing}`}
+                  >
+                    {volume > 0 ? 'Tắt tiếng' : 'Bật tiếng'}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={volume}
+                    onChange={(e) => setVolume(Number(e.target.value))}
+                    aria-label="Âm lượng"
+                    className="h-1.5 w-28 cursor-pointer accent-[var(--brand)]"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="relative shrink-0">
               <button
                 type="button"
-                onClick={() => setSpeedOpen((v) => !v)}
+                onClick={() => {
+                  setSpeedOpen((v) => !v);
+                  setVolumeOpen(false);
+                }}
                 aria-label={`Tốc độ phát, đang ${speed}x`}
                 aria-haspopup="true"
                 aria-expanded={speedOpen}
@@ -425,7 +449,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
           />
         ) : (
         /* Write */
-        <div className="space-y-4 border-t border-[var(--border)] px-5 pb-5 pt-5 md:px-8 md:pb-6 lg:flex lg:flex-col lg:justify-center lg:border-l lg:border-t-0 lg:p-8">
+        <div className="space-y-4 px-5 pb-5 pt-5 md:px-8 md:pb-7">
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <label htmlFor="dictation-input" className="text-sm font-semibold text-[var(--text-primary)]">Gõ lại câu bạn nghe được</label>

@@ -232,7 +232,7 @@ export function ToeicBrowser({
         <section aria-label="Tổng quan đề">
           <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">{test.title}</h2>
           <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            {shownParts.map((p) => PART_INFO[p].title).join(' + ')} · {shownItems.reduce((n, i) => n + i.segments.length, 0)} đoạn để chép · giọng đọc gốc của đề
+            {shownItems.reduce((n, i) => n + i.segments.length, 0)} đoạn để chép · giọng đọc gốc của đề
           </p>
         </section>
       </div>

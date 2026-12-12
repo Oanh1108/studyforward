@@ -43,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={inter.variable} suppressHydrationWarning>
+    <html lang="vi" className={inter.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* Runs before first paint. (1) Applies the saved or system theme, so dark-mode visitors never see a light flash while ThemeProvider waits for hydration (same rule as ThemeProvider). (2) A saved login hides the landing page so a returning visitor does not see it flash before the redirect (see AuthRedirect). */}
         <script

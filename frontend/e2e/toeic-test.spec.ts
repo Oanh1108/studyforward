@@ -53,3 +53,33 @@ test('a test page counts in one unit and fills only the main action', async ({ p
   await tabs.getByRole('tab', { name: /Part 2/ }).click();
   await expect(page.getByText('Đã luyện 0/25 câu')).toBeVisible();
 });
+
+test('the practice screen is one column, keeps writing assistants out and hides the volume behind the speaker', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 750 });
+  await page.goto('/dictation', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /^Test 1\b/ }).first().click({ timeout: 20_000 });
+  await page.locator('#part-panel li button').first().click();
+
+  const box = page.locator('#dictation-input');
+  await expect(box).toHaveAttribute('data-gramm', 'false');
+  await expect(box).toHaveAttribute('data-enable-grammarly', 'false');
+  await expect(page.getByLabel('Đoạn 1 trên 4')).toHaveText('Đoạn 1/4');
+  await expect(page.locator('html')).toHaveAttribute('data-scroll-behavior', 'smooth');
+
+  const kind = page.getByRole('tablist', { name: 'Chế độ luyện tập' });
+  const fill = (l: import('@playwright/test').Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const chosen = kind.getByRole('tab', { name: 'Chép chính tả', selected: true });
+  expect(await fill(chosen)).not.toBe(await fill(kind));
+  expect(await fill(chosen)).not.toBe(await fill(page.getByRole('button', { name: /Kiểm tra/ })));
+
+  const player = (await page.getByRole('slider', { name: 'Vị trí âm thanh' }).boundingBox())!;
+  expect((await box.boundingBox())!.y).toBeGreaterThan(player.y + player.height);
+  await page.screenshot({ path: testInfo.outputPath('practice.png') });
+
+  const volume = page.getByRole('slider', { name: 'Âm lượng' });
+  await expect(volume).toHaveCount(0);
+  await page.getByRole('button', { name: /^Âm lượng, đang/ }).click();
+  await expect(volume).toBeVisible();
+  await page.getByRole('button', { name: /^Tốc độ phát/ }).click();
+  await expect(volume).toHaveCount(0); // one popover at a time
+});
