@@ -1,7 +1,9 @@
 "use client";
 
 import React from 'react';
-import { Volume2 } from 'lucide-react';
+import { Lightbulb, Volume2 } from 'lucide-react';
+import { CheckedTextarea } from '../dictation/CheckedTextarea';
+import { useTypingHint } from '../dictation/useTypingHint';
 import { Lesson } from '../types';
 import { WordComparison } from '@/lib/speechAudio';
 import { ScoreSummary, WordChips } from './ScoreResult';
@@ -23,6 +25,7 @@ interface DictationStepProps {
 /** Hear the sentence, type it back, then see which words were right. */
 export function DictationStep({ lesson, part, label, text, onTextChange, comparison, isPlaying, onPlay, onPlayWord }: DictationStepProps) {
   const checked = comparison !== null;
+  const hint = useTypingHint(lesson.id, practiceText(lesson), text);
 
   return (
     <div className="space-y-5">
@@ -52,17 +55,25 @@ export function DictationStep({ lesson, part, label, text, onTextChange, compari
   
         <div>
           <label htmlFor="dictation-answer" className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]">Câu bạn nghe được</label>
-          <textarea
+          <CheckedTextarea
             id="dictation-answer"
-            rows={2}
             value={text}
+            onChange={onTextChange}
+            target={practiceText(lesson)}
             disabled={checked}
-            onChange={(e) => onTextChange(e.target.value)}
+            rows={2}
+            box="p-4 text-base"
+            wrapper="min-h-20"
             placeholder="Gõ lại câu bạn vừa nghe..."
-            autoComplete="off"
-            spellCheck={false}
-            className="w-full resize-none rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)] p-4 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-80"
           />
+          {!checked && (
+            <div className="mt-2">
+              <button type="button" onClick={hint.ask} disabled={hint.done} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-40">
+                <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" /> {hint.label}
+              </button>
+              {hint.line}
+            </div>
+          )}
         </div>
         </div>
 

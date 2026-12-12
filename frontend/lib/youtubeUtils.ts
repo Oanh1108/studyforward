@@ -3,6 +3,8 @@ export interface TranscriptSegment {
   startTime: number; // in seconds
   endTime: number;
   text: string;
+  /** Start of each spoken word, when the captions have them (automatic ones do): far more exact than the line times. */
+  words?: [number, string][];
 }
 
   export interface VideoLessonData {

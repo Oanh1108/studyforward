@@ -20,3 +20,19 @@ test('a level shows only its own videos', () => {
 test('lengths read as a clock', () => {
   assert.equal(clock(305), '5:05');
 });
+
+test('the admin\'s changes are applied to the ready-made list and added videos come last', async () => {
+  const { mergeLibrary, parseDuration, LIBRARY } = await import('./library.ts');
+  const first = LIBRARY[0];
+  const merged = mergeLibrary(LIBRARY, [
+    { id: first.id, title: 'Renamed', series: first.series, level: 'C1', seconds: 10, hidden: false },
+    { id: LIBRARY[1].id, title: LIBRARY[1].title, series: '', level: 'A1', seconds: 5, hidden: true },
+    { id: 'abcdefghijk', title: 'Mine', series: 'Mine', level: 'B2', seconds: 0, hidden: false },
+  ]);
+  assert.equal(merged.length, LIBRARY.length + 1);
+  assert.deepEqual([merged[0].title, merged[0].level, merged[0].changed], ['Renamed', 'C1', true]);
+  assert.equal(merged[1].hidden, true);
+  assert.equal(merged[2].changed, false);
+  assert.deepEqual([merged.at(-1)!.id, merged.at(-1)!.custom], ['abcdefghijk', true]);
+  assert.deepEqual(['4:17', '4.07', '257', '', 'abc'].map(parseDuration), [257, 247, 257, 0, 0]);
+});

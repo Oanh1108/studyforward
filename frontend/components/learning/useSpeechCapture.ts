@@ -25,7 +25,18 @@ function blobToBase64(blob: Blob): Promise<string> {
  * The browser's built-in SpeechRecognition is deliberately not used: it always opens the system
  * default input, which on some PCs is a silent virtual device, and the app cannot choose another.
  */
-export function useSpeechCapture(language: string, preload = false) {
+export interface SpeechCaptureOptions {
+  /** 'server' asks the AI service first (more accurate on a learner's accent) and falls back to the on-device model; 'local' is the reverse. */
+  engine?: 'local' | 'server';
+  /** The message being answered, sent as a hint for words that sound alike. Only used by the server. */
+  context?: () => string | undefined;
+}
+
+export function useSpeechCapture(language: string, preload = false, options?: SpeechCaptureOptions) {
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [finalTranscript, setFinalTranscript] = useState<string | null>(null);
@@ -160,12 +171,22 @@ export function useSpeechCapture(language: string, preload = false) {
     setIsTranscribing(true);
     try {
       let text = '';
-      try {
-        text = (await transcribeLocally(blob, language)).text;
-      } catch (err) {
-        if (err instanceof SilentRecordingError) throw err;
-        // On-device model unavailable: fall back to the server.
-        text = await speakingApi.transcribeAudio(await blobToBase64(blob), blob.type, language);
+      const viaServer = async () => speakingApi.transcribeAudio(await blobToBase64(blob), blob.type, language, optionsRef.current?.context?.());
+      if (optionsRef.current?.engine === 'server') {
+        try {
+          text = await viaServer();
+        } catch {
+          // the service is busy or unreachable: the on-device model still works offline
+          text = (await transcribeLocally(blob, language)).text;
+        }
+      } else {
+        try {
+          text = (await transcribeLocally(blob, language)).text;
+        } catch (err) {
+          if (err instanceof SilentRecordingError) throw err;
+          // On-device model unavailable: fall back to the server.
+          text = await viaServer();
+        }
       }
       if (attempt !== attemptRef.current) return;
       if (text.trim()) setFinalTranscript(text.trim());

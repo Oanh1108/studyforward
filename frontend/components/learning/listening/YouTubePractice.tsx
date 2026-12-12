@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Play, RotateCcw, Settings } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Lightbulb, Play, RotateCcw, Settings, X } from 'lucide-react';
 import { compareWords } from '@/lib/speechAudio';
+import { CheckedTextarea } from '../dictation/CheckedTextarea';
+import { useTypingHint } from '../dictation/useTypingHint';
 import type { TranscriptSegment } from '@/lib/youtubeUtils';
 import type { LessonResults, YouTubePracticeType } from '@/lib/youtubeLessonState';
 import { Key, ResultView, focusRing, primaryButton, quietButton } from '../dictation/PracticeParts';
@@ -12,13 +14,10 @@ import { ShadowingPanel } from './ShadowingPanel';
 import { useStudyClock } from '../useStudyClock';
 import { WeakSentences } from './WeakSentences';
 import { noteSeconds } from '@/lib/dictation/noteJump';
-import { SPLITS, type Split } from '@/lib/listening/split';
+import { type Split } from '@/lib/listening/split';
 
 const AUTOPLAY_KEY = 'dictation:youtube-autoplay';
 const COVER_KEY = 'dictation:youtube-cover';
-const NUDGE_KEY = 'dictation:youtube-stop';
-/** How far the stop can be moved, in seconds: captions are not exact about when speech ends. */
-const NUDGE_LIMIT = 2;
 /** How much of the video's height is covered, in percent; 0 means off. */
 const COVER_DEFAULT = 24;
 
@@ -27,8 +26,8 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   return (
     <button type="button" role="switch" aria-checked={on} onClick={onChange} className={`flex min-h-9 w-full items-center justify-between gap-3 rounded-lg text-sm font-semibold text-[var(--text-primary)] ${focusRing}`}>
       {label}
-      <span className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${on ? 'bg-[var(--brand)]' : 'bg-[var(--bg-muted)]'}`} aria-hidden="true">
-        <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`} />
+      <span className={`flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors ${on ? 'border-transparent bg-[var(--brand)]' : 'border-slate-300 bg-slate-200 dark:border-slate-600 dark:bg-slate-700'}`} aria-hidden="true">
+        <span className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform ${on ? 'translate-x-4' : ''}`} />
       </span>
     </button>
   );
@@ -48,7 +47,6 @@ interface YouTubePracticeProps {
   type: YouTubePracticeType;
   segments: TranscriptSegment[];
   split: Split;
-  onSplitChange: (split: Split) => void;
   queue: number[];
   position: number;
   results: LessonResults;
@@ -71,15 +69,22 @@ interface YouTubePracticeProps {
 }
 
 export function YouTubePractice({
-  videoId, title, type, segments, split, onSplitChange, queue, position, results, answers,
+  videoId, title, type, segments, split, queue, position, results, answers,
   onAnswer, onResult, onRetry, onRetype, onRetypeAll, onWholeLesson, onMove, onFinish, onExit, onVideoTitle,
 }: YouTubePracticeProps) {
   useStudyClock(true);
+  useEffect(() => {
+    document.documentElement.dataset.hideFloatingChat = 'true';
+    return () => {
+      delete document.documentElement.dataset.hideFloatingChat;
+    };
+  }, []);
   const index = queue[position];
   const segment = segments[index];
   const input = answers[index] ?? '';
   const checked = type === 'dictation' && results[index] !== undefined;
   const isLast = position === queue.length - 1;
+  const hint = useTypingHint(index, segment?.text ?? '', input);
 
   const [player, setPlayer] = useState<YouTubePlayerInstance | null>(null);
   const [playerError, setPlayerError] = useState<string | null>(null);
@@ -87,7 +92,6 @@ export function YouTubePractice({
   const [autoPlay, setAutoPlay] = useState(true);
   // Until the video has played, its cover picture is shown: a player told to pause before starting is just black.
   const [started, setStarted] = useState(false);
-  const [nudge, setNudge] = useState(0);
   const [cover, setCover] = useState(COVER_DEFAULT);
   const [coverSize, setCoverSize] = useState(COVER_DEFAULT);
   // Where playback is relative to the stop at the end of the sentence.
@@ -141,21 +145,6 @@ export function YouTubePractice({
     }
   };
 
-  useEffect(() => {
-    const saved = Number(window.localStorage.getItem(NUDGE_KEY));
-    if (Math.abs(saved) <= NUDGE_LIMIT) setNudge(saved);
-  }, []);
-  const moveStop = (by: number) => {
-    const value = Math.max(-NUDGE_LIMIT, Math.min(NUDGE_LIMIT, nudge + by));
-    setNudge(value);
-    backToAnswer();
-    try {
-      window.localStorage.setItem(NUDGE_KEY, String(value));
-    } catch {
-      /* not remembered, still applied */
-    }
-  };
-
   const handleReady = useCallback((ready: YouTubePlayerInstance | null) => setPlayer(ready), []);
   useEffect(() => {
     const name = player?.getVideoData?.().title;
@@ -198,7 +187,7 @@ export function YouTubePractice({
 
   // Playback stops at the end of the sentence however it was started, including with the video's own button.
   const from = segment?.startTime ?? 0;
-  const to = segment ? Math.max(segment.startTime + 0.5, segment.endTime + nudge) : 0;
+  const to = segment ? Math.max(segment.startTime + 0.5, segment.endTime) : 0;
   // Only a different sentence starts the watch afresh: moving the stop while it plays must still stop it.
   useEffect(() => {
     watch.current = { inside: false, stopped: false, sawPause: false };
@@ -282,6 +271,12 @@ export function YouTubePractice({
       else check();
     },
     onReplay: playSegment,
+    onPrev: () => {
+      if (position > 0) onMove(position - 1);
+    },
+    onNext: () => {
+      if (!isLast) onMove(position + 1);
+    },
   });
 
   const { translation, retry } = useTranslation(String(index), segment?.text, checked || type === 'shadowing');
@@ -293,8 +288,6 @@ export function YouTubePractice({
   if (!segment) return null;
 
   const seconds = noteSeconds(segments);
-  const label = 'text-xs font-bold text-[var(--text-secondary)]';
-  const segmented = 'flex rounded-xl bg-[var(--bg-subtle)] p-1';
 
   return (
     <div className="w-full animate-fade-up space-y-3">
@@ -306,14 +299,14 @@ export function YouTubePractice({
           {title}
         </h1>
         <div className="ml-auto flex items-center gap-2.5 max-md:hidden">
-          <div role="progressbar" aria-label={`Đã làm ${done} trên ${queue.length} câu`} title={`Đã làm ${done}/${queue.length} câu`} aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={done} className="h-2.5 w-44 shrink-0 overflow-hidden rounded-full bg-[var(--border)]">
+          <div role="progressbar" aria-label={`Đã làm ${done} trên ${queue.length} câu`} title={`Đã làm ${done}/${queue.length} câu`} aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={done} className="h-2.5 w-44 shrink-0 overflow-hidden rounded-full bg-slate-300/80 ring-1 ring-[var(--border)] dark:bg-slate-700/80">
             <div className="h-full rounded-full bg-[var(--brand)] transition-all duration-300" style={{ width: `${percent}%` }} />
           </div>
-          <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs font-extrabold tabular-nums text-[var(--brand-text)]">
+          <span className="rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[var(--brand-text)] shadow-xs">
             {percent}%
           </span>
         </div>
-        <p className="shrink-0 rounded-xl bg-[var(--bg-subtle)] px-2.5 py-1 text-sm font-extrabold tabular-nums text-[var(--text-primary)] max-md:ml-auto" aria-label={`Câu ${position + 1} trên ${queue.length}`}>
+        <p className="shrink-0 rounded-xl border border-[var(--border)] bg-[var(--bg-card)]/90 px-2.5 py-1 text-sm font-extrabold tabular-nums text-[var(--text-primary)] shadow-xs max-md:ml-auto" aria-label={`Câu ${position + 1} trên ${queue.length}`}>
           {position + 1} / {queue.length}
         </p>
         {queue.length < segments.length && (
@@ -346,7 +339,23 @@ export function YouTubePractice({
                 className={`group absolute inset-0 z-[5] flex items-center justify-center ${focusRing}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                <img
+                  src={`https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`}
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalWidth <= 120 && !img.src.endsWith('/hqdefault.jpg')) {
+                      img.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+                    }
+                  }}
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (!img.src.endsWith('/hqdefault.jpg')) {
+                      img.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+                    }
+                  }}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
                 <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-black/70 text-white transition-transform group-hover:scale-110 group-disabled:opacity-60">
                   <Play className="h-7 w-7 fill-current" aria-hidden="true" />
                 </span>
@@ -379,85 +388,132 @@ export function YouTubePractice({
             )}
           </div>
 
-          <div ref={settingsRef} className="relative flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2">
-            <button type="button" onClick={() => onMove(position - 1)} disabled={position === 0} aria-label="Đoạn trước" className={`${quietButton} !min-h-10 !border-0 !px-3`}>
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button type="button" onClick={playSegment} disabled={!player || !!playerError} className={`inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--brand-light)] px-4 text-sm font-bold text-[var(--brand-text)] hover:brightness-95 disabled:opacity-40 ${focusRing}`}>
-              <RotateCcw className="h-4 w-4" /> Nghe đoạn này <Key>Ctrl</Key>
-            </button>
-            <button type="button" onClick={() => onMove(position + 1)} disabled={isLast} aria-label="Đoạn sau" className={`${quietButton} !min-h-10 !border-0 !px-3`}>
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <div role="group" aria-label="Tốc độ phát" className="ml-auto flex rounded-full bg-[var(--bg-subtle)] p-1">
-              {SPEEDS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={speed === s}
-                  onClick={() => {
-                    setSpeed(s);
-                    player?.setPlaybackRate(s);
-                    backToAnswer();
-                  }}
-                  className={`min-h-8 rounded-full px-2.5 text-xs font-bold tabular-nums ${focusRing} ${speed === s ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm' : 'text-[var(--text-secondary)]'}`}
-                >
-                  {s}x
-                </button>
-              ))}
-            </div>
-            {type === 'dictation' && (
+          <div ref={settingsRef} className="relative flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2.5 shadow-[var(--shadow-sm)]">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => chooseCover(cover > 0 ? 0 : coverSize)}
-                aria-pressed={cover > 0}
-                title={cover > 0 ? 'Đang che phụ đề (bấm để hiện)' : 'Đang hiện phụ đề (bấm để che)'}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors ${focusRing} ${
-                  cover > 0
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                onClick={() => onMove(position - 1)}
+                disabled={position === 0}
+                aria-label="Đoạn trước"
+                title="Đoạn trước (phím ←)"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={playSegment}
+                aria-label="Nghe đoạn này"
+                title="Nghe đoạn này (phím Ctrl)"
+                disabled={!player || !!playerError}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand)] text-[var(--text-inverse)] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onMove(position + 1)}
+                disabled={isLast}
+                aria-label="Đoạn sau"
+                title="Đoạn sau (phím →)"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={settingsOpen}
+                aria-label="Tùy chỉnh"
+                title="Tùy chỉnh"
+                onClick={() => setSettingsOpen((v) => !v)}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${focusRing} ${
+                  settingsOpen
+                    ? 'border-[var(--brand)]/35 bg-[var(--brand-light)] text-[var(--brand-text)]'
+                    : 'border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {cover > 0 ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
-                <span className="hidden sm:inline">{cover > 0 ? 'Đang che phụ đề' : 'Hiện phụ đề'}</span>
+                <Settings className="h-4 w-4" aria-hidden="true" />
               </button>
-            )}
-            <button type="button" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((v) => !v)} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-bold ${focusRing} ${settingsOpen ? 'bg-[var(--brand-light)] text-[var(--brand-text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'}`}>
-              <Settings className="h-4 w-4" aria-hidden="true" /> Tùy chỉnh
-            </button>
+            </div>
 
             {settingsOpen && (
-              <div role="dialog" aria-label="Tùy chỉnh" className="absolute bottom-full right-0 z-30 mb-2 w-[22rem] max-w-full space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 shadow-xl">
-                {type === 'dictation' && (
-                  <div>
-                    <Toggle label="Che phụ đề" on={cover > 0} onChange={() => chooseCover(cover > 0 ? 0 : coverSize)} />
-                    {cover > 0 && (
-                      <label className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
-                        Chiều cao tấm che
-                        <input type="range" min={12} max={60} step={2} value={cover} onChange={(e) => chooseCover(Number(e.target.value))} className="min-w-0 flex-1 accent-[var(--brand)]" />
-                      </label>
-                    )}
+              <div
+                role="dialog"
+                aria-label="Tùy chỉnh"
+                className="absolute bottom-full right-0 z-30 mb-2.5 w-[22.5rem] max-w-[calc(100vw-2rem)] space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 shadow-[0_20px_48px_-12px_rgba(15,23,42,0.22)] ring-1 ring-black/5 animate-fade-up"
+              >
+                <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+                  <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--brand-light)] text-[var(--brand-text)]">
+                      <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <span>Tùy chỉnh phát</span>
                   </div>
-                )}
-                <Toggle label="Tự phát" on={autoPlay} onChange={toggleAutoPlay} />
-                <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
-                  <p className={label}>Dừng sau mỗi</p>
-                  <div role="group" aria-label="Dừng sau mỗi" className={segmented}>
-                    {SPLITS.map((s) => (
-                      <button key={s.id} type="button" aria-pressed={split === s.id} onClick={() => onSplitChange(s.id)} className={`min-h-8 flex-1 whitespace-nowrap rounded-lg px-2 text-xs font-bold ${focusRing} ${split === s.id ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'text-[var(--text-secondary)]'}`}>
-                        {s.label}
-                      </button>
-                    ))}
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(false)}
+                    aria-label="Đóng tùy chỉnh"
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focusRing}`}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)]/80 bg-[var(--bg-subtle)]/55 px-3 py-1.5">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">Tốc độ phát</span>
+                <div role="group" aria-label="Tốc độ phát" className="flex flex-1 items-center justify-end gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
+                  {SPEEDS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={speed === s}
+                      onClick={() => {
+                        setSpeed(s);
+                        player?.setPlaybackRate(s);
+                        backToAnswer();
+                      }}
+                      className={`min-h-8 rounded-lg px-2.5 text-xs font-bold tabular-nums transition-all ${focusRing} ${
+                        speed === s
+                          ? 'bg-[var(--brand-light)] text-[var(--brand-text)] shadow-xs ring-1 ring-[var(--brand)]/25'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {s}x
+                    </button>
+                  ))}
+                </div>
+                </div>
+
+                <div className="space-y-2">
+                  {type === 'dictation' && (
+                    <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-subtle)]/55 px-3 py-1.5">
+                      <Toggle label="Che phụ đề" on={cover > 0} onChange={() => chooseCover(cover > 0 ? 0 : coverSize)} />
+                      {cover > 0 && (
+                        <label className="mt-1.5 flex items-center gap-2.5 border-t border-[var(--border)]/70 pb-1 pt-2 text-xs font-medium text-[var(--text-secondary)]">
+                          <span className="shrink-0">Độ cao che</span>
+                          <input
+                            type="range"
+                            min={12}
+                            max={60}
+                            step={2}
+                            value={cover}
+                            onChange={(e) => chooseCover(Number(e.target.value))}
+                            className="min-w-0 flex-1 accent-[var(--brand)]"
+                          />
+                          <span className="w-8 text-right font-bold tabular-nums text-[var(--text-primary)]">{cover}%</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-subtle)]/55 px-3 py-1.5">
+                    <Toggle label="Tự phát khi chuyển câu" on={autoPlay} onChange={toggleAutoPlay} />
                   </div>
                 </div>
-                <div className="space-y-1.5">
-                  <p className={label}>Điểm dừng chưa khớp thì chỉnh</p>
-                  <div role="group" aria-label="Chỉnh điểm dừng" className={`${segmented} items-center text-xs text-[var(--text-secondary)]`}>
-                    <button type="button" onClick={() => moveStop(-0.25)} disabled={nudge <= -NUDGE_LIMIT} className={`min-h-8 flex-1 rounded-lg font-bold hover:bg-[var(--bg-card)] disabled:opacity-40 ${focusRing}`}>Dừng sớm hơn</button>
-                    <span className="w-14 text-center font-bold tabular-nums text-[var(--text-primary)]">{nudge > 0 ? '+' : nudge < 0 ? '−' : ''}{Math.abs(nudge).toLocaleString('vi-VN')}s</span>
-                    <button type="button" onClick={() => moveStop(0.25)} disabled={nudge >= NUDGE_LIMIT} className={`min-h-8 flex-1 rounded-lg font-bold hover:bg-[var(--bg-card)] disabled:opacity-40 ${focusRing}`}>Dừng trễ hơn</button>
-                  </div>
-                </div>
+
               </div>
             )}
           </div>
@@ -497,16 +553,15 @@ export function YouTubePractice({
                 ) : (
                   <div className="flex min-h-0 flex-1 flex-col">
                     <label htmlFor="yt-answer" className="mb-2 block text-sm font-semibold text-[var(--text-primary)]">Gõ lại câu bạn nghe được</label>
-                    <textarea
+                    <CheckedTextarea
                       id="yt-answer"
-                      ref={inputRef}
+                      inputRef={inputRef}
                       value={input}
-                      onChange={(e) => onAnswer(index, e.target.value)}
-                      autoComplete="off"
-                      spellCheck={false}
+                      onChange={(value) => onAnswer(index, value)}
+                      target={segment.text}
                       placeholder="Gõ những gì bạn nghe được..."
-                      className="min-h-28 w-full flex-1 resize-none rounded-2xl border border-transparent bg-[var(--bg-subtle)] px-4 py-3 text-lg leading-8 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
                     />
+                    {hint.line}
                   </div>
                 )}
                 <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-3">
@@ -532,8 +587,17 @@ export function YouTubePractice({
                     </>
                   ) : (
                     <>
-                      <button type="button" onClick={() => check(true)} className={quietButton}>
-                        <Eye className="h-4 w-4" /> Xem đáp án
+                      <button type="button" onClick={() => { hint.ask(); inputRef.current?.focus(); }} disabled={hint.done} className={quietButton}>
+                        <Lightbulb className="h-4 w-4" /> {hint.label}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => check(true)}
+                        aria-label="Xem đáp án"
+                        title="Xem đáp án"
+                        className={`${quietButton} !w-11 !px-0`}
+                      >
+                        <Eye className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button type="button" onClick={() => check()} disabled={!input.trim()} className={primaryButton}>
                         Kiểm tra <Key onBrand>Enter</Key>
