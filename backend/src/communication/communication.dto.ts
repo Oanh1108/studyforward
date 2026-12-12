@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
-import { SCENARIOS } from './communication.scenarios.js';
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 
 // Every field needs a decorator: the app's ValidationPipe uses `whitelist`, which silently removes any without one.
 
@@ -14,7 +13,9 @@ export class ChatMessageDto {
 }
 
 export class ChatRequestDto {
-  @IsIn(Object.keys(SCENARIOS), { message: 'Tình huống không tồn tại.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
   scenarioId!: string;
 
   /** The conversation so far, oldest first, ending with the learner's new message (empty to get the greeting). */

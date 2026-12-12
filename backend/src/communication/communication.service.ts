@@ -1,4 +1,4 @@
-import { HttpException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { geminiFetch } from '../common/gemini.js';
@@ -7,6 +7,7 @@ import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import type { ChatMessageDto, ChatRequestDto, ChatResponseDto } from './communication.dto.js';
 import { SCENARIOS, type Scenario } from './communication.scenarios.js';
+import { CommunicationScenarioService } from './communication-scenario.service.js';
 import { dayKey } from '../common/day.js';
 
 /** How much of the conversation the model is shown. */
@@ -62,15 +63,18 @@ export class CommunicationService {
     private readonly userRepo: Repository<User>,
     @InjectRepository(UserActivityLog)
     private readonly activityRepo: Repository<UserActivityLog>,
+    private readonly customScenarios: CommunicationScenarioService,
   ) {}
 
   async chat(userId: number, dto: ChatRequestDto): Promise<ChatResponseDto> {
     const key = process.env.GEMINI_API_KEY;
     if (!key) throw new ServiceUnavailableException('Máy chủ chưa được cấu hình trợ lý AI.');
+    const scenario = Object.hasOwn(SCENARIOS, dto.scenarioId) ? SCENARIOS[dto.scenarioId] : await this.customScenarios.promptOf(dto.scenarioId);
+    if (!scenario) throw new BadRequestException('Tình huống không tồn tại.');
     const usage = this.countRequest(userId);
     const messages = dto.messages ?? [];
 
-    const parsed = await this.askModel(key, SCENARIOS[dto.scenarioId], messages);
+    const parsed = await this.askModel(key, scenario, messages);
     const reply = text(parsed?.reply, 1000);
     if (!reply) throw new ServiceUnavailableException('Trợ lý AI chưa trả lời được. Bạn thử gửi lại nhé.');
 
