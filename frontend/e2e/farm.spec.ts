@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 // The farm lives in the browser (local storage), so only the sign-in needs the scratch backend.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `farm.e2e.${Date.now()}@example.test`;
 const password = 'Passw0rd!Test1';
 

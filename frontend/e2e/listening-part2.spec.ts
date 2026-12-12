@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 // each step, to compare before and after a refactor. Needs a classic-mode build and the scratch backend.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `part2.e2e.${Date.now()}@example.test`;
 let token = '';
 let user = '';

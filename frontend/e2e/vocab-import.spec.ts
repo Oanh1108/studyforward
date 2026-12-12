@@ -8,7 +8,7 @@ import * as XLSX from 'xlsx';
 // it saves what each step shows, to compare before and after such a change.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `import.e2e.${Date.now()}@example.test`;
 const password = 'Passw0rd!Test1';
 

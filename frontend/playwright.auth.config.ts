@@ -11,7 +11,7 @@ const PORT = 3124;
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /(cookie-auth|classic-auth|pages-smoke|listening-part2|vocab-study|vocab-list|vocab-import|farm|focus-link|chat-call)\.spec\.ts/,
+  testMatch: /(cookie-auth|classic-auth|pages-smoke|listening-part2|vocab-study|vocab-list|vocab-import|farm|focus-link|chat-call|study-room|study-board|focus-hub|dictation-library|toeic-test)\.spec\.ts/,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   workers: 1,

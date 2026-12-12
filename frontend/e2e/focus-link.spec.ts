@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // The free study space remembers a pasted YouTube link, accepts shorts/live links, and forgets the link once the box is emptied.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `focuslink.e2e.${Date.now()}@example.test`;
 const password = 'Passw0rd!Test1';
 let token = '';

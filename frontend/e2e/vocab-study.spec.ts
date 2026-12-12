@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // screens while their code is being reorganised. Needs a classic-mode build and the scratch backend.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `vocab.e2e.${Date.now()}@example.test`;
 const password = 'Passw0rd!Test1';
 const WORDS = [

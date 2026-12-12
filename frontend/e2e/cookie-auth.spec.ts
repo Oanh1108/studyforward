@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.skip(process.env.E2E_MODE === 'classic', 'cookie-mode build only');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 // Where the page itself sends API calls: the backend directly, or this site when it forwards /api/* (E2E_PROXY=1).
 const PAGE_API = process.env.E2E_PROXY ? 'http://localhost:3124' : API;
 const email = `cookie.e2e.${Date.now()}@example.test`;

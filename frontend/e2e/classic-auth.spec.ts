@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // The default sign-in (token in storage). Run against a build WITHOUT NEXT_PUBLIC_AUTH_MODE and with E2E_MODE=classic.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `classic.e2e.${Date.now()}@example.test`;
 const password = 'Passw0rd!Test1';
 

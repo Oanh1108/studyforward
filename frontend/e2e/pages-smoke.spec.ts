@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Needs a classic-mode build and the scratch backend (see playwright.auth.config.ts).
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `smoke.e2e.${Date.now()}@example.test`;
 const password = 'Passw0rd!Test1';
 
