@@ -18,7 +18,9 @@ import { TodosModule } from './todos/todos.module.js';
 import { DictationModule } from './dictation/dictation.module.js';
 import { FocusModule } from './focus/focus.module.js';
 import { StudyBoardsModule } from './study-boards/study-boards.module.js';
+import { CompanionModule } from './companion/companion.module.js';
 import { CommunicationModule } from './communication/communication.module.js';
+import { LibraryModule } from './library/library.module.js';
 import { removeDuplicateVideoLessons } from './database/dedupe.js';
 import { ENTITIES } from './database/entities.js';
 import { connectionFromEnv, type Connection } from './database/connection.js';
@@ -80,7 +82,9 @@ async function removeDuplicatesBeforeSync(connection: Connection) {
     DictationModule,
     FocusModule,
     StudyBoardsModule,
+    CompanionModule,
     CommunicationModule,
+    LibraryModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
