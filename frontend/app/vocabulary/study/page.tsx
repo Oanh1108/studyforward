@@ -17,7 +17,7 @@ function StudySessionContent() {
 
   return (
     <div className="flex flex-col h-dvh bg-[var(--bg-main)]">
-      <div className="flex-1 overflow-y-auto px-2">
+      <div className="flex flex-1 flex-col overflow-y-auto px-2 py-2">
         <StudySessionView 
           initialFolderId={initialFolderId} 
           onResumeRequested={resume}

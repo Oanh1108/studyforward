@@ -129,11 +129,18 @@ export function useSpeechCapture(language: string, preload = false, options?: Sp
       analyser.fftSize = 512;
       ctx.createMediaStreamSource(stream).connect(analyser);
       const data = new Uint8Array(analyser.fftSize);
+      let shownAt = 0;
+      let loudest = 0;
       const tick = () => {
         analyser.getByteTimeDomainData(data);
         let peak = 0;
         for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128));
-        setLevel(Math.min(1, peak / 64));
+        loudest = Math.max(loudest, peak);
+        if (performance.now() - shownAt >= 100) {
+          setLevel(Math.min(1, loudest / 64));
+          shownAt = performance.now();
+          loudest = 0;
+        }
         rafRef.current = requestAnimationFrame(tick);
       };
       tick();

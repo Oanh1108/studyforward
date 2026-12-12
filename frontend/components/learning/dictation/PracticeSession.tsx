@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Eye, Lightbulb, Headphones, Mic, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { Check, ChevronLeft, Eye, Lightbulb, Headphones, Mic, Pause, Play, Settings, Volume2, VolumeX } from 'lucide-react';
 import { compareWords, type WordComparison } from '@/lib/speechAudio';
 
 import type { PracticeSegment, PracticeSpec, SegmentOutcome } from './types';
@@ -12,7 +12,7 @@ import { useSegmentPlayer } from './useSegmentPlayer';
 import { useStudyClock } from '../useStudyClock';
 import { CheckedTextarea } from './CheckedTextarea';
 import { useTypingHint } from './useTypingHint';
-import { Key, PracticeHeader, ProgressTrack, ResultView, focusRing, primaryButton, quietButton } from './PracticeParts';
+import { Key, PracticeHeader, ProgressTrack, ResultView, actionsCell, focusRing, primaryButton, quietButton } from './PracticeParts';
 import { SPEEDS, usePlaybackSpeed, usePracticeKeys, useTranslation } from './usePracticeControls';
 import { clearResume, groupsCompletedBy, loadResume, saveResume } from '@/lib/dictation/session';
 import { currentOwner } from '@/lib/dictation/owner';
@@ -35,10 +35,6 @@ const speakerLabel = (speaker?: string) => {
   return `${speaker[0] === 'M' ? 'Nam' : 'Nữ'}${n ? ` ${n}` : ''}`;
 };
 
-function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-full bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">{children}</span>;
-}
-
 export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionProps) {
   const [queue, setQueue] = useState<PracticeSegment[]>(spec.segments);
   const [index, setIndex] = useState(0);
@@ -54,8 +50,13 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [practiceMode, setPracticeMode] = useState<'dictation' | 'shadowing'>(spec.initialMode ?? 'dictation');
   const [loopShadow, setLoopShadow] = useState(false);
-  const [usedMicScoring, setUsedMicScoring] = useState(false);
   const manualStopRef = useRef(false);
+  const micOnRef = useRef(false);
+  const [micOn, setMicOn] = useState(false);
+  const changeMic = useCallback((on: boolean) => {
+    micOnRef.current = on;
+    setMicOn(on);
+  }, []);
   const wasPlayingRef = useRef(false);
   // After a reload, carry on at the same sentence: the position is kept per browser tab
   const storageKey = practiceStorageKey(spec);
@@ -91,11 +92,19 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     }
   }, [ready, spec, storageKey, queue, index, input, outcomes, finished, answers]);
   useStudyClock(!finished);
+  useEffect(() => {
+    if (finished) return;
+    document.documentElement.dataset.hideFloatingChat = 'true';
+    return () => {
+      delete document.documentElement.dataset.hideFloatingChat;
+    };
+  }, [finished]);
 
   const segment = queue[index];
   const hint = useTypingHint(segment?.id ?? index, segment?.text ?? '', input);
   const playSegment = useCallback(
     () => {
+      if (micOnRef.current) return;
       manualStopRef.current = false;
       if (segment) play({ text: segment.text, clip: segment.clip, audioSrc: spec.audioSrc, rate: speed });
     },
@@ -122,6 +131,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   useEffect(() => {
     if (!ready || finished || !segment) return;
     const timer = setTimeout(() => {
+      if (micOnRef.current) return;
       play({ text: segment.text, clip: segment.clip, audioSrc: spec.audioSrc, rate: speed });
       inputRef.current?.focus();
     }, 250);
@@ -148,8 +158,8 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
 
   const recordShadowScore = (score: number, viaMic: boolean) => {
     if (!segment) return;
-    if (viaMic) setUsedMicScoring(true);
-    const updated = [...outcomes.filter((o) => o.segmentId !== segment.id), { segmentId: segment.id, score }];
+    const outcome = { segmentId: segment.id, score, ...(!viaMic && { selfRated: true }) };
+    const updated = [...outcomes.filter((o) => o.segmentId !== segment.id), outcome];
     setOutcomes(updated);
     const done = groupsCompletedBy(spec, outcomes, updated);
     if (done.length) onItemsDone?.(done);
@@ -178,7 +188,8 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     setAnswers((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== segment?.id)));
     setInput('');
     setResult(null);
-    inputRef.current?.focus();
+    // the box is only back once the result has gone
+    setTimeout(() => inputRef.current?.focus(), 0);
   };
 
   const next = () => {
@@ -199,7 +210,6 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     // results of sentences not being redone are kept, so an item can still be scored as a whole
     setOutcomes((prev) => prev.filter((o) => !segments.some((s) => s.id === o.segmentId)));
     setAnswers((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !segments.some((s) => s.id === id))));
-    setUsedMicScoring(false);
     setFinished(false);
   };
 
@@ -209,7 +219,13 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     onExit();
   };
 
-  usePracticeKeys({ enabled: !finished && practiceMode === 'dictation', onEnter: () => (result ? next() : check()), onReplay: playSegment });
+  usePracticeKeys({
+    enabled: !finished,
+    onEnter: () => {
+      if (practiceMode === 'dictation') (result ? next : check)();
+    },
+    onReplay: playSegment,
+  });
 
   // Start two lines tall and grow with what is typed, instead of leaving a big empty box
   useEffect(() => {
@@ -222,18 +238,23 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   if (!ready) return null; // until the saved position is applied, so the first sentence does not flash
 
   if (finished) {
+    const marked = outcomes.filter((o) => queue.some((s) => s.id === o.segmentId));
     return (
       <PracticeSummary
         title={spec.title}
         subtitle={spec.subtitle}
         queue={queue}
         outcomes={outcomes}
-        selfRated={practiceMode === 'shadowing' && !usedMicScoring}
+        selfRated={marked.length > 0 && marked.every((o) => o.selfRated)}
         onExit={exit}
         onRestartAll={() => restart(spec.segments)}
         onRestartWeak={restart}
+        unit="đoạn"
+        typedFor={(s) => answers[s.id]}
+        onReplay={(s) => play({ text: s.text, clip: s.clip, audioSrc: spec.audioSrc, rate: speed })}
       >
         <NotedWords
+          compact
           name={spec.title}
           only={(note) => note.targetType === 'lesson' && queue.some((s) => spec.groups?.some((g) => g.segmentIds.includes(s.id) && note.targetId === `${g.id}/${s.id}`))}
         />
@@ -254,18 +275,11 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl animate-fade-up">
-      {/* 5: the heading and progress get a backing, as the list before it has */}
-      <div className="mb-4 rounded-2xl bg-[var(--bg-card)]/75 px-4 pt-3 backdrop-blur-sm">
-      <PracticeHeader title={spec.title} subtitle={spec.subtitle} position={index} total={queue.length} onExit={exit} />
-      <ProgressTrack scores={queue.map((s) => outcomes.find((o) => o.segmentId === s.id)?.score)} current={index} />
-      </div>
-
+    <div className="w-full animate-fade-up">
+      {/* one card: where you are, then listen, then write */}
       <section className="rounded-[28px] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-md)]">
-        {/* Listen */}
-        <div className="px-5 pt-5 md:px-8 md:pt-7">
-          <div className="mb-4 flex min-h-7 flex-wrap items-center justify-between gap-2">
-            <p className="flex flex-wrap gap-2">{context.map((c) => <Chip key={c}>{c}</Chip>)}</p>
+        <div className="px-5 pt-4 md:px-8 md:pt-5">
+          <PracticeHeader title={spec.title} subtitle={[spec.subtitle, ...context].filter(Boolean).join(' · ')} position={index} total={queue.length} onExit={exit}>
             <div className="inline-flex rounded-full bg-[var(--border)] p-1" role="tablist" aria-label="Chế độ luyện tập">
               <button
                 type="button"
@@ -290,8 +304,16 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                 <Mic className="h-3.5 w-3.5" /> Shadowing
               </button>
             </div>
-            {notice && <p role="status" className="text-xs text-amber-600 dark:text-amber-400">{notice}</p>}
-          </div>
+          </PracticeHeader>
+          <ProgressTrack scores={queue.map((s) => outcomes.find((o) => o.segmentId === s.id)?.score)} current={index} />
+        </div>
+
+        {/* wide screens: listen and do on the left, what came of it on the right, so nothing has to be scrolled to */}
+        {/* shadowing is one column in the middle: its result comes under the microphone, so nothing moves aside */}
+        <div className={`mt-4 border-t border-[var(--border)] lg:grid lg:min-h-[28rem] lg:grid-rows-[auto_auto_1fr] ${practiceMode === 'shadowing' ? 'lg:grid-cols-[minmax(0,42rem)] lg:justify-center' : 'lg:grid-cols-2'}`}>
+        {/* Listen */}
+        <div className="px-5 pt-4 md:px-8 lg:col-start-1 lg:row-start-1">
+          {notice && <p role="status" className="mb-2 text-xs text-amber-600 dark:text-amber-400">{notice}</p>}
 
           <div
             className="relative flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2.5 shadow-[var(--shadow-sm)] md:gap-4 md:px-4"
@@ -299,7 +321,9 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
           >
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()} // the cursor stays in the answer box
               onClick={() => (isPlaying ? stopAudio() : playSegment())}
+              disabled={micOn}
               aria-label={isPlaying ? 'Dừng phát' : 'Nghe câu này'}
               title="Nghe lại (Ctrl)"
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${focusRing}`}
@@ -438,18 +462,23 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
             translation={segment.translation ?? translation}
             onRetryTranslation={retryTranslation}
             onScore={recordShadowScore}
+            earlier={outcomes.find((o) => o.segmentId === segment.id)}
+            onRecordingChange={changeMic}
             onNext={advanceShadow}
             onPrev={() => goTo(index - 1)}
             canPrev={index > 0}
             isLast={index >= queue.length - 1}
-            onReplay={playSegment}
             stopAudio={stopAudio}
+            onPlaySample={playSegment}
+            samplePlaying={isPlaying}
             loop={loopShadow}
             onToggleLoop={() => setLoopShadow((v) => !v)}
           />
         ) : (
         /* Write */
-        <div className="space-y-4 px-5 pb-5 pt-5 md:px-8 md:pb-7">
+        <>
+        <div className="px-5 pt-4 md:px-8 lg:col-start-1 lg:row-start-2">
+          {!result && (
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <label htmlFor="dictation-input" className="text-sm font-semibold text-[var(--text-primary)]">Gõ lại câu bạn nghe được</label>
@@ -467,26 +496,31 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
               wrapper="min-h-24 max-h-56"
               placeholder="Gõ những gì bạn nghe được..."
             />
-            {!result && hint.line}
+            {hint.line}
           </div>
+          )}
+        </div>
 
-          {result && <ResultView note={noteFor(segment.id)} result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />}
+        <div className={`px-5 py-4 md:px-8 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:border-l lg:border-[var(--border)] ${result ? '' : 'max-lg:hidden'}`}>
+          {result ? (
+            <ResultView plain echo note={noteFor(segment.id)} result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />
+          ) : (
+            <p className="flex h-full min-h-32 items-center justify-center text-center text-sm text-[var(--text-muted)]">Kết quả, từ vựng và nghĩa tiếng Việt sẽ hiện ở đây sau khi bạn bấm Kiểm tra.</p>
+          )}
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Câu trước" title="Câu trước" className={`${quietButton} !px-3`}>
+          <div data-testid="practice-actions" className={`flex flex-wrap items-center justify-between gap-2 ${actionsCell}`}>
+            <div className="flex items-center gap-2 max-sm:contents">
+              <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Đoạn trước" title="Đoạn trước" className={`${quietButton} !px-3`}>
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <button type="button" onClick={playSegment} className={quietButton}>
-                <RotateCcw className="h-4 w-4" /> Nghe lại <Key>Ctrl</Key>
-              </button>
             </div>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 max-sm:contents">
               {result ? (
                 <>
                   <button type="button" onClick={retypeSentence} className={quietButton}>Gõ lại</button>
-                  <button type="button" onClick={next} className={primaryButton}>
-                    {index < queue.length - 1 ? 'Câu tiếp theo' : 'Xem kết quả'} <Key onBrand>Enter</Key>
+                  <button type="button" onClick={next} className={`${primaryButton} max-sm:w-full`}>
+                    {index < queue.length - 1 ? 'Đoạn tiếp theo' : 'Xem kết quả'} <Key onBrand>Enter</Key>
                   </button>
                 </>
               ) : (
@@ -494,18 +528,19 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                   <button type="button" onClick={() => { hint.ask(); inputRef.current?.focus(); }} disabled={hint.done} className={quietButton}>
                     <Lightbulb className="h-4 w-4" /> {hint.label}
                   </button>
-                  <button type="button" onClick={() => check(true)} className={quietButton}>
+                  <button type="button" onClick={() => check(true)} className={`${quietButton} !border-transparent`}>
                     <Eye className="h-4 w-4" /> Xem đáp án
                   </button>
-                  <button type="button" onClick={() => check()} disabled={!input.trim()} className={primaryButton}>
+                  <button type="button" onClick={() => check()} disabled={!input.trim()} className={`${primaryButton} max-sm:w-full`}>
                     Kiểm tra <Key onBrand>Enter</Key>
                   </button>
                 </>
               )}
             </div>
           </div>
-        </div>
+        </>
         )}
+        </div>
       </section>
     </div>
   );

@@ -8,7 +8,7 @@ import { focusApi, type CabinPassenger } from '@/lib/focusApi';
 import { currentOwner } from '@/lib/dictation/owner';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
 import { YouTubePlayer, type YouTubePlayerInstance } from '../listening/YouTubePlayer';
-import { endSecondsFor, videosFor } from '@/lib/focus/sceneVideos';
+import { endSecondsFor, nextVideo, videosAbout, videosFor, withWatched, type SceneVideo } from '@/lib/focus/sceneVideos';
 import { useFocusRun } from './useFocusRun';
 import './focus-scenes.css';
 
@@ -151,7 +151,7 @@ function SceneStage({
   progress,
   paused,
   showControls,
-  videoIdx = 0,
+  video,
   minutes = 25,
   muted = false,
   ytFailed = false,
@@ -165,8 +165,9 @@ function SceneStage({
   progress: number;
   paused?: boolean;
   showControls?: boolean;
-  videoIdx?: number;
-  /** The length of the session: the video is chosen to fit it and stops when it is over. */
+  /** The ambience video of this session; without one the picture of the place is shown. */
+  video?: SceneVideo;
+  /** The length of the session: the video stops when it is over. */
   minutes?: number;
   muted?: boolean;
   ytFailed?: boolean;
@@ -178,9 +179,8 @@ function SceneStage({
 }) {
   const [draftLink, setDraftLink] = useState(ytInput ?? '');
   const ytRef = useRef<YouTubePlayerInstance | null>(null);
-  const videos = videosFor(mode, minutes);
-  const activeVideoId = mode === 'free' ? (customVideoId ?? null) : videos[videoIdx]?.id ?? null;
-  const endSeconds = mode === 'free' ? undefined : endSecondsFor(videos[videoIdx], minutes);
+  const activeVideoId = mode === 'free' ? (customVideoId ?? null) : video?.id ?? null;
+  const endSeconds = mode === 'free' ? undefined : endSecondsFor(video, minutes);
 
   useEffect(() => {
     const yt = ytRef.current;
@@ -289,6 +289,19 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
   const [videoIdx, setVideoIdx] = useState(0);
   const [muted, setMuted] = useState(false);
   const [ytFailed, setYtFailed] = useState(false);
+  const [watched, setWatched] = useState<string[]>([]);
+  const [brokenIds, setBrokenIds] = useState<string[]>([]);
+
+  const watchedKey = () => `focus:watched:v1:${mode}:${currentOwner(window.localStorage, window.sessionStorage)}`;
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(window.localStorage.getItem(watchedKey()) ?? '[]');
+      if (Array.isArray(saved)) setWatched(saved.filter((id): id is string => typeof id === 'string'));
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
 
   useEffect(() => {
     if (mode !== 'free') return;
@@ -398,18 +411,38 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
     };
   }, [immersive, running]);
 
+  const duration = run ? Math.round(run.durationMs / 60_000) : minutes;
+
+  // the train has no picker: it brings another video each time a session is finished
+  const rotates = mode === 'train';
+  const videos = videosFor(mode, duration);
+  const video = rotates ? nextVideo(videosAbout(mode, duration), watched, brokenIds) : videos[videoIdx];
+  const activeVideoId = mode === 'free' ? (customYtId ?? null) : video?.id ?? null;
+  // a video that will not play: where there is a picker show the picture, otherwise go on to another video
+  const onVideoFailed = () => (rotates && video ? setBrokenIds((ids) => [...ids, video.id]) : setYtFailed(true));
+
+  const completed = outcome?.status === 'completed';
+  useEffect(() => {
+    if (!completed || !rotates || !activeVideoId) return;
+    const next = withWatched(watched, activeVideoId);
+    setWatched(next);
+    try {
+      window.localStorage.setItem(watchedKey(), JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+    // once per finished session, with what was playing when it finished
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [completed]);
+
   if (!ready) return <div className="fs-shell" aria-busy="true" style={{ minHeight: 320 }} />;
 
   const shownProgress = run ? progress : 0;
-  const duration = run ? Math.round(run.durationMs / 60_000) : minutes;
   const train = mode === 'train' ? trainPosition(shownProgress) : null;
 
   const shellClass = immersive
     ? 'fs-shell fixed inset-0 z-[60] overflow-y-auto rounded-none border-0'
     : 'fs-shell';
-
-  const videos = videosFor(mode, duration);
-  const activeVideoId = mode === 'free' ? (customYtId ?? null) : videos[videoIdx]?.id ?? null;
 
   const topbar = (
     <header className="fs-topbar">
@@ -427,7 +460,7 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
         <span>{copy.title.split('•')[0].trim()}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {running && mode !== 'free' && !ytFailed && (
+        {running && mode !== 'free' && !rotates && !ytFailed && (
           <div className="inline-flex rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] p-0.5 text-[11px] font-bold">
             {videos.map((v, i) => (
               <button
@@ -625,11 +658,11 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
             progress={shownProgress}
             paused={paused}
             showControls
-            videoIdx={videoIdx}
+            video={video}
             minutes={duration}
             muted={muted}
             ytFailed={ytFailed}
-            onYtFailed={() => setYtFailed(true)}
+            onYtFailed={onVideoFailed}
           />
           <div className="flex flex-col gap-3">
             <div className="fs-hud">
@@ -667,11 +700,11 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
           progress={shownProgress}
           paused={paused}
           showControls
-          videoIdx={videoIdx}
+          video={video}
           minutes={duration}
           muted={muted}
           ytFailed={ytFailed}
-          onYtFailed={() => setYtFailed(true)}
+          onYtFailed={onVideoFailed}
           customVideoId={customYtId}
           ytInput={ytInput}
           onYtSubmit={(raw) => {

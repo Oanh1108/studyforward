@@ -66,8 +66,17 @@ test('with the time of every word a sentence stops where its last word ends, bef
     { ...piece(31.4, 34, 'I am Mike.'), words: [[31.64, 'I'], [31.8, 'am'], [32.0, 'Mike.'], [32.85, 'Dr.'], [33.1, 'Lee']] as [number, string][] },
   ];
   const out = splitSegments(lines, 'sentence');
-  assert.deepEqual(out.map((s) => s.text), ['>> Quick question.', 'Do you make mistakes in English?', 'I am Mike.', 'Dr. Lee']);
+  assert.deepEqual(out.map((s) => s.text), ['Quick question.', 'Do you make mistakes in English?', 'I am Mike.', 'Dr. Lee']);
   assert.ok(out[0].endTime > 4.36 && out[0].endTime <= 5.2, String(out[0].endTime));
   assert.ok(out[2].endTime > 32.0 && out[2].endTime <= 32.85, String(out[2].endTime));
   assert.ok(out.every((s) => s.words === undefined));
+});
+
+test('speaker marks are not shown, and a sentence that is only a mark keeps its place', () => {
+  const lines = [
+    { id: 'a', startTime: 0, endTime: 2, text: '>> Quick question.' },
+    { id: 'b', startTime: 2, endTime: 4, text: '>>' },
+    { id: 'c', startTime: 4, endTime: 6, text: 'Sure >> go on.' },
+  ];
+  assert.deepEqual(splitSegments(lines, 'short').map((s) => s.text), ['Quick question.', '>>', 'Sure go on.']);
 });

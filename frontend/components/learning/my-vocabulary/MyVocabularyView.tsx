@@ -351,6 +351,9 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
     return words.slice(0, visibleCount);
   }, [words, visibleCount]);
 
+  /** Words in what is open (not only those matching the search). */
+  const wordsInView = selectedFolderId === 'all' ? totalWordsInAllFolders : selectedFolderId === 'unassigned' ? unassignedCount : (activeFolder?.wordCount ?? words.length);
+
   return (
     <div className="space-y-6 pb-20 md:pb-8 animate-fade-up">
 
@@ -442,18 +445,19 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
               {/* ========================================================
                   FOLDER HEADER, ACTIONS AND FILTER TOOLBAR
                  ======================================================== */}
-              <div className="space-y-5">
-                <button type="button" onClick={handleBackToFolders} aria-label="Quay lại danh sách thư mục" title="Quay lại danh sách thư mục" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
-                  <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-                </button>
-
-                <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
+              {/* one card under the whole top part, so no text sits straight on the moving background */}
+              <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <button type="button" onClick={handleBackToFolders} aria-label="Quay lại danh sách thư mục" title="Quay lại danh sách thư mục" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+                      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
                         {selectedFolderId === 'all' ? <Library className="h-5 w-5" /> : <FolderOpen className="h-5 w-5" />}
-                      </span>
-                      <h1 className="break-words text-2xl font-extrabold leading-tight tracking-tight text-[var(--text-primary)] sm:text-3xl">
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                      <h1 className="min-w-0 break-words text-2xl font-extrabold leading-tight tracking-tight text-[var(--text-primary)] sm:text-3xl">
                         {selectedFolderTitle}
                       </h1>
                       {activeFolder && (
@@ -470,15 +474,16 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                           <Pencil className="h-4 w-4" />
                         </button>
                       )}
-                    </div>
-                    <p className="mt-2 text-sm font-medium text-[var(--text-secondary)]">
+                      </div>
+                      <p className="text-sm font-medium text-[var(--text-secondary)]">
                       {selectedFolderId === 'all'
                         ? `${totalWordsInAllFolders} từ`
                         : selectedFolderId === 'unassigned'
                         ? `${unassignedCount} từ`
                         : `${activeFolder?.wordCount ?? words.length} từ`}
                       {activeFolder?.description && <span className="text-[var(--text-muted)]"> · {activeFolder.description}</span>}
-                    </p>
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -521,8 +526,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                   </div>
                 </div>
 
-                {/* Search, status filter and display options: only when there is something to filter */}
-                {(words.length > 0 || searchKeyword !== '' || statusFilter !== 'all') && (
+                {/* Search, status filter and display options: not for a word or two, unless something is already filtered or hidden */}
+                {(wordsInView > 2 || searchKeyword !== '' || statusFilter !== 'all' || isAnyHidden) && (
                   <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
                     <div className="relative flex-1">
                       <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />

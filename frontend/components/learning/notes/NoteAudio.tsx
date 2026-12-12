@@ -83,7 +83,7 @@ export function AudioFile({ words, name, onSave }: { words: string[]; name: stri
 }
 
 /** The words noted so far (in one lesson, or all of them), with the file that reads them. */
-export function NotedWords({ name, only, onSaved }: { name: string; only?: (note: StudyNote) => boolean; onSaved?: () => void }) {
+export function NotedWords({ name, only, onSaved, compact }: { name: string; only?: (note: StudyNote) => boolean; onSaved?: () => void; /** Nothing at all while there is nothing to hear, on a screen where no note can be added. */ compact?: boolean }) {
   const [words, setWords] = useState<string[] | null>(null);
   const [off, setOff] = useState<Set<string>>(() => new Set());
   const filter = useRef(only);
@@ -105,6 +105,8 @@ export function NotedWords({ name, only, onSaved }: { name: string; only?: (note
 
   if (words === null) return null;
   const chosen = words.filter((w) => !off.has(w));
+
+  if (compact && words.length === 0) return null;
 
   return (
     <section aria-label="Nghe lại từ đã ghi chú" className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 text-left">

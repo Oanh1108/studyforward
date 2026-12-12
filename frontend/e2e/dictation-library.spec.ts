@@ -80,7 +80,7 @@ test('the continue banner has a visible progress track beside the count, and a f
   expect(box.width).toBeGreaterThan(120); // a track you can see, not a stub
   const track_bg = await track.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(track_bg).not.toBe('rgba(0, 0, 0, 0)');
-  await expect(banner).toContainText('/3 đoạn');
+  await expect(banner).toContainText('/3 câu');
   const bg = await banner.getByRole('button', { name: /Học tiếp/ }).evaluate((el) => getComputedStyle(el).backgroundColor);
   const brand = await page.evaluate(() => { const probe = document.createElement('i'); probe.style.backgroundColor = 'var(--brand)'; document.body.append(probe); const c = getComputedStyle(probe).backgroundColor; probe.remove(); return c; });
   expect(bg).toBe(brand);
@@ -129,4 +129,49 @@ test('the level is a tag on the thumbnail, and the group heading outranks the ca
     card.getByText('How to introduce yourself').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
   ]);
   expect(sizes[0]).toBeGreaterThanOrEqual(sizes[1] + 3);
+});
+
+test('mistakes are still marked on the result screen after the lesson is opened again another day', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 900 });
+  const open = async () => {
+    await openLibrary(page);
+    await page.getByRole('button', { name: /How to introduce yourself/ }).first().click();
+    await expect(page.locator('textarea')).toBeVisible({ timeout: 20_000 });
+  };
+  await open();
+  await page.locator('textarea').fill('Sentence wrong');
+  await page.locator('textarea').press('Enter');
+  await expect(page.getByRole('button', { name: /Kết thúc và xem kết quả \(1 câu/ })).toBeVisible();
+
+  // another day: the tab's own memory is gone, only what the browser keeps is left
+  await page.evaluate(() => sessionStorage.clear());
+  await open();
+  await page.getByRole('button', { name: /Kết thúc và xem kết quả/ }).click();
+
+  const row = page.locator('li').filter({ has: page.locator('[data-mistake]') });
+  await expect(row).toHaveCount(1);
+  // the speaker, the sentence and the score are level with one another
+  // once the screen has stopped sliding up: boxes are read one after another
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((an) => an.effect?.getTiming().iterations !== Infinity).map((an) => an.finished)));
+  const middle = async (l: import('@playwright/test').Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; };
+  const line = await middle(row.locator('[data-mistake]').first());
+  expect(Math.abs((await middle(row.locator('[data-score]'))) - line)).toBeLessThanOrEqual(2.5);
+  expect(Math.abs((await middle(row.getByRole('button', { name: /Nghe lại/ }))) - line)).toBeLessThanOrEqual(2.5);
+  await page.screenshot({ path: testInfo.outputPath('youtube-summary.png'), animations: 'disabled' });
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ cả bài' }).locator('xpath=..')).toContainText(/[0-9]+%/);
+  await expect(page.getByText(/không tô màu được làm từ trước/)).toHaveCount(0);
+  // going on and practising the wrong ones again are side by side
+  const onward = (await page.getByRole('button', { name: /Học tiếp từ câu/ }).boundingBox())!;
+  const again = (await page.getByRole('button', { name: /Luyện lại câu sai/ }).boundingBox())!;
+  expect(Math.abs(onward.y - again.y)).toBeLessThan(3);
+
+  // a run from before the typed text was kept: the screen says why there are no marks
+  await page.evaluate(() => {
+    Object.keys(localStorage).filter((k) => k.startsWith('dictation:youtube-answers:')).forEach((k) => localStorage.removeItem(k));
+    sessionStorage.clear();
+  });
+  await open();
+  await page.getByRole('button', { name: /Kết thúc và xem kết quả/ }).click();
+  await expect(page.getByText(/không tô màu được làm từ trước/)).toBeVisible();
+  await expect(page.locator('[data-mistake]')).toHaveCount(0);
 });

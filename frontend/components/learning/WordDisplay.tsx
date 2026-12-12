@@ -1,6 +1,7 @@
 import React from 'react';
 import { MyVocabularyWord } from '@/lib/myVocabApi';
 import { getPrimaryReading } from '@/lib/languages';
+import { Volume2 } from 'lucide-react';
 
 interface WordDisplayProps {
   word: MyVocabularyWord;
@@ -8,6 +9,8 @@ interface WordDisplayProps {
   showPhonetics: boolean;
   hidePhoneticsForTest?: boolean;
   hideWordText?: boolean;
+  /** The caller puts the speaker elsewhere. */
+  hideSpeaker?: boolean;
   onPronounce: (word: string, lang?: string, e?: React.MouseEvent) => void;
   size?: 'normal' | 'large';
   className?: string;
@@ -19,6 +22,7 @@ export function WordDisplay({
   showPhonetics,
   hidePhoneticsForTest,
   hideWordText,
+  hideSpeaker,
   onPronounce,
   size = 'large',
   className = '',
@@ -36,6 +40,9 @@ export function WordDisplay({
 
   const displayText = isReversed ? getWordMeaning(word) : word.word;
   const phonetic = getPrimaryReading(word);
+  // "other" only says the word class was never set
+  const kind = word.partOfSpeech?.trim();
+  const showKind = !isReversed && kind && !['khác', 'other'].includes(kind.toLowerCase());
   const showPhoneticText = !isReversed && showPhonetics && phonetic && !hidePhoneticsForTest;
 
   return (
@@ -45,31 +52,32 @@ export function WordDisplay({
           <div className={`font-black text-[var(--text-primary)] ${size === 'large' ? 'text-2xl sm:text-4xl tracking-tight' : 'text-xl sm:text-3xl'}`}>
             {displayText}
           </div>
-          {!isReversed && word.partOfSpeech && (
-            <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
-              {word.partOfSpeech}
+          {showKind && (
+            <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--brand-light)] text-[var(--brand-text)]">
+              {kind}
             </span>
           )}
         </div>
       )}
 
       {showPhoneticText && !hideWordText && (
-        <div className="text-xs sm:text-sm font-mono text-indigo-600 dark:text-indigo-400 mt-1">
+        <div className="text-xs sm:text-sm font-mono text-[var(--brand-text)] mt-1">
           {phonetic}
         </div>
       )}
 
       {/* Action Button: Pronounce */}
-      <div className="absolute -right-10 top-0 sm:right-auto sm:relative sm:mt-3 flex items-center justify-center">
+      {!hideSpeaker && <div className="absolute -right-10 top-0 sm:right-auto sm:relative sm:mt-3 flex items-center justify-center">
         <button
-          title="Nghe lại — Ctrl"
+          title="Nghe phát âm (Ctrl)"
+          aria-label="Phát âm từ"
           type="button"
           onClick={(e) => onPronounce(word.word, word.language, e)}
-          className="p-1.5 sm:p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border)] hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 text-[var(--text-secondary)] transition-all shadow-sm"
+          className="p-1.5 sm:p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--brand)] hover:text-[var(--brand-text)] text-[var(--text-secondary)] transition-all shadow-sm"
         >
-          🔊
+          <Volume2 className="h-4 w-4" aria-hidden="true" />
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

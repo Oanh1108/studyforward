@@ -70,6 +70,8 @@ export interface WordComparison {
   score: number;
   /** Words that were said or typed but are not in the target sentence. */
   extra: string[];
+  /** Places where something else was said where target words belong: indexes into `words` and into `extra`. */
+  gaps?: { words: number[]; extra: number[] }[];
 }
 
 /**
@@ -110,8 +112,24 @@ export function compareWords(target: string, heard: string): WordComparison {
     return { text, status: own.every((f) => matched[f.k]) ? 'correct' : 'wrong' };
   });
 
+  // between two matched words, what was left of the sentence and what was said there instead
+  const gaps: { words: number[]; extra: number[] }[] = [];
+  for (let i = 0, j = 0, x = 0; i < flat.length || j < said.length; ) {
+    if (matched[i] && usedSaid[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    const tokensHere = new Set<number>();
+    const extraHere: number[] = [];
+    for (; i < flat.length && !matched[i]; i++) tokensHere.add(flat[i].tokenIndex);
+    for (; j < said.length && !usedSaid[j]; j++) extraHere.push(x++);
+    if (tokensHere.size && extraHere.length) gaps.push({ words: [...tokensHere], extra: extraHere });
+  }
+
   const hits = matched.filter(Boolean).length;
   return {
+    ...(gaps.length > 0 && { gaps }),
     words,
     score: flat.length === 0 ? 0 : Math.round((hits / flat.length) * 100),
     extra: said.filter((_, k) => !usedSaid[k]),

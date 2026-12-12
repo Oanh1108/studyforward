@@ -57,8 +57,8 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const fieldClass = `w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15`;
 
 const MODES: { id: PracticeType; title: string; hint: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'dictation', title: 'Chép chính tả', hint: 'Nghe từng đoạn, gõ lại đúng từng từ', icon: Headphones },
-  { id: 'shadowing', title: 'Shadowing', hint: 'Nghe một đoạn rồi đọc theo và ghi âm', icon: Mic },
+  { id: 'dictation', title: 'Chép chính tả', hint: 'Nghe từng câu, gõ lại đúng từng từ', icon: Headphones },
+  { id: 'shadowing', title: 'Shadowing', hint: 'Nghe một câu rồi đọc theo và ghi âm', icon: Mic },
 ];
 
 const QUICK_TOPICS = [

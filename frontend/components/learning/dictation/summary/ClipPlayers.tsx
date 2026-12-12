@@ -111,7 +111,7 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
             onClick={() => seekBy(-5)}
             aria-label="Lùi 5 giây"
             title="Lùi 5 giây (←)"
-            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 hover:border-[var(--brand)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> 5s
           </button>
@@ -120,7 +120,7 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
             onClick={() => seekBy(5)}
             aria-label="Tiến 5 giây"
             title="Tiến 5 giây (→)"
-            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 hover:border-[var(--brand)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
           >
             5s <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

@@ -6,7 +6,8 @@ import React, { useState } from 'react';
 import { ArrowLeft, Check, Loader2 } from 'lucide-react';
 import type { WordComparison } from '@/lib/speechAudio';
 import { bareWord } from '@/lib/dictation/words';
-import { explainMistakes } from '@/lib/dictation/mistakes';
+import { PASS_SCORE } from '@/lib/dictation/progress';
+import { explainMistakes, heardAs } from '@/lib/dictation/mistakes';
 import { SentenceWords, keepFocus, useWordStudy } from './SentenceWords';
 import { SentenceNote, type NoteTarget } from './SentenceNote';
 
@@ -23,18 +24,19 @@ export function Key({ children, onBrand }: { children: React.ReactNode; onBrand?
   );
 }
 
-export function PracticeHeader({ title, subtitle, position, total, onExit }: { title: string; subtitle?: string; position: number; total: number; onExit: () => void }) {
+export function PracticeHeader({ title, subtitle, position, total, onExit, children }: { title: string; subtitle?: string; position: number; total: number; onExit: () => void; children?: React.ReactNode }) {
   return (
-    <header className="mb-4 flex items-center justify-between gap-4">
+    <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
       <button type="button" onClick={onExit} aria-label="Thoát" title="Thoát" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
         <ArrowLeft className="h-5 w-5" aria-hidden="true" />
       </button>
-      <div className="min-w-0 text-center">
+      <div className="min-w-0 flex-1">
         <h1 className="truncate text-base font-extrabold tracking-tight text-[var(--text-primary)] md:text-lg">{title}</h1>
-        {subtitle && <p className="truncate text-xs text-[var(--text-secondary)]">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-[var(--text-secondary)] sm:truncate">{subtitle}</p>}
       </div>
+      {children && <div className="order-last flex basis-full justify-end sm:order-none sm:basis-auto">{children}</div>}
       <p className="shrink-0 rounded-full bg-[var(--brand-light)] px-3 py-1.5 text-sm font-bold tabular-nums text-[var(--brand-text)]" aria-label={`Đoạn ${position + 1} trên ${total}`}>
-        Đoạn {position + 1}<span className="font-semibold opacity-70">/{total}</span>
+        {position + 1}<span className="font-semibold opacity-70">/{total}</span>
       </p>
     </header>
   );
@@ -44,23 +46,71 @@ export function PracticeHeader({ title, subtitle, position, total, onExit }: { t
 const MAX_MARKS = 24;
 
 /** One mark per sentence for a short session, one continuous bar for a long one. */
+/** The buttons of a two-column practice card: held at the foot of the left column, so they are always in one place. */
+export const actionsCell = 'px-5 pb-5 pt-4 md:px-8 md:pb-6 lg:sticky lg:bottom-0 lg:col-start-1 lg:row-start-3 lg:self-end lg:rounded-bl-[28px] lg:bg-[var(--bg-card)]';
+
 export function ProgressTrack({ scores, current }: { scores: (number | undefined)[]; current: number }) {
   const tone = (score: number | undefined, i: number) =>
-    score === undefined ? (i === current ? 'bg-[var(--brand)]' : 'bg-[var(--border)]') : score >= 100 ? 'bg-emerald-500' : 'bg-amber-400';
+    // the one being done is only tinted: full colour means done
+    score === undefined ? (i === current ? 'bg-[var(--brand)]/35' : 'bg-[var(--border)]') : score >= 100 ? 'bg-emerald-500' : 'bg-amber-400';
 
   if (scores.length <= MAX_MARKS) {
     return (
-      <ol className="mb-5 flex gap-1.5" aria-label="Tiến độ bài luyện">
+      <ol className="flex gap-1.5" aria-label="Tiến độ bài luyện">
         {scores.map((score, i) => (
-          <li key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${tone(score, i)}`} aria-current={i === current ? 'step' : undefined} />
+          <li key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${tone(score, i)} ${i === current ? 'ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-[var(--bg-card)]' : ''}`} aria-current={i === current ? 'step' : undefined} />
         ))}
       </ol>
     );
   }
   const answered = scores.filter((s) => s !== undefined).length;
   return (
-    <div role="progressbar" aria-label="Tiến độ bài luyện" aria-valuemin={0} aria-valuemax={scores.length} aria-valuenow={answered} className="mb-5 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
+    <div role="progressbar" aria-label="Tiến độ bài luyện" aria-valuemin={0} aria-valuemax={scores.length} aria-valuenow={answered} className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
       <div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${(answered / scores.length) * 100}%` }} />
+    </div>
+  );
+}
+
+/** The score of a sentence read aloud. The sentence itself is marked where it is shown, above the microphone. */
+function SpokenVerdict({ result, heard }: { result: WordComparison; heard: string }) {
+  const { swaps, unheard, extra } = heardAs(result);
+  const passed = result.score >= PASS_SCORE;
+  const perfect = result.score === 100 && result.extra.length === 0;
+  const tone = passed ? '#10b981' : '#f59e0b';
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-4 rounded-2xl bg-[var(--bg-subtle)] p-4">
+        <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(${tone} ${result.score}%, var(--border) 0)` }}>
+          <span className="grid h-[66px] w-[66px] place-items-center rounded-full bg-[var(--bg-card)] text-xl font-extrabold tabular-nums text-[var(--text-primary)]">{result.score}%</span>
+        </span>
+        <div className="min-w-0">
+          <p role="status" className="text-base font-extrabold text-[var(--text-primary)]">
+            {perfect ? 'Đọc chính xác!' : passed ? 'Đọc được rồi' : 'Cần đọc lại'}
+          </p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Máy nghe được: <span lang="en" className="font-medium text-[var(--text-primary)]">{heard}</span>
+          </p>
+        </div>
+      </div>
+      {(swaps.length > 0 || unheard.length > 0 || extra.length > 0) && (
+        <ul aria-label="Chỗ đọc chưa đúng" className="space-y-1 text-sm text-[var(--text-secondary)]">
+          {swaps.map((m, i) => (
+            <li key={i}>
+              <strong lang="en" className="text-[var(--text-primary)]">{m.right}</strong> → máy nghe thành <span lang="en" className="font-semibold text-amber-700 dark:text-amber-300">“{m.heard}”</span>
+            </li>
+          ))}
+          {unheard.length > 0 && (
+            <li>
+              Chưa nghe rõ: <strong lang="en" className="text-[var(--text-primary)]">{unheard.join(', ')}</strong>
+            </li>
+          )}
+          {extra.length > 0 && (
+            <li>
+              Đọc thừa: <span lang="en" className="font-semibold text-amber-700 dark:text-amber-300">{extra.join(', ')}</span>
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   );
 }
@@ -72,6 +122,8 @@ export function ResultView({
   onRetryTranslation,
   plain = false,
   note,
+  spoken = false,
+  echo = false,
 }: {
   result: WordComparison;
   /** Where a note about this sentence is kept; without it there is no note tab. */
@@ -80,6 +132,10 @@ export function ResultView({
   plain?: boolean;
   /** What the learner typed; empty when they asked for the answer. */
   typed: string;
+  /** The sentence was read aloud (shadowing), so the wording is about speaking. */
+  spoken?: boolean;
+  /** Also repeat what was typed or heard, under the right sentence. */
+  echo?: boolean;
   /** undefined while loading, null when it failed */
   translation: string | null | undefined;
   onRetryTranslation: () => void;
@@ -124,9 +180,11 @@ export function ResultView({
       </div>
 
       <div role="tabpanel" aria-labelledby="tab-result" hidden={tab !== 'result'} className="space-y-3 pt-3">
+        {spoken ? <SpokenVerdict result={result} heard={typed.trim()} /> : (
+        <>
         <p role="status" className={`flex items-center gap-2 text-sm font-bold ${perfect ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-primary)]'}`}>
           {perfect ? <Check className="h-4 w-4" /> : null}
-          {perfect ? 'Chính xác hoàn toàn!' : revealed ? 'Đáp án' : result.score === 100 ? `Đủ các từ, nhưng bạn gõ thừa ${result.extra.length} từ` : `Bạn nghe đúng ${result.score}% số từ`}
+          {perfect ? 'Chính xác hoàn toàn!' : revealed ? 'Đáp án' : result.score === 100 ? `Đủ các từ, nhưng bạn ${spoken ? 'đọc' : 'gõ'} thừa ${result.extra.length} từ` : `Bạn ${spoken ? 'đọc' : 'nghe'} đúng ${result.score}% số từ`}
         </p>
 
         <p className="flex flex-wrap gap-x-0.5 text-base leading-7">
@@ -149,20 +207,26 @@ export function ResultView({
                     ? 'font-semibold text-rose-600 underline decoration-rose-400 decoration-2 underline-offset-4 dark:text-rose-300'
                     : word.status === 'correct'
                       ? 'text-emerald-700 dark:text-emerald-300'
-                      : 'text-[var(--text-muted)]'
+                      : 'bg-amber-100 font-semibold text-amber-800 underline decoration-amber-500 decoration-2 underline-offset-4 dark:bg-amber-500/15 dark:text-amber-300'
               }`}
             >
               {word.text}
-              {!revealed && word.status === 'wrong' && <span className="sr-only"> (gõ sai)</span>}
-              {!revealed && word.status === 'missing' && <span className="sr-only"> (chưa gõ)</span>}
+              {!revealed && word.status === 'wrong' && <span className="sr-only"> ({spoken ? 'đọc khác' : 'gõ sai'})</span>}
+              {!revealed && word.status === 'missing' && <span className="sr-only"> ({spoken ? 'chưa nghe rõ' : 'chưa gõ'})</span>}
             </button>
           ))}
         </p>
         {!revealed && !perfect && (
           <p className="text-xs text-[var(--text-muted)]">
             <span className="font-semibold text-emerald-700 dark:text-emerald-300">Xanh</span> đúng
-            {explained.mistakes.length > 0 && <> · <span className="font-semibold text-rose-600 dark:text-rose-300">Đỏ</span> gõ sai</>}
-            {missed && <> · <span className="font-semibold">Xám</span> chưa gõ</>}
+            {explained.mistakes.length > 0 && <> · <span className="font-semibold text-rose-600 dark:text-rose-300">Đỏ</span> {spoken ? 'đọc khác' : 'gõ sai'}</>}
+            {missed && <> · <span className="font-semibold text-amber-700 dark:text-amber-300">Cam</span> {spoken ? 'chưa nghe rõ' : 'chưa gõ'}</>}
+          </p>
+        )}
+
+        {echo && typed.trim() && (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {spoken ? 'Máy nghe được' : 'Bạn đã gõ'}: <span className="font-medium text-[var(--text-primary)]">{typed.trim()}</span>
           </p>
         )}
 
@@ -174,26 +238,29 @@ export function ResultView({
         )}
 
         {!revealed && explained.mistakes.length > 0 && (
-          <ul aria-label="Chỗ gõ sai" className="space-y-1">
+          <ul aria-label={spoken ? 'Chỗ đọc sai' : 'Chỗ gõ sai'} className="space-y-1">
             {explained.mistakes.map((m, i) => (
               <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-sm">
                 <span className="text-[var(--text-secondary)] line-through decoration-rose-400">{m.typed}</span>
                 <span aria-label="đúng là" className="text-[var(--text-muted)]">→</span>
                 <strong className="text-[var(--text-primary)]">{m.right}</strong>
-                {m.split && <span className="text-xs text-[var(--text-muted)]">viết liền</span>}
+                {m.split && !spoken && <span className="text-xs text-[var(--text-muted)]">viết liền</span>}
               </li>
             ))}
           </ul>
         )}
         {!revealed && explained.extra.length > 0 && (
           <p className="text-sm text-[var(--text-secondary)]">
-            Gõ thừa:{' '}
+            {spoken ? 'Đọc thừa' : 'Gõ thừa'}:{' '}
             {explained.extra.map((w, i) => (
               <span key={i} className="mr-1.5 inline-block rounded-md bg-amber-100 px-1.5 font-medium text-amber-800 line-through dark:bg-amber-500/15 dark:text-amber-300">
                 {w}
               </span>
             ))}
           </p>
+        )}
+
+        </>
         )}
 
         <div className="space-y-1 border-t border-[var(--border)] pt-3">
@@ -221,7 +288,7 @@ export function ResultView({
             target={note}
             sentence={sentence}
             translation={translation}
-            missedWords={explained.mistakes.map((m) => m.right)}
+            missedWords={explained.mistakes.flatMap((m) => m.right.split(' '))}
             onHasNote={setHasNote}
           />
         </div>

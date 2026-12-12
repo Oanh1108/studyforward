@@ -316,7 +316,7 @@ export function YouTubePractice({
         )}
         {type === 'dictation' && <WeakSentences segments={segments} results={results} onOne={onRetype} onAll={onRetypeAll} />}
         {answered > 0 && !(isLast && checked) && (
-          <button type="button" onClick={onFinish} aria-label={`Kết thúc và xem kết quả (${answered} đoạn đã làm)`} title={`${answered} đoạn đã làm`} className={`${quietButton} !min-h-9 shrink-0 !px-3`}>
+          <button type="button" onClick={onFinish} aria-label={`Kết thúc và xem kết quả (${answered} câu đã làm)`} title={`${answered} câu đã làm`} className={`${quietButton} !min-h-9 shrink-0 !px-3`}>
             Kết thúc
           </button>
         )}
@@ -394,8 +394,8 @@ export function YouTubePractice({
                 type="button"
                 onClick={() => onMove(position - 1)}
                 disabled={position === 0}
-                aria-label="Đoạn trước"
-                title="Đoạn trước (phím ←)"
+                aria-label="Câu trước"
+                title="Câu trước (phím ←)"
                 className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -403,8 +403,8 @@ export function YouTubePractice({
               <button
                 type="button"
                 onClick={playSegment}
-                aria-label="Nghe đoạn này"
-                title="Nghe đoạn này (phím Ctrl)"
+                aria-label="Nghe câu này"
+                title="Nghe câu này (phím Ctrl)"
                 disabled={!player || !!playerError}
                 className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand)] text-[var(--text-inverse)] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
               >
@@ -414,8 +414,8 @@ export function YouTubePractice({
                 type="button"
                 onClick={() => onMove(position + 1)}
                 disabled={isLast}
-                aria-label="Đoạn sau"
-                title="Đoạn sau (phím →)"
+                aria-label="Câu sau"
+                title="Câu sau (phím →)"
                 className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
               >
                 <ChevronRight className="h-4 w-4" />

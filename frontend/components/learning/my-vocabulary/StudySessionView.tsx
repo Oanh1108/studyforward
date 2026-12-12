@@ -15,8 +15,9 @@ import type { StudyMode, StudyScope, WordCountOption, QuizType } from '@/lib/voc
 
 export type { StudyMode, StudyScope, WordCountOption, QuizType };
 import { WordDisplay } from '../WordDisplay';
-import { Select } from '@/components/ui/Select';
-import { AlertTriangle, ArrowLeftRight, Eye, Headphones, Info, Keyboard, Layers, ListChecks, Check, Play, RotateCcw, Search, Shuffle, Volume2, X } from 'lucide-react';
+import { StudySetup } from './StudySetup';
+import { Key, primaryButton } from '../dictation/PracticeParts';
+import { Check, Volume2, X } from 'lucide-react';
 
 const formatPos = (pos: string) => {
   const p = pos.trim().toLowerCase();
@@ -31,6 +32,35 @@ const formatPos = (pos: string) => {
   if (p === 'phr' || p === 'phrase') return 'Cụm từ (phr)';
   return pos;
 };
+
+const RATINGS = [
+  { rating: 1, label: 'Chưa nhớ', tone: 'border-rose-500/30 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300' },
+  { rating: 2, label: 'Khó', tone: 'border-amber-500/30 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300' },
+  // written as hex: the theme recolours "blue", which made this look the same as "Dễ"
+  { rating: 3, label: 'Nhớ', tone: 'border-[#2a6a98]/30 bg-[#2a6a98]/10 text-[#235980] hover:bg-[#2a6a98]/20 dark:text-[#99b7ce]' },
+  { rating: 4, label: 'Dễ', tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300' },
+] as const;
+
+/** Seconds before a card turns itself over; 0 is off. */
+const AUTO_FLIP_CHOICES = [0, 3, 5, 10];
+const AUTO_FLIP_KEY = 'vocab:autoFlip';
+
+function savedAutoFlip() {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const value = Number(window.localStorage.getItem(AUTO_FLIP_KEY));
+    return AUTO_FLIP_CHOICES.includes(value) ? value : 0;
+  } catch {
+    return 0; // storage blocked: the setting just lasts for this visit
+  }
+}
+
+/** The sentence with the word being learnt picked out. */
+function Highlighted({ text, word }: { text: string; word: string }) {
+  const safe = word.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!safe) return <>{text}</>;
+  return <>{text.split(new RegExp(`(${safe})`, 'gi')).map((part, i) => (i % 2 ? <strong key={i} className="font-bold text-[var(--brand-text)]">{part}</strong> : part))}</>;
+}
 
 export type SynonymTestMode = 'none' | 'one' | 'all';
 
@@ -472,6 +502,23 @@ export function StudySessionView({
     return { validWords: valid, invalidWordsWithoutMeaning: invalid };
   }, [scopedWords]);
 
+  // Folders with words come first; empty ones cannot be picked
+  const folderList = [...visibleFolders].sort((a, b) => Number(!a.wordCount) - Number(!b.wordCount));
+  const unassignedCount = currentPool.filter((w: MyVocabularyWord) => !w.folderId && (!w.language || w.language === currentLanguage)).length;
+
+  // a session cannot be longer than the words there are
+  const countOptions = (['10', '20', '30'] as const).filter((n) => Number(n) < validWords.length);
+  const shownCount: WordCountOption = countOptions.find((n) => n === wordCountSetting) ?? 'all';
+  const deckSize = shownCount === 'all' ? validWords.length : Number(shownCount);
+
+  // wrong answers are drawn from the whole word bank, not only from the folders picked
+  const quizPossible = new Set(
+    currentPool
+      .filter((w: MyVocabularyWord) => !w.language || w.language === currentLanguage)
+      .map((w: MyVocabularyWord) => getWordMeaning(w))
+      .filter(Boolean),
+  ).size >= 4;
+
   // Discard saved session
   const discardSavedSession = () => {
     try {
@@ -655,7 +702,8 @@ export function StudySessionView({
   }, [phase, studyMode, currentIndex]);
 
   // Finalize session and send completion record to DB
-  const finishSession = async () => {
+  // the flashcard handler passes the history itself: the last answer is not in state yet when it finishes
+  const finishSession = async (history: typeof studyHistory = studyHistory) => {
     setPhase('summary');
 
     // Remove active in-progress session key
@@ -663,7 +711,7 @@ export function StudySessionView({
       localStorage.removeItem(sessionStorageKey);
     } catch {}
 
-    const correctCount = studyHistory.filter((h) => h.isCorrect).length;
+    const correctCount = history.filter((h) => h.isCorrect).length;
     const totalWords = deck.length;
 
     try {
@@ -675,7 +723,7 @@ export function StudySessionView({
         totalWords,
         correctCount,
         durationSeconds: activeSeconds,
-        details: studyHistory.map((h) => ({
+        details: history.map((h) => ({
           wordId: h.word.id,
           rating: h.rating,
           isCorrect: h.isCorrect,
@@ -696,10 +744,8 @@ export function StudySessionView({
 
       setSaveStatus('saving');
       // Record locally
-      setStudyHistory((prev) => [
-        ...prev,
-        { word: currentWord, rating, isCorrect: isRemembered },
-      ]);
+      const history = [...studyHistory, { word: currentWord, rating, isCorrect: isRemembered }];
+      setStudyHistory(history);
 
       // Save to backend with 4-level SRS
       try {
@@ -712,10 +758,11 @@ export function StudySessionView({
       if (currentIndex + 1 < deck.length) {
         setCurrentIndex((prev) => prev + 1);
       } else {
-        finishSession();
+        finishSession(history);
       }
     },
-    [currentWord, currentIndex, deck.length],
+    // the history and the clock too, or the session is saved without its latest answer and seconds
+    [currentWord, currentIndex, deck.length, studyHistory, activeSeconds],
   );
 
   // Unified Quiz choice toggle
@@ -928,6 +975,34 @@ export function StudySessionView({
     };
   }, [phase, currentWord, handlePronounce]);
 
+  // Turn the card over by itself; rating it stays with the learner
+  const [autoFlip, setAutoFlip] = useState(savedAutoFlip);
+  const [tick, setTick] = useState({ card: '', delay: 0, left: 0 });
+  const [seenBack, setSeenBack] = useState('');
+  const cardKey = `${sessionId}:${currentIndex}`;
+  // a card turned back to its question by hand stays there
+  if (isFlipped && seenBack !== cardKey) setSeenBack(cardKey);
+  const waitingToFlip = phase === 'studying' && studyMode === 'flashcard' && autoFlip > 0 && !isFlipped && !exitConfirmOpen && seenBack !== cardKey;
+  const secondsLeft = !waitingToFlip ? 0 : tick.card === cardKey && tick.delay === autoFlip ? tick.left : autoFlip;
+
+  useEffect(() => {
+    if (!waitingToFlip) return;
+    let left = autoFlip;
+    const timer = setInterval(() => {
+      left -= 1;
+      setTick({ card: cardKey, delay: autoFlip, left });
+      if (left <= 0) setIsFlipped(true);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [waitingToFlip, autoFlip, cardKey]);
+
+  const chooseAutoFlip = (seconds: number) => {
+    setAutoFlip(seconds);
+    try {
+      window.localStorage.setItem(AUTO_FLIP_KEY, String(seconds));
+    } catch {}
+  };
+
   // Keyboard navigation
   useEffect(() => {
     if (phase !== 'studying') return;
@@ -983,6 +1058,77 @@ export function StudySessionView({
   const accuracyPercent = studyHistory.length > 0 ? Math.round((correctCount / studyHistory.length) * 100) : 0;
   const unrememberedWords = studyHistory.filter((h) => !h.isCorrect).map((h) => h.word);
 
+  // One row per answered word, newest first; a word missed once stays marked
+  const answered = new Map<MyVocabularyWord['id'], { word: MyVocabularyWord; missed: boolean }>();
+  for (const h of studyHistory) {
+    const missed = !h.isCorrect || (answered.get(h.word.id)?.missed ?? false);
+    answered.delete(h.word.id);
+    answered.set(h.word.id, { word: h.word, missed });
+  }
+  const answeredWords = [...answered.values()].reverse();
+  const missedCount = answeredWords.filter((a) => a.missed).length;
+
+  // The result names the folder when every word studied came from the same one
+  const deckFolderIds = new Set(deck.map((w) => w.folderId ?? null));
+  const deckFolderName = deckFolderIds.size === 1 ? folders.find((f) => deckFolderIds.has(f.id))?.name : undefined;
+  // a single missed word gets a full card, several get a scrolling list; a ring says little about a handful of words
+  const loneMissed = unrememberedWords.length === 1 ? unrememberedWords[0] : null;
+  const showScoreRing = deck.length >= 5;
+
+  // The same right-hand column while studying and on the summary
+  const renderResultPanel = (done: boolean) => (
+    <aside aria-labelledby="running-result" className={`space-y-4 lg:self-stretch lg:border-l lg:border-[var(--border)] lg:pl-8 ${done ? 'mt-6 lg:mt-0' : 'hidden lg:block'}`}>
+      <h3 id="running-result" className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+        Kết quả buổi học
+      </h3>
+      <dl className="grid grid-cols-3 gap-2 text-center">
+        {[
+          { label: 'Đã nhớ', value: answeredWords.length - missedCount, color: 'text-emerald-600' },
+          { label: 'Cần ôn', value: missedCount, color: 'text-rose-600' },
+          { label: 'Còn lại', value: Math.max(deck.length - answeredWords.length, 0), color: 'text-[var(--text-primary)]' },
+        ].map(({ label, value, color }) => (
+          <div key={label} className="flex flex-col-reverse rounded-2xl border border-[var(--border)] px-2 py-3">
+            <dt className="text-xs text-[var(--text-secondary)]">{label}</dt>
+            <dd className={`text-2xl font-extrabold tabular-nums ${color}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {answeredWords.length === 0 ? (
+        <p className="text-sm text-[var(--text-secondary)]">Từ nào bạn trả lời xong sẽ hiện ở đây.</p>
+      ) : (
+        <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto rounded-2xl border border-[var(--border)] p-1.5">
+          {(done ? [...answeredWords].sort((a, b) => Number(b.missed) - Number(a.missed)) : answeredWords).map(({ word: w, missed }) => (
+            <li key={w.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--bg-subtle)]">
+              <span role="img" aria-label={missed ? 'Cần ôn' : 'Đã nhớ'} className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${missed ? 'bg-rose-500/10 text-rose-600' : 'bg-emerald-500/10 text-emerald-600'}`}>
+                {missed ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{w.word}</span>
+                <span className={`block text-sm text-[var(--text-secondary)] ${done ? '' : 'truncate'}`}>{getWordMeaning(w)}</span>
+                {/* one missed word has all of this on the left already */}
+                {done && missed && !loneMissed && (
+                  <>
+                    {getPrimaryReading(w) && <span className="block font-mono text-xs text-[var(--text-secondary)]">{getPrimaryReading(w)}</span>}
+                    {w.example && <span className="mt-1 block text-sm italic text-[var(--text-secondary)]">{w.example}</span>}
+                  </>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={(e) => handlePronounce(w.word, w.language, e)}
+                onKeyDown={(e) => e.stopPropagation()}
+                aria-label={`Nghe ${w.word}`}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--brand-light)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
+  );
+
   // Minutes and seconds formatted
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -995,19 +1141,24 @@ export function StudySessionView({
   const audioVoiceAvailable = isAudioSupported(currentLanguage);
 
   return (
-    <div className={`w-full ${phase === 'setup' ? 'max-w-6xl' : 'max-w-5xl'} mx-auto flex flex-col bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden min-h-[calc(100vh-2rem)] sm:min-h-[85vh] animate-fade-in select-none mt-2 sm:mt-6`}>
+    <div className={`w-full ${
+      // studying and the summary share one full-width frame
+      phase === 'setup' ? 'max-w-3xl my-auto' : 'min-h-[calc(100vh-2rem)] sm:min-h-[85vh] mt-2 sm:mt-6'
+    } shrink-0 mx-auto flex flex-col bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden animate-fade-in select-none`}>
         {/* ========================================================
             TOP HEADER BAR (Dedicated, distraction-free)
            ======================================================== */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] shrink-0 bg-[var(--bg-card)]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-xl shrink-0">
-              {studyMode === 'flashcard' ? '🗂️' : studyMode === 'quiz' ? '✨' : studyMode === 'typing' ? '⌨️' : '🎧'}
-            </span>
+            {phase !== 'summary' && (
+              <span className="text-xl shrink-0">
+                {studyMode === 'flashcard' ? '🗂️' : studyMode === 'quiz' ? '✨' : studyMode === 'typing' ? '⌨️' : '🎧'}
+              </span>
+            )}
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
                 {phase === 'setup'
-                  ? `Cấu hình buổi học từ vựng (${langInfo.name})`
+                  ? `Học từ vựng (${langInfo.name})`
                   : phase === 'studying'
                   ? `${
                       studyMode === 'flashcard'
@@ -1018,6 +1169,8 @@ export function StudySessionView({
                         ? 'Luyện gõ từ vựng'
                         : 'Nghe và viết chính tả'
                     } (${langInfo.name})`
+                  : deckFolderName
+                  ? `Tổng kết · ${deckFolderName}`
                   : 'Tổng kết buổi học'}
               </h2>
               {phase === 'studying' && (
@@ -1025,9 +1178,6 @@ export function StudySessionView({
                   <span>
                     Từ {currentIndex + 1} / {deck.length}
                   </span>
-                  <span>•</span>
-                  <span>⏱️ {formatTime(activeSeconds)}</span>
-                  <span className="text-emerald-500 font-medium">✓ Đã lưu</span>
                 </div>
               )}
             </div>
@@ -1048,9 +1198,10 @@ export function StudySessionView({
               <button
                 type="button"
                 onClick={() => onClose?.()}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                aria-label="Đóng"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             )}
           </div>
@@ -1060,8 +1211,8 @@ export function StudySessionView({
         {phase === 'studying' && deck.length > 0 && (
           <div className="w-full bg-[var(--bg-subtle)] h-1.5 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 transition-all duration-300"
-              style={{ width: `${Math.round(((currentIndex + 1) / deck.length) * 100)}%` }}
+              className="h-full bg-[var(--brand)] transition-all duration-300"
+              style={{ width: `${Math.round((currentIndex / deck.length) * 100)}%` }}
             />
           </div>
         )}
@@ -1081,367 +1232,60 @@ export function StudySessionView({
               PHASE 1: SETUP
              ======================================================== */}
           {phase === 'setup' && (
-            <div className="mx-auto w-full max-w-5xl space-y-6 animate-fade-in">
-              {/* Resume In-Progress Session Banner */}
-              {savedSessionToResume && (
-                <div className="flex flex-col justify-between gap-3 rounded-2xl bg-[var(--brand-light)] p-4 sm:flex-row sm:items-center">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-bold text-[var(--brand-text)]">Bạn có phiên học chưa hoàn thành</p>
-                    <p className="text-sm text-[var(--text-secondary)]">
-                      Đang học câu {savedSessionToResume.currentIndex + 1} / {savedSessionToResume.deck.length} (
-                      {savedSessionToResume.mode === 'flashcard'
-                        ? 'Flashcard'
-                        : savedSessionToResume.mode === 'quiz'
-                        ? 'Trắc nghiệm'
-                        : savedSessionToResume.mode === 'typing'
-                        ? 'Luyện gõ'
-                        : 'Nghe & Viết'}
-                      )
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => resumeSavedSession(savedSessionToResume)}
-                      className="inline-flex min-h-10 items-center rounded-full bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-                    >
-                      Tiếp tục học
-                    </button>
-                    <button
-                      type="button"
-                      onClick={discardSavedSession}
-                      className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-rose-600"
-                    >
-                      Bỏ qua
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid gap-8 lg:grid-cols-[minmax(0,6fr)_minmax(0,7fr)]">
-                {/* ---------- Left: what to study ---------- */}
-                <section aria-labelledby="study-folders" className="min-w-0 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 id="study-folders" className="whitespace-nowrap text-base font-extrabold tracking-tight text-[var(--text-primary)]">
-                      Thư mục {langInfo.name} <span className="text-sm font-medium text-[var(--text-muted)]">({selectedFolderIds.length + (includeUnassigned ? 1 : 0)}/{compatibleFolders.length + 1})</span>
-                    </h3>
-                    <div className="flex items-center gap-1 text-sm">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedFolderIds(folderQuery ? Array.from(new Set([...selectedFolderIds, ...visibleFolders.map((f) => f.id)])) : compatibleFolders.map((f) => f.id));
-                          setIncludeUnassigned(true);
-                        }}
-                        className="whitespace-nowrap rounded-full px-3 py-1 font-semibold text-[var(--brand-text)] hover:bg-[var(--brand-light)]"
-                      >
-                        Chọn tất cả
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedFolderIds([]);
-                          setIncludeUnassigned(false);
-                        }}
-                        className="whitespace-nowrap rounded-full px-3 py-1 font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-secondary)]"
-                      >
-                        Bỏ chọn
-                      </button>
-                    </div>
-                  </div>
-
-                  {compatibleFolders.length === 0 && (
-                    <p className="rounded-2xl bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-muted)]">
-                      Chưa có thư mục nào cho ngôn ngữ {langInfo.name}.
-                    </p>
-                  )}
-
-                  {compatibleFolders.length > 3 && (
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-                      <input
-                        type="text"
-                        value={folderQuery}
-                        onChange={(e) => setFolderQuery(e.target.value)}
-                        placeholder="Tìm thư mục..."
-                        aria-label="Tìm thư mục"
-                        className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-card)] pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
-                      />
-                    </div>
-                  )}
-
-                  {folderQuery && visibleFolders.length === 0 && (
-                    <p role="status" className="rounded-2xl bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-muted)]">
-                      Không có thư mục nào khớp &quot;{folderQuery}&quot;.
-                    </p>
-                  )}
-
-                  <div className="max-h-80 space-y-1 overflow-y-auto rounded-2xl border border-[var(--border)] p-1.5">
-                    {visibleFolders.map((f) => {
-                      const isSelected = selectedFolderIds.includes(f.id);
-                      return (
-                        <label
-                          key={f.id}
-                          className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-                            isSelected ? 'bg-[var(--brand-light)] font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => {
-                              if (isSelected) {
-                                setSelectedFolderIds(selectedFolderIds.filter((id) => id !== f.id));
-                              } else {
-                                setSelectedFolderIds([...selectedFolderIds, f.id]);
-                              }
-                            }}
-                            className="h-4 w-4 shrink-0 cursor-pointer rounded accent-[var(--brand)]"
-                          />
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.color }} />
-                          <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                          <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">{f.wordCount} từ</span>
-                        </label>
-                      );
-                    })}
-
-                    {/* Unassigned folder */}
-                    <label
-                      className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-                        includeUnassigned ? 'bg-[var(--brand-light)] font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={includeUnassigned}
-                        onChange={(e) => setIncludeUnassigned(e.target.checked)}
-                        className="h-4 w-4 shrink-0 cursor-pointer rounded accent-[var(--brand)]"
-                      />
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400" />
-                      <span className="min-w-0 flex-1 truncate">Chưa phân loại</span>
-                      <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">
-                        {currentPool.filter((w: MyVocabularyWord) => !w.folderId && (!w.language || w.language === currentLanguage)).length} từ
-                      </span>
-                    </label>
-                  </div>
-                </section>
-
-                {/* ---------- Right: how to study ---------- */}
-                <div className="min-w-0 space-y-6">
-                  <section aria-labelledby="study-mode" className="space-y-3">
-                    <h3 id="study-mode" className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
-                      Chế độ học
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {([
-                        { key: 'flashcard' as const, Icon: Layers, title: 'Flashcard', desc: 'Lật thẻ xem nghĩa, đánh giá 4 mức nhớ' },
-                        { key: 'quiz' as const, Icon: ListChecks, title: 'Trắc nghiệm', desc: 'Chọn 1 trong 4 đáp án đúng' },
-                        { key: 'typing' as const, Icon: Keyboard, title: 'Luyện gõ', desc: 'Gõ từ theo nghĩa, hỗ trợ bộ gõ IME' },
-                        { key: 'listening' as const, Icon: Headphones, title: 'Nghe & Viết', desc: 'Nghe phát âm và gõ lại đúng chính tả' },
-                      ]).map(({ key, Icon, title, desc }) => {
-                        const disabled = key === 'listening' && !audioVoiceAvailable;
-                        const active = studyMode === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => setStudyMode(key)}
-                            disabled={disabled}
-                            aria-pressed={active}
-                            className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] ${
-                              active
-                                ? 'border-[var(--brand)] bg-[var(--brand-light)]'
-                                : 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--brand)]/50'
-                            } ${disabled ? 'cursor-not-allowed opacity-40' : ''}`}
-                          >
-                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'}`}>
-                              <Icon className="h-[18px] w-[18px]" />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-bold text-[var(--text-primary)]">{title}</span>
-                              <span className="mt-0.5 block text-xs leading-snug text-[var(--text-muted)]">{disabled ? 'Ngôn ngữ này chưa hỗ trợ phát âm' : desc}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Synonym Test Mode for Listening */}
-                    {studyMode === 'listening' && (
-                      <div className="space-y-2 rounded-2xl bg-[var(--bg-subtle)] p-3.5">
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">Kiểm tra từ đồng nghĩa</p>
-                        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kiểm tra từ đồng nghĩa">
-                          {([
-                            { key: 'none' as SynonymTestMode, label: 'Không kiểm tra' },
-                            { key: 'one' as SynonymTestMode, label: 'Nhập một từ' },
-                            { key: 'all' as SynonymTestMode, label: 'Nhập tất cả từ' },
-                          ]).map((item) => (
-                            <button
-                              key={item.key}
-                              type="button"
-                              onClick={() => setSynonymTestMode(item.key)}
-                              aria-pressed={synonymTestMode === item.key}
-                              className={`min-h-9 rounded-full px-4 text-sm font-semibold transition-colors ${
-                                synonymTestMode === item.key
-                                  ? 'bg-[var(--brand)] text-[var(--text-inverse)]'
-                                  : 'bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Quiz subtype picker — only shown when quiz mode is active */}
-                    {studyMode === 'quiz' && (
-                      <div className="space-y-2 rounded-2xl bg-[var(--bg-subtle)] p-3.5">
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">Loại câu hỏi</p>
-                        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Loại câu hỏi trắc nghiệm">
-                          {([
-                            { key: 'meaning' as QuizType, label: 'Chọn nghĩa' },
-                            { key: 'synonym' as QuizType, label: 'Đồng nghĩa' },
-                            { key: 'antonym' as QuizType, label: 'Trái nghĩa' },
-                            { key: 'mixed' as QuizType, label: 'Trộn cả 3' },
-                          ]).map((item) => (
-                            <button
-                              key={item.key}
-                              type="button"
-                              onClick={() => setQuizType(item.key)}
-                              aria-pressed={quizType === item.key}
-                              className={`min-h-9 rounded-full px-4 text-sm font-semibold transition-colors ${
-                                quizType === item.key
-                                  ? 'bg-[var(--brand)] text-[var(--text-inverse)]'
-                                  : 'bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-                        {(quizType === 'synonym' || quizType === 'antonym') && (
-                          <p className="text-xs text-amber-700 dark:text-amber-400">
-                            {quizType === 'synonym'
-                              ? 'Từ không có đồng nghĩa sẽ tự động chuyển sang câu hỏi chọn nghĩa.'
-                              : 'Từ không có trái nghĩa sẽ tự động chuyển sang câu hỏi chọn nghĩa.'}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </section>
-
-                  {/* Scope and count */}
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <section aria-labelledby="study-scope" className="space-y-2">
-                      <h3 id="study-scope" className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">Phạm vi từ</h3>
-                      <Select
-                        value={scope}
-                        onChange={(val) => setScope(val)}
-                        options={[
-                          { value: 'all', label: 'Tất cả' },
-                          { value: 'new', label: 'Từ mới' },
-                          { value: 'learning', label: 'Chưa nhớ' },
-                          { value: 'due', label: 'Đến hạn ôn' },
-                        ]}
-                        ariaLabel="Phạm vi từ"
-                        variant="filter"
-                      />
-                    </section>
-                    <section aria-labelledby="study-count" className="space-y-2">
-                      <h3 id="study-count" className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">Số từ trong buổi</h3>
-                      <Select
-                        value={wordCountSetting}
-                        onChange={(val) => setWordCountSetting(val)}
-                        options={[
-                          { value: '10', label: '10 từ' },
-                          { value: '20', label: '20 từ' },
-                          { value: '30', label: '30 từ' },
-                          { value: 'all', label: 'Tất cả' },
-                        ]}
-                        ariaLabel="Số từ trong buổi"
-                        variant="filter"
-                      />
-                    </section>
-                  </div>
-
-                  {/* Extra options */}
-                  <section aria-label="Tùy chọn thêm" className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                    {([
-                      { title: 'Đảo chiều', desc: `Việt → ${langInfo.name}`, Icon: ArrowLeftRight, checked: isReversed, set: setIsReversed },
-                      { title: 'Cách đọc', desc: 'Hiện phiên âm / Furigana', Icon: Eye, checked: showPhonetics, set: setShowPhonetics },
-                      { title: 'Xáo trộn', desc: 'Đổi thứ tự ngẫu nhiên', Icon: Shuffle, checked: isShuffled, set: setIsShuffled },
-                    ]).map(({ title, desc, Icon, checked, set }) => (
-                      <button
-                        key={title}
-                        type="button"
-                        onClick={() => set(!checked)}
-                        aria-pressed={checked}
-                        className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] ${
-                          checked
-                            ? 'border-[var(--brand)] bg-[var(--brand-light)]'
-                            : 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--brand)]/50'
-                        }`}
-                      >
-                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${checked ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'}`}>
-                          <Icon className="h-[18px] w-[18px]" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-bold text-[var(--text-primary)]">{title}</span>
-                          <span className="mt-0.5 block text-xs leading-snug text-[var(--text-muted)]">{desc}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </section>
-                </div>
-              </div>
-
-              {/* Warning banner: Words lacking meaning */}
-              {invalidWordsWithoutMeaning.length > 0 && (
-                <div className="flex items-start gap-2.5 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <p>
-                    <strong>{invalidWordsWithoutMeaning.length} từ chưa có nghĩa tiếng Việt</strong> đã được loại khỏi buổi học. Bạn có thể bổ sung nghĩa trong danh sách từ vựng.
-                  </p>
-                </div>
-              )}
-
-              {/* Warning banner: Quiz with too few words */}
-              {studyMode === 'quiz' && validWords.length < 4 && validWords.length > 0 && (
-                <div className="flex items-start gap-2.5 rounded-2xl bg-[var(--brand-light)] px-4 py-3 text-sm text-[var(--brand-text)]">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                  <p>Hiện có {validWords.length} từ. Trắc nghiệm cần ít nhất 4 từ để tạo đáp án nhiễu. Hãy chọn thêm thư mục hoặc dùng Flashcard / Luyện gõ.</p>
-                </div>
-              )}
-
-              {/* Start */}
-              <div className="flex flex-col items-stretch gap-3 border-t border-[var(--border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-[var(--text-secondary)]" aria-live="polite">
-                  {validWords.length > 0 ? (
-                    <>
-                      Sẵn sàng với <strong className="text-[var(--text-primary)]">{validWords.length} từ</strong>
-                    </>
-                  ) : (
-                    <span className="font-medium text-rose-600 dark:text-rose-400">Chưa có từ nào phù hợp. Hãy chọn thêm thư mục hoặc đổi phạm vi.</span>
-                  )}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => startSession()}
-                  disabled={validWords.length === 0}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--brand)] px-8 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  Bắt đầu buổi học
-                </button>
-              </div>
-            </div>
+            <StudySetup
+              languageName={langInfo.name}
+              phoneticsLabel={currentLanguage === 'ja' ? 'Hiện Furigana' : 'Hiện phiên âm'}
+              audioAvailable={audioVoiceAvailable}
+              resume={
+                savedSessionToResume && {
+                  position: savedSessionToResume.currentIndex + 1,
+                  total: savedSessionToResume.deck.length,
+                  mode: savedSessionToResume.mode,
+                  onResume: () => resumeSavedSession(savedSessionToResume),
+                  onDiscard: discardSavedSession,
+                }
+              }
+              mode={studyMode}
+              onMode={setStudyMode}
+              quizPossible={quizPossible}
+              folders={compatibleFolders}
+              shownFolders={folderList}
+              selectedFolderIds={selectedFolderIds}
+              onSelectFolders={setSelectedFolderIds}
+              includeUnassigned={includeUnassigned}
+              onIncludeUnassigned={setIncludeUnassigned}
+              unassignedCount={unassignedCount}
+              folderQuery={folderQuery}
+              onFolderQuery={setFolderQuery}
+              scope={scope}
+              onScope={setScope}
+              folderWordCount={folderFilteredWords.length}
+              readyCount={validWords.length}
+              deckSize={deckSize}
+              countOptions={countOptions}
+              shownCount={shownCount}
+              onCount={setWordCountSetting}
+              wordsWithoutMeaning={invalidWordsWithoutMeaning.length}
+              isReversed={isReversed}
+              onReversed={setIsReversed}
+              showPhonetics={showPhonetics}
+              onPhonetics={setShowPhonetics}
+              isShuffled={isShuffled}
+              onShuffled={setIsShuffled}
+              quizType={quizType}
+              onQuizType={setQuizType}
+              synonymTestMode={synonymTestMode}
+              onSynonymTestMode={setSynonymTestMode}
+              onStart={() => startSession()}
+            />
           )}
 
           {/* ========================================================
               PHASE 2: STUDYING
              ======================================================== */}
           {phase === 'studying' && currentWord && (
-            <div className="space-y-4">
+            <div className="w-full lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(280px,2fr)] lg:items-start lg:gap-8 lg:px-4">
+            <div className="min-w-0 space-y-4">
               {/* ==========================================
                   MODE 1: FLASHCARD
                  ========================================== */}
@@ -1472,21 +1316,11 @@ export function StudySessionView({
                       setIsFlipped((prev) => !prev);
                       handlePronounce(currentWord.word, currentWord.language, e);
                     }}
-                    className="min-h-[260px] sm:min-h-[300px] p-6 rounded-2xl bg-[var(--bg-subtle)] border-2 border-[var(--border)] hover:border-indigo-400 transition-all flex flex-col justify-between items-center text-center cursor-pointer shadow-sm relative group"
+                    className="min-h-[260px] sm:min-h-[300px] p-6 rounded-2xl bg-[var(--bg-subtle)] border-2 border-[var(--border)] hover:border-[var(--brand)] transition-all flex flex-col justify-between items-center text-center cursor-pointer shadow-sm relative group"
                   >
                     {/* Top corner hints */}
-                    <div className="w-full flex items-center justify-between text-xs text-[var(--text-muted)]">
-                      <span className="font-mono text-[11px]">
-                        {currentWord.listName || 'Từ vựng'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => handlePronounce(currentWord.word, currentWord.language, e)}
-                        className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border)] hover:text-indigo-600 text-[var(--text-primary)] transition-colors"
-                        title="Phát âm từ"
-                      >
-                        🔊
-                      </button>
+                    <div className="w-full text-left text-xs font-semibold text-[var(--text-muted)]">
+                      {currentWord.listName || 'Từ vựng'}
                     </div>
 
                     {/* Card Front (Unflipped) */}
@@ -1498,26 +1332,40 @@ export function StudySessionView({
                           showPhonetics={showPhonetics}
                           onPronounce={handlePronounce}
                         />
-
-                        <p className="text-xs text-[var(--text-muted)] pt-6 animate-pulse">
-                          Bấm vào thẻ hoặc nhấn [Phím cách] để lật xem đáp án
-                        </p>
                       </div>
                     ) : (
                       /* Card Back (Flipped) */
                       <div className="my-auto space-y-3 w-full max-w-md animate-fade-in flex flex-col items-center">
+                        <p className="flex flex-wrap items-center justify-center gap-x-2 text-base font-bold text-[var(--text-secondary)]">
+                          {isReversed ? getWordMeaning(currentWord) : currentWord.word}
+                          {!isReversed && showPhonetics && getPrimaryReading(currentWord) && (
+                            <span className="font-mono text-xs font-normal text-[var(--brand-text)]">{getPrimaryReading(currentWord)}</span>
+                          )}
+                          {!isReversed && (
+                            <button
+                              type="button"
+                              onClick={(e) => handlePronounce(currentWord.word, currentWord.language, e)}
+                              title="Nghe phát âm (Ctrl)"
+                              aria-label="Phát âm từ"
+                              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--brand-light)] hover:text-[var(--brand-text)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+                            >
+                              <Volume2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </p>
                         <WordDisplay
                           word={currentWord}
                           isReversed={!isReversed} // Toggle reversed for the back
+                          hideSpeaker={!isReversed}
                           showPhonetics={showPhonetics}
                           onPronounce={handlePronounce}
                           size="normal"
                         />
 
                         {currentWord.example && (
-                          <div className="p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] text-xs text-left space-y-1">
+                          <div className="space-y-1 text-sm">
                             <p className="italic text-[var(--text-primary)]">
-                              &quot;{currentWord.example}&quot;
+                              &quot;<Highlighted text={currentWord.example} word={currentWord.word} />&quot;
                             </p>
                             {currentWord.exampleTranslation && (
                               <p className="text-[var(--text-muted)]">
@@ -1535,60 +1383,51 @@ export function StudySessionView({
                       </div>
                     )}
 
-                    {/* Bottom hint */}
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {isFlipped ? 'Chọn mức ghi nhớ bên dưới' : 'Nhấn vào đây để xem mặt sau'}
-                    </div>
+                    {/* keeps the word centred between the folder name and the bottom edge */}
+                    <div aria-hidden="true" className="h-4" />
                   </div>
 
                   {/* 4 SRS Rating Buttons */}
                   {isFlipped ? (
                     <div className="grid grid-cols-4 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleFlashcardRating(1)}
-                        className="py-2.5 px-1 sm:px-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs transition-all shadow-sm active:scale-95 flex flex-col items-center gap-0.5"
-                      >
-                        <span>Chưa nhớ</span>
-                        <span className="text-[10px] opacity-75 hidden sm:inline">(Phím 1)</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleFlashcardRating(2)}
-                        className="py-2.5 px-1 sm:px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition-all shadow-sm active:scale-95 flex flex-col items-center gap-0.5"
-                      >
-                        <span>Khó</span>
-                        <span className="text-[10px] opacity-75 hidden sm:inline">(Phím 2)</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleFlashcardRating(3)}
-                        className="py-2.5 px-1 sm:px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-all shadow-sm active:scale-95 flex flex-col items-center gap-0.5"
-                      >
-                        <span>Nhớ</span>
-                        <span className="text-[10px] opacity-75 hidden sm:inline">(Phím 3)</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleFlashcardRating(4)}
-                        className="py-2.5 px-1 sm:px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-sm active:scale-95 flex flex-col items-center gap-0.5"
-                      >
-                        <span>Dễ</span>
-                        <span className="text-[10px] opacity-75 hidden sm:inline">(Phím 4)</span>
-                      </button>
+                      {RATINGS.map(({ rating, label, tone }) => (
+                        <button
+                          key={rating}
+                          type="button"
+                          onClick={() => handleFlashcardRating(rating)}
+                          className={`flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] sm:flex-row sm:gap-2 ${tone}`}
+                        >
+                          {label}
+                          <span className="hidden h-5 min-w-5 items-center justify-center rounded-md border border-current px-1 text-[11px] opacity-60 sm:inline-flex">{rating}</span>
+                        </button>
+                      ))}
                     </div>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setIsFlipped(true)}
-                      className="w-full py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold text-xs hover:bg-[var(--bg-card)] transition-colors"
+                      className={`${primaryButton} w-full`}
                     >
-                      Lật thẻ xem đáp án [Phím cách]
+                      Lật thẻ xem đáp án{secondsLeft > 0 && <span className="tabular-nums"> · {secondsLeft}s</span>} <Key onBrand>Space</Key>
                     </button>
                   )}
+
+                  <div role="group" aria-label="Tự lật thẻ" className="flex flex-wrap items-center justify-center gap-1 text-xs font-semibold">
+                    <span className="mr-1 text-[var(--text-muted)]">Tự lật</span>
+                    {AUTO_FLIP_CHOICES.map((seconds) => (
+                      <button
+                        key={seconds}
+                        type="button"
+                        aria-pressed={autoFlip === seconds}
+                        onClick={() => chooseAutoFlip(seconds)}
+                        className={`min-h-8 cursor-pointer rounded-full px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] ${
+                          autoFlip === seconds ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        {seconds ? `${seconds} giây` : 'Tắt'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -2053,118 +1892,114 @@ export function StudySessionView({
                   </div>
                 )}
               </div>
+
+            {renderResultPanel(false)}
+            </div>
             )}
 
             {/* ==========================================
                 PHASE 3: SUMMARY
                ========================================== */}
             {phase === "summary" && (
-              <div className="mx-auto w-full max-w-4xl space-y-8 py-4 animate-fade-in">
-                <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="w-full animate-fade-in lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(280px,2fr)] lg:items-start lg:gap-8 lg:px-4">
+                <div className="min-w-0 space-y-4">
                 {/* Score */}
-                <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
-                  <div className="relative h-32 w-32 shrink-0" role="img" aria-label={`Độ chính xác ${accuracyPercent}%`}>
-                    <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-                      <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-[var(--bg-muted)]" />
-                      <circle
-                        cx="60"
-                        cy="60"
-                        r="52"
-                        fill="none"
-                        strokeWidth="10"
-                        strokeLinecap="round"
-                        strokeDasharray={2 * Math.PI * 52}
-                        strokeDashoffset={2 * Math.PI * 52 * (1 - accuracyPercent / 100)}
-                        className={accuracyPercent >= 70 ? 'stroke-emerald-500' : accuracyPercent >= 40 ? 'stroke-amber-400' : 'stroke-rose-500'}
-                      />
-                    </svg>
-                    <span className="absolute inset-0 flex items-center justify-center text-3xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                      {accuracyPercent}%
-                    </span>
-                  </div>
-                  <div className="space-y-1">
+                <div className="flex items-center gap-4">
+                  {showScoreRing && (
+                    <div className="relative h-14 w-14 shrink-0" role="img" aria-label={`Độ chính xác ${accuracyPercent}%`}>
+                      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+                        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="12" className="stroke-[var(--border)]" />
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="52"
+                          fill="none"
+                          strokeWidth="12"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 52}
+                          strokeDashoffset={2 * Math.PI * 52 * (1 - accuracyPercent / 100)}
+                          className={accuracyPercent >= 70 ? 'stroke-emerald-500' : accuracyPercent >= 40 ? 'stroke-amber-400' : 'stroke-rose-500'}
+                        />
+                      </svg>
+                      <span className="absolute inset-0 flex items-center justify-center text-xs font-extrabold tabular-nums text-[var(--text-primary)]">
+                        {accuracyPercent}%
+                      </span>
+                    </div>
+                  )}
+                  <div className="min-w-0 space-y-1">
                     <h3 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                      {accuracyPercent >= 90 ? 'Xuất sắc!' : accuracyPercent >= 70 ? 'Làm tốt lắm!' : accuracyPercent >= 40 ? 'Cần ôn thêm một chút' : 'Hãy thử lại nhé'}
+                      {unrememberedWords.length ? `Còn ${unrememberedWords.length} từ cần nhớ` : `Đã nhớ trọn ${deck.length} từ`}
                     </h3>
                     <p className="text-sm text-[var(--text-secondary)]">
-                      Bạn nhớ đúng {correctCount} trên {deck.length} từ trong {formatTime(activeSeconds)}.
+                      Đúng {correctCount}/{deck.length} · {formatTime(activeSeconds)}
                     </p>
                   </div>
                 </div>
 
-                {/* Stats */}
-                <dl className="grid grid-cols-3 gap-3 text-center lg:w-[22rem] lg:shrink-0">
-                  <div className="rounded-2xl bg-emerald-500/10 px-3 py-4">
-                    <dd className="text-2xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{correctCount}</dd>
-                    <dt className="mt-0.5 text-sm text-[var(--text-secondary)]">Đúng</dt>
+                {/* One missed word: everything worth seeing about it */}
+                {loneMissed && (
+                  <div>
+                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5 sm:p-6">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="break-words text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">{loneMissed.word}</p>
+                          {getPrimaryReading(loneMissed) && (
+                            <p className="mt-1 font-mono text-sm text-[var(--text-secondary)]">{getPrimaryReading(loneMissed)}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handlePronounce(loneMissed.word, loneMissed.language, e)}
+                          aria-label={`Nghe ${loneMissed.word}`}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--brand-text)] hover:bg-[var(--brand-light)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+                        >
+                          <Volume2 className="h-5 w-5" />
+                        </button>
+                      </div>
+                      <p className="mt-3 text-lg text-[var(--text-primary)]">{getWordMeaning(loneMissed)}</p>
+                      {loneMissed.example && (
+                        <div className="mt-4 border-t border-[var(--border)] pt-3 text-sm">
+                          <p className="italic text-[var(--text-primary)]">{loneMissed.example}</p>
+                          {loneMissed.exampleTranslation && <p className="mt-1 text-[var(--text-secondary)]">{loneMissed.exampleTranslation}</p>}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="rounded-2xl bg-rose-500/10 px-3 py-4">
-                    <dd className="text-2xl font-extrabold tabular-nums text-rose-700 dark:text-rose-300">{unrememberedWords.length}</dd>
-                    <dt className="mt-0.5 text-sm text-[var(--text-secondary)]">Cần ôn</dt>
-                  </div>
-                  <div className="rounded-2xl bg-[var(--bg-subtle)] px-3 py-4">
-                    <dd className="text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">{deck.length}</dd>
-                    <dt className="mt-0.5 text-sm text-[var(--text-secondary)]">Tổng số từ</dt>
-                  </div>
-                </dl>
-                </div>
-
-                {/* Words to review */}
-                {unrememberedWords.length > 0 && (
-                  <section aria-labelledby="review-words" className="space-y-3">
-                    <h4 id="review-words" className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
-                      Từ cần ôn lại ({unrememberedWords.length})
-                    </h4>
-                    <ul className="max-h-72 space-y-1.5 overflow-y-auto rounded-2xl border border-[var(--border)] p-1.5">
-                      {unrememberedWords.map((w) => (
-                        <li key={w.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--bg-subtle)]">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-500/10 text-rose-600">
-                            <X className="h-4 w-4" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{w.word}</span>
-                            <span className="block truncate text-sm text-[var(--text-secondary)]">{getWordMeaning(w)}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => handlePronounce(w.word, w.language, e)}
-                            aria-label={`Nghe ${w.word}`}
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--brand-light)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
-                          >
-                            <Volume2 className="h-4 w-4" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
                 )}
 
                 {/* Actions */}
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+                <div className="space-y-2">
                   <button
                     type="button"
-                    onClick={() => onClose?.()}
-                    className="inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+                    onClick={() => (unrememberedWords.length ? startSession(unrememberedWords) : setPhase('setup'))}
+                    className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--brand)] px-7 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
                   >
-                    Về thư mục
+                    {unrememberedWords.length ? `Ôn lại ${unrememberedWords.length} từ` : 'Học buổi mới'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setPhase('setup')}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--border)] px-6 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
-                  >
-                    <RotateCcw className="h-4 w-4" /> Học buổi mới
-                  </button>
-                  {unrememberedWords.length > 0 && (
+                  <div className="flex items-center justify-center gap-1">
+                    {unrememberedWords.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setPhase('setup')}
+                          className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+                        >
+                          Học buổi mới
+                        </button>
+                        <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                      </>
+                    )}
                     <button
                       type="button"
-                      onClick={() => startSession(unrememberedWords)}
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--brand)] px-7 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                      onClick={() => onClose?.()}
+                      className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
                     >
-                      Ôn lại {unrememberedWords.length} từ
+                      Về thư mục
                     </button>
-                  )}
+                  </div>
                 </div>
+                </div>
+                {renderResultPanel(true)}
               </div>
             )}
         </div>

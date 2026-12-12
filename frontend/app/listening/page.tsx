@@ -156,8 +156,9 @@ export default function ListeningPracticePage() {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
-          const data: CustomWord[] = await res.json();
-          setCustomWords(data);
+          const data: unknown = await res.json();
+          // anything but a list would take the whole page down when it is mapped over
+          if (Array.isArray(data)) setCustomWords(data as CustomWord[]);
         }
       } catch (err) {
         console.error("Failed to fetch custom words:", err);
@@ -285,6 +286,9 @@ export default function ListeningPracticePage() {
 
     window.speechSynthesis.speak(utterance);
   }, [speechRate]);
+
+  // The browser keeps reading after the page is gone, so stop it on leaving.
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
   const handlePlayCurrentAudio = (rate?: number) => {
     if (currentAudioTarget) {

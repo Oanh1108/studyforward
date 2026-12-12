@@ -79,6 +79,9 @@ export default function ToeicPartPage() {
     window.speechSynthesis.speak(utterance);
   };
 
+  // The browser keeps reading after the page is gone, so stop it on leaving (or on moving to another part).
+  useEffect(() => () => window.speechSynthesis?.cancel(), [partNumber]);
+
   const yearDataset = useMemo(() => {
     return TOEIC_DATA_BY_YEAR[selectedYear] || TOEIC_DATA_BY_YEAR["2024"];
   }, [selectedYear]);
@@ -259,10 +262,16 @@ export default function ToeicPartPage() {
     }).catch(() => {});
   };
 
-  // Phím tắt Ctrl để phát/đọc lại audio
+  // Phím tắt Ctrl để phát/đọc lại audio. Only Ctrl tapped on its own counts, not Ctrl + C and the like.
+  const ctrlAlone = useRef(false);
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === "Control" || e.code === "ControlLeft" || e.code === "ControlRight") && !e.repeat) {
+      if (e.key !== "Control") ctrlAlone.current = false;
+      else if (!e.repeat) ctrlAlone.current = true;
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Control" && ctrlAlone.current) {
+        ctrlAlone.current = false;
         if (partNumber === 2) {
           restartPart2Audio();
         } else if (partNumber === 1) {
@@ -273,8 +282,10 @@ export default function ToeicPartPage() {
     };
 
     window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
     };
   }, [partNumber, part2AudioSpeed, part1Index, part1Selected, part1PlaybackSpeed]);
 
