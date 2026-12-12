@@ -1,0 +1,36 @@
+/* Game-style life for the character and pet. Everything pivots at the feet so they squash and stretch on the ground. */
+.cmp-fig { transform-origin: 50% 100%; will-change: transform; }
+.cmp-fig > div { width: 100%; }
+
+.cmp-fig--char.cmp-mood-happy { animation: cmp-breathe 3.4s ease-in-out infinite; }
+.cmp-fig--char.cmp-mood-ok { animation: cmp-breathe 4.6s ease-in-out infinite; }
+.cmp-fig--char.cmp-mood-hungry { animation: cmp-droop 5s ease-in-out infinite; }
+
+.cmp-fig--pet.cmp-mood-happy { animation: cmp-bounce 1.9s ease-in-out infinite; }
+.cmp-fig--pet.cmp-mood-ok { animation: cmp-sway 4s ease-in-out infinite; }
+.cmp-fig--pet.cmp-mood-hungry { animation: cmp-droop 4.5s ease-in-out infinite; }
+
+.cmp-fig--hover:hover { animation: cmp-wiggle 0.5s ease-in-out 1; }
+
+.cmp-fig.cmp-r-eat { animation: cmp-chomp 0.45s ease-in-out 4; }
+.cmp-fig.cmp-r-cheer { animation: cmp-hop 0.75s cubic-bezier(0.3, 0.7, 0.4, 1) 1; }
+
+/* hearts that float up after a feed or a cheer */
+.cmp-heart { position: absolute; bottom: 55%; width: 14%; max-width: 28px; min-width: 14px; aspect-ratio: 1; color: #f43f5e; opacity: 0; pointer-events: none; animation: cmp-float 1.4s ease-out forwards; }
+.cmp-heart:nth-of-type(1) { left: 28%; animation-delay: 0s; }
+.cmp-heart:nth-of-type(2) { left: 50%; animation-delay: 0.18s; }
+.cmp-heart:nth-of-type(3) { left: 68%; animation-delay: 0.36s; }
+
+@keyframes cmp-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.985, 1.025); } }
+@keyframes cmp-droop { 0%, 100% { transform: scale(1, 0.975) translateY(1%); } 50% { transform: scale(1.01, 0.955) translateY(2%); } }
+@keyframes cmp-bounce { 0%, 55%, 100% { transform: translateY(0) scale(1, 1); } 62% { transform: translateY(0) scale(1.06, 0.92); } 76% { transform: translateY(-9%) scale(0.96, 1.06); } 90% { transform: translateY(0) scale(1.05, 0.94); } }
+@keyframes cmp-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes cmp-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes cmp-chomp { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.06, 0.92); } }
+@keyframes cmp-hop { 0% { transform: scale(1, 1); } 20% { transform: scale(1.08, 0.9); } 55% { transform: translateY(-14%) scale(0.95, 1.08); } 85% { transform: translateY(0) scale(1.06, 0.93); } 100% { transform: scale(1, 1); } }
+@keyframes cmp-float { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-120%) scale(1.1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cmp-fig, .cmp-fig.cmp-r-eat, .cmp-fig.cmp-r-cheer, .cmp-fig--hover:hover { animation: none; }
+  .cmp-heart { animation: none; display: none; }
+}

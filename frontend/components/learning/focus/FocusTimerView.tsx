@@ -30,12 +30,7 @@ import { ActiveTab } from '../types';
 import { ChillMusicControl } from './ChillMusicControl';
 import { SeatMapPicker, seatCodeOf } from './SeatMapPicker';
 import { YouTubePlayer, type YouTubePlayerInstance } from '../listening/YouTubePlayer';
-
-const FLIGHT_YOUTUBE_SCENES = [
-  { id: '1aUd91YCKNI', label: 'Học trên máy bay' },
-  { id: 'JLieBjGe5Pc', label: 'Bay đêm' },
-  { id: 'Jz4EW9cpT3w', label: 'Cửa sổ mây' },
-] as const;
+import { endSecondsFor, videosFor } from '@/lib/focus/sceneVideos';
 
 const STORAGE_KEY = 'sf_focus_session';
 
@@ -394,10 +389,21 @@ export function FocusTimerView({ onBack }: { onNavigate?: (tab: ActiveTab) => vo
   const [leftView, setLeftView] = useState<'scene' | 'radar' | 'cabin'>('scene');
   const [readingLamp, setReadingLamp] = useState(true);
   const [immersive, setImmersive] = useState(false);
+
+  useEffect(() => {
+    if (!immersive) return;
+    document.documentElement.dataset.hideFloatingChat = 'true';
+    return () => {
+      delete document.documentElement.dataset.hideFloatingChat;
+    };
+  }, [immersive]);
   const [passengers, setPassengers] = useState<CabinPassenger[]>([]);
   const [seatWarning, setSeatWarning] = useState<string | null>(null);
   const cabinVideoRef = useRef<HTMLVideoElement | null>(null);
   const [ytSceneIdx, setYtSceneIdx] = useState(0);
+  // only videos at least as long as the flight, and the player stops exactly when the flight does
+  const flightVideos = videosFor('flight', duration);
+  const flightVideo = flightVideos[Math.min(ytSceneIdx, flightVideos.length - 1)];
   const [ytMuted, setYtMuted] = useState(true);
   const [ytFailed, setYtFailed] = useState(false);
   const ytPlayerRef = useRef<YouTubePlayerInstance | null>(null);
@@ -1089,7 +1095,7 @@ export function FocusTimerView({ onBack }: { onNavigate?: (tab: ActiveTab) => vo
         <div
           className={
             immersive
-              ? 'fixed inset-0 z-50 flex flex-col justify-center overflow-y-auto bg-[#040814] p-4 md:p-8'
+              ? 'fixed inset-0 z-[60] flex flex-col justify-center overflow-y-auto bg-[#040814] p-4 md:p-8'
               : 'bg-gradient-to-b from-[#070d1f] via-[#0b1530] to-[#081024] text-white border border-slate-700/60 rounded-3xl shadow-2xl overflow-hidden'
           }
         >
@@ -1265,7 +1271,8 @@ export function FocusTimerView({ onBack }: { onNavigate?: (tab: ActiveTab) => vo
                   ) : !ytFailed ? (
                     <div className={`relative h-full w-full min-h-60 transition-[filter] duration-700 ${isPaused ? 'brightness-75' : ''}`}>
                       <YouTubePlayer
-                        videoId={FLIGHT_YOUTUBE_SCENES[ytSceneIdx].id}
+                        videoId={flightVideo.id}
+                        endSeconds={endSecondsFor(flightVideo, duration)}
                         onReady={(player) => {
                           ytPlayerRef.current = player;
                           if (player) {
@@ -1286,10 +1293,11 @@ export function FocusTimerView({ onBack }: { onNavigate?: (tab: ActiveTab) => vo
                       {/* Scene switcher & video sound toggle */}
                       <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
                         <div className="inline-flex rounded-full border border-white/15 bg-black/60 p-0.5 text-[10px] font-bold backdrop-blur-xs">
-                          {FLIGHT_YOUTUBE_SCENES.map((sc, idx) => (
+                          {flightVideos.map((sc, idx) => (
                             <button
                               key={sc.id}
                               type="button"
+                              title={`${sc.label} · video dài ${sc.minutes} phút, phát đúng ${duration} phút của chuyến bay`}
                               onClick={() => {
                                 setYtFailed(false);
                                 setYtSceneIdx(idx);

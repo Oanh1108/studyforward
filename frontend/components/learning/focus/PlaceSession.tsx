@@ -2,14 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2, Users, Volume2, VolumeX } from 'lucide-react';
-import { startAmbient, type Ambient, type AmbientKind } from '@/lib/focus/ambient';
 import { DEFAULT_MINUTES, DURATIONS, STATIONS, candleLeft, msToNextStation, trainPosition, type FocusMode } from '@/lib/focus/modes';
 import { formatClock } from '@/lib/focus/timer';
 import { focusApi, type CabinPassenger } from '@/lib/focusApi';
 import { currentOwner } from '@/lib/dictation/owner';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
 import { YouTubePlayer, type YouTubePlayerInstance } from '../listening/YouTubePlayer';
-import { ChillMusicControl } from './ChillMusicControl';
+import { endSecondsFor, videosFor } from '@/lib/focus/sceneVideos';
 import { useFocusRun } from './useFocusRun';
 import './focus-scenes.css';
 
@@ -20,22 +19,6 @@ const SCENE_IMAGES: Record<PlaceMode, string> = {
   cafe: '/images/focus/cafe.jpg',
   library: '/images/focus/library.jpg',
   free: '/images/focus/free.jpg',
-};
-
-const PLACE_VIDEOS: Record<PlaceMode, readonly { id: string; label: string }[]> = {
-  train: [
-    { id: 'Mm5SVB0esmI', label: 'Toa tàu 25/5' },
-    { id: '13iJvshvukE', label: 'Chiều thu' },
-  ],
-  cafe: [
-    { id: 'vDlKWF3Qti4', label: 'Quán mưa' },
-    { id: 'b3HEW1gTPW8', label: 'Mưa lớn 4K' },
-  ],
-  library: [
-    { id: 'Nz4uy4kcvu4', label: 'Thư viện đêm' },
-    { id: 'A-YudZ4It1s', label: 'Dark Academia' },
-  ],
-  free: [],
 };
 
 const PLACE_SEATS: Record<PlaceMode, string[]> = {
@@ -99,12 +82,14 @@ function PlaceSeatGrid({
   passengers,
   onSelect,
   readonly = false,
+  compact = false,
 }: {
   mode: PlaceMode;
   selectedSeat: string;
   passengers: CabinPassenger[];
   onSelect?: (seat: string) => void;
   readonly?: boolean;
+  compact?: boolean;
 }) {
   const seats = PLACE_SEATS[mode];
   const bySeat = new Map(passengers.map((p) => [p.seat.toUpperCase(), p]));
@@ -117,7 +102,7 @@ function PlaceSeatGrid({
           <Users className="h-3.5 w-3.5" aria-hidden="true" /> {passengers.length} người đang học
         </span>
       </div>
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+      <div className={compact ? 'grid grid-cols-4 gap-1.5' : 'grid grid-cols-4 gap-2 sm:grid-cols-6'}>
         {seats.map((code) => {
           const occ = bySeat.get(code);
           const isMe = code === selectedSeat || Boolean(occ?.isMe);
@@ -136,7 +121,7 @@ function PlaceSeatGrid({
                     : `Chỗ ${code} · Trống`
               }
               onClick={() => !disabled && onSelect?.(code)}
-              className={`relative flex h-11 flex-col items-center justify-center rounded-xl border text-[11px] font-extrabold transition-all ${
+              className={`relative flex ${compact ? 'h-9' : 'h-11'} flex-col items-center justify-center rounded-xl border text-[11px] font-extrabold transition-all ${
                 isMe
                   ? 'border-amber-400 bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
                   : taken
@@ -157,24 +142,6 @@ function PlaceSeatGrid({
           );
         })}
       </div>
-      {passengers.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {passengers.map((p) => (
-            <span
-              key={p.userId}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] ${
-                p.isMe
-                  ? 'border-amber-400/50 bg-amber-400/15 font-bold text-amber-300'
-                  : 'border-[var(--fs-border)] bg-[var(--fs-panel-2)] text-[var(--fs-muted)]'
-              }`}
-            >
-              <b className="text-emerald-400">{p.seat}</b>
-              <span>{p.isMe ? 'Bạn' : p.name}</span>
-              {p.topic && <span className="opacity-75">· {p.topic}</span>}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -183,9 +150,12 @@ function SceneStage({
   mode,
   progress,
   paused,
-  passengers,
-  seat,
   showControls,
+  videoIdx = 0,
+  minutes = 25,
+  muted = false,
+  ytFailed = false,
+  onYtFailed,
   customVideoId,
   ytInput,
   onYtSubmit,
@@ -194,22 +164,23 @@ function SceneStage({
   mode: PlaceMode;
   progress: number;
   paused?: boolean;
-  passengers: CabinPassenger[];
-  seat: string;
   showControls?: boolean;
+  videoIdx?: number;
+  /** The length of the session: the video is chosen to fit it and stops when it is over. */
+  minutes?: number;
+  muted?: boolean;
+  ytFailed?: boolean;
+  onYtFailed?: () => void;
   customVideoId?: string | null;
   ytInput?: string;
   onYtSubmit?: (raw: string) => void;
   ytError?: string | null;
 }) {
-  const [tab, setTab] = useState<'video' | 'art' | 'peers'>(showControls ? 'video' : 'art');
-  const [videoIdx, setVideoIdx] = useState(0);
-  const [muted, setMuted] = useState(mode !== 'free');
-  const [ytFailed, setYtFailed] = useState(false);
   const [draftLink, setDraftLink] = useState(ytInput ?? '');
   const ytRef = useRef<YouTubePlayerInstance | null>(null);
-  const videos = PLACE_VIDEOS[mode];
+  const videos = videosFor(mode, minutes);
   const activeVideoId = mode === 'free' ? (customVideoId ?? null) : videos[videoIdx]?.id ?? null;
+  const endSeconds = mode === 'free' ? undefined : endSecondsFor(videos[videoIdx], minutes);
 
   useEffect(() => {
     const yt = ytRef.current;
@@ -236,98 +207,38 @@ function SceneStage({
 
   return (
     <div className="space-y-2">
-      {showControls && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="tablist" aria-label="Chế độ khung cảnh" className="inline-flex rounded-xl border border-[var(--fs-border)] bg-[var(--fs-panel-2)] p-0.5 text-[11px] font-bold">
-            {(
-              [
-                ['video', 'Video thật'],
-                ['art', 'Khung cảnh'],
-                ['peers', `Bạn học (${passengers.length})`],
-              ] as const
-            ).map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-                className={`rounded-lg px-2.5 py-1 transition-colors cursor-pointer ${
-                  tab === k ? 'bg-[var(--fs-accent)] text-[var(--fs-ink)]' : 'text-[var(--fs-muted)] hover:text-[var(--fs-text)]'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-
-          {tab === 'video' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {mode === 'free' && onYtSubmit && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setYtFailed(false);
-                    onYtSubmit(draftLink);
-                  }}
-                  className="flex items-center gap-1"
-                >
-                  <input
-                    value={draftLink}
-                    onChange={(e) => setDraftLink(e.target.value)}
-                    placeholder="Dán link YouTube..."
-                    aria-label="Link YouTube để học"
-                    className="h-7 w-44 rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] px-3 text-[11px] text-[var(--fs-text)] placeholder:text-[var(--fs-muted)] focus:border-[var(--fs-accent)] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="h-7 rounded-full bg-[var(--fs-accent)] px-2.5 text-[11px] font-bold text-[var(--fs-ink)] cursor-pointer"
-                  >
-                    Phát
-                  </button>
-                </form>
-              )}
-              {mode !== 'free' && !ytFailed && (
-                <div className="inline-flex rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] p-0.5 text-[10px] font-bold">
-                  {videos.map((v, i) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => { setYtFailed(false); setVideoIdx(i); }}
-                      className={`rounded-full px-2 py-0.5 cursor-pointer ${videoIdx === i ? 'bg-[var(--fs-accent)] text-[var(--fs-ink)]' : 'text-[var(--fs-muted)]'}`}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {activeVideoId && !ytFailed && (
-                <button
-                  type="button"
-                  onClick={() => setMuted((m) => !m)}
-                  title={muted ? 'Bật tiếng gốc video' : 'Tắt tiếng gốc video'}
-                  aria-label={muted ? 'Bật tiếng gốc video' : 'Tắt tiếng gốc video'}
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] text-[var(--fs-text)] cursor-pointer"
-                >
-                  {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[var(--fs-accent-hi)]" />}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+      {showControls && mode === 'free' && onYtSubmit && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onYtSubmit(draftLink);
+          }}
+          className="flex items-center gap-1.5"
+        >
+          <input
+            value={draftLink}
+            onChange={(e) => setDraftLink(e.target.value)}
+            placeholder="Dán link YouTube..."
+            aria-label="Link YouTube để học"
+            className="h-7 w-56 rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] px-3 text-[11px] text-[var(--fs-text)] placeholder:text-[var(--fs-muted)] focus:border-[var(--fs-accent)] focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="h-7 rounded-full bg-[var(--fs-accent)] px-3 text-[11px] font-bold text-[var(--fs-ink)] cursor-pointer"
+          >
+            Phát
+          </button>
+        </form>
       )}
-      {ytError && tab === 'video' && showControls && (
+      {ytError && showControls && (
         <p className="text-xs font-medium text-amber-300">{ytError}</p>
       )}
 
-      {tab === 'peers' && showControls ? (
-        <div className="rounded-2xl border border-[var(--fs-border)] bg-[var(--fs-panel)] p-4">
-          <PlaceSeatGrid mode={mode} selectedSeat={seat} passengers={passengers} readonly />
-        </div>
-      ) : tab === 'video' && showControls && activeVideoId && !ytFailed ? (
-        <div className={`fs-stage relative aspect-video w-full overflow-hidden ${paused ? 'brightness-75' : ''}`}>
+      {showControls && activeVideoId && !ytFailed ? (
+        <div className={`fs-stage relative aspect-video w-full max-h-[calc(100dvh-10rem)] overflow-hidden ${paused ? 'brightness-75' : ''}`}>
           <YouTubePlayer
             videoId={activeVideoId}
+            endSeconds={endSeconds}
             onReady={(p) => {
               ytRef.current = p;
               if (p) {
@@ -343,12 +254,12 @@ function SceneStage({
               ytRef.current?.seekTo(0, true);
               ytRef.current?.playVideo();
             }}
-            onError={() => setYtFailed(true)}
+            onError={() => onYtFailed?.()}
           />
           {bar}
         </div>
       ) : (
-        <div className="fs-stage relative aspect-video w-full overflow-hidden">
+        <div className="fs-stage relative aspect-video w-full max-h-[calc(100dvh-10rem)] overflow-hidden">
           <img
             src={SCENE_IMAGES[mode]}
             alt={`Khung cảnh ${mode}`}
@@ -371,12 +282,13 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
   const [seat, setSeat] = useState<string>(PLACE_SEATS[mode][0]);
   const [passengers, setPassengers] = useState<CabinPassenger[]>([]);
   const [confirmStop, setConfirmStop] = useState(false);
-  const [sound, setSound] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const [ytInput, setYtInput] = useState('');
   const [customYtId, setCustomYtId] = useState<string | null>(null);
   const [ytError, setYtError] = useState<string | null>(null);
-  const ambient = useRef<Ambient | null>(null);
+  const [videoIdx, setVideoIdx] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [ytFailed, setYtFailed] = useState(false);
 
   useEffect(() => {
     if (mode !== 'free') return;
@@ -419,21 +331,8 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
     }
   };
 
-  const stopSound = () => {
-    ambient.current?.stop();
-    ambient.current = null;
-    setSound(false);
-  };
-  const toggleSound = () => {
-    if (ambient.current) return stopSound();
-    const kind: AmbientKind = mode === 'free' ? 'library' : mode;
-    ambient.current = startAmbient(kind);
-    setSound(Boolean(ambient.current));
-  };
-  useEffect(() => () => ambient.current?.stop(), []);
   useEffect(() => {
     if (outcome) {
-      stopSound();
       void focusApi.leaveCabin();
     }
   }, [outcome]);
@@ -491,6 +390,14 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
     };
   }, [running, paused, remaining, mode]);
 
+  useEffect(() => {
+    if (!immersive && !running) return;
+    document.documentElement.dataset.hideFloatingChat = 'true';
+    return () => {
+      delete document.documentElement.dataset.hideFloatingChat;
+    };
+  }, [immersive, running]);
+
   if (!ready) return <div className="fs-shell" aria-busy="true" style={{ minHeight: 320 }} />;
 
   const shownProgress = run ? progress : 0;
@@ -498,8 +405,11 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
   const train = mode === 'train' ? trainPosition(shownProgress) : null;
 
   const shellClass = immersive
-    ? 'fs-shell fixed inset-0 z-50 overflow-y-auto rounded-none'
+    ? 'fs-shell fixed inset-0 z-[60] overflow-y-auto rounded-none border-0'
     : 'fs-shell';
+
+  const videos = videosFor(mode, duration);
+  const activeVideoId = mode === 'free' ? (customYtId ?? null) : videos[videoIdx]?.id ?? null;
 
   const topbar = (
     <header className="fs-topbar">
@@ -514,14 +424,40 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
         ← Sân chơi tập trung
       </button>
       <div className="fs-brand">
-        <span>{copy.title}</span>
-        {running && mode !== 'free' && <span className="fs-pill warm">Chỗ {seat}</span>}
+        <span>{copy.title.split('•')[0].trim()}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ChillMusicControl active={!outcome} />
-        <button type="button" className="fs-pill warm" aria-pressed={sound} onClick={toggleSound}>
-          {sound ? `Âm thanh: ${copy.sound}` : 'Âm thanh: Tắt'}
-        </button>
+        {running && mode !== 'free' && !ytFailed && (
+          <div className="inline-flex rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] p-0.5 text-[11px] font-bold">
+            {videos.map((v, i) => (
+              <button
+                key={v.id}
+                type="button"
+                title={`${v.label} · video dài ${v.minutes} phút, phát đúng ${duration} phút của buổi học`}
+                onClick={() => {
+                  setYtFailed(false);
+                  setVideoIdx(i);
+                }}
+                className={`rounded-full px-2.5 py-1 cursor-pointer transition-colors ${
+                  videoIdx === i ? 'bg-[var(--fs-accent)] text-[var(--fs-ink)]' : 'text-[var(--fs-muted)] hover:text-[var(--fs-text)]'
+                }`}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {running && activeVideoId && !ytFailed && (
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+            aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+            className="fs-pill"
+          >
+            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[var(--fs-accent-hi)]" />}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setImmersive((v) => !v)}
@@ -565,7 +501,7 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
       <div className={shellClass}>
         {topbar}
         <div className="fs-focus">
-          <SceneStage mode={mode} progress={done ? 1 : shownProgress} paused passengers={passengers} seat={seat} />
+          <SceneStage mode={mode} progress={done ? 1 : shownProgress} paused />
           <div className="fs-hud">
             <div className="fs-hud-top">
               <span className="fs-pill warm">{done ? 'Hoàn thành' : 'Dừng sớm'}</span>
@@ -594,7 +530,7 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
       <div className={shellClass}>
         {topbar}
         <div className="fs-focus">
-          <SceneStage mode={mode} progress={0} paused passengers={passengers} seat={seat} />
+          <SceneStage mode={mode} progress={0} paused />
           <div className="fs-hud">
             <div className="fs-hud-top">
               <div className="fs-label">{copy.ask}</div>
@@ -684,17 +620,32 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
       <div className={shellClass}>
         {topbar}
         <div className="fs-focus">
-          <SceneStage mode={mode} progress={shownProgress} paused={paused} passengers={passengers} seat={seat} showControls />
-          <div className="fs-hud">
-            <div className="fs-hud-top">
-              <div className="fs-label">Tuyến Hà Nội – Sài Gòn • Phiên {duration} phút{run.label ? ` • ${run.label}` : ''}</div>
-              <div className="fs-sub" role="timer" aria-live="off">
-                {paused ? 'Tạm dừng' : <>Còn <span className="fs-big">{formatClock(msToNextStation(shownProgress, run.durationMs))}</span> đến ga {train.next.name}</>}
+          <SceneStage
+            mode={mode}
+            progress={shownProgress}
+            paused={paused}
+            showControls
+            videoIdx={videoIdx}
+            minutes={duration}
+            muted={muted}
+            ytFailed={ytFailed}
+            onYtFailed={() => setYtFailed(true)}
+          />
+          <div className="flex flex-col gap-3">
+            <div className="fs-hud">
+              <div className="fs-hud-top">
+                <div className="fs-label">Tuyến Hà Nội – Sài Gòn • Phiên {duration} phút{run.label ? ` • ${run.label}` : ''}</div>
+                <div className="fs-sub" role="timer" aria-live="off">
+                  {paused ? 'Tạm dừng' : <>Còn <span className="fs-big">{formatClock(msToNextStation(shownProgress, run.durationMs))}</span> đến ga {train.next.name}</>}
+                </div>
+                {stops}
               </div>
-              {stops}
+              {progressBar}
+              {controls}
             </div>
-            {progressBar}
-            {controls}
+            <div className="fs-hud">
+              <PlaceSeatGrid mode={mode} selectedSeat={seat} passengers={passengers} readonly compact />
+            </div>
           </div>
         </div>
       </div>
@@ -715,30 +666,43 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
           mode={mode}
           progress={shownProgress}
           paused={paused}
-          passengers={passengers}
-          seat={seat}
           showControls
+          videoIdx={videoIdx}
+          minutes={duration}
+          muted={muted}
+          ytFailed={ytFailed}
+          onYtFailed={() => setYtFailed(true)}
           customVideoId={customYtId}
           ytInput={ytInput}
-          onYtSubmit={applyCustomYt}
+          onYtSubmit={(raw) => {
+            setYtFailed(false);
+            applyCustomYt(raw);
+          }}
           ytError={ytError}
         />
-        <div className="fs-hud">
-          <div className="fs-hud-top">
-            <span className="fs-pill warm">Phiên {duration} phút • {level}</span>
-            {run.label && <div className="fs-label">{run.label}</div>}
-            <div className="fs-label">{paused ? 'Đang tạm dừng' : 'Thời gian còn lại'}</div>
-            <div className="fs-big" role="timer" aria-live="off">{formatClock(remaining)}</div>
-            <div className="fs-label">
-              {mode === 'cafe'
-                ? 'Ly cà phê đầy là hoàn thành phiên học.'
-                : mode === 'library'
-                  ? 'Ngọn nến cháy hết khi hoàn thành phiên học đêm.'
-                  : 'Dán link YouTube phía trên để học cùng video bạn muốn.'}
+        <div className="flex flex-col gap-3">
+          <div className="fs-hud">
+            <div className="fs-hud-top">
+              <span className="fs-pill warm">Phiên {duration} phút • {level}</span>
+              {run.label && <div className="fs-label">{run.label}</div>}
+              <div className="fs-label">{paused ? 'Đang tạm dừng' : 'Thời gian còn lại'}</div>
+              <div className="fs-big" role="timer" aria-live="off">{formatClock(remaining)}</div>
+              <div className="fs-label">
+                {mode === 'cafe'
+                  ? 'Ly cà phê đầy là hoàn thành phiên học.'
+                  : mode === 'library'
+                    ? 'Ngọn nến cháy hết khi hoàn thành phiên học đêm.'
+                    : 'Dán link YouTube phía trên để học cùng video bạn muốn.'}
+              </div>
             </div>
+            {progressBar}
+            {controls}
           </div>
-          {progressBar}
-          {controls}
+          {mode !== 'free' && (
+            <div className="fs-hud">
+              <PlaceSeatGrid mode={mode} selectedSeat={seat} passengers={passengers} readonly compact />
+            </div>
+          )}
         </div>
       </div>
     </div>

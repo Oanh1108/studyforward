@@ -7,10 +7,10 @@
   --fs-border: rgba(248, 228, 200, 0.15); --fs-text: #fbf2e6; --fs-muted: #d1c2b0;
   --fs-accent: #eb8c3e; --fs-accent-hi: #f6bd6f; --fs-ink: #1c120b;
   background: linear-gradient(160deg, var(--fs-shell) 0%, #19171c 58%, #1f1917 100%);
-  border: 1px solid var(--fs-border); border-radius: 24px; padding: clamp(16px, 2.5vw, 26px);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.32); display: grid; gap: 18px; color: var(--fs-text);
+  border: 1px solid var(--fs-border); border-radius: 24px; padding: clamp(12px, 1.8vw, 20px);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.32); display: grid; gap: 14px; color: var(--fs-text);
 }
-.fs-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 13px; border-bottom: 1px solid var(--fs-border); }
+.fs-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--fs-border); }
 .fs-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1rem; }
 .fs-logo { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, var(--fs-accent), #b55727); color: var(--fs-ink); font-weight: 800; font-size: 0.84rem; }
 .fs-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.81rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--fs-border); background: rgba(255, 240, 220, 0.05); color: var(--fs-muted); width: fit-content; cursor: default; }
@@ -43,20 +43,20 @@ button.fs-pill:hover { color: var(--fs-text); border-color: var(--fs-accent); }
 .fs-btn-stop { background: rgba(228, 116, 99, 0.13); color: #ffc5bc; border-color: rgba(228, 116, 99, 0.42); }
 .fs-btn-sm { padding: 7px 14px; font-size: 0.82rem; border-radius: 12px; min-height: 34px; }
 .fs-btn:focus-visible, .fs-chip:focus-visible, .fs-pill:focus-visible, .fs-input:focus-visible { outline: 2px solid var(--fs-accent-hi); outline-offset: 2px; }
-.fs-focus { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr); gap: 18px; }
+.fs-focus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 310px); align-items: start; gap: 18px; }
 .fs-stage { background: var(--fs-midnight); border: 1px solid var(--fs-border); border-radius: 20px; overflow: hidden; }
 .fs-stage svg { width: 100%; height: auto; display: block; }
-.fs-hud { background: var(--fs-panel); border: 1px solid var(--fs-border); border-radius: 20px; padding: clamp(16px, 2.2vw, 22px); display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
-.fs-hud-top { display: grid; gap: 10px; align-content: start; }
+.fs-hud { background: var(--fs-panel); border: 1px solid var(--fs-border); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.fs-hud-top { display: grid; gap: 8px; align-content: start; }
 .fs-label { font-size: 0.84rem; color: var(--fs-muted); }
-.fs-big { font-size: clamp(2rem, 4.3vw, 3.05rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; color: var(--fs-text); font-variant-numeric: tabular-nums; }
+.fs-big { font-size: clamp(1.85rem, 3.2vw, 2.5rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; color: var(--fs-text); font-variant-numeric: tabular-nums; }
 .fs-sub { font-size: clamp(1rem, 2vw, 1.18rem); font-weight: 700; color: var(--fs-accent-hi); }
 .fs-progress { display: grid; gap: 8px; }
 .fs-progress-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: var(--fs-muted); }
 .fs-bar { height: 10px; border-radius: 999px; background: rgba(255, 240, 220, 0.11); overflow: hidden; }
 .fs-bar > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--fs-accent), var(--fs-accent-hi)); transition: width 0.5s linear; }
-.fs-controls { display: flex; flex-wrap: wrap; gap: 10px; }
-.fs-controls .fs-btn { flex: 1 1 120px; }
+.fs-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.fs-controls .fs-btn { flex: 1 1 100px; min-height: 38px; padding: 8px 12px; }
 .fs-route { background: var(--fs-panel); border: 1px solid var(--fs-border); border-radius: 20px; padding: 16px 18px; display: grid; gap: 14px; }
 .fs-route-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .fs-stops { display: grid; grid-template-columns: repeat(var(--fs-stops, 6), 1fr); gap: 6px; position: relative; padding-top: 4px; list-style: none; margin: 0; padding-left: 0; }

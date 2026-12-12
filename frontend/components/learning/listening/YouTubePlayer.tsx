@@ -77,9 +77,11 @@ interface YouTubePlayerProps {
   /** A YouTube error number, or 0 when the player itself could not be loaded. */
   onError: (code: number) => void;
   onEnded?: () => void;
+  /** Stop playing this many seconds into the video (the player then reports it has ended). */
+  endSeconds?: number;
 }
 
-export function YouTubePlayer({ videoId, onReady, onError, onEnded }: YouTubePlayerProps) {
+export function YouTubePlayer({ videoId, onReady, onError, onEnded, endSeconds }: YouTubePlayerProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onReady, onError, onEnded });
   useEffect(() => {
@@ -98,7 +100,15 @@ export function YouTubePlayer({ videoId, onReady, onError, onEnded }: YouTubePla
         host.replaceChildren(slot);
         player = new YT.Player(slot, {
           videoId,
-          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3, origin: window.location.origin },
+          playerVars: {
+            playsinline: 1,
+            rel: 0,
+            modestbranding: 1,
+            cc_load_policy: 0,
+            iv_load_policy: 3,
+            origin: window.location.origin,
+            ...(endSeconds ? { start: 0, end: Math.round(endSeconds) } : {}),
+          },
           events: {
             onReady: (event) => {
               if (gone) return;
@@ -123,7 +133,7 @@ export function YouTubePlayer({ videoId, onReady, onError, onEnded }: YouTubePla
       player?.destroy?.();
       host?.replaceChildren();
     };
-  }, [videoId]);
+  }, [videoId, endSeconds]);
 
   return <div ref={hostRef} className="h-full w-full [&>iframe]:h-full [&>iframe]:w-full" />;
 }
