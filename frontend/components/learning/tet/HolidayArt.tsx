@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowRight, Sparkles, Volume2 } from "lucide-react";
 import type { HolidayTheme2027 } from "@/lib/holidayThemes2027";
 
@@ -117,16 +117,72 @@ function speakWord(text: string) {
   }
 }
 
+/**
+ * null until the browser has been asked (so server and first client render match), then true/false:
+ * false when the visitor prefers reduced motion or has Data Saver on, so no video is downloaded for them.
+ */
+function useVideoAllowed(): boolean | null {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+      setAllowed(!reduceMotion.matches && !saveData);
+    };
+    sync();
+    reduceMotion.addEventListener("change", sync);
+    return () => reduceMotion.removeEventListener("change", sync);
+  }, []);
+  return allowed;
+}
+
+/**
+ * Looping Christmas tree video for the Hero. Pexels clip 19403780 (Pexels licence, free for commercial use), cropped
+ * square, 640px, no sound, end cross-faded into the start. The clip is on black, so "screen" blending lets the dark
+ * green card show through, and the mask fades the edges (the camera zooms in, so the picture can fill the frame).
+ */
+function ChristmasHeroVideo() {
+  return (
+    <>
+      {/* One video for every screen size: a dimmed backdrop on phones, the framed box on the right from md up. */}
+      <video
+        className="absolute bottom-0 right-0 h-full w-full object-cover mix-blend-screen opacity-60 md:opacity-100 md:[mask-image:radial-gradient(ellipse_72%_78%_at_62%_52%,black_42%,transparent_100%)]"
+        src="/videos/xmas-hero.mp4"
+        poster="/images/xmas-hero-poster.jpg"
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        tabIndex={-1}
+      />
+      {/* Phones only: darkens the backdrop so the greeting and button stay readable. */}
+      <div className="absolute inset-0 bg-[var(--hero-a)]/45 md:hidden" />
+    </>
+  );
+}
+
 /** Rich, multi-layered animated SVG artwork rendered on the Hero for non-Tết 2027 holidays. */
 export function HolidayHeroArt({ holiday }: { holiday: HolidayTheme2027 }) {
+  const videoAllowed = useVideoAllowed();
+  const showVideo = holiday.id === "christmas_2027" && videoAllowed === true;
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-[25rem] overflow-hidden xl:block">
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute overflow-hidden ${
+        showVideo
+          ? "inset-0 md:left-auto md:right-0 md:w-[18rem] md:[mask-image:linear-gradient(to_right,transparent,black_40%)] xl:w-[25rem] xl:[mask-image:none]"
+          : "inset-y-0 right-0 hidden w-[25rem] origin-bottom-right scale-[0.8] [mask-image:linear-gradient(to_right,transparent,black_40%)] md:block xl:scale-100 xl:[mask-image:none]"
+      }`}
+    >
       <style href="sf-holiday-art-motion" precedence="default">{ART_MOTION_CSS}</style>
       {/* Ambient pulsing festive glow */}
       <div className="sf-float absolute -right-8 -top-10 h-60 w-60 rounded-full bg-amber-300/20 blur-3xl" />
       <div className="absolute bottom-0 right-24 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
 
-      {holiday.id === "christmas_2027" && (
+      {showVideo && <ChristmasHeroVideo />}
+      {/* The drawn tree stays as the fallback for visitors who should not get a video */}
+      {holiday.id === "christmas_2027" && videoAllowed === false && (
         <svg viewBox="0 0 380 280" className="absolute bottom-0 right-1 h-72 w-[24.5rem] drop-shadow-xl">
           {/* Top pine garland + blinking fairy lights */}
           <path d="M20,10 Q110,42 200,12 Q290,42 375,10" fill="none" stroke="#166534" strokeWidth="10" strokeLinecap="round" />

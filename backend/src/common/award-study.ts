@@ -3,6 +3,7 @@ import type { User } from '../users/user.entity.js';
 import type { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { dayKey } from './day.js';
 import { addStudyMinutes } from './study-hours.js';
+import { creditStars, streakBonus } from '../companion/companion.logic.js';
 
 /** XP, study minutes, streak and the daily activity log, for one minute of practice. */
 export async function awardStudy(
@@ -19,10 +20,14 @@ export async function awardStudy(
 
   const todayStr = dayKey();
   const yesterday = dayKey(Date.now() - 86400000);
+  const firstToday = user.lastActiveDate !== todayStr;
   if (!user.lastActiveDate) user.streakDays = 1;
   else if (user.lastActiveDate === yesterday) user.streakDays = (user.streakDays || 0) + 1;
   else if (user.lastActiveDate !== todayStr) user.streakDays = 1;
   user.lastActiveDate = todayStr;
+  // Stars to spend on the character and pet: one per few minutes of practice, plus a bonus for keeping a streak.
+  creditStars(user, 1);
+  user.stars = (user.stars || 0) + streakBonus(user.streakDays, firstToday);
   await userRepo.save(user);
 
   let activity = await activityRepo.findOne({ where: { userId, date: todayStr } });

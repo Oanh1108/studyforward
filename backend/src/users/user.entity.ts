@@ -68,6 +68,14 @@ export class User {
   @Column({ type: 'int', default: 0 })
   xpPoints: number;
 
+  /** Stars to spend on the character and pet (see companion/). Separate from xpPoints: spending never affects rank. */
+  @Column({ type: 'int', default: 0 })
+  stars: number;
+
+  /** Minutes studied since the last whole star. */
+  @Column({ type: 'int', default: 0 })
+  starMinutes: number;
+
   @Column({ type: 'boolean', default: true })
   reminderEnabled: boolean;
 

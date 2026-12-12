@@ -1,5 +1,6 @@
 "use client";
 
+import { SCAFFOLD, addScaffold, hasScaffold, withoutScaffold } from '@/lib/dictation/summaryScaffold';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, Check, FileAudio, Headphones, Loader2, Mic, MonitorPlay, Sparkles, Square, Upload, Wand2 } from 'lucide-react';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
@@ -24,7 +25,7 @@ import { SummaryResult } from './summary/SummaryResult';
 type SourceKind = SavedSummary['source'];
 
 const SOURCES: { id: SourceKind; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'toeic', label: 'TOEIC Part 3–4', Icon: Headphones },
+  { id: 'toeic', label: 'TOEIC', Icon: Headphones },
   { id: 'youtube', label: 'YouTube', Icon: MonitorPlay },
   { id: 'audio', label: 'File audio', Icon: FileAudio },
 ];
@@ -35,8 +36,12 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5';
 const field = 'w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none';
-const segmented = 'inline-flex flex-wrap rounded-full bg-[var(--bg-subtle)] p-1';
-const segment = (on: boolean) => `min-h-8 rounded-full px-3 text-xs font-bold cursor-pointer ${focusRing} ${on ? 'bg-[var(--brand)] text-white' : 'text-[var(--text-secondary)]'}`;
+const segmented = 'inline-flex h-9 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5';
+const segment = (on: boolean) => `inline-flex h-full items-center justify-center rounded-full px-3 text-xs font-bold whitespace-nowrap cursor-pointer ${focusRing} ${on ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`;
+const toolbarSelect = 'w-fit shrink-0 [&>button]:h-9 [&>button]:min-h-0 [&>button]:rounded-full [&>button]:border-[var(--border)] [&>button]:bg-[var(--bg-subtle)] [&>button]:px-3 [&>button]:gap-1.5 [&>button]:text-xs [&>button_svg]:h-3.5 [&>button_svg]:w-3.5';
+const toolbarSegmented = segmented;
+const toolbarSegment = (on: boolean) => `inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-bold whitespace-nowrap cursor-pointer ${focusRing} ${on ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`;
+const gradeButton = `inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[var(--brand)] px-6 text-sm font-bold text-white shadow-[0_8px_20px_-8px_var(--brand)] hover:brightness-95 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ${focusRing}`;
 
 const owner = () => currentOwner(window.localStorage, window.sessionStorage);
 
@@ -114,7 +119,9 @@ export function SummaryPractice() {
   useEffect(() => {
     setRightView('result');
   }, [lesson]);
-  const words = countWords(draft);
+  // the starters the learner tapped are not their words, so they do not count towards the minimum
+  const words = countWords(withoutScaffold(draft));
+  const answerRef = useRef<HTMLTextAreaElement>(null);
   const missing = !original.trim() ? 'Chưa có nội dung gốc của đoạn nghe.' : words < 5 ? 'Viết hoặc nói ít nhất 5 từ.' : null;
 
   // read again when a mark arrives, also one asked for before leaving this tab
@@ -221,7 +228,7 @@ export function SummaryPractice() {
         title={done ? `Đã chấm: ${score}%` : 'Chưa chấm tóm tắt'}
         className={`flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold tabular-nums cursor-pointer ${focusRing} ${
           selected
-            ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
+            ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]'
             : done
               ? score >= 80
                 ? 'border-emerald-500/35 bg-emerald-500/5 text-[var(--text-primary)] hover:border-[var(--brand)]'
@@ -251,46 +258,38 @@ export function SummaryPractice() {
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-      <section aria-labelledby="listen-title" className={`${card} space-y-3 lg:col-start-1 lg:row-start-1`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="listen-title" className="text-base font-extrabold text-[var(--text-primary)]">1. Nghe</h2>
-            <div role="group" aria-label="Nguồn bài nghe" className={segmented}>
-              {SOURCES.map(({ id, label, Icon }) => (
-                <button key={id} type="button" aria-pressed={source === id} onClick={() => { keep({ source: id }); setSourceError(null); }} className={`inline-flex items-center gap-1.5 ${segment(source === id)}`}>
-                  <Icon className="h-3.5 w-3.5" /> {label}
-                </button>
-              ))}
-            </div>
+      <section aria-labelledby="listen-title" className={`${card} !p-4 space-y-3 lg:col-start-1 lg:row-start-1`}>
+          <h2 id="listen-title" className="text-base font-extrabold text-[var(--text-primary)]">1. Nghe</h2>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Select value={source} onChange={(v) => { keep({ source: v as SourceKind }); setSourceError(null); }} options={SOURCES.map(({ id, label }) => ({ value: id, label }))} ariaLabel="Nguồn bài nghe" variant="filter" className={toolbarSelect} />
+            {source === 'toeic' && test && item && (
+              <>
+                <Select value={year} onChange={(v) => keep({ year: Number(v), testNumber: 0, itemIndex: 0 })} options={TOEIC.map((y) => ({ value: y.year, label: `ETS ${y.year}` }))} ariaLabel="Năm" variant="filter" className={toolbarSelect} />
+                <Select value={test.test} onChange={(v) => keep({ year, testNumber: Number(v), itemIndex: 0 })} options={tests.map((t) => ({ value: t.test, label: `Test ${t.test}` }))} ariaLabel="Test" variant="filter" className={toolbarSelect} />
+                <div role="group" aria-label="Part" className={toolbarSegmented}>
+                  {([3, 4] as const).map((p) => (
+                    <button key={p} type="button" aria-pressed={part === p} onClick={() => keep({ part: p, itemIndex: 0 })} className={toolbarSegment(part === p)}>Part {p}</button>
+                  ))}
+                </div>
+                <Select
+                  value={Math.max(0, items.findIndex((i) => i.id === item.id))}
+                  onChange={(v) => keep({ itemIndex: Number(v) })}
+                  options={items.map((i, n) => ({ value: n, label: i.label.replace(/^Câu\s*/, '') }))}
+                  ariaLabel="Chọn đoạn nghe"
+                  variant="filter"
+                  className={toolbarSelect}
+                />
+              </>
+            )}
           </div>
 
           {source === 'toeic' && test && item && (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select value={year} onChange={(v) => keep({ year: Number(v), testNumber: 0, itemIndex: 0 })} options={TOEIC.map((y) => ({ value: y.year, label: `ETS ${y.year}` }))} ariaLabel="Năm" variant="filter" className="w-36" />
-                <Select value={test.test} onChange={(v) => keep({ year, testNumber: Number(v), itemIndex: 0 })} options={tests.map((t) => ({ value: t.test, label: `Test ${t.test}` }))} ariaLabel="Test" variant="filter" className="w-32" />
-                <div role="group" aria-label="Part" className={segmented}>
-                  {([3, 4] as const).map((p) => (
-                    <button key={p} type="button" aria-pressed={part === p} onClick={() => keep({ part: p, itemIndex: 0 })} className={segment(part === p)}>Part {p}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                  <span className="font-semibold">Chọn đoạn nghe</span>
-                  <span className="tabular-nums font-medium text-[var(--text-muted)]">
-                    Đã chấm {items.filter((i) => scores[`toeic:${test.id}:${i.id}`] !== undefined).length}/{items.length} đoạn
-                  </span>
-                </div>
-                <div role="group" aria-label="Chọn đoạn" className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                  {items.map((i, n) => chip(`toeic:${test.id}:${i.id}`, i.id === item.id, i.label.replace(/^Câu\s*/, ''), () => keep({ itemIndex: n })))}
-                </div>
-              </div>
-              {toeicClip ? (
-                <AudioClipPlayer key={`${test.id}:${item.id}`} src={audioUrl(audioFor(test, part))} start={toeicClip.start} end={toeicClip.end} onError={() => setSourceError('Không tải được file nghe.')} />
-              ) : (
-                <p className="text-sm text-[var(--text-muted)]">Đoạn này chưa có mốc thời gian.</p>
-              )}
-            </>
+            toeicClip ? (
+              <AudioClipPlayer key={`${test.id}:${item.id}`} src={audioUrl(audioFor(test, part))} start={toeicClip.start} end={toeicClip.end} onError={() => setSourceError('Không tải được file nghe.')} />
+            ) : (
+              <p className="text-sm text-[var(--text-secondary)]">Đoạn này chưa có mốc thời gian.</p>
+            )
           )}
 
           {source === 'youtube' && (
@@ -314,7 +313,7 @@ export function SummaryPractice() {
                   )}
                 </>
               ) : (
-                <p className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">Video dài sẽ được chia thành các đoạn khoảng 2 phút.</p>
+                <p className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-secondary)]">Video dài sẽ được chia thành các đoạn khoảng 2 phút.</p>
               )}
             </>
           )}
@@ -324,7 +323,7 @@ export function SummaryPractice() {
               <label className="flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center hover:border-[var(--brand)]">
                 <Upload className="h-6 w-6 text-[var(--brand-text)]" aria-hidden="true" />
                 <span className="text-sm font-bold text-[var(--text-primary)]">{file ? file.name : 'Chọn file MP3, WAV hoặc M4A'}</span>
-                <span className="text-xs text-[var(--text-muted)]">File ở lại trên máy bạn</span>
+                <span className="text-xs text-[var(--text-secondary)]">File ở lại trên máy bạn</span>
                 <input type="file" accept="audio/*" className="sr-only" onChange={(e) => { chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
               {fileUrl && (
@@ -335,7 +334,7 @@ export function SummaryPractice() {
                       {writingOut ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Wand2 className="h-4 w-4" aria-hidden="true" />}
                       {writingOut ? 'Đang chép lời...' : 'Chép lời tự động'}
                     </button>
-                    <span className="text-xs text-[var(--text-muted)]">{fileText ? `Đã có nội dung gốc (${countWords(fileText)} từ)` : 'Lần đầu phải tải mô hình, hơi lâu'}</span>
+                    <span className="text-xs text-[var(--text-secondary)]">{fileText ? `Đã có nội dung gốc (${countWords(fileText)} từ)` : 'Lần đầu phải tải mô hình, hơi lâu'}</span>
                   </div>
                   <details className="text-sm">
                     <summary className="cursor-pointer font-bold text-[var(--text-secondary)]">Dán hoặc sửa nội dung gốc (sẽ thấy đáp án)</summary>
@@ -353,7 +352,7 @@ export function SummaryPractice() {
           )}
         </section>
 
-        <section aria-labelledby="summary-title" className={`${card} space-y-3 lg:col-start-2 lg:row-start-1 lg:row-span-2`}>
+        <section aria-labelledby="summary-title" className={`${card} flex flex-col gap-3 self-stretch lg:col-start-2 lg:row-start-1 lg:row-span-2`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="summary-title" className="text-base font-extrabold text-[var(--text-primary)]">
               {result && rightView === 'result' ? '2. Kết quả' : '2. Tóm tắt'}
@@ -383,14 +382,35 @@ export function SummaryPractice() {
             <SummaryResult result={result} original={original} onRetry={retry} onNext={next} embedded />
           ) : (
             <>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Gợi ý khung tóm tắt">
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">Gợi ý khung:</span>
+                {SCAFFOLD[language].map((label) => {
+                  const used = hasScaffold(draft, label);
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      disabled={used}
+                      onClick={() => {
+                        setDraft(lesson, (before) => addScaffold(before, label, 4000));
+                        answerRef.current?.focus();
+                      }}
+                      className={`min-h-8 rounded-full border px-3 text-xs font-bold ${focusRing} ${used ? 'cursor-default border-transparent bg-[var(--brand-light)] text-[var(--brand-text)]' : 'cursor-pointer border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--brand)] hover:text-[var(--text-primary)]'}`}
+                    >
+                      {used ? '✓ ' : '+ '}{label}
+                    </button>
+                  );
+                })}
+              </div>
               <textarea
+                ref={answerRef}
                 rows={7}
                 value={draft}
                 maxLength={4000}
                 onChange={(e) => setDraft(lesson, () => e.target.value)}
-                placeholder={language === 'vi' ? 'Ai nói với ai? Chuyện gì? Sẽ làm gì tiếp?' : 'Who is speaking? What happened? What comes next?'}
+                placeholder={language === 'vi' ? 'Viết bằng lời của bạn, hoặc bấm một gợi ý khung ở trên để bắt đầu.' : 'Write it in your own words, or tap a starter above to begin.'}
                 aria-label="Bản tóm tắt của bạn"
-                className={`${field} min-h-[168px] max-h-[360px] resize-y text-base leading-7`}
+                className={`${field} min-h-44 flex-1 resize-y text-base leading-7`}
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -420,10 +440,10 @@ export function SummaryPractice() {
                     </span>
                   )}
                   <span className="text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
-                    {words < 5 ? `${words}/5 từ (tối thiểu 5 từ)` : `${words} từ`}
+                    {words < 5 ? `Viết thêm ${5 - words} từ nữa để chấm bài` : `${words} từ`}
                   </span>
                 </div>
-                <button type="button" onClick={grade} disabled={grading.includes(lesson) || !!missing} className={`${primaryButton} !min-h-10`}>
+                <button type="button" onClick={grade} disabled={grading.includes(lesson) || !!missing} className={gradeButton}>
                   {grading.includes(lesson) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
                   Chấm % hiểu bài
                 </button>
@@ -438,15 +458,17 @@ export function SummaryPractice() {
           )}
         </section>
 
-      <section aria-labelledby="summary-note-title" className={`${card} space-y-3 lg:col-start-1 lg:row-start-2`}>
-        <h2 id="summary-note-title" className="text-base font-extrabold text-[var(--text-primary)]">3. Ghi chú</h2>
+      <section aria-labelledby="summary-note-title" className={`${card} !p-4 space-y-3 lg:col-start-1 lg:row-start-2`}>
+        <h2 id="summary-note-title" className="text-base font-extrabold text-[var(--text-primary)]">Ghi chú <span className="text-sm font-medium text-[var(--text-secondary)]">· tùy chọn</span></h2>
         {/* one note for each stretch being summarized; it shows up on the Notes page like the others */}
-        <SentenceNote
-          key={lesson}
-          target={{ type: 'lesson', id: `summary:${lesson}`.slice(0, 200), name: `Tóm tắt · ${title}`.slice(0, 200), at: 0 }}
-          label="Ghi chú cho đoạn tóm tắt này"
-          placeholder="Ý chính, từ mới, câu hay muốn nhớ. Ghi mỗi dòng dạng 'từ: nghĩa' để tạo file nghe lại..."
-        />
+        <div className="[&_textarea]:border [&_textarea]:border-[var(--border)] [&_textarea]:bg-[var(--bg-subtle)] [&_textarea]:rounded-xl [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:h-28 [&_textarea]:min-h-28 [&_textarea:focus]:border-[var(--brand)] [&_[role=status]]:text-[var(--text-secondary)] [&_h4>span]:text-[var(--text-secondary)] [&_section>p]:text-[var(--text-secondary)]">
+          <SentenceNote
+            key={lesson}
+            target={{ type: 'lesson', id: `summary:${lesson}`.slice(0, 200), name: `Tóm tắt · ${title}`.slice(0, 200), at: 0 }}
+            label="Ghi chú cho đoạn tóm tắt này"
+            placeholder="Ý chính, từ mới, câu hay muốn nhớ. Ghi mỗi dòng dạng 'từ: nghĩa' để tạo file nghe lại..."
+          />
+        </div>
       </section>
     </div>
   );

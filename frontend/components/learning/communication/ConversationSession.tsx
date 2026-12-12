@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle, ArrowLeft, Bookmark, Check, CheckCircle2, Circle, Languages, Lightbulb, Loader2, Mic, RotateCcw, Send,
-  Square, Volume2, VolumeX,
+  Square, Volume2, VolumeX, MessagesSquare,
 } from 'lucide-react';
 import {
   MAX_MESSAGE_CHARS, applyReply, clearConversation, emptyConversation, loadConversation, saveConversation, spokenTurns,
@@ -28,7 +28,7 @@ const card = 'rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]';
 const iconButton = `flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${focusRing}`;
 
 export function ConversationSession({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) {
-  const Icon = SCENARIO_ICONS[scenario.id];
+  const Icon = SCENARIO_ICONS[scenario.id] ?? MessagesSquare;
   const [conversation, setConversation] = useState<Conversation>(emptyConversation);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);

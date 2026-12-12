@@ -90,12 +90,54 @@ export const LIBRARY: LibraryVideo[] = [
   american('B2', '2waCD4L58dY', 537, 'Gossip and rumours'),
 ];
 
+/** What an admin changed about the library; the server keeps one row per video id (see the backend's LibraryVideo). */
+export interface LibraryChange {
+  id: string;
+  title: string;
+  series: string;
+  level: string;
+  seconds: number;
+  hidden: boolean;
+}
+
+/** A video as the list shows it, with what the admin did to it. */
+export interface ManagedVideo extends LibraryVideo {
+  /** Left out of the learners' list. */
+  hidden: boolean;
+  /** Added by an admin (not one of the ready-made ones). */
+  custom: boolean;
+  /** A ready-made video the admin edited or hid. */
+  changed: boolean;
+}
+
+/** The ready-made list with the admin's changes applied, then the videos the admin added. */
+export function mergeLibrary(builtIn: LibraryVideo[], changes: LibraryChange[]): ManagedVideo[] {
+  const byId = new Map(changes.map((c) => [c.id, c]));
+  const known = new Set(builtIn.map((v) => v.id));
+  const from = (c: LibraryChange): LibraryVideo => ({ id: c.id, title: c.title, series: c.series, level: c.level as Level, seconds: c.seconds });
+  return [
+    ...builtIn.map((v) => {
+      const c = byId.get(v.id);
+      return c ? { ...from(c), hidden: c.hidden, custom: false, changed: true } : { ...v, hidden: false, custom: false, changed: false };
+    }),
+    ...changes.filter((c) => !known.has(c.id)).map((c) => ({ ...from(c), hidden: c.hidden, custom: true, changed: false })),
+  ];
+}
+
+/** "4:17", "4.17" or "257" as seconds; 0 when empty or not understood. */
+export function parseDuration(text: string): number {
+  const t = text.trim();
+  const clockForm = t.match(/^(\d{1,3})[:.](\d{1,2})$/);
+  if (clockForm) return Number(clockForm[1]) * 60 + Number(clockForm[2]);
+  return /^\d+$/.test(t) ? Number(t) : 0;
+}
+
 export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** With no level picked, take one of each in turn so the first row offers something for everybody. */
-export function pickVideos(level: Level | 'all', videos: LibraryVideo[] = LIBRARY): LibraryVideo[] {
+export function pickVideos<T extends LibraryVideo = LibraryVideo>(level: Level | 'all', videos: T[] = LIBRARY as T[]): T[] {
   if (level !== 'all') return videos.filter((v) => v.level === level);
   const groups = LEVELS.map((l) => videos.filter((v) => v.level === l));
   const longest = Math.max(0, ...groups.map((g) => g.length));

@@ -22,6 +22,8 @@ export interface PracticeSpec {
   audioSrc?: string;
   /** Sentences grouped by the thing they belong to, so results can be saved per item. */
   groups?: { id: string; segmentIds: string[] }[];
+  /** Optional starting mode when launched from a browser with a mode toggle. */
+  initialMode?: 'dictation' | 'shadowing';
 }
 
 export interface SegmentOutcome {

@@ -10,6 +10,7 @@ import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { dayKey } from '../common/day.js';
 import { addStudyMinutes } from '../common/study-hours.js';
+import { creditStars, streakBonus } from '../companion/companion.logic.js';
 
 const BASE_LESSONS: Partial<Lesson>[] = [
   {
@@ -483,6 +484,7 @@ export class CoursesService implements OnModuleInit {
       // Calculate streak
       const todayStr = dayKey();
       const yesterday = dayKey(Date.now() - 86400000);
+      const firstToday = user.lastActiveDate !== todayStr;
 
       if (!user.lastActiveDate || user.lastActiveDate === '') {
         user.streakDays = 1;
@@ -492,6 +494,11 @@ export class CoursesService implements OnModuleInit {
         user.streakDays = 1;
       }
       user.lastActiveDate = todayStr;
+      // Stars only the first time a lesson is finished: doing the same one again must not be a way to farm them.
+      if (isFirstTimeCompleted) {
+        creditStars(user, studyMins);
+        user.stars = (user.stars || 0) + streakBonus(user.streakDays, firstToday);
+      }
 
       await this.userRepo.save(user);
 

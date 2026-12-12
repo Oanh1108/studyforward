@@ -25,8 +25,13 @@ const videoInAddress = () => {
 /** Prefer real YouTube thumbnail over auto-generated gradient slides when a video has a youtubeId. */
 const thumbOf = (v: CourseVideo) => {
   if (v.coverUrl && (!v.youtubeId || !isAutoCover(v.coverUrl))) return v.coverUrl;
-  if (v.youtubeId) return `https://img.youtube.com/vi/${v.youtubeId}/mqdefault.jpg`;
+  if (v.youtubeId) return `https://img.youtube.com/vi/${v.youtubeId}/maxresdefault.jpg`;
   return v.coverUrl || '';
+};
+const fallbackThumb = (v: CourseVideo, e: React.SyntheticEvent<HTMLImageElement>) => {
+  if (!v.youtubeId) return;
+  const hq = `https://img.youtube.com/vi/${v.youtubeId}/hqdefault.jpg`;
+  if (e.currentTarget.src !== hq) e.currentTarget.src = hq;
 };
 const menuItem = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold data-[focus]:bg-[var(--bg-subtle)] cursor-pointer';
 
@@ -59,8 +64,6 @@ export function ToeicVideoCourse({
   const [busyDelete, setBusyDelete] = useState(false);
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'browse' | 'studio'>('browse');
-  const [navTab, setNavTab] = useState<'home' | 'test' | 'theory' | 'watched'>('home');
-  const [unwatchedOnly, setUnwatchedOnly] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -75,46 +78,30 @@ export function ToeicVideoCourse({
   }, [load]);
 
   const every = videos ?? [];
-  const all =
-    navTab === 'home'
-      ? every
-      : navTab === 'watched'
-        ? every.filter((v) => v.watched)
-        : every.filter((v) => kindOf(v) === navTab);
+  const all = every;
   // a playlist is the videos of one test; one whose last video was removed falls back to everything
   const selectedYear = all.some((v) => yearOf(v.testName) === year) ? year : null;
   const inYear = selectedYear === null ? all : all.filter((v) => yearOf(v.testName) === selectedYear);
   const selected = inYear.some((v) => v.testName === playlist) ? playlist : null;
   const inPlaylist = selected === null ? inYear : inYear.filter((v) => v.testName === selected);
   const byPart = part === 'all' ? inPlaylist : inPlaylist.filter((v) => v.part === part);
-  const byWatch = unwatchedOnly ? byPart.filter((v) => !v.watched) : byPart;
   const q = search.trim().toLowerCase();
   const shown = q
-    ? byWatch.filter(
+    ? byPart.filter(
         (v) =>
           v.title.toLowerCase().includes(q) ||
           v.testName.toLowerCase().includes(q) ||
           partLabel(v.part, kindOf(v)).toLowerCase().includes(q),
       )
-    : byWatch;
+    : byPart;
   const watching = watchId !== null && (videos === null || every.some((v) => v.id === watchId));
   // a link or a reload may name a video of the other tab
   useEffect(() => {
     const named = videos?.find((v) => v.id === watchId);
     if (named) setKind(kindOf(named));
   }, [videos, watchId]);
-  const chooseNav = (next: 'home' | 'test' | 'theory' | 'watched') => {
-    setNavTab(next);
-    if (next === 'test' || next === 'theory') setKind(next);
-    setPart('all');
-    setPlaylist(null);
-    setYear(null);
-    setUnwatchedOnly(false);
-    setViewMode('browse');
-  };
   const active = shown.find((v) => v.id === watchId) ?? shown[0];
   const position = active ? shown.indexOf(active) : -1;
-  const parts = [...new Set(inPlaylist.map((v) => v.part))].sort((a, b) => a - b);
 
   useEffect(() => {
     const read = () => setWatchId(videoInAddress());
@@ -235,9 +222,6 @@ export function ToeicVideoCourse({
       onYear={(y) => { setYear(y); setPlaylist(null); setPart('all'); }}
       selected={selected}
       onSelect={(name) => { setPlaylist(name); setPart('all'); }}
-      parts={parts}
-      part={part}
-      onPart={setPart}
       stacked={stacked}
     >
       {/* in the grid every test has its own control in its heading */}
@@ -247,9 +231,9 @@ export function ToeicVideoCourse({
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          {watching && (
+      <header className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {watching ? (
             <button
               type="button"
               onClick={toGrid}
@@ -260,43 +244,14 @@ export function ToeicVideoCourse({
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Quay lại</span>
             </button>
-          )}
-
-          {!watching && every.length > 0 && (
-            <div role="tablist" aria-label="Phân loại video" className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1">
-              {(
-                [
-                  { id: 'home', label: 'Tất cả' },
-                  { id: 'test', label: 'Chữa đề' },
-                  { id: 'theory', label: 'Lý thuyết' },
-                  { id: 'watched', label: 'Đã xem' },
-                ] as const
-              ).map(({ id, label }) => {
-                const activeTab = viewMode === 'browse' && navTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab}
-                    onClick={() => chooseNav(id)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                      activeTab
-                        ? 'bg-[var(--brand)] text-[var(--on-brand)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+          ) : (
+            all.length > 0 && filters(false)
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!watching && every.length > 0 && (
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-52">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
               <input
                 type="search"
@@ -461,23 +416,9 @@ export function ToeicVideoCourse({
         </div>
       ) : !watching ? (
         <div className="space-y-4">
-          {/* Clean single-row filter bar: Playlist & Part dropdowns + Unwatched toggle */}
-          {all.length > 0 && (
+          {isAdmin && selected !== null && (
             <div className="flex flex-wrap items-center gap-2">
-              {filters(false)}
-              <button
-                type="button"
-                aria-pressed={unwatchedOnly}
-                onClick={() => setUnwatchedOnly((u) => !u)}
-                className={`min-h-9 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
-                  unwatchedOnly
-                    ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--on-brand)]'
-                    : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                Chưa xem
-              </button>
-              {isAdmin && selected !== null && accessControl(selected, !!inPlaylist[0]?.isPublic)}
+              {accessControl(selected, !!inPlaylist[0]?.isPublic)}
             </div>
           )}
 
@@ -555,7 +496,7 @@ export function ToeicVideoCourse({
                               >
                                 {thumbOf(v) ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={thumbOf(v)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                  <img src={thumbOf(v)} alt="" loading="lazy" onError={(e) => fallbackThumb(v, e)} className="h-full w-full object-cover" />
                                 ) : (
                                   <Play className="mx-auto h-5 w-5 text-[var(--brand)]" />
                                 )}
@@ -635,7 +576,7 @@ export function ToeicVideoCourse({
                         <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-[var(--border)]/80 bg-[var(--bg-muted)] shadow-2xs transition-all duration-200 group-hover:rounded-lg group-hover:shadow-md">
                           {thumb ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105" />
+                            <img src={thumb} alt="" loading="lazy" onError={(e) => fallbackThumb(v, e)} className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105" />
                           ) : (
                             <Play className="h-10 w-10 text-[var(--brand)]" aria-hidden="true" />
                           )}
@@ -750,7 +691,7 @@ export function ToeicVideoCourse({
                           <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]/80 bg-[var(--bg-muted)]">
                             {thumbOf(v) ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={thumbOf(v)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                              <img src={thumbOf(v)} alt="" loading="lazy" onError={(e) => fallbackThumb(v, e)} className="h-full w-full object-cover" />
                             ) : (
                               <Play className="mx-auto mt-3 h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
                             )}

@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Eye, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, Eye, Lightbulb, Headphones, Mic, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
 import { compareWords, type WordComparison } from '@/lib/speechAudio';
 
 import type { PracticeSegment, PracticeSpec, SegmentOutcome } from './types';
 import { PracticeSummary } from './PracticeSummary';
+import { ShadowingPanel } from './ShadowingPanel';
 import { NotedWords } from '../notes/NoteAudio';
 import { useSegmentPlayer } from './useSegmentPlayer';
 import { useStudyClock } from '../useStudyClock';
+import { CheckedTextarea } from './CheckedTextarea';
+import { useTypingHint } from './useTypingHint';
 import { Key, PracticeHeader, ProgressTrack, ResultView, focusRing, primaryButton, quietButton } from './PracticeParts';
 import { SPEEDS, usePlaybackSpeed, usePracticeKeys, useTranslation } from './usePracticeControls';
 import { clearResume, groupsCompletedBy, loadResume, saveResume } from '@/lib/dictation/session';
@@ -48,6 +51,11 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { play, stop, seek, setRate, isPlaying, notice, progress, duration, volume, setVolume } = useSegmentPlayer();
   const [speedOpen, setSpeedOpen] = useState(false);
+  const [practiceMode, setPracticeMode] = useState<'dictation' | 'shadowing'>(spec.initialMode ?? 'dictation');
+  const [loopShadow, setLoopShadow] = useState(false);
+  const [usedMicScoring, setUsedMicScoring] = useState(false);
+  const manualStopRef = useRef(false);
+  const wasPlayingRef = useRef(false);
   // After a reload, carry on at the same sentence: the position is kept per browser tab
   const storageKey = practiceStorageKey(spec);
   const [ready, setReady] = useState(false);
@@ -84,7 +92,30 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   useStudyClock(!finished);
 
   const segment = queue[index];
-  const playSegment = () => segment && play({ text: segment.text, clip: segment.clip, audioSrc: spec.audioSrc, rate: speed });
+  const hint = useTypingHint(segment?.id ?? index, segment?.text ?? '', input);
+  const playSegment = useCallback(
+    () => {
+      manualStopRef.current = false;
+      if (segment) play({ text: segment.text, clip: segment.clip, audioSrc: spec.audioSrc, rate: speed });
+    },
+    [play, segment, spec.audioSrc, speed],
+  );
+  const stopAudio = useCallback(() => {
+    manualStopRef.current = true;
+    stop();
+  }, [stop]);
+
+  // Auto-loop current sentence in Shadowing mode when enabled
+  useEffect(() => {
+    const prev = wasPlayingRef.current;
+    wasPlayingRef.current = isPlaying;
+    if (prev && !isPlaying && loopShadow && practiceMode === 'shadowing' && !manualStopRef.current && !finished && segment) {
+      const timer = setTimeout(() => {
+        if (!manualStopRef.current) playSegment();
+      }, 700);
+      return () => clearTimeout(timer);
+    }
+  }, [isPlaying, loopShadow, practiceMode, finished, segment, playSegment]);
 
   // Play each sentence as soon as it comes up, and put the cursor in the answer box.
   useEffect(() => {
@@ -112,7 +143,25 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     if (done.length) onItemsDone?.(done);
   };
 
-  const { translation, retry: retryTranslation } = useTranslation(segment?.id, segment?.text, !!result && !segment?.translation);
+  const { translation, retry: retryTranslation } = useTranslation(segment?.id, segment?.text, (!!result || practiceMode === 'shadowing') && !segment?.translation);
+
+  const recordShadowScore = (score: number, viaMic: boolean) => {
+    if (!segment) return;
+    if (viaMic) setUsedMicScoring(true);
+    const updated = [...outcomes.filter((o) => o.segmentId !== segment.id), { segmentId: segment.id, score }];
+    setOutcomes(updated);
+    const done = groupsCompletedBy(spec, outcomes, updated);
+    if (done.length) onItemsDone?.(done);
+  };
+
+  const advanceShadow = () => {
+    if (index < queue.length - 1) {
+      goTo(index + 1);
+    } else {
+      stopAudio();
+      setFinished(true);
+    }
+  };
 
   /** Shows another sentence, with its result if it was already answered. */
   const goTo = (to: number) => {
@@ -149,6 +198,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     // results of sentences not being redone are kept, so an item can still be scored as a whole
     setOutcomes((prev) => prev.filter((o) => !segments.some((s) => s.id === o.segmentId)));
     setAnswers((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !segments.some((s) => s.id === id))));
+    setUsedMicScoring(false);
     setFinished(false);
   };
 
@@ -158,7 +208,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     onExit();
   };
 
-  usePracticeKeys({ enabled: !finished, onEnter: () => (result ? next() : check()), onReplay: playSegment });
+  usePracticeKeys({ enabled: !finished && practiceMode === 'dictation', onEnter: () => (result ? next() : check()), onReplay: playSegment });
 
   // Start two lines tall and grow with what is typed, instead of leaving a big empty box
   useEffect(() => {
@@ -177,6 +227,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
         subtitle={spec.subtitle}
         queue={queue}
         outcomes={outcomes}
+        selfRated={practiceMode === 'shadowing' && !usedMicScoring}
         onExit={exit}
         onRestartAll={() => restart(spec.segments)}
         onRestartWeak={restart}
@@ -193,7 +244,8 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
   const context = [tagLabel(segment.tag), speakerLabel(segment.speaker)].filter(Boolean);
 
   const words = input.trim() ? input.trim().split(/\s+/).length : 0;
-
+
+
   // sentence ids such as p1-q1-a repeat in every test; the group id says which test
   const noteFor = (segmentId: string) => {
     const group = spec.groups?.find((g) => g.segmentIds.includes(segmentId));
@@ -210,6 +262,30 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
         <div className="bg-gradient-to-b from-[var(--brand-light)] to-transparent px-5 pb-6 pt-5 md:px-8 lg:flex lg:flex-col lg:bg-gradient-to-br lg:p-8">
           <div className="mb-4 flex min-h-7 flex-wrap items-center justify-between gap-2">
             <p className="flex flex-wrap gap-2">{context.map((c) => <Chip key={c}>{c}</Chip>)}</p>
+            <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-0.5 shadow-2xs" role="tablist" aria-label="Chế độ luyện tập">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={practiceMode === 'dictation'}
+                onClick={() => setPracticeMode('dictation')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
+                  practiceMode === 'dictation' ? 'bg-[var(--brand)] text-[var(--on-brand)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Headphones className="h-3.5 w-3.5" /> Nghe chép
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={practiceMode === 'shadowing'}
+                onClick={() => setPracticeMode('shadowing')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
+                  practiceMode === 'shadowing' ? 'bg-[var(--brand)] text-[var(--on-brand)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Mic className="h-3.5 w-3.5" /> Shadowing
+              </button>
+            </div>
             {notice && <p role="status" className="text-xs text-amber-600 dark:text-amber-400">{notice}</p>}
           </div>
 
@@ -219,7 +295,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
           >
             <button
               type="button"
-              onClick={() => (isPlaying ? stop() : playSegment())}
+              onClick={() => (isPlaying ? stopAudio() : playSegment())}
               aria-label={isPlaying ? 'Dừng phát' : 'Nghe câu này'}
               title="Nghe lại (Ctrl)"
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${focusRing}`}
@@ -330,25 +406,44 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
           </div>
         </div>
 
-        {/* Write */}
+        {practiceMode === 'shadowing' ? (
+          <ShadowingPanel
+            key={segment.id}
+            segment={segment}
+            note={noteFor(segment.id)}
+            translation={segment.translation ?? translation}
+            onRetryTranslation={retryTranslation}
+            onScore={recordShadowScore}
+            onNext={advanceShadow}
+            onPrev={() => goTo(index - 1)}
+            canPrev={index > 0}
+            isLast={index >= queue.length - 1}
+            onReplay={playSegment}
+            stopAudio={stopAudio}
+            loop={loopShadow}
+            onToggleLoop={() => setLoopShadow((v) => !v)}
+          />
+        ) : (
+        /* Write */
         <div className="space-y-4 border-t border-[var(--border)] px-5 pb-5 pt-5 md:px-8 md:pb-6 lg:flex lg:flex-col lg:justify-center lg:border-l lg:border-t-0 lg:p-8">
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <label htmlFor="dictation-input" className="text-sm font-semibold text-[var(--text-primary)]">Gõ lại câu bạn nghe được</label>
               <span className="text-xs tabular-nums text-[var(--text-muted)]">{words} từ</span>
             </div>
-            <textarea
+            <CheckedTextarea
               id="dictation-input"
-              ref={inputRef}
+              inputRef={inputRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              readOnly={!!result}
+              onChange={setInput}
+              target={segment.text}
+              disabled={!!result}
               rows={2}
-              autoComplete="off"
-              spellCheck={false}
+              box="px-4 py-3 text-xl leading-9"
+              wrapper="min-h-24 max-h-56"
               placeholder="Gõ những gì bạn nghe được..."
-              className="max-h-56 min-h-24 w-full resize-none overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xl leading-9 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15 read-only:opacity-80"
             />
+            {!result && hint.line}
           </div>
 
           {result && <ResultView note={noteFor(segment.id)} result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />}
@@ -372,6 +467,9 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                 </>
               ) : (
                 <>
+                  <button type="button" onClick={() => { hint.ask(); inputRef.current?.focus(); }} disabled={hint.done} className={quietButton}>
+                    <Lightbulb className="h-4 w-4" /> {hint.label}
+                  </button>
                   <button type="button" onClick={() => check(true)} className={quietButton}>
                     <Eye className="h-4 w-4" /> Xem đáp án
                   </button>
@@ -383,6 +481,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
             </div>
           </div>
         </div>
+        )}
       </section>
     </div>
   );

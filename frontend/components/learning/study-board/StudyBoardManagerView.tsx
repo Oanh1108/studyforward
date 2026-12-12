@@ -12,9 +12,11 @@ import {
   Brain,
   Shapes,
   Sparkles,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { studyBoardsApi } from '@/lib/studyBoardsApi';
+import { isTemplateKey, templateStorageKey } from '@/lib/studyBoardTemplates';
 
 interface StudyBoardSummary {
   id: string;
@@ -73,22 +75,30 @@ export function StudyBoardManagerView({
   const [isCreating, setIsCreating] = useState(false);
   const [creatingTemplate, setCreatingTemplate] = useState<string | null>(null);
   const [boardToDelete, setBoardToDelete] = useState<StudyBoardSummary | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoadFailed(false);
     studyBoardsApi
       .getBoards()
       .then((res) => {
         if (active) setBoards(res);
       })
-      .catch((err) => console.error(err))
+      .catch((err) => {
+        console.error(err);
+        if (active) setLoadFailed(true); // an outage is not an empty account
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (!showCreateModal && !boardToDelete) return;
@@ -114,6 +124,7 @@ export function StudyBoardManagerView({
       onOpenBoard(res.id);
     } catch (err) {
       console.error(err);
+      setNotice('Không tạo được bảng. Hãy thử lại.');
     } finally {
       setIsCreating(false);
     }
@@ -125,9 +136,13 @@ export function StudyBoardManagerView({
     try {
       const res = await studyBoardsApi.createBoard(tpl.name);
       setBoards((prev) => [res, ...prev]);
+      const key = tpl.tag.toLowerCase();
+      // the board fills itself with this template the first time it opens
+      if (isTemplateKey(key)) sessionStorage.setItem(templateStorageKey(res.id), key);
       onOpenBoard(res.id);
     } catch (err) {
       console.error(err);
+      setNotice('Không tạo được bảng. Hãy thử lại.');
     } finally {
       setCreatingTemplate(null);
     }
@@ -140,8 +155,11 @@ export function StudyBoardManagerView({
     try {
       await studyBoardsApi.deleteBoard(id);
       setBoards((prev) => prev.filter((b) => b.id !== id));
+      // a board that is open in this tab's memory must not be reopened after a reload
+      if (sessionStorage.getItem('activeBoardId') === id) sessionStorage.removeItem('activeBoardId');
     } catch (err) {
       console.error(err);
+      setNotice('Không xóa được bảng. Bảng vẫn còn nguyên.');
     }
   };
 
@@ -153,8 +171,26 @@ export function StudyBoardManagerView({
     );
   }
 
+  if (loadFailed) {
+    return (
+      <div role="alert" className="mx-auto w-full max-w-md space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-8 text-center">
+        <h2 className="text-lg font-black text-[var(--text-primary)]">Không tải được danh sách bảng</h2>
+        <p className="text-sm text-[var(--text-secondary)]">Các bảng của bạn không bị mất, chỉ là chưa kết nối được tới máy chủ.</p>
+        <button type="button" onClick={() => { setLoading(true); setAttempt((n) => n + 1); }} className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-700">
+          <RefreshCw className="h-4 w-4" aria-hidden="true" /> Thử lại
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full flex flex-col space-y-6 animate-fade-up pb-10">
+      {notice && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-600 dark:text-rose-300">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Đóng thông báo" className="cursor-pointer rounded-lg p-1 hover:bg-rose-500/10"><X className="h-4 w-4" /></button>
+        </div>
+      )}
       {/* ================= STUDIO HEADER WITH DOT-GRID ACCENT ================= */}
       <div
         className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-5 md:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden"

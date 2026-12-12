@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 // With E2E_SNAPSHOT_DIR set it also saves what the list shows, to compare before and after such a change.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
-const API = 'http://localhost:3999';
+const API = process.env.E2E_API ?? 'http://localhost:3999';
 const email = `vlist.e2e.${Date.now()}@example.test`;
 const password = 'Passw0rd!Test1';
 const WORDS = [

@@ -1,10 +1,9 @@
 "use client";
 
 import { Select } from '@/components/ui/Select';
-import { byTest, partLabel, yearOf, yearsOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
-import { focusRing } from '../dictation/PracticeParts';
+import { byTest, yearOf, yearsOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
 
-/** Year, test (its videos form a playlist) and part: one row above the grid, stacked beside the player. */
+/** Year and test (its videos form a playlist): one row above the grid, stacked beside the player. */
 export function VideoFilters({
   kind = 'test',
   videos,
@@ -12,9 +11,6 @@ export function VideoFilters({
   onYear,
   selected,
   onSelect,
-  parts,
-  part,
-  onPart,
   stacked = false,
   children,
 }: {
@@ -26,9 +22,6 @@ export function VideoFilters({
   onYear: (year: string | null) => void;
   selected: string | null;
   onSelect: (testName: string | null) => void;
-  parts: number[];
-  part: number | 'all';
-  onPart: (part: number | 'all') => void;
   stacked?: boolean;
   /** What goes at the end of the row, such as the admin's access button. */
   children?: React.ReactNode;
@@ -37,7 +30,7 @@ export function VideoFilters({
   const inYear = year === null ? videos : videos.filter((v) => yearOf(v.testName) === year);
   const tests = byTest(inYear).map((g) => ({
     value: g.testName,
-    label: `${g.testName} · đã xem ${g.videos.filter((v) => v.watched).length}/${g.videos.length}${g.videos[0]?.isPublic ? ' · công khai' : ''}`,
+    label: `${g.testName}${g.videos[0]?.isPublic ? ' · công khai' : ''}`,
   }));
 
   return (
@@ -49,7 +42,7 @@ export function VideoFilters({
         options={[{ value: '', label: 'Mọi năm' }, ...years.map((y) => ({ value: y, label: y }))]}
         ariaLabel="Năm"
         variant="filter"
-        className={stacked ? 'w-full' : 'w-36'}
+        className={stacked ? 'w-full' : 'w-32'}
       />
       )}
       <Select
@@ -58,15 +51,8 @@ export function VideoFilters({
         options={[{ value: '', label: `${kind === 'theory' ? 'Tất cả chủ đề' : 'Tất cả đề'} (${inYear.length} video)` }, ...tests]}
         ariaLabel="Danh sách phát"
         variant="filter"
-        className={stacked ? 'w-full' : 'w-80 max-sm:w-full'}
+        className={stacked ? 'w-full' : 'w-56 sm:w-64 max-sm:w-full'}
       />
-      <div role="group" aria-label="Lọc theo part" className="hide-scrollbar flex gap-1.5 overflow-x-auto">
-        {(['all', ...parts] as const).map((p) => (
-          <button key={p} type="button" aria-pressed={part === p} onClick={() => onPart(p)} className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-bold cursor-pointer ${focusRing} ${part === p ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--text-inverse)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
-            {p === 'all' ? 'Mọi part' : partLabel(p, kind)}
-          </button>
-        ))}
-      </div>
       {children && <div className={stacked ? '' : 'ml-auto'}>{children}</div>}
     </div>
   );

@@ -20,9 +20,12 @@ async function bootstrap() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   // Most requests are small. Only the routes that carry recorded audio or whole word lists may be big.
   const LARGE_BODY = /^\/api\/(speaking\/transcribe|vocabulary\/.*(bulk|batch))/;
+  // A drawing with a few pasted pictures is bigger than an ordinary request.
+  const BOARD_BODY = /^\/api\/study-boards\/[^/]+\/data$/;
+  const boardJson = express.json({ limit: '15mb' });
   const smallJson = express.json({ limit: '2mb' });
   const largeJson = express.json({ limit: '50mb' });
-  app.use((req: express.Request, res: express.Response, next: express.NextFunction) => (LARGE_BODY.test(req.path) ? largeJson : smallJson)(req, res, next));
+  app.use((req: express.Request, res: express.Response, next: express.NextFunction) => (LARGE_BODY.test(req.path) ? largeJson : BOARD_BODY.test(req.path) ? boardJson : smallJson)(req, res, next));
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
   // Only the site's own addresses may call the API from a browser (FRONTEND_URL, ALLOWED_ORIGINS, localhost in development).
   const origins = allowedOrigins();

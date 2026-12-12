@@ -13,20 +13,17 @@ import { clearJump, pendingJump, sentenceForNote } from '@/lib/dictation/noteJum
 import { Loader2 } from 'lucide-react';
 import { errorMessage } from '@/lib/errors';
 import { watchUrl, type LibraryVideo } from '@/lib/listening/library';
-import { SPLITS, isSplit, runId, splitSegments, type Split } from '@/lib/listening/split';
+import { SPLITS, runId, splitSegments, type Split } from '@/lib/listening/split';
 import { PracticeSummary } from '../dictation/PracticeSummary';
 import { NotedWords } from '../notes/NoteAudio';
 import { YouTubeSetup } from './YouTubeSetup';
 import { YouTubePractice } from './YouTubePractice';
 
 const LESSON_STORAGE_KEY = 'dictation:youtube-lesson';
-const SPLIT_KEY = 'dictation:youtube-split';
 const lastKey = (account: string) => `dictation:youtube-last:${account}`;
 const owner = () => currentOwner(window.localStorage, window.sessionStorage);
-const preferredSplit = (): Split => {
-  const saved = window.localStorage.getItem(SPLIT_KEY);
-  return isSplit(saved) ? saved : 'short';
-};
+/** Practice always stops at the end of a sentence. */
+const preferredSplit = (): Split => 'sentence';
 /** Typing a sentence and saying it are different work, so each kind of practice keeps its own progress. */
 const progressKey = (videoId: string, split: Split, type: string) => runId(videoId, split) + (type === 'shadowing' ? '#shadow' : '');
 const forgetRuns = (videoId: string) => {
@@ -34,7 +31,7 @@ const forgetRuns = (videoId: string) => {
 };
 const allOf = (count: number) => Array.from({ length: count }, (_, i) => i);
 
-export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }: { initialMode?: 'dictation' | 'shadowing'; onPracticingChange?: (practicing: boolean) => void }) {
+export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, toolbar }: { initialMode?: 'dictation' | 'shadowing'; onPracticingChange?: (practicing: boolean) => void; toolbar?: React.ReactNode }) {
   const [lesson, setLesson] = useState<SavedYouTubeLesson>(() => sanitizeYouTubeLesson({}, initialMode)!);
   const update = useCallback((patch: Partial<SavedYouTubeLesson> | ((l: SavedYouTubeLesson) => Partial<SavedYouTubeLesson>)) => {
     setLesson((l) => ({ ...l, ...(typeof patch === 'function' ? patch(l) : patch) }));
@@ -94,7 +91,10 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
   const alreadySaved = (id: string, name: string, list: TranscriptSegment[]) => {
     const before = savedLessons.find((v) => v.youtubeVideoId === id);
     const words = (captions: TranscriptSegment[]) => captions.map((s) => s.text.trim()).join('\n');
-    return !!before && before.title === name && words(toLessonSegments(before.transcriptData)) === words(list);
+    const timed = (captions: TranscriptSegment[]) => captions.some((s) => s.words?.length);
+    const kept = before ? toLessonSegments(before.transcriptData) : [];
+    // a copy kept before word times existed is replaced, so the sentences stop where they are spoken
+    return !!before && before.title === name && words(kept) === words(list) && (timed(kept) || !timed(list));
   };
 
   // A reload brings the lesson back where it was (setup, which sentence, results); kept per browser tab
@@ -106,6 +106,35 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     // only on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // A lesson started before word times were kept (restored tab, saved copy) gets them from the server once, so its sentences stop where they end.
+  const upgraded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!restored || !lesson.videoId || lesson.mode === 'setup') return;
+    if (lesson.source.some((s) => s.words?.length) || upgraded.current === lesson.videoId) return;
+    const id = lesson.videoId;
+    const title = lesson.lessonTitle.trim() || DEFAULT_TITLE;
+    upgraded.current = id;
+    mediaApi
+      .fetchTranscript(id)
+      .then((res) => {
+        const list = res.success ? toLessonSegments(res.segments) : [];
+        if (!list.some((s) => s.words?.length)) return;
+        update((l) => {
+          if (l.videoId !== id) return {};
+          const segments = splitSegments(list, l.split);
+          // sentence numbers carry the results: a different count is only safe before anything was answered
+          if (segments.length !== l.segments.length) {
+            if (Object.keys(l.results).length) return {};
+            return { source: list, segments, queue: allOf(segments.length), position: 0 };
+          }
+          return { source: list, segments };
+        });
+        persist(id, title, list);
+      })
+      .catch(() => undefined);
+    // update is stable enough for a one-off
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored, lesson.videoId, lesson.mode, persist]);
   // Set when the run ends: the score is saved after the last sentence's result has reached the state.
   const scorePending = useRef(false);
   useEffect(() => {
@@ -332,28 +361,6 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
     update({ mode: 'result' });
   };
 
-  /** Splits the lesson differently and carries on from the same moment in the video. */
-  const changeSplit = (next: Split) => {
-    if (!videoId || next === split) return;
-    try {
-      window.localStorage.setItem(SPLIT_KEY, next);
-    } catch {
-      /* not remembered, still applied */
-    }
-    const at = segments[queue[position]]?.startTime ?? 0;
-    const list = splitSegments(source, next);
-    // a sentence cut inside a line ends a fraction after the next one starts, so look a little further on
-    const found = list.findIndex((s) => s.endTime > at + 0.3);
-    update({
-      split: next,
-      segments: list,
-      queue: allOf(list.length),
-      position: found < 0 ? list.length - 1 : found,
-      results: loadRun(window.localStorage, owner(), progressKey(videoId, next, practiceType), list.length),
-      answers: {},
-    });
-  };
-
   /** Clears the given sentences and goes through just those. */
   const retype = (indexes: number[]) =>
     update((l) => ({
@@ -396,6 +403,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
   if (mode === 'setup') {
     return (
       <YouTubeSetup
+        toolbar={toolbar}
         practiceType={practiceType}
         onPracticeTypeChange={(type) => update({ practiceType: type })}
         videoUrl={videoUrl}
@@ -459,7 +467,6 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange }:
         type={practiceType}
         segments={segments}
         split={split}
-        onSplitChange={changeSplit}
         queue={queue}
         position={position}
         results={results}

@@ -9,6 +9,7 @@ import { CustomVocabulary, CustomWordStatus } from '../vocabulary/custom-vocabul
 import { UserVocabulary, LearningStatus } from '../vocabulary/user-vocabulary.entity.js';
 import { dayKey, weekOf } from '../common/day.js';
 import { addStudyMinutes, shownHours } from '../common/study-hours.js';
+import { creditStars, streakBonus } from '../companion/companion.logic.js';
 
 export class UpdateUserProfileDto {
   @IsOptional()
@@ -286,6 +287,7 @@ export class UsersService {
 
     const todayStr = dayKey();
     const yesterday = dayKey(Date.now() - 86400000);
+    const firstToday = user.lastActiveDate !== todayStr;
 
     // Update streak
     if (!user.lastActiveDate || user.lastActiveDate === '') {
@@ -300,6 +302,9 @@ export class UsersService {
     user.todayMinutes = (user.todayMinutes || 0) + minutes;
     user.totalHours = addStudyMinutes(user.totalHours, minutes);
     user.xpPoints = (user.xpPoints || 0) + xp;
+    // Stars to spend on the character and pet: one per few minutes studied, plus a bonus for keeping a streak.
+    creditStars(user, minutes);
+    user.stars = (user.stars || 0) + streakBonus(user.streakDays, firstToday);
 
     await this.repo.save(user);
 

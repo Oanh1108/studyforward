@@ -1,0 +1,62 @@
+/* Snowfall video behind the app (see SkyBackground.tsx). Only applies while <html> has .sky-bg-on. */
+.sky-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--bg-base);
+}
+
+.sky-bg-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Dark mode: the clip is white snow on pure black. "screen" makes the black vanish, so the page colour stays
+     and only the flakes show; they are dimmed a little so they never fight with text. */
+  mix-blend-mode: screen;
+  opacity: 0.8;
+}
+
+/* Fades the video into the page colour so text stays readable; stronger toward the bottom. */
+.sky-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--bg-base) 35%, transparent)
+  );
+}
+
+/* Light mode: the clip is a normal picture, and the light page colour is near white, so it needs a lighter wash
+   than a dark picture would or it disappears. */
+.sky-bg[data-mode="light"] .sky-bg-video {
+  mix-blend-mode: normal;
+  opacity: 0.7;
+}
+
+.sky-bg[data-mode="light"]::after {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bg-base) 25%, transparent),
+    color-mix(in srgb, var(--bg-base) 60%, transparent)
+  );
+}
+
+/* The video sits above the page background (html) and below the content, so the layers that paint
+   --bg-base over the whole screen must let it through. Cards and panels keep their own backgrounds. */
+html.sky-bg-on {
+  background-color: var(--bg-base);
+}
+
+html.sky-bg-on body,
+html.sky-bg-on div.min-h-dvh[class*="bg-[var(--bg-base)]"] {
+  background-color: transparent;
+}
+
+/* Login, register and password pages paint their own backdrop (.lp-auth): keep its soft colour glows, drop only the solid base. */
+html.sky-bg-on .lp-auth {
+  background-color: transparent;
+}

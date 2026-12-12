@@ -85,7 +85,7 @@ export function TetAtmosphere({ holiday = DEFAULT_TET }: { holiday?: HolidayThem
   return (
     <>
       <style href={`sf-holiday-${holiday.id}`} precedence="default">{buildThemeCss(holiday)}</style>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[1] overflow-hidden motion-reduce:hidden">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-[1] overflow-hidden motion-reduce:hidden">
         {PARTICLES.map(([left, size, seconds, delay, colorIdx, alt]) => {
           const color = holiday.particleColors[colorIdx % holiday.particleColors.length];
           return (

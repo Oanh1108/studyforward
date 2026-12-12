@@ -40,11 +40,6 @@ function validateImageFile(file: File): string | null {
   return null;
 }
 
-function cleanLevelBadge(rawLevel?: string): string {
-  if (!rawLevel) return 'B1 · Intermediate';
-  return rawLevel.replace(/\s*-\s*/g, ' · ').trim();
-}
-
 interface ProfileViewProps {
   stats: UserStats;
   onUpdateStats: (newStats: Partial<UserStats>) => void;
@@ -518,11 +513,6 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                     <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">
                       {displayName}
                     </h1>
-                    {/* Level badge */}
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 shadow-2xs">
-                      <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                      <span>{cleanLevelBadge(stats.currentLevel)}</span>
-                    </span>
                   </div>
                   <p className="text-xs sm:text-sm text-[var(--text-secondary)] font-medium mt-0.5">
                     {user?.email || (stats as { email?: string }).email}

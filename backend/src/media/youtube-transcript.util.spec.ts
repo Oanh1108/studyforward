@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { YoutubeTranscript } from 'youtube-transcript';
-import { fetchViaSupadata, groupIntoSegments, toMilliseconds, type RawTranscriptItem } from './youtube-transcript.util.js';
+import { attachWords, fetchViaSupadata, parseWordTimes, groupIntoSegments, toMilliseconds, type RawTranscriptItem } from './youtube-transcript.util.js';
 
 const json = (status: number, body: unknown) => ({ status, ok: status >= 200 && status < 300, json: async () => body }) as Response;
 
@@ -80,5 +80,33 @@ describe('toMilliseconds', () => {
     const seconds = [{ text: 'a', offset: 0, duration: 2 }, { text: 'music', offset: 2, duration: 180 }, { text: 'c', offset: 182, duration: 3 }];
     expect(toMilliseconds(seconds)[1]).toMatchObject({ offset: 2000, duration: 180000 });
     expect(toMilliseconds([])).toEqual([]);
+  });
+});
+
+describe('word times', () => {
+  const xml = `<p t="4080" d="3440"><s>&gt;&gt; Quick</s><s t="280"> question.</s><s t="1120"> Do</s></p><p t="6710" d="810" a="1">
+</p><p t="6720" d="3440">English?</p><p t="654" d="2020">[music]</p>`;
+
+  it('reads the start of every word, with entities decoded and sound cues dropped', () => {
+    expect(parseWordTimes(xml)).toEqual([
+      [4.08, '>> Quick'],
+      [4.36, 'question.'],
+      [5.2, 'Do'],
+      [6.72, 'English?'],
+    ]);
+  });
+
+  it('gives nothing for captions that have no per-word times', () => {
+    expect(parseWordTimes('<p t="1000" d="2000">Hello there.</p>')).toEqual([]);
+  });
+
+  it('hands each word to the segment it starts in', () => {
+    const out = attachWords(
+      [{ startTime: 4, endTime: 6, text: 'a' }, { startTime: 6.5, endTime: 9, text: 'b' }, { startTime: 20, endTime: 21, text: 'c' }],
+      [[4.1, 'x'], [6.72, 'y']],
+    );
+    expect(out[0].words).toEqual([[4.1, 'x']]);
+    expect(out[1].words).toEqual([[6.72, 'y']]);
+    expect(out[2].words).toBeUndefined();
   });
 });

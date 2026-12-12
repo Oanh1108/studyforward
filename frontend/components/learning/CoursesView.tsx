@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
 import {
-  Check, Clock, Lock, Play, RotateCcw, Zap, Sparkles, Library, PenLine, Headphones, Mic, BookOpen, Pencil, ArrowRight, Target,
+  Check, Clock, Lock, Play, RotateCcw, Zap, Sparkles, Library, PenLine, Headphones, Mic, BookOpen, Pencil, ArrowRight,
 } from 'lucide-react';
 import { Lesson, CourseLevel, SkillType } from './types';
 import { coursesApi } from '@/lib/coursesApi';
@@ -199,7 +198,7 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
         })}
       </div>
 
-      {/* Level summary: one card with progress, next lesson and placement test */}
+      {/* Level summary: one card with progress and next lesson */}
       <section aria-label="Tổng quan cấp độ" className="rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)] p-5 md:p-6">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
@@ -219,13 +218,6 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
               <Play className="h-4 w-4" /> Học bài tiếp theo
             </button>
           )}
-        </div>
-        <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] pt-4 text-sm text-[var(--text-secondary)]">
-          <Target className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />
-          <span>Chưa biết nên học cấp nào?</span>
-          <Link href="/placement-test" className={`font-semibold text-indigo-600 hover:underline dark:text-indigo-300 ${focusRing}`}>
-            Làm bài kiểm tra đầu vào
-          </Link>
         </div>
       </section>
 

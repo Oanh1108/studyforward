@@ -13,7 +13,10 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { SpeakingService } from './speaking.service.js';
 import { RateLimit } from '../common/rate-limit.js';
-import { SeedPromptsDto, SessionProgressDto, TranscribeDto } from './speaking.dto.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import { Roles } from '../auth/roles.decorator.js';
+import { UserRole } from '../users/user.entity.js';
+import { PromptDto, SeedPromptsDto, SessionProgressDto, TranscribeDto } from './speaking.dto.js';
 
 @Controller('speaking')
 export class SpeakingController {
@@ -26,6 +29,35 @@ export class SpeakingController {
   @UseGuards(JwtAuthGuard)
   async getPrompts(@Query('language') language?: string) {
     return this.speakingService.getPrompts(language || 'en');
+  }
+
+  /** Admin: every sentence, hidden ones included. */
+  @Get('admin/prompts')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  adminPrompts(@Query('language') language?: string) {
+    return this.speakingService.adminPrompts(language || 'en');
+  }
+
+  @Post('admin/prompts')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  createPrompt(@Body() body: PromptDto) {
+    return this.speakingService.createPrompt(body);
+  }
+
+  @Put('admin/prompts/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  updatePrompt(@Param('id') id: string, @Body() body: PromptDto) {
+    return this.speakingService.updatePrompt(id, body);
+  }
+
+  @Delete('admin/prompts/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  removePrompt(@Param('id') id: string) {
+    return this.speakingService.removePrompt(id);
   }
 
   @Get('topics')
@@ -119,7 +151,7 @@ export class SpeakingController {
     @Body() body: TranscribeDto,
   ) {
     this.transcriptions.take(req.user.id);
-    return this.speakingService.transcribeAudio(body.audioBase64, body.mimeType, body.language || 'en');
+    return this.speakingService.transcribeAudio(body.audioBase64, body.mimeType, body.language || 'en', body.context);
   }
 
   @Put('sessions/:id/progress')

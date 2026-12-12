@@ -130,13 +130,38 @@ export function DictationHub() {
     setResume(null);
   };
 
+  // the list of tests or videos shares one frame with the heading above it, which also keeps it readable over the background
+  const framed = !insideTest && (section === 'toeic' || section === 'youtube');
+
+  // which list of lessons: a choice inside 'Nghe chép', so it sits with the list it filters, below the page tabs
+  const sourcePill = mode === 'dictation' ? (
+    <div role="tablist" aria-label="Nguồn bài nghe chép" className="inline-flex gap-1 rounded-full bg-[var(--bg-subtle)] p-1">
+      {DICTATION_SOURCES.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={section === id}
+          onClick={() => chooseSection(id)}
+          className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
+            section === id ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Icon className="h-3.5 w-3.5" /> {label}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
   return (
-    <div className="space-y-4 animate-fade-up">
+    // the bottom padding keeps the last row clear of the floating chat button
+    <div className="pb-24 animate-fade-up">
+      <div className={framed ? 'space-y-5 rounded-2xl bg-[var(--bg-card)]/75 p-5 backdrop-blur-sm' : 'space-y-4'}>
       {!insideTest && (
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <header className={`flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between ${framed ? 'border-b border-[var(--border)]' : 'rounded-2xl bg-[var(--bg-card)]/75 px-5 py-3 backdrop-blur-sm'}`}>
+        <div className={framed ? 'pb-3' : ''}>
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            {mode === 'summary' ? 'Nghe & Tóm tắt' : 'Nghe chép'}
+            Luyện nghe
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             {mode === 'summary'
@@ -144,57 +169,42 @@ export function DictationHub() {
               : 'Chép chính tả hoặc nói theo, từng câu một.'}
           </p>
         </div>
-
-        <div role="tablist" aria-label="Chế độ luyện nghe" className="inline-flex max-w-full shrink-0 gap-1 self-start overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1 hide-scrollbar sm:self-auto">
-          {MODES.map(({ id, label, icon: Icon }) => {
-            const active = mode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => chooseSection(id === 'summary' ? 'summary' : lastDictationSource)}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
-                  active ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="h-4 w-4" /> {label}
-              </button>
-            );
-          })}
-        </div>
+          <div role="tablist" aria-label="Chế độ luyện nghe" className="inline-flex max-w-full shrink-0 gap-6 self-start overflow-x-auto hide-scrollbar sm:self-end">
+            {MODES.map(({ id, label, icon: Icon }) => {
+              const active = mode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => chooseSection(id === 'summary' ? 'summary' : lastDictationSource)}
+                  className={`inline-flex min-h-10 shrink-0 items-center gap-2 border-b-2 px-1 text-sm font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
+                    active ? 'border-[var(--brand)] text-[var(--brand-text)]' : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" /> {label}
+                </button>
+              );
+            })}
+          </div>
       </header>
-      )}
-
-      {!insideTest && mode === 'dictation' && (
-        <div role="tablist" aria-label="Nguồn bài nghe chép" className="inline-flex gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
-          {DICTATION_SOURCES.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={section === id}
-              onClick={() => chooseSection(id)}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
-                section === id ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" /> {label}
-            </button>
-          ))}
-        </div>
       )}
 
       <div role="tabpanel">
         {section === 'toeic' && (
           <div className="space-y-5">
             {resume && <ResumeCard saved={resume} onContinue={() => carryOn(resume)} onForget={forget} />}
-            <ToeicBrowser progress={progress} nav={toeicNav} onNavChange={setToeicNav} onStart={start} />
+            <ToeicBrowser progress={progress} nav={toeicNav} onNavChange={setToeicNav} onStart={start} toolbar={sourcePill} />
           </div>
         )}
-        {section === 'youtube' && <YouTubeLesson onPracticingChange={setYoutubePracticing} />}
+        {section === 'youtube' && (
+          <>
+            <YouTubeLesson onPracticingChange={setYoutubePracticing} toolbar={sourcePill} />
+          </>
+        )}
         {section === 'summary' && <SummaryPractice />}
+      </div>
       </div>
     </div>
   );

@@ -64,6 +64,13 @@ export const focusApi = {
     return res.json();
   },
 
+  /** Like getCabin, but a failed request throws, so a page can tell an outage from an empty room. */
+  async listCabin(): Promise<CabinPassenger[]> {
+    const res = await fetch(`${API_BASE}/api/focus/cabin`, { headers: { ...getAuthHeader() } });
+    if (!res.ok) throw new Error('cabin unavailable');
+    return res.json();
+  },
+
   async boardCabin(data: {
     mode?: 'flight' | 'train' | 'cafe' | 'library' | 'free';
     seat: string;

@@ -34,6 +34,12 @@ export interface SavedYouTubeLesson {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
+function toWords(raw: unknown): [number, string][] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const words = raw.filter((w): w is [number, string] => Array.isArray(w) && typeof w[0] === 'number' && Number.isFinite(w[0]) && typeof w[1] === 'string' && !!w[1]);
+  return words.length ? words.map((w) => [w[0], w[1]]) : undefined;
+}
+
 /**
  * Sentences from anywhere (the server, a saved lesson, this tab) in one shape. The server sends no ids, so they are
  * given here; entries without text or times are dropped.
@@ -53,7 +59,10 @@ export function toLessonSegments(raw: unknown): TranscriptSegment[] {
       (s): s is Record<string, unknown> =>
         isObject(s) && typeof s.text === 'string' && !!s.text.trim() && typeof s.startTime === 'number' && typeof s.endTime === 'number',
     )
-    .map((s, i) => ({ id: `seg-${i}`, startTime: s.startTime as number, endTime: s.endTime as number, text: s.text as string }));
+    .map((s, i) => {
+      const words = toWords(s.words);
+      return { id: `seg-${i}`, startTime: s.startTime as number, endTime: s.endTime as number, text: s.text as string, ...(words ? { words } : {}) };
+    });
 }
 
 const allOf = (count: number) => Array.from({ length: count }, (_, i) => i);

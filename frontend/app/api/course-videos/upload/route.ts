@@ -4,7 +4,7 @@
  */
 import { del } from '@vercel/blob';
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
-import { COVER_TYPES, MAX_COVER_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES, isOwnUpload } from '@/lib/courses/videos';
+import { AUDIO_TYPES, COVER_TYPES, FILE_TYPES, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_FILE_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES, isOwnUpload } from '@/lib/courses/videos';
 import { errorMessage } from '@/lib/errors';
 
 import { API_BASE } from '@/lib/apiBase';
@@ -41,6 +41,8 @@ export async function POST(request: Request) {
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         if (!(await isAdmin(clientPayload, request.headers.get('cookie')))) throw new Error('Chỉ quản trị viên được tải video lên.');
         if (pathname.startsWith('course-covers/')) return { allowedContentTypes: COVER_TYPES, maximumSizeInBytes: MAX_COVER_BYTES, addRandomSuffix: true };
+        if (pathname.startsWith('library-audio/')) return { allowedContentTypes: AUDIO_TYPES, maximumSizeInBytes: MAX_AUDIO_BYTES, addRandomSuffix: true };
+        if (pathname.startsWith('library-files/')) return { allowedContentTypes: FILE_TYPES, maximumSizeInBytes: MAX_FILE_BYTES, addRandomSuffix: true };
         if (!pathname.startsWith('course-videos/')) throw new Error('Đường dẫn không hợp lệ.');
         return { allowedContentTypes: VIDEO_TYPES, maximumSizeInBytes: MAX_UPLOAD_BYTES, addRandomSuffix: true };
       },

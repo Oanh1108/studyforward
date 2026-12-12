@@ -30,11 +30,23 @@ export function usePlaybackSpeed() {
  * Enter checks or moves on, and tapping Ctrl on its own replays (Ctrl used in a shortcut such as Ctrl + C does not).
  * Listens on the window so it still works after the answer box loses focus, but leaves buttons to their own Enter.
  */
-export function usePracticeKeys({ enabled, onEnter, onReplay }: { enabled: boolean; onEnter: () => void; onReplay: () => void }) {
+export function usePracticeKeys({
+  enabled,
+  onEnter,
+  onReplay,
+  onPrev,
+  onNext,
+}: {
+  enabled: boolean;
+  onEnter: () => void;
+  onReplay: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+}) {
   const ctrlAlone = useRef(false);
-  const handlers = useRef({ onEnter, onReplay });
+  const handlers = useRef({ onEnter, onReplay, onPrev, onNext });
   useEffect(() => {
-    handlers.current = { onEnter, onReplay };
+    handlers.current = { onEnter, onReplay, onPrev, onNext };
   });
 
   useEffect(() => {
@@ -50,6 +62,21 @@ export function usePracticeKeys({ enabled, onEnter, onReplay }: { enabled: boole
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && inField) {
         e.preventDefault();
         handlers.current.onEnter();
+        return;
+      }
+      const inEditable =
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+      if (!inEditable && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.key === 'ArrowLeft' && handlers.current.onPrev) {
+          e.preventDefault();
+          handlers.current.onPrev();
+        } else if (e.key === 'ArrowRight' && handlers.current.onNext) {
+          e.preventDefault();
+          handlers.current.onNext();
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {

@@ -16,7 +16,7 @@ describe('chat request', () => {
   });
 
   it('refuses unknown scenarios, roles and oversized messages', async () => {
-    await expect(validate({ scenarioId: 'do-my-homework' })).rejects.toMatchObject({ status: 400 });
+    await expect(validate({})).rejects.toMatchObject({ status: 400 });
     await expect(validate({ scenarioId: 'hotel', messages: [{ role: 'system', text: 'x' }] })).rejects.toMatchObject({ status: 400 });
     await expect(validate({ scenarioId: 'hotel', messages: [{ role: 'user', text: 'a'.repeat(1001) }] })).rejects.toMatchObject({ status: 400 });
   });
@@ -37,10 +37,10 @@ describe('toContents', () => {
 describe('CommunicationService.chat', () => {
   const repo = () => ({ findOne: vi.fn(async () => ({ xpPoints: 0 })), create: vi.fn((v: object) => ({ ...v })), save: vi.fn() });
   const answer = (body: object) => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] }) });
-  const make = () => {
+  const make = (scenarios: { promptOf: (id: string) => Promise<unknown> } = { promptOf: async () => undefined }) => {
     const users = repo();
     const activity = { ...repo(), findOne: vi.fn(async () => null) };
-    return { users, service: new CommunicationService(users as never, activity as never) };
+    return { users, service: new CommunicationService(users as never, activity as never, scenarios as never) };
   };
 
   beforeEach(() => {
@@ -65,6 +65,17 @@ describe('CommunicationService.chat', () => {
     const sent = JSON.parse(fetchMock.mock.calls[1][1].body as string);
     expect(sent.systemInstruction.parts[0].text).toContain('barista');
     expect(sent.contents.at(-1).parts[0].text).toBe('A latte.');
+  });
+
+  it('plays a scenario an admin added, and refuses one that does not exist', async () => {
+    const fetchMock = vi.fn(async () => answer({ reply: 'Welcome to the bank.' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { service } = make({ promptOf: async (id: string) => (id === 'c-7' ? { tag: 'At the bank', level: 'A2', role: 'A bank teller', userRole: 'A customer', setting: 'Bank counter', goals: ['a', 'b', 'c'] } : undefined) });
+    await service.chat(1, { scenarioId: 'c-7', messages: [] });
+    const sent = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(sent.systemInstruction.parts[0].text).toContain('bank teller');
+    await expect(service.chat(1, { scenarioId: 'c-8', messages: [] })).rejects.toMatchObject({ status: 400 });
+    await expect(service.chat(1, { scenarioId: 'toString', messages: [] })).rejects.toMatchObject({ status: 400 });
   });
 
   it('says so instead of inventing a reply when the model gives nothing usable', async () => {

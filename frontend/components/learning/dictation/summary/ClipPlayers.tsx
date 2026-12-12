@@ -10,9 +10,9 @@ const SPEEDS = [0.75, 1, 1.25];
 
 function SpeedButtons({ speed, onChoose }: { speed: number; onChoose: (s: number) => void }) {
   return (
-  <div role="group" aria-label="Tốc độ phát" className="flex rounded-full bg-[var(--bg-card)] p-1">
+  <div role="group" aria-label="Tốc độ phát" className="flex rounded-full bg-[var(--bg-subtle)] p-1">
     {SPEEDS.map((s) => (
-      <button key={s} type="button" aria-pressed={speed === s} onClick={() => onChoose(s)} className={`min-h-8 rounded-full px-2.5 text-xs font-bold tabular-nums cursor-pointer ${focusRing} ${speed === s ? 'bg-[var(--brand)] text-white' : 'text-[var(--text-secondary)]'}`}>
+      <button key={s} type="button" aria-pressed={speed === s} onClick={() => onChoose(s)} className={`min-h-8 rounded-full px-2.5 text-xs font-bold tabular-nums cursor-pointer ${focusRing} ${speed === s ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)]'}`}>
         {s}x
       </button>
     ))}
@@ -27,7 +27,6 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
-  const [listens, setListens] = useState(0);
   const stop = end ?? (duration || Number.POSITIVE_INFINITY);
   const length = Math.max(0, (Number.isFinite(stop) ? stop : 0) - start);
 
@@ -40,7 +39,6 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
       setPosition(Math.max(0, el.currentTime - start));
       if (!el.paused && !el.ended && el.currentTime >= stop) {
         el.pause();
-        setListens((n) => n + 1);
       }
     }, 100);
     return () => clearInterval(timer);
@@ -89,14 +87,13 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
   }, [seekBy, toggle]);
 
   return (
-    <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+    <div className="rounded-2xl bg-[var(--bg-subtle)] p-2.5">
       <audio
         ref={audio}
         src={src}
         preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => setListens((n) => n + 1)}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
           if (Number.isFinite(el.duration)) setDuration(el.duration);
@@ -104,10 +101,30 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
         }}
         onError={onError}
       />
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Nghe'} className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-white cursor-pointer ${focusRing}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <button type="button" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Nghe'} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-white cursor-pointer ${focusRing}`}>
           {playing ? <Pause className="h-5 w-5 fill-current" aria-hidden="true" /> : <Play className="h-5 w-5 fill-current" aria-hidden="true" />}
         </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => seekBy(-5)}
+            aria-label="Lùi 5 giây"
+            title="Lùi 5 giây (←)"
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> 5s
+          </button>
+          <button
+            type="button"
+            onClick={() => seekBy(5)}
+            aria-label="Tiến 5 giây"
+            title="Tiến 5 giây (→)"
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+          >
+            5s <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
         <input
           type="range"
           min={0}
@@ -120,34 +137,11 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
             setPosition(value);
             if (audio.current) audio.current.currentTime = start + value;
           }}
-          className="min-w-0 flex-1 accent-[var(--brand)]"
+          className="min-w-24 flex-1 accent-[var(--brand)]"
         />
         <span className="shrink-0 text-xs font-bold tabular-nums text-[var(--text-secondary)]">
           {clock(position)} / {clock(length)}
         </span>
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => seekBy(-5)}
-            aria-label="Lùi 5 giây"
-            title="Lùi 5 giây (←)"
-            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-card)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> 5s
-          </button>
-          <button
-            type="button"
-            onClick={() => seekBy(5)}
-            aria-label="Tiến 5 giây"
-            title="Tiến 5 giây (→)"
-            className={`inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--bg-card)] px-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
-          >
-            5s <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <span className="ml-1 text-xs text-[var(--text-muted)]">Đã nghe {listens} lần</span>
-        </div>
         <SpeedButtons speed={speed} onChoose={(s) => { setSpeed(s); if (audio.current) audio.current.playbackRate = s; }} />
       </div>
     </div>

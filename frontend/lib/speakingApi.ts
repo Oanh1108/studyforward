@@ -19,6 +19,8 @@ export interface SpeakingPromptData {
   meaningVi: string;
   hint: string;
   audioKey?: string;
+  /** A model recording an admin uploaded for this sentence. */
+  audioUrl?: string | null;
   orderIndex: number;
 }
 
@@ -155,7 +157,7 @@ export const speakingApi = {
     if (!res.ok) throw new Error('Không thể xóa phiên luyện.');
   },
 
-  async transcribeAudio(audioBase64: string, mimeType: string, language: string): Promise<string> {
+  async transcribeAudio(audioBase64: string, mimeType: string, language: string, context?: string): Promise<string> {
     const res = await fetch(`${API_BASE}/api/speaking/transcribe`, {
       method: 'POST',
       headers: {
@@ -163,7 +165,7 @@ export const speakingApi = {
         ...getAuthHeader(),
       },
       credentials: 'include',
-      body: JSON.stringify({ audioBase64, mimeType, language }),
+      body: JSON.stringify({ audioBase64, mimeType, language, ...(context ? { context } : {}) }),
     });
     if (!res.ok) {
       const errorData = await res.json().catch(() => null);

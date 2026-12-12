@@ -129,9 +129,9 @@ body {
   --danger-light:   #fff0f0;
 
   /* Shadows */
-  --shadow-sm:  0 1px 2px rgba(15,23,42,0.04);
-  --shadow-md:  0 12px 30px rgba(15,23,42,0.08);
-  --shadow-lg:  0 18px 40px rgba(15,23,42,0.12);
+  --shadow-sm:  0 1px 3px rgba(15,23,42,0.05), 0 4px 12px -2px rgba(15,23,42,0.04);
+  --shadow-md:  0 10px 28px -4px rgba(15,23,42,0.09), 0 2px 8px -2px rgba(15,23,42,0.04);
+  --shadow-lg:  0 20px 44px -6px rgba(15,23,42,0.13);
 
   /* Radius */
   --radius-sm:  8px;
@@ -233,7 +233,8 @@ body {
 /* ===== BASE ===== */
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overscroll-behavior: none; }
+body { overscroll-behavior: none; }
 
 body {
   font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -266,20 +267,20 @@ body {
 .card-hover:hover {
   box-shadow: var(--shadow-md);
   transform: translateY(-2px);
-  border-color: rgba(138,169,255,0.45);
+  border-color: color-mix(in srgb, var(--brand) 40%, var(--border));
 }
 
 .btn-primary {
   background: linear-gradient(135deg, var(--brand) 0%, var(--brand-hover) 100%);
-  color: var(--text-inverse);
+  color: var(--on-brand);
   border-radius: var(--radius-md);
   font-weight: 700;
   transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
-  box-shadow: 0 10px 24px rgba(79,124,255,0.35);
+  box-shadow: 0 8px 20px -4px color-mix(in srgb, var(--brand) 36%, transparent);
 }
 .btn-primary:hover {
   filter: brightness(1.04);
-  box-shadow: 0 16px 32px rgba(79,124,255,0.42);
+  box-shadow: 0 12px 26px -4px color-mix(in srgb, var(--brand) 45%, transparent);
   transform: translateY(-1px);
 }
 .btn-primary:active { transform: translateY(0); }
@@ -663,3 +664,8 @@ html:has(.lp) { scroll-behavior: auto; }
   .lp-sheet-word, .lp-stamp { opacity: 1; }
   .lp-row::before, .lp-row-title { transition: none; }
 }
+
+@keyframes review-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { [style*="review-countdown"] { animation: none !important; } }
+
+html[data-hide-floating-chat='true'] .floating-chat-root { display: none; }

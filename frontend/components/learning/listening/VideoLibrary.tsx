@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useRef, useState } from 'react';
-import { AlertTriangle, Bookmark, Check, Headphones, Loader2, Mic, Play, Plus, Trash2 } from 'lucide-react';
-import { LEVELS, clock, pickVideos, type Level, type LibraryVideo } from '@/lib/listening/library';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Bookmark, Check, Eye, EyeOff, Headphones, Loader2, Mic, Pencil, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Menu } from '@headlessui/react';
+import { useAuth } from '@/lib/authContext';
+import { libraryApi } from '@/lib/libraryApi';
+import { AlertDialog } from '@/components/ui/AlertDialog';
+import { toast } from '@/lib/toastStore';
+import { errorMessage } from '@/lib/errors';
+import { LEVELS, LIBRARY, clock, mergeLibrary, pickVideos, type Level, type LibraryChange, type LibraryVideo, type ManagedVideo } from '@/lib/listening/library';
+import { LibraryVideoForm } from './LibraryVideoForm';
 import { lessonProgress, toContinue } from '@/lib/listening/progress';
 import type { VideoLessonData } from '@/lib/youtubeUtils';
 import { focusRing } from '../dictation/PracticeParts';
@@ -16,16 +23,48 @@ const BADGES: Record<Level, string> = {
   C1: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
 };
 
+/** The level as a tag on a thumbnail: solid backing, because the picture behind it is busy. */
+const LEVEL_TAG: Record<Level, string> = {
+  A1: 'text-emerald-700',
+  A2: 'text-teal-700',
+  B1: 'text-amber-700',
+  B2: 'text-orange-700',
+  C1: 'text-rose-700',
+};
+
 const PRACTICE: { id: PracticeType; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dictation', label: 'Chép chính tả', icon: Headphones },
   { id: 'shadowing', label: 'Shadowing', icon: Mic },
 ];
+
+function YouTubeThumb({ videoId, className, lazy = false }: { videoId: string; className: string; lazy?: boolean }) {
+  const fallback = (img: HTMLImageElement) => {
+    if (!img.src.endsWith('/hqdefault.jpg')) {
+      img.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+    }
+  };
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`}
+      onLoad={(e) => {
+        if (e.currentTarget.naturalWidth <= 120) fallback(e.currentTarget);
+      }}
+      onError={(e) => fallback(e.currentTarget)}
+      alt=""
+      loading={lazy ? 'lazy' : undefined}
+      className={className}
+    />
+  );
+}
 
 /** Four rows of the five-column desktop grid. */
 const PAGE_SIZE = 20;
 const GRID = 'mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
 
 interface VideoLibraryProps {
+  /** Controls of the page around the library, shown first in the filter row. */
+  toolbar?: React.ReactNode;
   practiceType: PracticeType;
   onPracticeTypeChange: (type: PracticeType) => void;
   /** The video whose captions are being fetched. */
@@ -44,6 +83,7 @@ interface VideoLibraryProps {
 }
 
 export function VideoLibrary({
+  toolbar,
   practiceType,
   onPracticeTypeChange,
   opening,
@@ -59,12 +99,57 @@ export function VideoLibrary({
   createButtonRef,
 }: VideoLibraryProps) {
   const [level, setLevel] = useState<Level | 'all' | 'saved'>('all');
+  const [channel, setChannel] = useState<string>('all');
   const [page, setPage] = useState(1);
   const [armed, setArmed] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  const videos = level === 'saved' ? [] : pickVideos(level);
+
+  // What an admin added, edited or hid. Until it arrives (or if it cannot be had) the ready-made list shows as it is.
+  const { isAdmin } = useAuth();
+  const [changes, setChanges] = useState<LibraryChange[]>([]);
+  const [form, setForm] = useState<{ video: ManagedVideo | null } | null>(null);
+  const [removing, setRemoving] = useState<ManagedVideo | null>(null);
+  const [workingOn, setWorkingOn] = useState(false);
+  const reload = useCallback(() => {
+    libraryApi.libraryChanges().then(setChanges).catch(() => {});
+  }, []);
+  useEffect(reload, [reload]);
+  const all = mergeLibrary(LIBRARY, changes);
+  const listed = isAdmin ? all : all.filter((v) => !v.hidden);
+
+  const act = async (run: () => Promise<unknown>, done: string) => {
+    setWorkingOn(true);
+    try {
+      await run();
+      toast.success(done);
+      reload();
+    } catch (e) {
+      toast.error(errorMessage(e, 'Không thực hiện được.'));
+    } finally {
+      setWorkingOn(false);
+      setRemoving(null);
+    }
+  };
+  const toggleHidden = (v: ManagedVideo) =>
+    act(() => libraryApi.saveLibraryVideo(v.id, { title: v.title, series: v.series, level: v.level, seconds: v.seconds, hidden: !v.hidden }), v.hidden ? 'Đã hiện lại video.' : 'Đã ẩn video khỏi người học.');
+
+  const levelVideos = level === 'saved' ? [] : pickVideos(level, listed);
+  const channelCounts = new Map<string, number>();
+  for (const v of levelVideos) {
+    if (v.series) channelCounts.set(v.series, (channelCounts.get(v.series) ?? 0) + 1);
+  }
+  const channels = Array.from(channelCounts.entries());
+  const activeChannel = channel !== 'all' && channelCounts.has(channel) ? channel : 'all';
+  const videos = activeChannel === 'all' ? levelVideos : levelVideos.filter((v) => v.series === activeChannel);
   const pages = Math.ceil(videos.length / PAGE_SIZE);
   const shown = videos.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const groupedByChannel = activeChannel === 'all' && channels.length > 1;
+  const videosByChannel = groupedByChannel
+    ? channels.map(([name]) => ({
+        name,
+        items: levelVideos.filter((v) => v.series === name),
+      }))
+    : [];
   const progressOf = (lesson: VideoLessonData) => lessonProgress(runCount(lesson), segmentCount(lesson), lesson.scoreTotal ?? 0);
   // so that a card in the library can say the learner has been there
   const studied = new Map(savedLessons.map((lesson) => [lesson.youtubeVideoId, progressOf(lesson)]));
@@ -75,64 +160,168 @@ export function VideoLibrary({
     sectionRef.current?.scrollIntoView({ block: 'start' });
   };
 
+  const renderVideoCard = (video: ManagedVideo) => {
+    const busy = opening === video.id;
+    const progress = studied.get(video.id);
+    return (
+      <li key={video.id} className={`group/card relative ${video.hidden ? 'opacity-55' : ''}`}>
+        <button
+          type="button"
+          onClick={() => onOpen(video)}
+          disabled={opening !== null}
+          aria-busy={busy}
+          className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-[var(--bg-card)] text-left transition-colors hover:border-[var(--brand)] disabled:cursor-wait ${focusRing} ${busy ? 'border-[var(--brand)]' : 'border-[var(--border)]'}`}
+        >
+          <span className="relative block w-full">
+            <YouTubeThumb videoId={video.id} lazy className="aspect-video w-full bg-[var(--bg-muted)] object-cover" />
+            {progress?.state === 'done' && (
+              <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">Đã học xong</span>
+              </span>
+            )}
+            {progress?.state === 'new' && (
+              <span data-testid="saved-mark" className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white shadow">
+                <Bookmark className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                <span className="sr-only">Đã lưu, chưa luyện</span>
+              </span>
+            )}
+            {progress?.state === 'running' && (
+              <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/40">
+                <span className="block h-full bg-[var(--brand)]" style={{ width: `${Math.max(3, progress.percent)}%` }} />
+                <span className="sr-only">Đang học dở, {progress.done}/{progress.total} đoạn</span>
+              </span>
+            )}
+            {video.seconds > 0 && <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">{clock(video.seconds)}</span>}
+            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1">
+              <span className={`rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] font-extrabold shadow-sm ${LEVEL_TAG[video.level]}`}>{video.level}</span>
+              {video.hidden && <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-white">Đang ẩn</span>}
+            </span>
+            {busy && (
+              <span role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/60 text-xs font-bold text-white">
+                <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> Đang tải bài...
+              </span>
+            )}
+          </span>
+          <span className="flex flex-1 flex-col gap-1.5 p-3">
+            <span className="line-clamp-2 text-sm font-bold text-[var(--text-primary)]">{video.title}</span>
+            <span className="sr-only">{video.series}</span>
+            {progress?.state === 'done' && <span aria-hidden="true" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Đã học xong</span>}
+            {progress?.state === 'running' && <span aria-hidden="true" className="text-xs font-semibold text-[var(--brand-text)]">{progress.done}/{progress.total} đoạn</span>}
+            {progress?.state === 'new' && <span aria-hidden="true" className="text-xs text-[var(--text-muted)]">Đã lưu</span>}
+          </span>
+        </button>
+        {isAdmin && (
+          <span className="absolute left-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100">
+            <AdminBtn label="Sửa" onClick={() => setForm({ video })} disabled={workingOn}><Pencil className="h-3.5 w-3.5" /></AdminBtn>
+            <AdminBtn label={video.hidden ? 'Hiện lại' : 'Ẩn khỏi người học'} onClick={() => toggleHidden(video)} disabled={workingOn}>{video.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}</AdminBtn>
+            {video.changed && <AdminBtn label="Khôi phục bản gốc" onClick={() => act(() => libraryApi.resetLibraryVideo(video.id), 'Đã khôi phục bản gốc.')} disabled={workingOn}><RotateCcw className="h-3.5 w-3.5" /></AdminBtn>}
+            {video.custom && <AdminBtn label="Xóa" onClick={() => setRemoving(video)} disabled={workingOn}><Trash2 className="h-3.5 w-3.5" /></AdminBtn>}
+          </span>
+        )}
+      </li>
+    );
+  };
+
   return (
     <section ref={sectionRef} aria-labelledby="yt-library-title" className="scroll-mt-24">
       <h2 id="yt-library-title" className="sr-only">Kho video luyện nghe</h2>
 
       {next && nextProgress && (
-        <div role="group" aria-label="Học tiếp" className="mb-4 flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 pr-3 shadow-xs">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`https://img.youtube.com/vi/${next.youtubeVideoId}/mqdefault.jpg`} alt="" className="aspect-video w-24 shrink-0 rounded-xl bg-[var(--bg-muted)] object-cover" />
-          <div className="min-w-0 flex-1 md:flex md:items-center md:gap-4">
+        <div role="group" aria-label="Học tiếp" className="mb-4 flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 pr-3">
+          <YouTubeThumb videoId={next.youtubeVideoId} className="aspect-video w-24 shrink-0 rounded-xl bg-[var(--bg-muted)] object-cover" />
+          <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-extrabold text-[var(--text-primary)]">{next.title}</p>
-            <p className="shrink-0 text-xs tabular-nums text-[var(--text-secondary)]">{nextProgress.done}/{nextProgress.total} đoạn</p>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)] md:mt-0 md:max-w-xs md:flex-1" aria-hidden="true">
-              <div className="h-full rounded-full bg-[var(--brand)]" style={{ width: `${Math.max(2, nextProgress.percent)}%` }} />
+            <div className="mt-1.5 flex items-center gap-3">
+              <div role="progressbar" aria-label="Tiến độ bài đang học" aria-valuemin={0} aria-valuemax={100} aria-valuenow={nextProgress.percent} className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-[var(--border)]">
+                <div className="h-full rounded-full bg-[var(--brand)]" style={{ width: `${Math.max(4, nextProgress.percent)}%` }} />
+              </div>
+              <p className="shrink-0 text-xs font-semibold tabular-nums text-[var(--text-secondary)]">{nextProgress.done}/{nextProgress.total} đoạn</p>
             </div>
           </div>
-          <button type="button" onClick={() => onSelectSaved(next)} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-light)] px-4 text-sm font-bold text-[var(--brand-text)] hover:brightness-95 ${focusRing}`}>
+          <button type="button" onClick={() => onSelectSaved(next)} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] shadow-xs hover:bg-[var(--brand-hover)] ${focusRing}`}>
             <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Học tiếp
           </button>
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+        {toolbar}
         <div role="group" aria-label="Trình độ và danh sách đã lưu" className="flex flex-wrap gap-2">
           {(['all', ...LEVELS] as const).map((l) => (
-            <button key={l} type="button" aria-pressed={level === l} onClick={() => { setLevel(l); setPage(1); }} className={`min-h-9 rounded-full border px-3.5 text-xs font-bold ${focusRing} ${level === l ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--brand)]'}`}>
+            <button key={l} type="button" aria-pressed={level === l} onClick={() => { setLevel(l); setChannel('all'); setPage(1); }} className={`min-h-9 rounded-full border px-3.5 text-xs font-bold ${focusRing} ${level === l ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--brand)]'}`}>
               {l === 'all' ? 'Tất cả' : l}
             </button>
           ))}
           <button
             type="button"
             aria-pressed={level === 'saved'}
-            onClick={() => { setLevel('saved'); setPage(1); }}
+            onClick={() => { setLevel('saved'); setChannel('all'); setPage(1); }}
             className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold ${focusRing} ${level === 'saved' ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--brand)]'}`}
           >
             <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
             Đã lưu ({savedLessons.length})
           </button>
         </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <div role="group" aria-label="Kiểu luyện tập cho video có sẵn" className="flex rounded-xl bg-[var(--bg-muted)] p-1">
-            {PRACTICE.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={practiceType === id} onClick={() => onPracticeTypeChange(id)} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-bold ${focusRing} ${practiceType === id ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-xs' : 'text-[var(--text-secondary)]'}`}>
-                <Icon className="h-4 w-4" /> {label}
-              </button>
-            ))}
-          </div>
-          <button
-            ref={createButtonRef}
-            type="button"
-            onClick={onOpenCreate}
-            aria-haspopup="dialog"
-            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-sm font-bold text-[var(--text-inverse)] shadow-xs transition-all hover:-translate-y-0.5 hover:bg-[var(--brand-hover)] ${focusRing}`}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Tạo bài từ YouTube
-          </button>
+          {level !== 'saved' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span id="practice-kind-label" className="text-xs font-bold text-[var(--text-primary)] [text-shadow:0_1px_8px_var(--bg-card)]">Mở video để</span>
+              <div role="group" aria-labelledby="practice-kind-label" className="flex rounded-full bg-[var(--bg-subtle)] p-1">
+                {PRACTICE.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={practiceType === id}
+                    onClick={() => onPracticeTypeChange(id)}
+                    className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
+                      practiceType === id ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {isAdmin ? (
+            <Menu as="div" className="relative">
+              <Menu.Button ref={createButtonRef} className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--brand)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand-light)] cursor-pointer ${focusRing}`}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> Thêm
+              </Menu.Button>
+              <Menu.Items className="absolute right-0 z-30 mt-2 w-72 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1.5 shadow-lg focus:outline-none">
+                <Menu.Item as="button" type="button" onClick={onOpenCreate} className="flex w-full flex-col rounded-xl px-3 py-2 text-left cursor-pointer data-[focus]:bg-[var(--bg-subtle)]">
+                  <span className="text-sm font-bold text-[var(--text-primary)]">Tạo bài từ YouTube</span>
+                  <span className="text-xs text-[var(--text-secondary)]">Dán link để luyện riêng cho bạn</span>
+                </Menu.Item>
+                <Menu.Item as="button" type="button" onClick={() => setForm({ video: null })} className="flex w-full flex-col rounded-xl px-3 py-2 text-left cursor-pointer data-[focus]:bg-[var(--bg-subtle)]">
+                  <span className="text-sm font-bold text-[var(--text-primary)]">Thêm video vào kho</span>
+                  <span className="text-xs text-[var(--text-secondary)]">Mọi người học đều thấy</span>
+                </Menu.Item>
+              </Menu.Items>
+            </Menu>
+          ) : (
+            <button ref={createButtonRef} type="button" onClick={onOpenCreate} aria-haspopup="dialog" className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--brand)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand-light)] cursor-pointer ${focusRing}`}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Tạo bài từ YouTube
+            </button>
+          )}
         </div>
       </div>
+
+      {level !== 'saved' && activeChannel !== 'all' && (
+        <div className="mt-4 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => { setChannel('all'); setPage(1); }}
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--brand)] hover:text-[var(--brand-text)] cursor-pointer ${focusRing}`}
+          >
+            ← Tất cả kênh
+          </button>
+          <h3 className="text-sm font-extrabold text-[var(--text-primary)]">{activeChannel}</h3>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="mt-3 flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-[var(--text-primary)]">
@@ -167,8 +356,7 @@ export function VideoLibrary({
               return (
                 <li key={lesson.id} className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] transition-colors hover:border-[var(--brand)]">
                   <button type="button" onClick={() => onSelectSaved(lesson)} className={`block w-full text-left ${focusRing}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`https://img.youtube.com/vi/${lesson.youtubeVideoId}/mqdefault.jpg`} alt="" className="aspect-video w-full bg-[var(--bg-muted)] object-cover" />
+                    <YouTubeThumb videoId={lesson.youtubeVideoId} lazy className="aspect-video w-full bg-[var(--bg-muted)] object-cover" />
                     <span className="block px-3 pt-3">
                       <span className="line-clamp-2 min-h-10 text-sm font-bold text-[var(--text-primary)]">{lesson.title}</span>
                     </span>
@@ -199,54 +387,45 @@ export function VideoLibrary({
             })}
           </ul>
         )
+      ) : groupedByChannel ? (
+        <div className="mt-4 space-y-7">
+          {videosByChannel.map(({ name, items }) => {
+            const previewLimit = 10;
+            const visibleItems = items.slice(0, previewLimit);
+            const hasMore = items.length > previewLimit;
+            return (
+              <section key={name} aria-label={name}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-lg font-black tracking-tight text-[var(--text-primary)]">{name}</h4>
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[var(--text-secondary)]">
+                      {items.length} video
+                    </span>
+                  </div>
+                  {hasMore && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChannel(name);
+                        setPage(1);
+                      }}
+                      className={`text-xs font-bold text-[var(--brand-text)] hover:underline cursor-pointer ${focusRing}`}
+                    >
+                      Xem tất cả ({items.length}) →
+                    </button>
+                  )}
+                </div>
+                <ul className={GRID}>
+                  {visibleItems.map(renderVideoCard)}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       ) : (
         <>
           <ul className={GRID}>
-            {shown.map((video) => {
-              const busy = opening === video.id;
-              const progress = studied.get(video.id);
-              return (
-                <li key={video.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(video)}
-                    disabled={opening !== null}
-                    aria-busy={busy}
-                    className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-[var(--bg-card)] text-left transition-colors hover:border-[var(--brand)] disabled:cursor-wait ${focusRing} ${busy ? 'border-[var(--brand)]' : 'border-[var(--border)]'}`}
-                  >
-                    <span className="relative block w-full">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`https://img.youtube.com/vi/${video.id}/mqdefault.jpg`} alt="" loading="lazy" className="aspect-video w-full bg-[var(--bg-muted)] object-cover" />
-                      {progress?.state === 'done' && (
-                        <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
-                          <Check className="h-4 w-4" aria-hidden="true" />
-                          <span className="sr-only">Đã học xong</span>
-                        </span>
-                      )}
-                      {progress?.state === 'running' && (
-                        <span className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
-                          <span className="block h-full bg-[var(--brand)]" style={{ width: `${Math.max(3, progress.percent)}%` }} />
-                          <span className="sr-only">Đang học dở, {progress.done}/{progress.total} đoạn</span>
-                        </span>
-                      )}
-                      <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">{clock(video.seconds)}</span>
-                      {busy && (
-                        <span role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/60 text-xs font-bold text-white">
-                          <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> Đang tải bài...
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex flex-1 flex-col justify-between gap-2 p-3">
-                      <span className="line-clamp-2 text-sm font-bold text-[var(--text-primary)]">{video.title}</span>
-                      <span className="flex min-w-0 items-center gap-2 text-xs">
-                        <span className={`shrink-0 rounded-md px-2 py-0.5 font-bold ${BADGES[video.level]}`}>{video.level}</span>
-                        <span className="truncate text-[var(--text-muted)]">{video.series}</span>
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {shown.map(renderVideoCard)}
           </ul>
 
           {pages > 1 && (
@@ -260,6 +439,16 @@ export function VideoLibrary({
           )}
         </>
       )}
+      {form && <LibraryVideoForm video={form.video} existingIds={new Set(all.map((v) => v.id))} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
+      <AlertDialog isOpen={removing !== null} onClose={() => setRemoving(null)} isProcessing={workingOn} title="Xóa video khỏi kho?" description={removing ? `Video “${removing.title}” sẽ biến mất khỏi danh sách của mọi người học.` : ''} onConfirm={() => removing && act(() => libraryApi.resetLibraryVideo(removing.id), 'Đã xóa video.')} />
     </section>
+  );
+}
+
+function AdminBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button type="button" title={label} aria-label={label} onClick={onClick} disabled={disabled} className={`flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black/90 disabled:opacity-50 ${focusRing}`}>
+      {children}
+    </button>
   );
 }

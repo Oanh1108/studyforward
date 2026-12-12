@@ -22,6 +22,8 @@ import { VideoLibrary } from './VideoLibrary';
 export type PracticeType = 'dictation' | 'shadowing';
 
 interface YouTubeSetupProps {
+  /** Shown at the start of the library's filter row (the switch between test and YouTube lessons). */
+  toolbar?: React.ReactNode;
   practiceType: PracticeType;
   onPracticeTypeChange: (type: PracticeType) => void;
   videoUrl: string;
@@ -116,6 +118,7 @@ function VideoPreview({ videoId, title }: { videoId: string | null; title: strin
 }
 
 export function YouTubeSetup({
+  toolbar,
   practiceType,
   onPracticeTypeChange,
   videoUrl,
@@ -159,6 +162,7 @@ export function YouTubeSetup({
       )}
 
       <VideoLibrary
+        toolbar={toolbar}
         practiceType={practiceType}
         onPracticeTypeChange={onPracticeTypeChange}
         opening={openingVideo}

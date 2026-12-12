@@ -10,7 +10,7 @@ import {
   YoutubeTranscriptNotAvailableLanguageError,
   YoutubeTranscriptVideoUnavailableError,
 } from 'youtube-transcript';
-import { cleanCaptions, fetchViaSupadata, groupIntoSegments, toMilliseconds, type RawTranscriptItem, type TranscriptSegment } from './youtube-transcript.util.js';
+import { attachWords, cleanCaptions, fetchViaSupadata, groupIntoSegments, parseWordTimes, toMilliseconds, type RawTranscriptItem, type TranscriptSegment } from './youtube-transcript.util.js';
 
 export type TranscriptErrorCode = 'NO_CAPTIONS' | 'VIDEO_UNAVAILABLE' | 'BLOCKED';
 
@@ -37,8 +37,8 @@ const MAX_TRANSCRIPT_CHARS = 1_000_000;
 export const MAX_LESSONS_PER_USER = 200;
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const FALLBACK_RETRY_MS = 10 * 60 * 1000;
-// Rows stored before the language was asked for may hold any language, so English captions get their own key.
-const cacheKey = (videoId: string) => `en:${videoId}`;
+// Rows stored before the language was asked for may hold any language, and rows before word times were kept (en:) lack them.
+const cacheKey = (videoId: string) => `en2:${videoId}`;
 
 /** A learner is watching a spinner: give up on grading after this long. */
 const GRADING_DEADLINE_MS = 30_000;
@@ -47,14 +47,14 @@ const GRADING_DEADLINE_MS = 30_000;
  * Without a language the library takes the video's first caption track, which is often Arabic or Albanian.
  * It only matches codes exactly, so a video with just "en-GB" is asked again with the code it reports.
  */
-async function fetchEnglishCaptions(videoId: string) {
+async function fetchEnglishCaptions(videoId: string, fetchFn: typeof fetch) {
   try {
-    return await YoutubeTranscript.fetchTranscript(videoId, { lang: 'en' });
+    return await YoutubeTranscript.fetchTranscript(videoId, { lang: 'en', fetch: fetchFn });
   } catch (error) {
     if (!(error instanceof YoutubeTranscriptNotAvailableLanguageError)) throw error;
     const variant = /Available languages: (.*)$/.exec(error.message)?.[1].split(', ').find((code) => code.startsWith('en-'));
     if (!variant) throw error;
-    return YoutubeTranscript.fetchTranscript(videoId, { lang: variant });
+    return YoutubeTranscript.fetchTranscript(videoId, { lang: variant, fetch: fetchFn });
   }
 }
 
@@ -211,8 +211,15 @@ export class MediaService {
 
   private async requestTranscript(videoId: string): Promise<TranscriptSegment[]> {
     let items: RawTranscriptItem[] | null = null;
+    let captionFile = '';
+    // the library only hands back whole lines; the file it read also holds the time of every word
+    const readCaptionFile: typeof fetch = async (input, init) => {
+      const res = await fetch(input, init);
+      if (String(input).includes('timedtext')) captionFile = await res.clone().text().catch(() => '');
+      return res;
+    };
     try {
-      items = toMilliseconds(await fetchEnglishCaptions(videoId));
+      items = toMilliseconds(await fetchEnglishCaptions(videoId, readCaptionFile));
     } catch (error) {
       // Keep the real cause in the server log: the response only carries a short code the page can act on.
       console.error(`[youtube transcript] ${videoId}:`, error instanceof Error ? `${error.constructor.name}: ${error.message}` : error);
@@ -230,7 +237,8 @@ export class MediaService {
       }
       if (!items || items.length === 0) throw new BadRequestException(problem);
     }
-    return groupIntoSegments(cleanCaptions(items));
+    const segments = groupIntoSegments(cleanCaptions(items));
+    return captionFile ? attachWords(segments, parseWordTimes(captionFile)) : segments;
   }
 
   /** Evaluates how well a learner's summary (Vietnamese or English) captures a video or audio transcript. */

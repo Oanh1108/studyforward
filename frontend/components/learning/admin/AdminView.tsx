@@ -14,12 +14,13 @@ import { LANGUAGE_LIST, SupportedLanguage, getLanguageInfo } from '@/lib/languag
 import { Select } from '@/components/ui/Select';
 import { errorMessage } from '@/lib/errors';
 import { AdminThemeManager } from './AdminThemeManager';
+import { AdminContentManager } from './AdminContentManager';
 
 export function AdminView() {
   const { user } = useAuth();
 
   // Active sub-tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'curriculum' | 'themes'>(() => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'curriculum' | 'content' | 'themes'>(() => {
     if (typeof window !== 'undefined') {
       const target = window.sessionStorage.getItem('sf:admin-tab');
       if (target === 'themes') {
@@ -378,6 +379,7 @@ export function AdminView() {
           { id: 'overview', label: 'Tổng quan', icon: '📊' },
           { id: 'users', label: 'Tài khoản', icon: '👥' },
           { id: 'curriculum', label: 'Nội dung dùng chung', icon: '📚' },
+          { id: 'content', label: 'Bài nghe · nói · giao tiếp', icon: '🎧' },
           { id: 'themes', label: 'Giao diện Lễ hội 2027', icon: '🎨' },
         ] as const).map((tab) => (
           <button
@@ -885,6 +887,8 @@ export function AdminView() {
       {/* ========================================================
           SUB-TAB 5: GIAO DIỆN CHỦ ĐỀ & LỄ HỘI 2027
          ======================================================== */}
+      {activeTab === 'content' && <AdminContentManager />}
+
       {activeTab === 'themes' && <AdminThemeManager />}
 
       {/* ========================================================

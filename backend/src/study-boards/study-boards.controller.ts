@@ -1,6 +1,7 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, ParseUUIDPipe, UseGuards, Request } from '@nestjs/common';
 import { StudyBoardsService } from './study-boards.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { BoardDataDto, BoardNameDto } from './study-boards.dto.js';
 
 @Controller('study-boards')
 @UseGuards(JwtAuthGuard)
@@ -13,43 +14,28 @@ export class StudyBoardsController {
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string, @Request() req: any) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req: any) {
     return this.studyBoardsService.findOne(id, req.user.id);
   }
 
   @Post()
-  async create(@Body('name') name: string, @Request() req: any) {
-    return this.studyBoardsService.create(req.user.id, name || 'Bảng không tên');
+  async create(@Body() dto: BoardNameDto, @Request() req: any) {
+    return this.studyBoardsService.create(req.user.id, dto.name);
   }
 
+  /** Saves the drawing. A 409 means the board was saved from somewhere else since the client loaded it. */
   @Put(':id/data')
-  async updateData(
-    @Param('id') id: string,
-    @Body('data') data: any,
-    @Body('version') version: number,
-    @Request() req: any
-  ) {
-    try {
-      return await this.studyBoardsService.updateData(id, req.user.id, data, version);
-    } catch (error: any) {
-      if (error.message === 'VERSION_CONFLICT') {
-        throw new HttpException('Dữ liệu đã bị thay đổi ở nơi khác (Xung đột phiên bản).', HttpStatus.CONFLICT);
-      }
-      throw error;
-    }
+  async updateData(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BoardDataDto, @Request() req: any) {
+    return this.studyBoardsService.updateData(id, req.user.id, dto.data, dto.version);
   }
-  
+
   @Put(':id/name')
-  async updateName(
-    @Param('id') id: string,
-    @Body('name') name: string,
-    @Request() req: any
-  ) {
-    return this.studyBoardsService.updateName(id, req.user.id, name);
+  async updateName(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BoardNameDto, @Request() req: any) {
+    return this.studyBoardsService.updateName(id, req.user.id, dto.name);
   }
 
   @Delete(':id')
-  async remove(@Param('id') id: string, @Request() req: any) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req: any) {
     return this.studyBoardsService.remove(id, req.user.id);
   }
 }
