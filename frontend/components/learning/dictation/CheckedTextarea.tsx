@@ -49,6 +49,10 @@ export function CheckedTextarea({
         rows={rows}
         autoComplete="off"
         spellCheck={false}
+        autoCorrect="off"
+        data-gramm="false"
+        data-gramm_editor="false"
+        data-enable-grammarly="false"
         placeholder={placeholder}
         className={`${shape} relative block h-full w-full resize-none overflow-y-auto bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none ${wrapper.includes('min-h') ? 'min-h-[inherit]' : ''}`}
       />
