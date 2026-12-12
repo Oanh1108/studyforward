@@ -34,6 +34,14 @@ export class SpeakingPrompt {
   @Column({ type: 'varchar', length: 100, nullable: true })
   audioKey: string;
 
+  /** https address of a model recording of the sentence, uploaded by an admin. */
+  @Column({ type: 'text', nullable: true })
+  audioUrl: string | null;
+
+  /** A built-in sentence an admin removed: kept hidden, because the server would add a deleted one back at every start. */
+  @Column({ type: 'boolean', default: false })
+  disabled: boolean;
+
   @Column({ type: 'int', default: 1 })
   orderIndex: number;
 

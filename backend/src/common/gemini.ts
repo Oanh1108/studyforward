@@ -5,8 +5,8 @@
 const MODELS = Array.from(
   new Set([
     process.env.GEMINI_MODEL,
-    'gemini-3.1-flash-lite-preview',
     'gemini-3.1-flash-lite',
+    'gemini-3.1-flash-lite-preview',
     'gemini-3-flash-preview',
     'gemini-3.5-flash',
     'gemini-3.6-flash',

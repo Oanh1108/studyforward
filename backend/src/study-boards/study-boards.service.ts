@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { StudyBoard } from './study-board.entity.js';
@@ -33,13 +33,12 @@ export class StudyBoardsService {
     return this.studyBoardRepository.save(board);
   }
 
-  async updateData(id: string, userId: string, data: any, version: number): Promise<StudyBoard> {
+  /** Saves the drawing. Only the saved version may be replaced: a stale one means another tab or device saved first. */
+  async updateData(id: string, userId: string, data: unknown, version?: number): Promise<StudyBoard> {
     const board = await this.findOne(id, userId);
-    
-    if (version && board.version !== version) {
-      throw new Error('VERSION_CONFLICT');
+    if (version !== undefined && board.version !== version) {
+      throw new ConflictException('Bảng đã được lưu ở nơi khác. Hãy tải lại bản mới.');
     }
-    
     board.data = data;
     return this.studyBoardRepository.save(board);
   }

@@ -5,10 +5,14 @@ export interface RawTranscriptItem {
   duration: number;
 }
 
+/** One spoken word and the second it starts. Automatic captions carry these; they are far more exact than the line times. */
+export type TimedWord = [start: number, text: string];
+
 export interface TranscriptSegment {
   startTime: number;
   endTime: number;
   text: string;
+  words?: TimedWord[];
 }
 
 /**
@@ -54,6 +58,47 @@ export function groupIntoSegments(items: RawTranscriptItem[]): TranscriptSegment
   }
   if (current.text) segments.push(current);
   return segments;
+}
+
+const decode = (text: string) =>
+  text.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
+
+/**
+ * Reads each word's start time out of YouTube's `srv3` caption file (`<p t="ms"><s t="offset">word</s>…`).
+ * Returns nothing for captions without per-word times (written by hand), which have no better time than their lines.
+ */
+export function parseWordTimes(xml: string): TimedWord[] {
+  const seen = new Set<string>();
+  const words: TimedWord[] = [];
+  let timed = false;
+  for (const p of xml.matchAll(/<p\s+t="(\d+)"[^>]*>([\s\S]*?)<\/p>/g)) {
+    const lineStart = Number(p[1]);
+    const pieces = [...p[2].matchAll(/<s(?:\s+t="(\d+)")?[^>]*>([^<]*)<\/s>/g)];
+    const found: [number, string][] = pieces.length
+      ? pieces.map((m): [number, string] => [lineStart + Number(m[1] ?? 0), m[2]])
+      : decode(p[2].replace(/<[^>]+>/g, '')).trim() ? [[lineStart, p[2].replace(/<[^>]+>/g, '')]] : [];
+    if (pieces.length) timed = true;
+    for (const [ms, raw] of found) {
+      const text = cleanCaptions([{ text: decode(raw), offset: 0, duration: 0 }])[0]?.text;
+      const key = ms + '|' + text;
+      if (!text || seen.has(key)) continue;
+      seen.add(key);
+      words.push([Math.round(ms) / 1000, text]);
+    }
+  }
+  return timed ? words.sort((a, b) => a[0] - b[0]) : [];
+}
+
+/** Hands every word to the segment it starts in, so the words of all segments together are the whole speech once. */
+export function attachWords(segments: TranscriptSegment[], words: TimedWord[]): TranscriptSegment[] {
+  if (!words.length || !segments.length) return segments;
+  const out = segments.map((s) => ({ ...s, words: [] as TimedWord[] }));
+  for (const word of words) {
+    let at = 0;
+    for (let i = 0; i < out.length; i++) if (out[i].startTime <= word[0] + 0.05) at = i;
+    out[at].words.push(word);
+  }
+  return out.map((s) => (s.words.length ? s : { startTime: s.startTime, endTime: s.endTime, text: s.text }));
 }
 
 const SUPADATA_URL = 'https://api.supadata.ai/v1/transcript';

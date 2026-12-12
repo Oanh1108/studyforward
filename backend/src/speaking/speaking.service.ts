@@ -1,7 +1,7 @@
 import { geminiFetch } from '../common/gemini.js';
 import { awardStudy } from '../common/award-study.js';
 import { dayKey } from '../common/day.js';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, OnModuleInit, BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
@@ -11,6 +11,8 @@ import { SpeakingSession } from './speaking-session.entity.js';
 import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { SPEAKING_BANK } from './speaking-bank.js';
+import type { PromptDto } from './speaking.dto.js';
+import { buildTranscriptionPrompt } from './transcription-prompt.js';
 import {
   LANGUAGE_NAMES, LEVELS, MAX_SESSION_SENTENCES, MODES, TOPICS,
   clampInt, cleanText, isUuid, normalizeLanguage, normalizeLevel, normalizeTopic, shuffle,
@@ -213,6 +215,24 @@ const INITIAL_SPEAKING_PROMPTS: Partial<SpeakingPrompt>[] = [
   },
 ];
 
+const HTTPS = /^https:\/\/\S+$/i;
+
+/** The editable fields of a sentence, cleaned. */
+function promptFields(dto: PromptDto) {
+  const audioUrl = (dto.audioUrl ?? '').trim();
+  if (audioUrl && !HTTPS.test(audioUrl)) throw new BadRequestException('Link audio phải bắt đầu bằng https://');
+  return {
+    topic: dto.topic,
+    level: dto.level,
+    sentence: dto.sentence.trim(),
+    ipa: (dto.ipa ?? '').trim(),
+    meaningVi: (dto.meaningVi ?? '').trim(),
+    hint: (dto.hint ?? '').trim(),
+    audioUrl: audioUrl || null,
+    ...(dto.disabled === undefined ? {} : { disabled: dto.disabled }),
+  };
+}
+
 @Injectable()
 export class SpeakingService implements OnModuleInit {
   constructor(
@@ -256,9 +276,35 @@ export class SpeakingService implements OnModuleInit {
     }
   }
 
+  /** Every sentence of a language, newest first, for the admin screen. */
+  adminPrompts(language: string = 'en') {
+    return this.promptRepo.find({ where: { language: normalizeLanguage(language) }, order: { topic: 'ASC', level: 'ASC', orderIndex: 'ASC' } });
+  }
+
+  async createPrompt(dto: PromptDto) {
+    const language = normalizeLanguage(dto.language || 'en');
+    const last = await this.promptRepo.findOne({ where: { language, topic: dto.topic, level: dto.level }, order: { orderIndex: 'DESC' } });
+    return this.promptRepo.save(this.promptRepo.create({ id: 'adm-' + randomUUID(), language, orderIndex: (last?.orderIndex ?? 0) + 1, ...promptFields(dto) }));
+  }
+
+  async updatePrompt(id: string, dto: PromptDto) {
+    const row = await this.promptRepo.findOneBy({ id });
+    if (!row) throw new NotFoundException('Không tìm thấy câu luyện nói.');
+    return this.promptRepo.save(Object.assign(row, promptFields(dto), dto.language ? { language: normalizeLanguage(dto.language) } : {}));
+  }
+
+  async removePrompt(id: string) {
+    const row = await this.promptRepo.findOneBy({ id });
+    if (!row) throw new NotFoundException('Không tìm thấy câu luyện nói.');
+    // built-in sentences are hidden, not deleted (see SpeakingPrompt.disabled)
+    if (row.id.startsWith('adm-')) await this.promptRepo.remove(row);
+    else await this.promptRepo.update(id, { disabled: true });
+    return { success: true };
+  }
+
   async getPrompts(language: string = 'en') {
     return this.promptRepo.find({
-      where: { language: normalizeLanguage(language) },
+      where: { language: normalizeLanguage(language), disabled: false },
       order: { orderIndex: 'ASC' },
     });
   }
@@ -266,7 +312,7 @@ export class SpeakingService implements OnModuleInit {
   /** Sentence count for every topic and level, from one query. */
   private async countByTopicAndLevel(language: string) {
     const rows = await this.promptRepo.find({
-      where: { language },
+      where: { language, disabled: false },
       select: { id: true, topic: true, level: true },
     });
     const counts = new Map<string, number>();
@@ -309,7 +355,7 @@ export class SpeakingService implements OnModuleInit {
     }
     const lang = normalizeLanguage(language);
 
-    const count = await this.promptRepo.count({ where: { language: lang, topic, level } });
+    const count = await this.promptRepo.count({ where: { language: lang, topic, level, disabled: false } });
     if (count >= MAX_SESSION_SENTENCES) return { message: `Đã đủ ${MAX_SESSION_SENTENCES} câu cho ${topic} - ${level}.` };
 
     const needed = Math.min(10, MAX_SESSION_SENTENCES - count);
@@ -342,14 +388,14 @@ Trả về JSON Array đúng định dạng sau, không kèm markdown:
       );
       added++;
     }
-    const total = await this.promptRepo.count({ where: { language: lang, topic, level } });
+    const total = await this.promptRepo.count({ where: { language: lang, topic, level, disabled: false } });
     return { message: `Đã tạo thêm ${added} câu. Hiện có ${total} câu cho ${topic} - ${level}.` };
   }
 
   async createSession(userId: number, language: string, topic: string, level: string, mode: string, requestedCount: number) {
     if (!(MODES as readonly string[]).includes(mode)) throw new BadRequestException('Chế độ luyện không hợp lệ.');
     const lang = normalizeLanguage(language);
-    const prompts = await this.promptRepo.find({ where: { language: lang, topic: String(topic), level: String(level) } });
+    const prompts = await this.promptRepo.find({ where: { language: lang, topic: String(topic), level: String(level), disabled: false } });
     const selected = shuffle(prompts).slice(0, clampInt(requestedCount, 1, MAX_SESSION_SENTENCES));
     if (selected.length === 0) {
       throw new BadRequestException(`Chưa có câu nào cho chủ đề ${topic} ở trình độ ${level}.`);
@@ -486,7 +532,7 @@ Trả về JSON Array đúng định dạng sau, không kèm markdown:
   }
 
   /** Speech-to-text for a short recording, used when the browser's own recognizer returns nothing. */
-  async transcribeAudio(audioBase64: string, mimeType: string, language: string) {
+  async transcribeAudio(audioBase64: string, mimeType: string, language: string, context?: string) {
     const geminiKey = process.env.GEMINI_API_KEY;
     if (!geminiKey) throw new BadRequestException('Dịch vụ AI chưa được cấu hình.');
     if (!audioBase64 || !mimeType?.startsWith('audio/')) {
@@ -495,11 +541,7 @@ Trả về JSON Array đúng định dạng sau, không kèm markdown:
     // ~10MB of base64 is far more than a 30s clip needs.
     if (audioBase64.length > 14_000_000) throw new BadRequestException('Bản ghi âm quá dài.');
 
-    const languageNames: Record<string, string> = {
-      en: 'English', ko: 'Korean', ja: 'Japanese', zh: 'Chinese', th: 'Thai', vi: 'Vietnamese',
-    };
-    const prompt = `Transcribe the speech in this audio exactly as spoken, in ${languageNames[language] || 'English'}. ` +
-      'Return only the transcript text. If there is no intelligible speech, return an empty string.';
+    const prompt = buildTranscriptionPrompt(language, context);
 
     const body = JSON.stringify({
       contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType.split(';')[0], data: audioBase64 } }] }],
