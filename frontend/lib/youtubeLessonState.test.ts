@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRun, resumePosition, sanitizeYouTubeLesson, saveRun, tally, toLessonSegments } from './youtubeLessonState.ts';
+import { loadAnswers, loadRun, resumePosition, sanitizeYouTubeLesson, saveRun, tally, toLessonSegments } from './youtubeLessonState.ts';
 
 const seg = (n: number) => ({ id: `s${n}`, startTime: n * 5, endTime: n * 5 + 5, text: `Line ${n}` });
 
@@ -60,4 +60,16 @@ test('nothing usable saved gives undefined; missing fields get defaults', () => 
   assert.equal(saved?.practiceType, 'shadowing');
   assert.equal(saved?.lessonTitle, '');
   assert.equal(saved?.mode, 'setup');
+});
+
+test('what was typed is kept with the scores of an unfinished run, and goes with them', () => {
+  const data = new Map<string, string>();
+  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+  saveRun(storage, '1', 'vid', { 0: 50 }, { 0: 'the woman', 3: 'no score yet' });
+  assert.deepEqual(loadAnswers(storage, '1', 'vid', { 0: 50 }), { 0: 'the woman' });
+  assert.deepEqual(loadAnswers(storage, '2', 'vid', { 0: 50 }), {});
+  // a sentence about to be typed again does not get its old text back
+  assert.deepEqual(loadAnswers(storage, '1', 'vid', {}), {});
+  saveRun(storage, '1', 'vid', {});
+  assert.equal(data.size, 0);
 });

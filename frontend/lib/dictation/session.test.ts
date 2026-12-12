@@ -21,6 +21,14 @@ test('redoing only the weak sentence scores the item with the others kept', () =
   assert.deepEqual(groupsCompletedBy(spec, [o('a', 100)], [o('a', 100), o('b', 100)]), [{ id: 'q1', score: 100 }]);
 });
 
+test('a sentence the learner marked themselves does not count towards an item', () => {
+  const self = (segmentId: string, score: number) => ({ segmentId, score, selfRated: true });
+  assert.deepEqual(groupsCompletedBy(spec, [], [self('c', 100)]), []);
+  assert.deepEqual(groupsCompletedBy(spec, [o('a', 100)], [o('a', 100), self('b', 100)]), []);
+  // scored for real afterwards, it completes the item
+  assert.deepEqual(groupsCompletedBy(spec, [o('a', 100), self('b', 100)], [o('a', 100), o('b', 80)]), [{ id: 'q1', score: 90 }]);
+});
+
 const memory = () => {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };

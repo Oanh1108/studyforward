@@ -189,7 +189,7 @@ export function VideoLibrary({
             {progress?.state === 'running' && (
               <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/40">
                 <span className="block h-full bg-[var(--brand)]" style={{ width: `${Math.max(3, progress.percent)}%` }} />
-                <span className="sr-only">Đang học dở, {progress.done}/{progress.total} đoạn</span>
+                <span className="sr-only">Đang học dở, {progress.done}/{progress.total} câu</span>
               </span>
             )}
             {video.seconds > 0 && <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">{clock(video.seconds)}</span>}
@@ -207,7 +207,7 @@ export function VideoLibrary({
             <span className="line-clamp-2 text-sm font-bold text-[var(--text-primary)]">{video.title}</span>
             <span className="sr-only">{video.series}</span>
             {progress?.state === 'done' && <span aria-hidden="true" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Đã học xong</span>}
-            {progress?.state === 'running' && <span aria-hidden="true" className="text-xs font-semibold text-[var(--brand-text)]">{progress.done}/{progress.total} đoạn</span>}
+            {progress?.state === 'running' && <span aria-hidden="true" className="text-xs font-semibold text-[var(--brand-text)]">{progress.done}/{progress.total} câu</span>}
             {progress?.state === 'new' && <span aria-hidden="true" className="text-xs text-[var(--text-muted)]">Đã lưu</span>}
           </span>
         </button>
@@ -236,7 +236,7 @@ export function VideoLibrary({
               <div role="progressbar" aria-label="Tiến độ bài đang học" aria-valuemin={0} aria-valuemax={100} aria-valuenow={nextProgress.percent} className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-[var(--border)]">
                 <div className="h-full rounded-full bg-[var(--brand)]" style={{ width: `${Math.max(4, nextProgress.percent)}%` }} />
               </div>
-              <p className="shrink-0 text-xs font-semibold tabular-nums text-[var(--text-secondary)]">{nextProgress.done}/{nextProgress.total} đoạn</p>
+              <p className="shrink-0 text-xs font-semibold tabular-nums text-[var(--text-secondary)]">{nextProgress.done}/{nextProgress.total} câu</p>
             </div>
           </div>
           <button type="button" onClick={() => onSelectSaved(next)} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] shadow-xs hover:bg-[var(--brand-hover)] ${focusRing}`}>
@@ -350,7 +350,7 @@ export function VideoLibrary({
               const sentences = segmentCount(lesson);
               const total = lesson.scoreTotal ?? 0;
               const best = total > 0 ? Math.round(((lesson.scoreCorrect ?? 0) / total) * 100) : 0;
-              const status = running > 0 ? `${running}/${sentences} đoạn đang dở` : total > 0 ? `Lần trước đúng ${lesson.scoreCorrect ?? 0}/${total} đoạn` : `${sentences} đoạn · chưa luyện`;
+              const status = running > 0 ? `${running}/${sentences} câu đang dở` : total > 0 ? `Lần trước đúng ${lesson.scoreCorrect ?? 0}/${total} câu` : `${sentences} câu · chưa luyện`;
               const fill = running > 0 ? (running / Math.max(1, sentences)) * 100 : best;
               const confirming = armed === lesson.id;
               return (

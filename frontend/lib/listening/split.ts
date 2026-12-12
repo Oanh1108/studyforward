@@ -104,8 +104,16 @@ function sentencesFromWords(words: [number, string][]): TranscriptSegment[] {
   return out;
 }
 
-/** By sentence the captions are cut at full stops and joined up to the next one; by time whole lines are gathered. */
+/** ">>" marks a change of speaker in captions: nobody says it, so it is not part of the sentence to learn. */
+const withoutSpeakerMarks = (text: string) => text.replace(/>{2,}/g, ' ').replace(/\s+/g, ' ').trim() || text;
+
 export function splitSegments(source: TranscriptSegment[], split: Split): TranscriptSegment[] {
+  // after cutting, so the sentences keep their numbers and saved results stay on the right ones
+  return cutSegments(source, split).map((s) => ({ ...s, text: withoutSpeakerMarks(s.text) }));
+}
+
+/** By sentence the captions are cut at full stops and joined up to the next one; by time whole lines are gathered. */
+function cutSegments(source: TranscriptSegment[], split: Split): TranscriptSegment[] {
   if (split === 'sentence') {
     const words = spokenWords(source);
     if (words.length) return sentencesFromWords(words);

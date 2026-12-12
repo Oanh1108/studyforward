@@ -30,6 +30,8 @@ export interface SegmentOutcome {
   segmentId: string;
   /** 0-100, how many words were right. */
   score: number;
+  /** Marked good or hard by the learner (shadowing without the microphone): nothing was measured. */
+  selfRated?: boolean;
 }
 
 /** Average score per group, for saving progress. Groups with no answered sentence are left out. */

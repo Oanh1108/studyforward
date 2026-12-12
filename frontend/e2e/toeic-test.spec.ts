@@ -54,7 +54,7 @@ test('a test page counts in one unit and fills only the main action', async ({ p
   await expect(page.getByText('Đã luyện 0/25 câu')).toBeVisible();
 });
 
-test('the practice screen is one column, keeps writing assistants out and hides the volume behind the speaker', async ({ page }, testInfo) => {
+test('the practice screen keeps writing assistants out and hides the volume behind the speaker', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1536, height: 750 });
   await page.goto('/dictation', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: /^Test 1\b/ }).first().click({ timeout: 20_000 });
@@ -63,7 +63,7 @@ test('the practice screen is one column, keeps writing assistants out and hides 
   const box = page.locator('#dictation-input');
   await expect(box).toHaveAttribute('data-gramm', 'false');
   await expect(box).toHaveAttribute('data-enable-grammarly', 'false');
-  await expect(page.getByLabel('Đoạn 1 trên 4')).toHaveText('Đoạn 1/4');
+  await expect(page.getByLabel('Đoạn 1 trên 4')).toHaveText('1/4');
   await expect(page.locator('html')).toHaveAttribute('data-scroll-behavior', 'smooth');
 
   const kind = page.getByRole('tablist', { name: 'Chế độ luyện tập' });
@@ -74,7 +74,7 @@ test('the practice screen is one column, keeps writing assistants out and hides 
 
   const player = (await page.getByRole('slider', { name: 'Vị trí âm thanh' }).boundingBox())!;
   expect((await box.boundingBox())!.y).toBeGreaterThan(player.y + player.height);
-  await page.screenshot({ path: testInfo.outputPath('practice.png') });
+  await page.screenshot({ path: testInfo.outputPath('practice.png'), animations: 'disabled' });
 
   const volume = page.getByRole('slider', { name: 'Âm lượng' });
   await expect(volume).toHaveCount(0);
@@ -82,4 +82,75 @@ test('the practice screen is one column, keeps writing assistants out and hides 
   await expect(volume).toBeVisible();
   await page.getByRole('button', { name: /^Tốc độ phát/ }).click();
   await expect(volume).toHaveCount(0); // one popover at a time
+});
+
+test('after checking, the way on stays on screen and the missed word stands out', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 700 });
+  await page.goto('/dictation', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /^Test 1\b/ }).first().click({ timeout: 20_000 });
+  await page.locator('#part-panel li button').first().click();
+
+  const box = page.locator('#dictation-input');
+  await box.fill('The woman');
+  await page.getByRole('button', { name: /Kiểm tra/ }).click();
+
+  await expect(box).toHaveCount(0);
+  await expect(page.getByText('Bạn đã gõ:')).toContainText('The woman');
+  const next = page.getByRole('button', { name: /Đoạn tiếp theo/ });
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Cam', { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('checked.png'), animations: 'disabled' });
+  // the screen's width is used, and no chat button sits on the way on
+  expect((await page.locator('section').filter({ has: next }).boundingBox())!.width).toBeGreaterThan(1200);
+  await expect(page.getByRole('button', { name: 'Mở chat với gia sư AI' })).toBeHidden();
+  // on a window too short for the whole result the actions stay pinned to its bottom edge
+  await page.setViewportSize({ width: 1536, height: 480 });
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('checked-short.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 1536, height: 700 });
+
+  // typing again brings the box back, ready to type
+  await page.getByRole('button', { name: 'Gõ lại' }).click();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue('');
+
+  // and the keyboard alone still checks and moves on
+  await box.fill('The woman');
+  await box.press('Enter');
+  await expect(next).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Đoạn 2 trên 4')).toBeVisible();
+  await expect(box).toBeFocused();
+});
+
+test('the result lists the worst first with the mistakes marked in the line', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 900 });
+  await page.goto('/dictation', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /^Test 1\b/ }).first().click({ timeout: 20_000 });
+  await page.locator('#part-panel li button').nth(1).click();
+
+  const box = page.locator('#dictation-input');
+  // more of each sentence is left out as the item goes on, or less: the scores differ either way
+  for (const [i, typed] of ['Some', 'Some people are searching', 'Some people', 'Some people are looking at a'].entries()) {
+    await expect(page.getByLabel(`Đoạn ${i + 1} trên 4`)).toBeVisible();
+    await box.fill(typed);
+    await box.press('Enter');
+    await expect(box).toHaveCount(0);
+    await page.keyboard.press('Enter');
+  }
+
+  await expect(page.getByRole('heading', { name: /Các đoạn cần luyện lại \(4\)/ })).toBeVisible();
+  const rows = page.locator('li').filter({ has: page.locator('[data-mistake]') });
+  await expect(rows).toHaveCount(4);
+  const scores = (await rows.allInnerTexts()).map((t) => Number(t.match(/(\d+)%/)![1]));
+  expect(new Set(scores).size).toBeGreaterThan(2); // or the order would prove nothing
+  expect(scores).toEqual([...scores].sort((a, b) => a - b));
+  await expect(page.getByText(/chưa làm|Chưa ghi chú/)).toHaveCount(0);
+  // the screen's width is used: the list sits beside the score, not under it
+  const card = (await page.locator('section[aria-labelledby="summary-title"]').boundingBox())!;
+  expect(card.width).toBeGreaterThan(1200);
+  const score = (await page.locator('#summary-title').boundingBox())!;
+  expect((await rows.first().boundingBox())!.x).toBeGreaterThan(score.x + score.width - 1);
+  await expect(page.getByRole('button', { name: /Luyện lại đoạn sai/ })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('summary.png'), animations: 'disabled', fullPage: true });
 });

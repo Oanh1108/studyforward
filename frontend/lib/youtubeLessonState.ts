@@ -132,10 +132,16 @@ interface Storage {
   removeItem(key: string): void;
 }
 
-export function saveRun(storage: Storage, owner: string, videoId: string, results: LessonResults): void {
+const answersKey = (owner: string, videoId: string) => `dictation:youtube-answers:${owner}:${videoId}`;
+
+/** `answers` is what was typed, kept with the scores so the result screen can still mark the mistakes another day. */
+export function saveRun(storage: Storage, owner: string, videoId: string, results: LessonResults, answers: Record<number, string> = {}): void {
   try {
     if (Object.keys(results).length === 0) storage.removeItem(runKey(owner, videoId));
     else storage.setItem(runKey(owner, videoId), JSON.stringify(results));
+    const typed = Object.entries(answers).filter(([i]) => results[Number(i)] !== undefined);
+    if (typed.length === 0) storage.removeItem(answersKey(owner, videoId));
+    else storage.setItem(answersKey(owner, videoId), JSON.stringify(Object.fromEntries(typed)));
   } catch {
     // Storage blocked or full: the lesson just starts over next time.
   }
@@ -144,6 +150,17 @@ export function saveRun(storage: Storage, owner: string, videoId: string, result
 export function loadRun(storage: Storage, owner: string, videoId: string, count: number): LessonResults {
   try {
     return cleanResults(JSON.parse(storage.getItem(runKey(owner, videoId)) ?? 'null'), count);
+  } catch {
+    return {};
+  }
+}
+
+/** What was typed for the sentences that still have a score in `results`. */
+export function loadAnswers(storage: Storage, owner: string, videoId: string, results: LessonResults): Record<number, string> {
+  try {
+    const raw: unknown = JSON.parse(storage.getItem(answersKey(owner, videoId)) ?? 'null');
+    if (!isObject(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter(([i, v]) => results[Number(i)] !== undefined && typeof v === 'string')) as Record<number, string>;
   } catch {
     return {};
   }

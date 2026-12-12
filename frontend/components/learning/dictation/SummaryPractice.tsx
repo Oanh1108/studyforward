@@ -258,7 +258,9 @@ export function SummaryPractice() {
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-      <section aria-labelledby="listen-title" className={`${card} !p-4 space-y-3 lg:col-start-1 lg:row-start-1`}>
+      {/* one column on wide screens, so the player stays in reach while a long result is read; on phones the order stays listen, write, note */}
+      <div className={`contents lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:flex lg:flex-col lg:gap-4 ${result ? 'lg:sticky lg:top-4' : ''}`}>
+      <section aria-labelledby="listen-title" className={`${card} !p-4 order-1 space-y-3`}>
           <h2 id="listen-title" className="text-base font-extrabold text-[var(--text-primary)]">1. Nghe</h2>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -352,7 +354,21 @@ export function SummaryPractice() {
           )}
         </section>
 
-        <section aria-labelledby="summary-title" className={`${card} flex flex-col gap-3 self-stretch lg:col-start-2 lg:row-start-1 lg:row-span-2`}>
+      <section aria-labelledby="summary-note-title" className={`${card} !p-4 space-y-3 order-3`}>
+        <h2 id="summary-note-title" className="text-base font-extrabold text-[var(--text-primary)]">Ghi chú <span className="text-sm font-medium text-[var(--text-secondary)]">· tùy chọn</span></h2>
+        {/* one note for each stretch being summarized; it shows up on the Notes page like the others */}
+        <div className="[&_textarea]:border [&_textarea]:border-[var(--border)] [&_textarea]:bg-[var(--bg-subtle)] [&_textarea]:rounded-xl [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:h-28 [&_textarea]:min-h-28 [&_textarea:focus]:border-[var(--brand)] [&_[role=status]]:text-[var(--text-secondary)] [&_h4>span]:text-[var(--text-secondary)] [&_section>p]:text-[var(--text-secondary)]">
+          <SentenceNote
+            key={lesson}
+            target={{ type: 'lesson', id: `summary:${lesson}`.slice(0, 200), name: `Tóm tắt · ${title}`.slice(0, 200), at: 0 }}
+            label="Ghi chú cho đoạn tóm tắt này"
+            placeholder="Ý chính, từ mới, câu hay muốn nhớ. Ghi mỗi dòng dạng 'từ: nghĩa' để tạo file nghe lại..."
+          />
+        </div>
+      </section>
+      </div>
+
+        <section aria-labelledby="summary-title" className={`${card} order-2 flex flex-col gap-3 self-stretch lg:col-start-2 lg:row-start-1 lg:row-span-2`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="summary-title" className="text-base font-extrabold text-[var(--text-primary)]">
               {result && rightView === 'result' ? '2. Kết quả' : '2. Tóm tắt'}
@@ -458,18 +474,6 @@ export function SummaryPractice() {
           )}
         </section>
 
-      <section aria-labelledby="summary-note-title" className={`${card} !p-4 space-y-3 lg:col-start-1 lg:row-start-2`}>
-        <h2 id="summary-note-title" className="text-base font-extrabold text-[var(--text-primary)]">Ghi chú <span className="text-sm font-medium text-[var(--text-secondary)]">· tùy chọn</span></h2>
-        {/* one note for each stretch being summarized; it shows up on the Notes page like the others */}
-        <div className="[&_textarea]:border [&_textarea]:border-[var(--border)] [&_textarea]:bg-[var(--bg-subtle)] [&_textarea]:rounded-xl [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:h-28 [&_textarea]:min-h-28 [&_textarea:focus]:border-[var(--brand)] [&_[role=status]]:text-[var(--text-secondary)] [&_h4>span]:text-[var(--text-secondary)] [&_section>p]:text-[var(--text-secondary)]">
-          <SentenceNote
-            key={lesson}
-            target={{ type: 'lesson', id: `summary:${lesson}`.slice(0, 200), name: `Tóm tắt · ${title}`.slice(0, 200), at: 0 }}
-            label="Ghi chú cho đoạn tóm tắt này"
-            placeholder="Ý chính, từ mới, câu hay muốn nhớ. Ghi mỗi dòng dạng 'từ: nghĩa' để tạo file nghe lại..."
-          />
-        </div>
-      </section>
     </div>
   );
 }

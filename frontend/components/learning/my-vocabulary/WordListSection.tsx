@@ -183,7 +183,7 @@ export function WordListSection({
                         >
                           {/* Hàng 1: Từ, Phát âm, Từ loại, Trạng thái học và Icon thao tác */}
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
+                            <div className="flex items-start gap-2 min-w-0 flex-1">
                               {/* Nút loa phát âm (luôn nghe được ngay cả khi từ bị che) */}
                               <button
                                 type="button"
@@ -228,7 +228,8 @@ export function WordListSection({
                                   )}
 
                                   {/* Loại từ (POS) */}
-                                  {item.partOfSpeech && (
+                                  {/* "khác" says nothing about the word */}
+                                  {item.partOfSpeech && !['khác', 'other'].includes(item.partOfSpeech.toLowerCase()) && (
                                     <span className="rounded-full bg-[var(--bg-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
                                       {item.partOfSpeech}
                                     </span>
@@ -462,16 +463,36 @@ export function WordListSection({
                                 </span>
                               )}
                             </div>
-                            <span className="flex items-center gap-2 text-xs">
-                              {item.nextReviewAt && new Date(item.nextReviewAt).getTime() <= openedAt && (
-                                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300">Đến hạn ôn</span>
-                              )}
-                              Lần học cuối: {item.lastReviewedAt ? new Date(item.lastReviewedAt).toLocaleDateString('vi-VN') : 'Chưa học'}
-                            </span>
+                            {/* a word never studied has nothing to be due for */}
+                            {item.lastReviewedAt ? (
+                              <span className="flex items-center gap-2 text-xs">
+                                {item.nextReviewAt && new Date(item.nextReviewAt).getTime() <= openedAt && (
+                                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300">Đến hạn ôn</span>
+                                )}
+                                Lần học cuối: {new Date(item.lastReviewedAt).toLocaleDateString('vi-VN')}
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs font-bold text-[var(--brand-text)]">Từ mới</span>
+                            )}
                           </div>
                         </div>
                       );
                     })}
+
+                    {/* a short list leaves the page bare: the next word can be added right beside the others */}
+                    {words.length <= 5 && !searchKeyword && statusFilter === 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWordToEdit(null);
+                          setIsWordModalOpen(true);
+                        }}
+                        className="flex min-h-32 flex-col items-center justify-center gap-2 self-stretch rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--bg-card)]/70 text-sm font-bold text-[var(--text-secondary)] transition-colors cursor-pointer hover:border-[var(--brand)] hover:text-[var(--brand-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                      >
+                        <Plus className="h-5 w-5" aria-hidden="true" />
+                        Thêm một từ nữa
+                      </button>
+                    )}
 
                     {/* Phân trang / Tải thêm khi danh sách từ dài */}
                     {words.length > visibleCount && (

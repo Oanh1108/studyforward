@@ -4,11 +4,13 @@ import type { PracticeSpec, SegmentOutcome } from './practice.ts';
 
 /**
  * The items (a question, a conversation) that the latest answer finished. Saving each as soon as its last sentence is
- * checked keeps the work of someone who leaves a long session half way.
+ * checked keeps the work of someone who leaves a long session half way. Sentences the learner only marked themselves
+ * do not count: otherwise pressing a button would pass an item.
  */
 export function groupsCompletedBy(spec: PracticeSpec, before: SegmentOutcome[], after: SegmentOutcome[]): { id: string; score: number }[] {
-  const had = new Set(before.map((o) => o.segmentId));
-  const scores = new Map(after.map((o) => [o.segmentId, o.score]));
+  const measured = (outcomes: SegmentOutcome[]) => outcomes.filter((o) => !o.selfRated);
+  const had = new Set(measured(before).map((o) => o.segmentId));
+  const scores = new Map(measured(after).map((o) => [o.segmentId, o.score]));
   return (spec.groups ?? []).flatMap((group) => {
     const done = group.segmentIds.every((id) => scores.has(id));
     if (!done || group.segmentIds.every((id) => had.has(id))) return [];

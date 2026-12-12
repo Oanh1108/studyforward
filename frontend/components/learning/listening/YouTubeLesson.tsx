@@ -5,7 +5,7 @@ import { mediaApi } from '@/lib/mediaApi';
 import { extractYouTubeId, parseTranscript, type TranscriptSegment, type VideoLessonData } from '@/lib/youtubeUtils';
 import { readSession, writeSession } from '@/lib/sessionState';
 import {
-  DEFAULT_TITLE, loadRun, resumePosition, sanitizeYouTubeLesson, saveRun, tally, toLessonSegments,
+  DEFAULT_TITLE, loadAnswers, loadRun, resumePosition, sanitizeYouTubeLesson, saveRun, tally, toLessonSegments,
   type LessonResults, type SavedYouTubeLesson,
 } from '@/lib/youtubeLessonState';
 import { currentOwner } from '@/lib/dictation/owner';
@@ -16,6 +16,7 @@ import { watchUrl, type LibraryVideo } from '@/lib/listening/library';
 import { SPLITS, runId, splitSegments, type Split } from '@/lib/listening/split';
 import { PracticeSummary } from '../dictation/PracticeSummary';
 import { NotedWords } from '../notes/NoteAudio';
+import { ReplayClip } from './ReplayClip';
 import { YouTubeSetup } from './YouTubeSetup';
 import { YouTubePractice } from './YouTubePractice';
 
@@ -143,7 +144,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
     if (!lesson.videoId || lesson.mode === 'setup') return;
     // The run is also kept beyond this tab; once every sentence has a result there is nothing left to resume.
     const complete = Object.keys(lesson.results).length >= lesson.segments.length;
-    saveRun(window.localStorage, owner(), progressKey(lesson.videoId, lesson.split, lesson.practiceType), complete ? {} : lesson.results);
+    saveRun(window.localStorage, owner(), progressKey(lesson.videoId, lesson.split, lesson.practiceType), complete ? {} : lesson.results, lesson.answers);
     if (lesson.mode === 'result' && scorePending.current) {
       scorePending.current = false;
       // the score on the account is the dictation one
@@ -161,8 +162,9 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
     const noted = noteAt === undefined ? null : sentenceForNote(captions, preferredSplit(), noteAt);
     const chosen = noted?.split ?? preferredSplit();
     const list = noted?.segments ?? splitSegments(captions, chosen);
-    const earlier = loadRun(window.localStorage, owner(), progressKey(id, chosen, noted ? 'dictation' : practiceType), list.length);
-    // what was typed is not kept from another day, so the noted sentence is typed again
+    const run = progressKey(id, chosen, noted ? 'dictation' : practiceType);
+    const earlier = loadRun(window.localStorage, owner(), run, list.length);
+    // the noted sentence is to be typed again
     if (noted) delete earlier[noted.index];
     update({
       videoId: id,
@@ -174,7 +176,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
       queue: allOf(list.length),
       position: noted?.index ?? resumePosition(earlier, list.length),
       results: earlier,
-      answers: {},
+      answers: loadAnswers(window.localStorage, owner(), run, earlier),
       ...(noted && { practiceType: 'dictation' as const }),
     });
   };
@@ -252,6 +254,8 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
     if (lesson.videoId === videoId && lesson.segments.length) {
       const { split: cut, segments: list, index } = sentenceForNote(lesson.source, lesson.split, at);
       const same = cut === lesson.split && lesson.practiceType === 'dictation';
+      const run = progressKey(videoId, cut, 'dictation');
+      const results = same ? lesson.results : loadRun(window.localStorage, owner(), run, list.length);
       update({
         mode: 'practice',
         practiceType: 'dictation',
@@ -259,8 +263,8 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
         segments: list,
         queue: allOf(list.length),
         position: index,
-        results: same ? lesson.results : loadRun(window.localStorage, owner(), progressKey(videoId, cut, 'dictation'), list.length),
-        answers: same ? lesson.answers : {},
+        results,
+        answers: same ? lesson.answers : loadAnswers(window.localStorage, owner(), run, results),
       });
       setJumping(false);
       return;
@@ -390,6 +394,12 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
     loadSavedLessons();
   };
 
+  // the sentence being listened to again on the result screen; `take` restarts it on a second press
+  const [replay, setReplay] = useState<{ index: number; take: number } | null>(null);
+  useEffect(() => {
+    if (mode !== 'result') setReplay(null);
+  }, [mode]);
+
   if (!restored) return null; // until the saved lesson is applied, so the setup form does not flash
 
   if (jumping) {
@@ -438,13 +448,33 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
   );
 
   if (mode === 'result') {
-    const practised = queue.filter((i) => results[i] !== undefined);
+    // every sentence with a result, not only this round's: one retyped from the list must not hide the others
+    const practised = allOf(segments.length).filter((i) => results[i] !== undefined);
+    const done = Object.keys(results).length;
+    const nextUp = resumePosition(results, segments.length);
     return (
       <>
         {warning}
         <PracticeSummary
           title={title}
-          subtitle={`${practised.length}/${segments.length} đoạn đã làm`}
+          subtitle={`${done}/${segments.length} câu đã làm`}
+          remaining={{
+            count: segments.length - done,
+            total: segments.length,
+            from: nextUp + 1,
+            onContinue: () => update({ mode: 'practice', queue: allOf(segments.length), position: nextUp }),
+          }}
+          typedFor={(s) => answers[Number(s.id)]}
+          onReplay={(s) => setReplay((r) => ({ index: Number(s.id), take: (r?.take ?? 0) + 1 }))}
+          player={
+            replay && segments[replay.index]
+              ? {
+                  id: String(replay.index),
+                  onClose: () => setReplay(null),
+                  node: <ReplayClip key={replay.take} videoId={videoId!} start={segments[replay.index].startTime} end={segments[replay.index].endTime} />,
+                }
+              : undefined
+          }
           queue={practised.map((i) => ({ id: String(i), text: segments[i].text }))}
           outcomes={practised.map((i) => ({ segmentId: String(i), score: results[i] }))}
           selfRated={practiceType === 'shadowing'}
@@ -452,7 +482,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
           onRestartAll={() => retype(allOf(segments.length))}
           onRestartWeak={(weak) => retype(weak.map((s) => Number(s.id)))}
         >
-          <NotedWords name={title} only={(note) => note.targetType === 'video' && note.targetId === videoId} />
+          <NotedWords compact name={title} only={(note) => note.targetType === 'video' && note.targetId === videoId} />
         </PracticeSummary>
       </>
     );

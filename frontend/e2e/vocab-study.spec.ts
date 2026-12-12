@@ -41,7 +41,7 @@ async function openStudy(page: Page) {
 
 test('setup shows the saved words and the four modes', async ({ page }) => {
   const problems = await openStudy(page);
-  await expect(page.getByText(/Sẵn sàng với\s*5 từ/)).toBeVisible();
+  await expect(page.getByText(/Flashcard\s*·\s*5 từ/)).toBeVisible();
   for (const mode of ['Flashcard', 'Trắc nghiệm', 'Luyện gõ']) await expect(page.getByText(mode, { exact: true }).first()).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -53,8 +53,10 @@ test('flashcards: flip and rate every card, then see the summary', async ({ page
     await page.getByRole('button', { name: /Lật thẻ xem đáp án/ }).click();
     await page.getByRole('button', { name: /Dễ/ }).first().click();
   }
-  await expect(page.getByText('Tổng kết buổi học')).toBeVisible();
-  await expect(page.getByText('Tổng số từ')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Tổng kết/ })).toBeVisible();
+  // the count is said once, under the verdict
+  await expect(page.getByText(new RegExp(`Đúng ${WORDS.length}/${WORDS.length} ·`))).toBeVisible();
+  await expect(page.getByText('Tổng số từ')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Học buổi mới/ })).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -66,7 +68,8 @@ test('typing: a right answer is accepted for each word', async ({ page }) => {
   const input = page.getByPlaceholder(/Nhập từ .* (đúng chính tả|tương ứng)/);
   for (let i = 0; i < WORDS.length; i++) {
     await expect(input).toBeVisible();
-    const shown = await page.locator('body').innerText();
+    // the running result beside the question lists earlier answers, so read only what comes before it
+    const shown = (await page.locator('body').innerText()).split('Kết quả buổi học')[0];
     const pair = WORDS.find(([w]) => new RegExp(`(^|\\n)${w}(\\n|$)`).test(shown));
     expect(pair, `no seeded word on screen:\n${shown.slice(0, 400)}`).toBeTruthy();
     await input.fill(pair![0]);
@@ -75,6 +78,43 @@ test('typing: a right answer is accepted for each word', async ({ page }) => {
     const next = page.getByRole('button', { name: /Câu tiếp theo/ }).first();
     await next.click();
   }
-  await expect(page.getByText('Tổng kết buổi học')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Tổng kết/ })).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test('the summary keeps the two columns, with the missed word first on the right', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 704 });
+  await openStudy(page);
+  await page.getByRole('button', { name: /Bắt đầu buổi học/ }).click();
+  for (let i = 0; i < WORDS.length; i++) {
+    await page.getByRole('button', { name: /Lật thẻ xem đáp án/ }).click();
+    await page.getByRole('button', { name: i === 2 ? /Chưa nhớ/ : /Dễ/ }).first().click();
+  }
+  const heading = page.getByRole('heading', { name: 'Còn 1 từ cần nhớ' });
+  const panel = page.getByRole('complementary', { name: 'Kết quả buổi học' });
+  await expect(panel.getByRole('listitem')).toHaveCount(WORDS.length);
+  await expect(panel.getByRole('listitem').first().getByRole('img', { name: 'Cần ôn' })).toBeVisible();
+  const review = page.getByRole('button', { name: /Ôn lại \d+ từ/ });
+  await expect(review).toBeInViewport({ ratio: 1 });
+  const right = (await panel.boundingBox())!.x;
+  expect((await heading.boundingBox())!.x).toBeLessThan(right);
+  expect((await review.boundingBox())!.x).toBeLessThan(right);
+  await page.screenshot({ path: testInfo.outputPath('study-summary.png'), animations: 'disabled' });
+});
+
+test('while studying, the result so far sits beside the card', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 704 });
+  await openStudy(page);
+  await page.getByRole('button', { name: /Bắt đầu buổi học/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Kết quả buổi học' });
+  const flip = page.getByRole('button', { name: /Lật thẻ xem đáp án/ });
+  await expect(panel).toContainText('Từ nào bạn trả lời xong sẽ hiện ở đây.');
+  await expect(panel.getByRole('listitem')).toHaveCount(0);
+  const card = (await flip.boundingBox())!;
+  expect((await panel.boundingBox())!.x).toBeGreaterThan(card.x + card.width);
+  await flip.click();
+  await page.getByRole('button', { name: /Chưa nhớ/ }).first().click();
+  await expect(panel.getByRole('listitem')).toHaveCount(1);
+  await expect(panel.getByRole('img', { name: 'Cần ôn' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('study-running.png'), animations: 'disabled' });
 });
