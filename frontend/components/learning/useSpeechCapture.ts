@@ -154,6 +154,8 @@ export function useSpeechCapture(language: string, preload = false, options?: Sp
   const stop = useCallback(async () => {
     const attempt = ++attemptRef.current;
     setIsRecording(false);
+    // set at once, so nothing takes the moment before the audio is ready for an idle microphone
+    setIsTranscribing(true);
 
     const recorder = recorderRef.current;
     const blob = await new Promise<Blob | null>((resolve) => {
@@ -162,6 +164,8 @@ export function useSpeechCapture(language: string, preload = false, options?: Sp
       recorder.onstop = () => done(recorder.mimeType || 'audio/webm');
       recorder.stop();
     });
+    // cancelled, or a new recording started, while the last piece was being written
+    if (attempt !== attemptRef.current) return;
     recorderRef.current = null;
     releaseMedia();
 
@@ -172,10 +176,10 @@ export function useSpeechCapture(language: string, preload = false, options?: Sp
 
     if (!blob || blob.size < MIN_AUDIO_BYTES) {
       setError('Chưa ghi được âm thanh. Hãy bấm mic, đọc to câu trên vài giây rồi bấm lần nữa để dừng.');
+      setIsTranscribing(false);
       return;
     }
 
-    setIsTranscribing(true);
     try {
       let text = '';
       const viaServer = async () => speakingApi.transcribeAudio(await blobToBase64(blob), blob.type, language, optionsRef.current?.context?.());
@@ -210,10 +214,21 @@ export function useSpeechCapture(language: string, preload = false, options?: Sp
     }
   }, [language]);
 
+  /** Throws the recording or the transcription under way away. */
+  const cancel = useCallback(() => {
+    attemptRef.current++;
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    releaseMedia();
+    setIsRecording(false);
+    setIsTranscribing(false);
+  }, []);
+
   const toggle = useCallback(() => (isRecording ? stop() : start()), [isRecording, start, stop]);
 
   return {
-    isRecording, isTranscribing, finalTranscript, error, level, supported, toggle,
+    isRecording, isTranscribing, finalTranscript, error, level, supported, toggle, start, stop, cancel,
     modelStatus: whisperState.status, modelProgress: whisperState.progress, recordingUrl,
   };
 }

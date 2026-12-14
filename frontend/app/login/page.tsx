@@ -6,6 +6,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import { LogIn } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { useAuth } from "@/lib/authContext";
+import { safeRedirect } from "@/lib/safeRedirect";
 import { warmBackend } from "@/lib/warmBackend";
 import { API_BASE } from '@/lib/apiBase';
 
@@ -43,10 +44,7 @@ export default function LoginPage() {
       if (searchParams.get("registered") === "1") {
         setRegisteredSuccess(true);
       }
-      const redirect = searchParams.get("redirect");
-      if (redirect && redirect.startsWith("/")) {
-        setRedirectUrl(redirect);
-      }
+      setRedirectUrl(safeRedirect(searchParams.get("redirect")));
       const errorParam = searchParams.get("error");
       if (errorParam) {
         setGeneralError(decodeURIComponent(errorParam));

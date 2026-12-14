@@ -32,6 +32,8 @@ export interface CabinPassenger {
   targetMinutes: number;
   startedAt: number;
   topic: string;
+  paused?: boolean;
+  elapsedMs?: number;
   lastPingAt: number;
   isMe?: boolean;
 }
@@ -64,6 +66,41 @@ export const focusApi = {
     return res.json();
   },
 
+  /** Sends one camera still; answers with the HTTP status. */
+  async sendFrame(frame: string): Promise<number> {
+    const res = await fetch(`${API_BASE}/api/focus/camera`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+      body: JSON.stringify({ frame }),
+    });
+    return res.status;
+  },
+
+  async cameraOff(): Promise<void> {
+    await fetch(`${API_BASE}/api/focus/camera/off`, { method: 'POST', headers: { ...getAuthHeader() } }).catch(() => {});
+  },
+
+  async getCameras(group?: number): Promise<{ userId: number; frame: string; ageMs?: number; reports?: number }[]> {
+    const res = await fetch(`${API_BASE}/api/focus/cameras${group ? `?group=${group}` : ''}`, { headers: { ...getAuthHeader() } });
+    return res.ok ? res.json() : [];
+  },
+
+  async reportCamera(userId: number): Promise<void> {
+    await fetch(`${API_BASE}/api/focus/camera/${userId}/report`, { method: 'POST', headers: { ...getAuthHeader() } });
+  },
+
+  async blockCamera(userId: number): Promise<void> {
+    await fetch(`${API_BASE}/api/focus/camera/${userId}/block`, { method: 'POST', headers: { ...getAuthHeader() } });
+  },
+
+  /** How many learners studied since the viewer's midnight, and for how long altogether. */
+  async getToday(): Promise<{ learners: number; minutes: number }> {
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    const res = await fetch(`${API_BASE}/api/focus/today?since=${midnight}`, { headers: { ...getAuthHeader() } });
+    if (!res.ok) throw new Error('today unavailable');
+    return res.json();
+  },
+
   /** Like getCabin, but a failed request throws, so a page can tell an outage from an empty room. */
   async listCabin(): Promise<CabinPassenger[]> {
     const res = await fetch(`${API_BASE}/api/focus/cabin`, { headers: { ...getAuthHeader() } });
@@ -80,7 +117,9 @@ export const focusApi = {
     targetMinutes: number;
     startedAt: number;
     topic?: string;
-  }): Promise<{ ok: boolean; takenBy?: string; passengers: CabinPassenger[] }> {
+    paused?: boolean;
+    elapsedMs?: number;
+  }): Promise<{ ok: boolean; passengers: CabinPassenger[] }> {
     const res = await fetch(`${API_BASE}/api/focus/cabin/board`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeader() },

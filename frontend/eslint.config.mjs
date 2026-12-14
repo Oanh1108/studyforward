@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // MediaPipe's engine, copied from node_modules
+    "public/mediapipe/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

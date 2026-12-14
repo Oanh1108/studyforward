@@ -665,7 +665,5 @@ html:has(.lp) { scroll-behavior: auto; }
   .lp-row::before, .lp-row-title { transition: none; }
 }
 
-@keyframes review-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { [style*="review-countdown"] { animation: none !important; } }
 
 html[data-hide-floating-chat='true'] .floating-chat-root { display: none; }

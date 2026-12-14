@@ -10,6 +10,8 @@ import { VocabularyModule } from './vocabulary/vocabulary.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { SpeakingModule } from './speaking/speaking.module.js';
+import { TutorModule } from './tutor/tutor.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
 import { PlacementTestModule } from './placement-test/placement-test.module.js';
 import { MediaModule } from './media/media.module.js';
 import { LearningPathsModule } from './learning-paths/learning-paths.module.js';
@@ -19,8 +21,10 @@ import { DictationModule } from './dictation/dictation.module.js';
 import { FocusModule } from './focus/focus.module.js';
 import { StudyBoardsModule } from './study-boards/study-boards.module.js';
 import { CompanionModule } from './companion/companion.module.js';
+import { FarmModule } from './farm/farm.module.js';
 import { CommunicationModule } from './communication/communication.module.js';
 import { LibraryModule } from './library/library.module.js';
+import { StudyGroupsModule } from './study-groups/study-groups.module.js';
 import { removeDuplicateVideoLessons } from './database/dedupe.js';
 import { ENTITIES } from './database/entities.js';
 import { connectionFromEnv, type Connection } from './database/connection.js';
@@ -74,6 +78,8 @@ async function removeDuplicatesBeforeSync(connection: Connection) {
     AdminModule,
     CoursesModule,
     SpeakingModule,
+    TutorModule,
+    MessagingModule,
     PlacementTestModule,
     MediaModule,
     LearningPathsModule,
@@ -83,8 +89,10 @@ async function removeDuplicatesBeforeSync(connection: Connection) {
     FocusModule,
     StudyBoardsModule,
     CompanionModule,
+    FarmModule,
     CommunicationModule,
     LibraryModule,
+    StudyGroupsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

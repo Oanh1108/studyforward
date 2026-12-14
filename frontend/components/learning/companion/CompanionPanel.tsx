@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -23,9 +24,10 @@ import type {
   OutfitSlot,
   PetItem,
 } from '@/lib/companionApi';
+import { SCENERY, Sky } from './Scenery';
 import { CharacterFigure, ClothingIcon, ItemIcon, PetFigure, type Reaction } from './CompanionArt';
 
-type PanelTab = 'wardrobe' | 'shop' | 'pantry';
+type PanelTab = 'wardrobe' | 'food' | 'store';
 
 const MAX_NAME_LENGTH = 30;
 const TOAST_DURATION_MS = 2500;
@@ -48,8 +50,8 @@ const SLOT_META: ReadonlyArray<{ slot: OutfitSlot; label: string }> = [
 
 const TAB_META: ReadonlyArray<{ id: PanelTab; label: string }> = [
   { id: 'wardrobe', label: 'Tủ đồ' },
-  { id: 'shop', label: 'Cửa hàng' },
-  { id: 'pantry', label: 'Túi đồ ăn' },
+  { id: 'food', label: 'Đồ ăn' },
+  { id: 'store', label: 'Cửa hàng' },
 ];
 
 const MOOD_STYLES: Record<
@@ -119,7 +121,7 @@ function ErrorBanner({
 }
 
 /** Thanh hiển thị độ no 0-100 và nhãn trạng thái theo tâm trạng. */
-function FullnessMeter({
+export function FullnessMeter({
   fullness,
   mood,
   label,
@@ -475,7 +477,7 @@ function CreateCharacterScreen({
 }
 
 /** Giao diện trò chơi nuôi nhân vật và thú cưng cho học viên. */
-export function CompanionPanel() {
+export function CompanionPanel({ tabs, session }: { /** The playground's own switch, shown at the start of the header. */ tabs?: React.ReactNode; /** Where the focus session stands, with the way back to it. */ session?: React.ReactNode }) {
   const {
     state,
     loading,
@@ -533,7 +535,7 @@ export function CompanionPanel() {
   }, [adoptingKind]);
 
   const openShop = useCallback((focusPets = false) => {
-    setActiveTab('shop');
+    setActiveTab('store');
     if (focusPets) {
       requestAnimationFrame(() => {
         petShopSectionRef.current?.scrollIntoView({
@@ -567,12 +569,18 @@ export function CompanionPanel() {
   };
 
   if (loading && !state) {
-    return <LoadingSkeleton />;
+    return (
+      <div className="space-y-4">
+        {tabs}
+        <LoadingSkeleton />
+      </div>
+    );
   }
 
   if (!state) {
     return (
       <div className="mx-auto w-full max-w-xl rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 text-center space-y-4">
+        {tabs}
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--danger-light)] text-rose-600 dark:text-rose-300">
           <AlertCircle className="h-6 w-6" aria-hidden="true" />
         </div>
@@ -598,19 +606,21 @@ export function CompanionPanel() {
 
   if (state.character === null) {
     return (
-      <CreateCharacterScreen
-        presets={state.catalog.presets}
-        busy={busy}
-        error={error}
-        onClearError={clearError}
-        onCreate={create}
-      />
+      <div className="space-y-4">
+        {tabs}
+        <CreateCharacterScreen
+          presets={state.catalog.presets}
+          busy={busy}
+          error={error}
+          onClearError={clearError}
+          onCreate={create}
+        />
+      </div>
     );
   }
 
   const character = state.character;
   const pet = state.pet;
-  const rules = state.rules;
 
   const ownedClothes: ClothingItem[] = state.catalog.clothes.filter(
     (item) => (state.inventory[item.id] ?? 0) > 0,
@@ -686,168 +696,107 @@ export function CompanionPanel() {
   };
 
   const renderTabIcon = (tabId: PanelTab) => {
-    if (tabId === 'wardrobe') {
-      return <Shirt className="h-4 w-4 shrink-0" aria-hidden="true" />;
-    }
-    if (tabId === 'shop') {
-      return <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />;
-    }
-    return <Utensils className="h-4 w-4 shrink-0" aria-hidden="true" />;
+    const Icon = { wardrobe: Shirt, food: Utensils, store: ShoppingBag }[tabId];
+    return <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
   };
 
-  return (
-    <div className="w-full space-y-5 pb-10 animate-fade-up">
-      {/* Thanh tiêu đề và số sao */}
-      <header className="flex flex-col gap-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-xl font-black tracking-tight text-[var(--text-primary)] sm:text-2xl">
-            Bạn đồng hành học tập
-          </h1>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Học mỗi <strong className="font-bold text-[var(--text-primary)]">{rules.minutesPerStar} phút</strong>{' '}
-            được <strong className="font-bold text-[var(--text-primary)]">1 sao</strong>, chuỗi từ{' '}
-            <strong className="font-bold text-[var(--text-primary)]">{rules.streakBonusFrom} ngày</strong> liên tiếp
-            thưởng thêm <strong className="font-bold text-[var(--text-primary)]">{rules.streakBonusStars} sao</strong>{' '}
-            mỗi ngày học đầu tiên.
-          </p>
-        </div>
+  const figures = (size: { character: string; pet: string }) => (
+    <div className="flex shrink-0 items-end justify-center gap-1">
+      <CharacterFigure
+        preset={character.preset}
+        outfit={character.outfit}
+        mood={character.mood}
+        name={character.name}
+        animated
+        reaction={charReaction}
+        className={`${size.character} shrink-0`}
+      />
+      {pet && (
+        <PetFigure kind={pet.kind} mood={pet.mood} name={pet.name} animated reaction={petReaction} className={`${size.pet} shrink-0`} />
+      )}
+    </div>
+  );
 
-        <div className="inline-flex shrink-0 items-center gap-2.5 self-start rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 sm:self-auto">
-          <ItemIcon id="star" name="Sao" className="h-7 w-7 shrink-0" />
-          <div>
-            <div className="text-xl font-black leading-none tabular-nums text-[var(--text-primary)]">
-              {state.stars}
-            </div>
-            <div className="mt-0.5 text-[11px] font-bold text-[var(--text-muted)]">
-              sao hiện có
-            </div>
-          </div>
+  const noPet = (open: () => void) => (
+    <div className="flex h-full flex-col items-start justify-center gap-2">
+      <h2 className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
+        <PawPrint className="h-4 w-4 text-[var(--brand-text)]" aria-hidden="true" />
+        Chưa có thú cưng
+      </h2>
+      <button
+        type="button"
+        onClick={open}
+        className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border border-[var(--brand)]/40 bg-[var(--brand-light)] px-3.5 text-xs font-extrabold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand)] hover:text-[var(--on-brand)] ${FOCUS_RING}`}
+      >
+        <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+        Nhận nuôi ở Cửa hàng
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="w-full space-y-4">
+      {/* Một hàng tiêu đề: chuyển khu vực, phiên học và số sao */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2.5">
+        {tabs}
+        <h1 className="sr-only">Nhân vật và thú cưng</h1>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {session}
+          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-3 text-sm font-black tabular-nums text-[var(--text-primary)]">
+            <ItemIcon id="star" name="Sao" className="h-4 w-4 shrink-0" />
+            {state.stars} <span className="text-[11px] font-bold text-[var(--text-muted)]">sao</span>
+          </span>
         </div>
       </header>
 
-      {/* Vùng thông báo trạng thái ngắn gọn cho người dùng và trình đọc màn hình */}
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className={toast ? 'block' : 'sr-only'}
-      >
-        {toast && (
-          <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-            <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{toast}</span>
-          </div>
-        )}
-      </div>
+      {/* Thông báo nổi, không đẩy bố cục; vẫn đọc được bằng trình đọc màn hình */}
+      {createPortal(
+        <div role="status" aria-live="polite" aria-atomic="true" className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+          {toast && (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/40 bg-[var(--bg-card)] px-4 py-2.5 text-sm font-bold text-emerald-700 shadow-lg dark:text-emerald-300">
+              <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{toast}</span>
+            </div>
+          )}
+        </div>,
+        document.body,
+      )}
 
       {/* Thanh cảnh báo lỗi */}
       {error && <ErrorBanner message={error} onClose={clearError} />}
 
-      {/* Bố cục chính 2 cột trên màn hình rộng, 1 cột trên điện thoại */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Cột trái: thẻ nhân vật lớn và thẻ thú cưng */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 lg:content-start">
-          {/* Thẻ nhân vật */}
-          <section
-            aria-label="Thông tin nhân vật"
-            className="flex flex-col justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5"
-          >
-            <div className="flex items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-5">
-              <CharacterFigure
-                preset={character.preset}
-                outfit={character.outfit}
-                mood={character.mood}
-                name={character.name}
-                animated
-                reaction={charReaction}
-                className="w-40 sm:w-44 lg:w-48"
-              />
-            </div>
-
-            <div className="space-y-3">
-              <EditableName
-                fieldId="character"
-                name={character.name}
-                targetLabel="nhân vật"
-                busy={busy}
-                onSave={handleRenameCharacter}
-              />
-              <FullnessMeter
-                fullness={character.fullness}
-                mood={character.mood}
-                label="Độ no của nhân vật"
-              />
+      {/* Bố cục chính: khu vườn bên trái, bảng điều khiển bên phải */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 content-start gap-3 lg:col-span-7">
+          <section aria-label="Bạn đồng hành" className={SCENERY}>
+            <Sky />
+            <div className="relative flex min-h-64 items-end justify-center">
+              {figures({ character: 'w-40 xl:w-52', pet: 'h-28 w-28 xl:h-36 xl:w-36' })}
             </div>
           </section>
 
-          {/* Thẻ thú cưng hoặc lời mời nhận nuôi */}
-          <section
-            aria-label="Thông tin thú cưng"
-            className="flex flex-col justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5"
-          >
-            {pet ? (
-              <>
-                <div className="flex items-center gap-4">
-                  <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2">
-                    <PetFigure
-                      kind={pet.kind}
-                      mood={pet.mood}
-                      name={pet.name}
-                      animated
-                      reaction={petReaction}
-                      className="h-full w-full"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                      <PawPrint className="h-3.5 w-3.5" aria-hidden="true" />
-                      Thú cưng
-                    </span>
-                    <EditableName
-                      fieldId="pet"
-                      name={pet.name}
-                      targetLabel="thú cưng"
-                      busy={busy}
-                      onSave={handleRenamePet}
-                    />
-                  </div>
-                </div>
-                <FullnessMeter
-                  fullness={pet.fullness}
-                  mood={pet.mood}
-                  label="Độ no của thú cưng"
-                />
-              </>
-            ) : (
-              <div className="flex h-full flex-col justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
-                    <PawPrint className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div className="space-y-1">
-                    <h2 className="text-base font-extrabold text-[var(--text-primary)]">
-                      Nhận nuôi thú cưng
-                    </h2>
-                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                      Bạn chưa có thú cưng nào. Ghé Cửa hàng để đón một người bạn nhỏ về đồng hành nhé.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openShop(true)}
-                  className={`inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--brand)]/40 bg-[var(--brand-light)] px-4 text-xs font-extrabold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand)] hover:text-[var(--on-brand)] ${FOCUS_RING}`}
-                >
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  Mở Cửa hàng
-                </button>
-              </div>
-            )}
-          </section>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <section aria-label="Thông tin nhân vật" className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
+              <EditableName fieldId="character" name={character.name} targetLabel="nhân vật" busy={busy} onSave={handleRenameCharacter} />
+              <FullnessMeter fullness={character.fullness} mood={character.mood} label="Độ no của nhân vật" />
+            </section>
+
+            <section aria-label="Thông tin thú cưng" className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
+              {pet ? (
+                <>
+                  <EditableName fieldId="pet" name={pet.name} targetLabel="thú cưng" busy={busy} onSave={handleRenamePet} />
+                  <FullnessMeter fullness={pet.fullness} mood={pet.mood} label="Độ no của thú cưng" />
+                </>
+              ) : (
+                noPet(() => openShop(true))
+              )}
+            </section>
+          </div>
         </div>
 
-        {/* Cột phải: 3 tab Tủ đồ / Cửa hàng / Túi đồ ăn */}
-        <section className="flex flex-col rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 lg:col-span-7">
+        {/* Cột phải: bốn tab, rồi tình hình nông trại */}
+        <div className="flex flex-col gap-3 lg:col-span-5">
+        <section className="flex flex-col rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4">
           <div
             role="tablist"
             aria-label="Các mục quản lý bạn đồng hành"
@@ -869,7 +818,7 @@ export function CompanionPanel() {
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, index)}
-                  className={`inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-extrabold sm:gap-1.5 sm:px-3 transition-colors sm:text-sm ${FOCUS_RING} ${
+                  className={`inline-flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-extrabold transition-colors sm:text-xs 2xl:flex-row 2xl:gap-1.5 2xl:px-3 2xl:text-sm ${FOCUS_RING} ${
                     isSelected
                       ? 'bg-[var(--brand)] text-[var(--on-brand)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
@@ -882,13 +831,15 @@ export function CompanionPanel() {
             })}
           </div>
 
+          {/* Danh sách dài (cửa hàng) cuộn trong khung để vườn luôn nằm trong tầm mắt */}
+          <div className="-mx-1 mt-3 px-1 py-1 lg:max-h-[25rem] lg:overflow-y-auto">
           {/* Nội dung tab Tủ đồ */}
           {activeTab === 'wardrobe' && (
             <div
               role="tabpanel"
               id="companion-panel-wardrobe"
               aria-labelledby="companion-tab-wardrobe"
-              className="mt-5 space-y-5"
+              className="space-y-5"
             >
               {ownedClothes.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-10 text-center">
@@ -991,14 +942,15 @@ export function CompanionPanel() {
             </div>
           )}
 
-          {/* Nội dung tab Cửa hàng */}
-          {activeTab === 'shop' && (
+          {/* Nội dung tab Cửa hàng của nhân vật và thú cưng */}
+          {activeTab === 'store' && (
             <div
               role="tabpanel"
-              id="companion-panel-shop"
-              aria-labelledby="companion-tab-shop"
-              className="mt-5 space-y-6"
+              id="companion-panel-store"
+              aria-labelledby="companion-tab-store"
+              className="space-y-6"
             >
+
               {/* Mục Quần áo */}
               <section aria-labelledby="shop-clothes-heading" className="space-y-3">
                 <h3
@@ -1007,7 +959,7 @@ export function CompanionPanel() {
                 >
                   Quần áo
                 </h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
                   {state.catalog.clothes.map((item) => {
                     const owned = (state.inventory[item.id] ?? 0) > 0;
                     const missing = item.price - state.stars;
@@ -1313,14 +1265,9 @@ export function CompanionPanel() {
             </div>
           )}
 
-          {/* Nội dung tab Túi đồ ăn */}
-          {activeTab === 'pantry' && (
-            <div
-              role="tabpanel"
-              id="companion-panel-pantry"
-              aria-labelledby="companion-tab-pantry"
-              className="mt-5 space-y-3"
-            >
+          {/* Nội dung tab Đồ ăn: những món đã mua */}
+          {activeTab === 'food' && (
+            <div role="tabpanel" id="companion-panel-food" aria-labelledby="companion-tab-food" className="space-y-3">
               {ownedFoods.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-10 text-center">
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-card)] text-[var(--text-muted)]">
@@ -1328,7 +1275,7 @@ export function CompanionPanel() {
                   </span>
                   <div className="space-y-1">
                     <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-                      Túi đồ ăn đang trống
+                      Chưa mua đồ ăn nào
                     </h3>
                     <p className="max-w-sm text-xs leading-relaxed text-[var(--text-secondary)]">
                       Hiện bạn chưa có món ăn nào. Ghé Cửa hàng để mua thêm thức ăn cho nhân vật hoặc thú cưng nhé.
@@ -1411,7 +1358,9 @@ export function CompanionPanel() {
               )}
             </div>
           )}
+          </div>
         </section>
+        </div>
       </div>
     </div>
   );

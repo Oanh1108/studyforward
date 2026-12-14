@@ -6,6 +6,8 @@ import { useAuth } from '@/lib/authContext';
 
 import { API_BASE } from '@/lib/apiBase';
 import { getAccessToken } from '@/lib/authToken';
+import { CabinHeartbeat } from './CabinHeartbeat';
+import { CameraPill } from './CameraPill';
 const EVERY_MS = 60_000;
 /** Screens where being there means studying. */
 const STUDY_SCREENS = /^\/(communication|courses|dictation|exams|flights|learning|listening|notes|paths|speaking|study-board|vocabulary)(\/|$)/;
@@ -41,5 +43,11 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isAuthenticated, studying]);
 
-  return <>{children}</>;
+  return (
+    <>
+      <CabinHeartbeat />
+      <CameraPill />
+      {children}
+    </>
+  );
 }

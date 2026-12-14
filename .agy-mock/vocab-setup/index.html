@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Học từ vựng — Thiết kế mới | StudyForward</title>
+  <style>
+    :root {
+      --bg-page: #f2f5f3;
+      --bg-card: #ffffff;
+      --bg-subtle: #f6f9f7;
+      --bg-muted: #e8efeb;
+      --bg-disabled: #f4f7f5;
+
+      --border: #dce5df;
+      --border-subtle: #e7eeea;
+      --border-disabled: #cdd8d1;
+
+      --text-primary: #13261d;
+      --text-secondary: #3e554a;
+      --text-muted: #51665c;
+      --text-disabled-title: #43574e;
+      --text-disabled-reason: #4d6258;
+
+      --brand: #165c42;
+      --brand-hover: #114934;
+      --brand-active: #0d3a29;
+      --brand-light: #eaf4ef;
+      --brand-soft-badge: #d6ebe0;
+      --brand-border-soft: #9ac2b1;
+      --brand-text: #124f38;
+      --on-brand: #ffffff;
+
+      --danger-text: #b42318;
+      --danger-bg: #fef3f2;
+      --danger-border: #fecdca;
+
+      --shadow-card: 0 12px 32px -8px rgba(17, 42, 31, 0.09), 0 2px 6px -1px rgba(17, 42, 31, 0.04);
+      --shadow-cta: 0 8px 20px -6px rgba(22, 92, 66, 0.42);
+      --shadow-switcher: 0 4px 16px -4px rgba(17, 42, 31, 0.1);
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 16px;
+      --radius-card: 24px;
+      --radius-pill: 999px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    /* Required rule: SVG elements ignore the HTML hidden property unless styled */
+    svg[hidden] {
+      display: none;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background:
+        radial-gradient(circle at 8% 6%, rgba(22, 92, 66, 0.09), transparent 30%),
+        radial-gradient(circle at 92% 94%, rgba(164, 198, 179, 0.24), transparent 32%),
+        var(--bg-page);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      padding: 6px 16px;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2.5px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    /* ===== EXTERNAL DATA SWITCHER (OUTSIDE APP FRAME) ===== */
+    .mock-switcher {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-switcher);
+      backdrop-filter: blur(8px);
+    }
+
+    .mock-switcher-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 6px 0 10px;
+      white-space: nowrap;
+    }
+
+    .mock-switch-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .mock-switch-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .mock-switch-btn[aria-pressed="true"] {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      border-color: #c5d3cb;
+      font-weight: 700;
+    }
+
+    /* ===== APP CARD FRAME ===== */
+    .setup-card {
+      width: 100%;
+      max-width: 720px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 12px 4px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .lang-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .icon-close-btn {
+      width: 44px;
+      height: 44px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .icon-close-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    /* Card Body */
+    .card-body {
+      padding: 10px 20px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-heading {
+      margin: 0 0 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      color: var(--text-secondary);
+    }
+
+    /* ===== STUDY MODE GRID (PRIMARY DECISION FIRST) ===== */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mode-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 52px;
+      padding: 7px 12px;
+      border-radius: var(--radius-lg);
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .mode-card:hover:not(:disabled) {
+      border-color: var(--brand-border-soft);
+      background: #fafdfb;
+    }
+
+    .mode-card[aria-pressed="true"] {
+      border-color: var(--brand);
+      background: var(--brand-light);
+      box-shadow: 0 2px 10px -4px rgba(22, 92, 66, 0.22);
+    }
+
+    .mode-card:disabled {
+      cursor: not-allowed;
+      background: var(--bg-disabled);
+      border-style: dashed;
+      border-color: var(--border-disabled);
+    }
+
+    .mode-icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-muted);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .mode-card[aria-pressed="true"] .mode-icon-box {
+      background: var(--brand-soft-badge);
+      color: var(--brand-text);
+    }
+
+    .mode-card:disabled .mode-icon-box {
+      background: #e5ece8;
+      color: #5a6f65;
+    }
+
+    .mode-text {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .mode-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mode-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .mode-card:disabled .mode-title {
+      color: var(--text-disabled-title);
+    }
+
+    .mode-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .mode-card:disabled .mode-desc {
+      color: var(--text-disabled-reason);
+      font-weight: 500;
+    }
+
+    .mode-check {
+      color: var(--brand-text);
+      flex-shrink: 0;
+    }
+
+    .mode-locked-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: #4f6359;
+      background: #e4ebe7;
+      padding: 1px 7px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+
+    /* ===== GENTLE HINT FOR VERY FEW WORDS ===== */
+    .few-words-hint {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      background: #f3f8f5;
+      border: 1px solid #d9e8e0;
+      font-size: 12.5px;
+      color: var(--brand-text);
+      line-height: 1.35;
+    }
+
+    .few-words-hint svg {
+      flex-shrink: 0;
+      color: var(--brand);
+    }
+
+    /* ===== COMPACT FOLDER SUMMARY & DRAWER ===== */
+    .surface-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .folder-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 6px 0 13px;
+    }
+
+    .folder-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+      font-size: 13.5px;
+    }
+
+    .folder-summary-icon {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .folder-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .color-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .folder-names {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .folder-count-sep {
+      color: var(--text-muted);
+      flex-shrink: 0;
+      white-space: nowrap;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .disclosure-btn {
+      min-height: 44px;
+      padding: 0 11px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--brand-text);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease;
+    }
+
+    .disclosure-btn:hover {
+      background: var(--brand-light);
+    }
+
+    .chevron-icon {
+      transition: transform 0.18s ease;
+    }
+
+    .disclosure-btn[aria-expanded="true"] .chevron-icon,
+    .options-toggle[aria-expanded="true"] .chevron-icon {
+      transform: rotate(180deg);
+    }
+
+    .folder-panel {
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .folder-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px 2px;
+    }
+
+    .folder-panel-count {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .folder-bulk-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .text-action-btn {
+      min-height: 44px;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--brand-text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .text-action-btn:hover {
+      background: var(--brand-light);
+    }
+
+    .text-action-btn.muted {
+      color: var(--text-muted);
+    }
+
+    .text-action-btn.muted:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .folder-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .folder-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 13.5px;
+      transition: background-color 0.14s ease;
+    }
+
+    .folder-row:hover {
+      background: var(--bg-subtle);
+    }
+
+    .folder-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--brand);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .folder-row-name {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .folder-row-count {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .empty-folders-line {
+      margin: 2px 4px 0;
+      padding: 6px 8px 2px;
+      border-top: 1px dashed var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .empty-folders-line span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ===== COLLAPSIBLE SECONDARY OPTIONS ===== */
+    .options-toggle {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 13px;
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.14s ease;
+    }
+
+    .options-toggle:hover {
+      background: #eef4f0;
+    }
+
+    .options-toggle-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .options-toggle-left svg {
+      color: var(--text-muted);
+    }
+
+    .options-toggle-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .options-preview {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .options-panel {
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      padding: 8px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Mode-specific pill group */
+    .mode-option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-option-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .choice-pill {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .choice-pill:hover {
+      border-color: var(--brand-border-soft);
+      color: var(--text-primary);
+    }
+
+    /* Tinted selection (not solid dark green) so the CTA remains the single filled primary button */
+    .choice-pill[aria-pressed="true"] {
+      background: var(--brand-light);
+      border-color: var(--brand);
+      color: var(--brand-text);
+      font-weight: 700;
+    }
+
+    .quiz-fallback-note {
+      margin: -3px 0 -1px;
+      font-size: 11.5px;
+      color: #8a5300;
+      line-height: 1.25;
+    }
+
+    /* Dropdowns row */
+    .select-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .select-grid.single-col {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .select-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .select-field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .select-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .select-control {
+      width: 100%;
+      height: 44px;
+      padding: 0 32px 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      appearance: none;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .select-control:hover {
+      border-color: var(--brand-border-soft);
+      background: var(--bg-card);
+    }
+
+    .select-caret {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--text-muted);
+    }
+
+    /* Switches row */
+    .switches-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 18px;
+    }
+
+    .switch-btn {
+      min-height: 44px;
+      padding: 0 4px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .switch-track {
+      width: 38px;
+      height: 22px;
+      border-radius: var(--radius-pill);
+      background: #cbd6cf;
+      padding: 2px;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease;
+    }
+
+    .switch-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+      transition: transform 0.16s ease;
+    }
+
+    .switch-btn[aria-checked="true"] .switch-track {
+      background: var(--brand);
+    }
+
+    .switch-btn[aria-checked="true"] .switch-thumb {
+      transform: translateX(16px);
+    }
+
+    /* ===== FOOTER WITH SINGLE FILLED PRIMARY BUTTON ===== */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 6px 20px 8px;
+      border-top: 1px solid var(--border-subtle);
+      background: #fbfdfb;
+    }
+
+    .footer-summary-wrap {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .footer-summary {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .footer-summary strong {
+      color: var(--text-primary);
+      font-weight: 800;
+    }
+
+    .footer-summary.is-empty {
+      color: var(--danger-text);
+      font-size: 13px;
+      white-space: normal;
+    }
+
+    .btn-primary-start {
+      min-height: 44px;
+      padding: 0 24px;
+      border: none;
+      border-radius: var(--radius-pill);
+      background: var(--brand);
+      color: var(--on-brand);
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-cta);
+      transition: background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+    }
+
+    .btn-primary-start:hover:not(:disabled) {
+      background: var(--brand-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary-start:active:not(:disabled) {
+      background: var(--brand-active);
+      transform: translateY(0);
+    }
+
+    .btn-primary-start:disabled {
+      background: #9fb5ab;
+      color: #f6faf8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* Subtle start confirmation toast (static mockup feedback) */
+    .mock-toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      padding: 10px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--text-primary);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 28px -6px rgba(19, 38, 29, 0.35);
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ===== RESPONSIVE: MEDIUM VIEWPORTS WHERE FIXED SWITCHER MIGHT TOUCH CARD ===== */
+    @media (max-width: 1120px) {
+      body {
+        justify-content: flex-start;
+        padding: 10px 12px 18px;
+        gap: 10px;
+      }
+
+      .mock-switcher {
+        position: static;
+        align-self: center;
+      }
+    }
+
+    /* ===== RESPONSIVE: 390PX PHONE WIDTH ===== */
+    @media (max-width: 639px) {
+      body {
+        padding: 8px 10px 20px;
+        gap: 8px;
+      }
+
+      .setup-card {
+        border-radius: 20px;
+      }
+
+      .card-header {
+        padding: 6px 8px 6px 16px;
+      }
+
+      .card-body {
+        padding: 12px 14px 12px;
+        gap: 10px;
+      }
+
+      .mode-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .folder-bar {
+        padding: 2px 4px 2px 12px;
+      }
+
+      .options-preview {
+        max-width: 130px;
+      }
+
+      .mode-option-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      .select-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .select-field {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+      }
+
+      .switches-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+      }
+
+      .switch-btn {
+        justify-content: space-between;
+        flex-direction: row-reverse;
+        width: 100%;
+        padding: 0 2px;
+      }
+
+      .card-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 12px 14px 14px;
+      }
+
+      .footer-summary {
+        text-align: center;
+      }
+
+      .btn-primary-start {
+        width: 100%;
+        min-height: 48px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Small data-case switcher outside the app frame -->
+  <div class="mock-switcher" role="group" aria-label="Chọn dữ liệu minh họa">
+    <span class="mock-switcher-label">Dữ liệu:</span>
+    <button type="button" class="mock-switch-btn" data-case="it" aria-pressed="true">1 từ</button>
+    <button type="button" class="mock-switch-btn" data-case="nhieu" aria-pressed="false">Nhiều từ</button>
+  </div>
+
+  <!-- StudyForward /vocabulary/study — Setup Card -->
+  <main class="setup-card" aria-labelledby="setup-title">
+    <header class="card-header">
+      <div class="header-title-group">
+        <h1 id="setup-title" class="card-title">Học từ vựng</h1>
+        <span class="lang-pill">Tiếng Anh</span>
+      </div>
+      <button type="button" id="close-btn" class="icon-close-btn" aria-label="Đóng màn hình học từ vựng" title="Đóng">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="card-body">
+      <!-- 1. PRIMARY DECISION FIRST: STUDY MODE -->
+      <section aria-labelledby="mode-heading">
+        <h2 id="mode-heading" class="section-heading">Chọn chế độ học</h2>
+        <div class="mode-grid" role="group" aria-label="Chế độ học">
+          <!-- Flashcard -->
+          <button type="button" class="mode-card" data-mode="flashcard" aria-pressed="true">
+            <span class="mode-icon-box" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>
+                <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>
+                <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>
+              </svg>
+            </span>
+            <span class="mode-text">
+              <span class="mode-title-row">
+                <span class="mode-title">Flashcard</span>
+                <svg class="mode-check" data-check-for="flashcard" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </span>
+              <span class="mode-desc">Lật thẻ xem nghĩa, đánh giá 4 mức nhớ</span>
+            </span>
+          </button>
+
+          <!-- Quiz -->
+          <button type="button" class="mode-card" id="mode-quiz-btn" data-mode="quiz" aria-pressed="false" aria-describedby="quiz-desc">
+            <span class="mode-icon-box" aria-hidden="true">
+              <svg id="quiz-icon-active" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 17 2 2 4-4"/>
+                <path d="m3 7 2 2 4-4"/>
+                <path d="M13 6h8"/>
+                <path d="M13 12h8"/>
+                <path d="M13 18h8"/>
+              </svg>
+              <svg id="quiz-icon-locked" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </span>
+            <span class="mode-text">
+              <span class="mode-title-row">
+                <span class="mode-title">Trắc nghiệm</span>
+                <span id="quiz-locked-tag" class="mode-locked-tag" hidden>Chưa mở</span>
+                <svg class="mode-check" data-check-for="quiz" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </span>
+              <span id="quiz-desc" class="mode-desc">Chọn 1 trong 4 đáp án đúng</span>
+            </span>
+          </button>
+
+          <!-- Typing -->
+          <button type="button" class="mode-card" data-mode="typing" aria-pressed="false">
+            <span class="mode-icon-box" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="16" x="2" y="4" rx="2"/>
+                <path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/>
+                <path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/>
+                <path d="M7 16h10"/>
+              </svg>
+            </span>
+            <span class="mode-text">
+              <span class="mode-title-row">
+                <span class="mode-title">Luyện gõ</span>
+                <svg class="mode-check" data-check-for="typing" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </span>
+              <span class="mode-desc">Nhìn nghĩa rồi gõ lại từ</span>
+            </span>
+          </button>
+
+          <!-- Listening -->
+          <button type="button" class="mode-card" data-mode="listening" aria-pressed="false">
+            <span class="mode-icon-box" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>
+              </svg>
+            </span>
+            <span class="mode-text">
+              <span class="mode-title-row">
+                <span class="mode-title">Nghe &amp; Viết</span>
+                <svg class="mode-check" data-check-for="listening" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </span>
+              <span class="mode-desc">Nghe phát âm và gõ lại đúng chính tả</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Gentle hint when word bank has very few words -->
+      <div id="few-words-hint" class="few-words-hint" role="note" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 16v-4"/>
+          <path d="M12 8h.01"/>
+        </svg>
+        <span id="few-words-hint-text">Kho từ mới có 1 từ. Bạn thêm vài từ nữa để mở Trắc nghiệm và các bộ lọc buổi học.</span>
+      </div>
+
+      <!-- 2. COMPACT PRESELECTED FOLDER SUMMARY + COLLAPSIBLE LIST -->
+      <section class="surface-box" aria-label="Thư mục nguồn">
+        <div class="folder-bar">
+          <div class="folder-summary-left">
+            <svg class="folder-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+            </svg>
+            <span id="folder-dots" class="folder-dots" aria-hidden="true"></span>
+            <span id="folder-summary-names" class="folder-names">Nghe chép</span>
+            <span id="folder-summary-count" class="folder-count-sep">· 1 từ</span>
+          </div>
+          <button type="button" id="toggle-folders-btn" class="disclosure-btn" aria-expanded="false" aria-controls="folder-panel">
+            <span>Đổi thư mục</span>
+            <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="folder-panel" class="folder-panel" hidden>
+          <div class="folder-panel-head">
+            <span id="folder-panel-count" class="folder-panel-count">1 thư mục có từ</span>
+            <div id="folder-bulk-actions" class="folder-bulk-actions" hidden>
+              <button type="button" id="select-all-folders" class="text-action-btn">Chọn tất cả</button>
+              <button type="button" id="clear-all-folders" class="text-action-btn muted">Bỏ chọn</button>
+            </div>
+          </div>
+          <div id="folder-list" class="folder-list" role="group" aria-label="Danh sách thư mục có từ"></div>
+          <p id="empty-folders-line" class="empty-folders-line" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+            </svg>
+            <span id="empty-folders-text"></span>
+          </p>
+        </div>
+      </section>
+
+      <!-- 3. COLLAPSED SECONDARY OPTIONS ("Tuỳ chọn thêm") -->
+      <section class="surface-box" aria-label="Tuỳ chọn thêm">
+        <button type="button" id="toggle-options-btn" class="options-toggle" aria-expanded="false" aria-controls="options-panel">
+          <span class="options-toggle-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/>
+              <line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/>
+              <line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/>
+              <line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/>
+              <line x1="16" x2="16" y1="18" y2="22"/>
+            </svg>
+            <span>Tuỳ chọn thêm</span>
+          </span>
+          <span class="options-toggle-right">
+            <span id="options-preview" class="options-preview">Hiện phiên âm</span>
+            <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </span>
+        </button>
+
+        <div id="options-panel" class="options-panel" hidden>
+          <!-- Mode-specific: Quiz subtype (only when studyMode === 'quiz') -->
+          <div id="opt-quiz-type" class="mode-option-row" hidden>
+            <span class="mode-option-label">Loại câu hỏi</span>
+            <div class="pill-group" role="group" aria-label="Loại câu hỏi trắc nghiệm">
+              <button type="button" class="choice-pill" data-quiz-type="meaning" aria-pressed="true">Chọn nghĩa</button>
+              <button type="button" class="choice-pill" data-quiz-type="synonym" aria-pressed="false">Đồng nghĩa</button>
+              <button type="button" class="choice-pill" data-quiz-type="antonym" aria-pressed="false">Trái nghĩa</button>
+              <button type="button" class="choice-pill" data-quiz-type="mixed" aria-pressed="false">Trộn cả 3</button>
+            </div>
+          </div>
+          <p id="quiz-fallback-note" class="quiz-fallback-note" hidden></p>
+
+          <!-- Mode-specific: Synonym test mode (only when studyMode === 'listening') -->
+          <div id="opt-synonym-mode" class="mode-option-row" hidden>
+            <span class="mode-option-label">Kiểm tra từ đồng nghĩa</span>
+            <div class="pill-group" role="group" aria-label="Kiểm tra từ đồng nghĩa">
+              <button type="button" class="choice-pill" data-synonym-mode="none" aria-pressed="true">Không kiểm tra</button>
+              <button type="button" class="choice-pill" data-synonym-mode="one" aria-pressed="false">Nhập một từ</button>
+              <button type="button" class="choice-pill" data-synonym-mode="all" aria-pressed="false">Nhập tất cả từ</button>
+            </div>
+          </div>
+
+          <!-- Dropdowns: Scope & Word count (hidden individually when meaningless) -->
+          <div id="opt-select-grid" class="select-grid" hidden>
+            <div id="opt-scope-wrap" class="select-field" hidden>
+              <label for="scope-select">Phạm vi từ</label>
+              <div class="select-wrap">
+                <select id="scope-select" class="select-control">
+                  <option value="all">Tất cả</option>
+                  <option value="new">Từ mới</option>
+                  <option value="learning">Chưa nhớ</option>
+                  <option value="due">Đến hạn ôn</option>
+                </select>
+                <svg class="select-caret" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </div>
+            </div>
+
+            <div id="opt-count-wrap" class="select-field" hidden>
+              <label for="count-select">Số từ trong buổi</label>
+              <div class="select-wrap">
+                <select id="count-select" class="select-control"></select>
+                <svg class="select-caret" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Switches: only those that apply to current mode and word count -->
+          <div class="switches-row" role="group" aria-label="Tùy chỉnh hiển thị và thứ tự">
+            <button type="button" id="sw-reversed" class="switch-btn" role="switch" aria-checked="false">
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span>Hỏi bằng tiếng Việt</span>
+            </button>
+
+            <button type="button" id="sw-phonetics" class="switch-btn" role="switch" aria-checked="true">
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span>Hiện phiên âm</span>
+            </button>
+
+            <button type="button" id="sw-shuffled" class="switch-btn" role="switch" aria-checked="true">
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span>Xáo trộn</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 4. FOOTER: CONCISE SUMMARY + ONE FILLED PRIMARY BUTTON -->
+    <footer class="card-footer">
+      <div class="footer-summary-wrap">
+        <p id="footer-summary" class="footer-summary" aria-live="polite">
+          <strong>Flashcard</strong> · 1 từ
+        </p>
+      </div>
+      <button type="button" id="start-btn" class="btn-primary-start">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <polygon points="6 3 20 12 6 21 6 3"/>
+        </svg>
+        <span>Bắt đầu buổi học</span>
+      </button>
+    </footer>
+  </main>
+
+  <div id="mock-toast" class="mock-toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (function () {
+      const PRESETS = {
+        it: {
+          key: 'it',
+          folders: [
+            { id: 'f1', name: 'Nghe chép', color: '#165c42', counts: { all: 1, new: 1, learning: 1, due: 1 } },
+            { id: 'f2', name: 'Phản xạ Hằng ngày', color: '#2563eb', counts: { all: 0, new: 0, learning: 0, due: 0 } },
+            { id: 'unassigned', name: 'Chưa phân loại', color: '#94a3b8', counts: { all: 0, new: 0, learning: 0, due: 0 } },
+          ],
+        },
+        nhieu: {
+          key: 'nhieu',
+          folders: [
+            { id: 'f1', name: 'Nghe chép', color: '#165c42', counts: { all: 24, new: 9, learning: 15, due: 11 } },
+            { id: 'f2', name: 'Phản xạ Hằng ngày', color: '#2563eb', counts: { all: 12, new: 5, learning: 7, due: 6 } },
+            { id: 'unassigned', name: 'Chưa phân loại', color: '#94a3b8', counts: { all: 0, new: 0, learning: 0, due: 0 } },
+          ],
+        },
+      };
+
+      const MODE_LABELS = {
+        flashcard: 'Flashcard',
+        quiz: 'Trắc nghiệm',
+        typing: 'Luyện gõ',
+        listening: 'Nghe & Viết',
+      };
+
+      const SCOPE_LABELS = {
+        all: 'Tất cả',
+        new: 'Từ mới',
+        learning: 'Chưa nhớ',
+        due: 'Đến hạn ôn',
+      };
+
+      const QUIZ_TYPE_LABELS = {
+        meaning: 'Chọn nghĩa',
+        synonym: 'Đồng nghĩa',
+        antonym: 'Trái nghĩa',
+        mixed: 'Trộn cả 3',
+      };
+
+      const SYNONYM_LABELS = {
+        none: 'Không kiểm tra',
+        one: '1 từ đồng nghĩa',
+        all: 'Tất cả đồng nghĩa',
+      };
+
+      const state = {
+        presetKey: 'it',
+        selectedFolderIds: new Set(),
+        studyMode: 'flashcard',
+        scope: 'all',
+        wordCountSetting: '20',
+        isReversed: false,
+        showPhonetics: true,
+        isShuffled: true,
+        quizType: 'meaning',
+        synonymTestMode: 'none',
+        foldersOpen: false,
+        optionsOpen: false,
+      };
+
+      // DOM refs
+      const switcherBtns = document.querySelectorAll('.mock-switch-btn');
+      const modeBtns = document.querySelectorAll('.mode-card');
+      const modeQuizBtn = document.getElementById('mode-quiz-btn');
+      const quizIconActive = document.getElementById('quiz-icon-active');
+      const quizIconLocked = document.getElementById('quiz-icon-locked');
+      const quizLockedTag = document.getElementById('quiz-locked-tag');
+      const quizDesc = document.getElementById('quiz-desc');
+      const fewWordsHint = document.getElementById('few-words-hint');
+      const fewWordsHintText = document.getElementById('few-words-hint-text');
+
+      const folderDots = document.getElementById('folder-dots');
+      const folderSummaryNames = document.getElementById('folder-summary-names');
+      const folderSummaryCount = document.getElementById('folder-summary-count');
+      const toggleFoldersBtn = document.getElementById('toggle-folders-btn');
+      const folderPanel = document.getElementById('folder-panel');
+      const folderPanelCount = document.getElementById('folder-panel-count');
+      const folderBulkActions = document.getElementById('folder-bulk-actions');
+      const selectAllFoldersBtn = document.getElementById('select-all-folders');
+      const clearAllFoldersBtn = document.getElementById('clear-all-folders');
+      const folderListEl = document.getElementById('folder-list');
+      const emptyFoldersLine = document.getElementById('empty-folders-line');
+      const emptyFoldersText = document.getElementById('empty-folders-text');
+
+      const toggleOptionsBtn = document.getElementById('toggle-options-btn');
+      const optionsPreview = document.getElementById('options-preview');
+      const optionsPanel = document.getElementById('options-panel');
+      const optQuizType = document.getElementById('opt-quiz-type');
+      const quizFallbackNote = document.getElementById('quiz-fallback-note');
+      const optSynonymMode = document.getElementById('opt-synonym-mode');
+      const optSelectGrid = document.getElementById('opt-select-grid');
+      const optScopeWrap = document.getElementById('opt-scope-wrap');
+      const optCountWrap = document.getElementById('opt-count-wrap');
+      const scopeSelect = document.getElementById('scope-select');
+      const countSelect = document.getElementById('count-select');
+      const swReversed = document.getElementById('sw-reversed');
+      const swPhonetics = document.getElementById('sw-phonetics');
+      const swShuffled = document.getElementById('sw-shuffled');
+
+      const footerSummary = document.getElementById('footer-summary');
+      const startBtn = document.getElementById('start-btn');
+      const closeBtn = document.getElementById('close-btn');
+      const mockToast = document.getElementById('mock-toast');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        mockToast.textContent = msg;
+        mockToast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          mockToast.hidden = true;
+        }, 2400);
+      }
+
+      function getCurrentPreset() {
+        return PRESETS[state.presetKey];
+      }
+
+      function loadPreset(key, syncHash) {
+        const validKey = key === 'nhieu' ? 'nhieu' : 'it';
+        state.presetKey = validKey;
+        const preset = PRESETS[validKey];
+
+        // Preselect all non-empty folders (matches StudySessionView.tsx default)
+        state.selectedFolderIds = new Set(
+          preset.folders.filter((f) => f.counts.all > 0).map((f) => f.id)
+        );
+        state.scope = 'all';
+        state.wordCountSetting = '20';
+
+        // If quiz is no longer available, return to flashcard
+        const bankTotal = preset.folders.reduce((sum, f) => sum + f.counts.all, 0);
+        if (state.studyMode === 'quiz' && bankTotal < 4) {
+          state.studyMode = 'flashcard';
+        }
+
+        if (syncHash) {
+          const targetHash = '#' + validKey;
+          if (window.location.hash !== targetHash) {
+            try {
+              history.replaceState(null, '', targetHash);
+            } catch {
+              window.location.hash = targetHash;
+            }
+          }
+        }
+        render();
+      }
+
+      function computeMetrics() {
+        const preset = getCurrentPreset();
+        const nonEmptyFolders = preset.folders.filter((f) => f.counts.all > 0);
+        const emptyFolders = preset.folders.filter((f) => f.counts.all === 0);
+        const selectedFolders = nonEmptyFolders.filter((f) => state.selectedFolderIds.has(f.id));
+
+        const totalBankWords = preset.folders.reduce((sum, f) => sum + f.counts.all, 0);
+        const selectedAllWords = selectedFolders.reduce((sum, f) => sum + f.counts.all, 0);
+
+        // Scope filter is only meaningful when there is more than 1 word selected
+        const showScope = selectedAllWords > 1;
+        const effectiveScope = showScope ? state.scope : 'all';
+        const validWordsCount = selectedFolders.reduce((sum, f) => sum + f.counts[effectiveScope], 0);
+
+        // Matches StudySessionView.tsx line 483: only show counts strictly smaller than validWordsCount
+        const countOptions = ['10', '20', '30'].filter((n) => Number(n) < validWordsCount);
+        const showCount = countOptions.length > 0;
+        const shownCount = countOptions.includes(state.wordCountSetting) ? state.wordCountSetting : 'all';
+        const deckSize = shownCount === 'all' ? validWordsCount : Number(shownCount);
+
+        const quizPossible = totalBankWords >= 4;
+        // Listening mode hardcodes isReversed={false} in StudySessionView.tsx (line 1850)
+        const showReversed = state.studyMode !== 'listening';
+        const showShuffle = validWordsCount > 1;
+
+        return {
+          nonEmptyFolders,
+          emptyFolders,
+          selectedFolders,
+          totalBankWords,
+          selectedAllWords,
+          showScope,
+          effectiveScope,
+          validWordsCount,
+          countOptions,
+          showCount,
+          shownCount,
+          deckSize,
+          quizPossible,
+          showReversed,
+          showShuffle,
+        };
+      }
+
+      function render() {
+        const m = computeMetrics();
+
+        // 1. External switcher state
+        switcherBtns.forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.case === state.presetKey));
+        });
+
+        // 2. Mode cards & quiz disabled state
+        modeQuizBtn.disabled = !m.quizPossible;
+        modeQuizBtn.setAttribute('aria-disabled', String(!m.quizPossible));
+        quizIconActive.toggleAttribute('hidden', !m.quizPossible);
+        quizIconLocked.toggleAttribute('hidden', m.quizPossible);
+        quizLockedTag.hidden = m.quizPossible;
+        quizDesc.textContent = m.quizPossible
+          ? 'Chọn 1 trong 4 đáp án đúng'
+          : 'Cần ít nhất 4 từ trong kho';
+
+        modeBtns.forEach((btn) => {
+          const isActive = btn.dataset.mode === state.studyMode && !btn.disabled;
+          btn.setAttribute('aria-pressed', String(isActive));
+          const checkIcon = btn.querySelector('[data-check-for]');
+          if (checkIcon) {
+            checkIcon.toggleAttribute('hidden', !isActive);
+          }
+        });
+
+        // Gentle hint when bank has very few words (< 4)
+        fewWordsHint.hidden = m.totalBankWords >= 4;
+        if (m.totalBankWords < 4) {
+          fewWordsHintText.textContent =
+            'Kho từ mới có ' + m.totalBankWords + ' từ. Bạn thêm vài từ nữa để mở Trắc nghiệm và các tuỳ chọn lọc buổi học.';
+        }
+
+        // 3. Compact folder summary
+        folderDots.innerHTML = '';
+        if (m.selectedFolders.length === 0) {
+          const dot = document.createElement('span');
+          dot.className = 'color-dot';
+          dot.style.backgroundColor = '#9aa8a1';
+          folderDots.appendChild(dot);
+          folderSummaryNames.textContent = 'Chưa chọn thư mục';
+          folderSummaryCount.textContent = '· 0 từ';
+        } else {
+          m.selectedFolders.forEach((f) => {
+            const dot = document.createElement('span');
+            dot.className = 'color-dot';
+            dot.style.backgroundColor = f.color;
+            folderDots.appendChild(dot);
+          });
+          folderSummaryNames.textContent = m.selectedFolders.map((f) => f.name).join(', ');
+          folderSummaryCount.textContent = '· ' + m.selectedAllWords + ' từ';
+        }
+
+        toggleFoldersBtn.setAttribute('aria-expanded', String(state.foldersOpen));
+        folderPanel.hidden = !state.foldersOpen;
+
+        // Clear, non-confusing folder count wording
+        if (m.nonEmptyFolders.length <= 1) {
+          folderPanelCount.textContent = m.nonEmptyFolders.length + ' thư mục có từ';
+          folderBulkActions.hidden = true;
+        } else {
+          folderPanelCount.textContent =
+            'Đã chọn ' + m.selectedFolders.length + '/' + m.nonEmptyFolders.length + ' thư mục có từ';
+          folderBulkActions.hidden = false;
+        }
+
+        // Render non-empty folder checkboxes
+        folderListEl.innerHTML = '';
+        m.nonEmptyFolders.forEach((f) => {
+          const label = document.createElement('label');
+          label.className = 'folder-row';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = state.selectedFolderIds.has(f.id);
+          cb.addEventListener('change', () => {
+            if (cb.checked) {
+              state.selectedFolderIds.add(f.id);
+            } else {
+              state.selectedFolderIds.delete(f.id);
+            }
+            render();
+          });
+
+          const dot = document.createElement('span');
+          dot.className = 'color-dot';
+          dot.style.backgroundColor = f.color;
+          dot.setAttribute('aria-hidden', 'true');
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'folder-row-name';
+          nameSpan.textContent = f.name;
+
+          const countSpan = document.createElement('span');
+          countSpan.className = 'folder-row-count';
+          countSpan.textContent = f.counts.all + ' từ';
+
+          label.append(cb, dot, nameSpan, countSpan);
+          folderListEl.appendChild(label);
+        });
+
+        // Empty folders collapsed into one quiet line
+        if (m.emptyFolders.length > 0) {
+          emptyFoldersLine.hidden = false;
+          const names = m.emptyFolders.map((f) => f.name).join(', ');
+          emptyFoldersText.textContent =
+            m.emptyFolders.length + ' thư mục chưa có từ (' + names + ')';
+          emptyFoldersLine.title = names;
+        } else {
+          emptyFoldersLine.hidden = true;
+        }
+
+        // 4. Secondary options ("Tuỳ chọn thêm") — strictly mode- & count-aware
+        toggleOptionsBtn.setAttribute('aria-expanded', String(state.optionsOpen));
+        optionsPanel.hidden = !state.optionsOpen;
+
+        // Mode-specific: Quiz type
+        const showQuizType = state.studyMode === 'quiz' && m.quizPossible;
+        optQuizType.hidden = !showQuizType;
+        document.querySelectorAll('[data-quiz-type]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.quizType === state.quizType));
+        });
+        if (showQuizType && (state.quizType === 'synonym' || state.quizType === 'antonym')) {
+          quizFallbackNote.hidden = false;
+          quizFallbackNote.textContent =
+            state.quizType === 'synonym'
+              ? 'Từ không có đồng nghĩa sẽ tự động chuyển sang câu hỏi chọn nghĩa.'
+              : 'Từ không có trái nghĩa sẽ tự động chuyển sang câu hỏi chọn nghĩa.';
+        } else {
+          quizFallbackNote.hidden = true;
+        }
+
+        // Mode-specific: Listening synonym test mode
+        const showSynonymMode = state.studyMode === 'listening';
+        optSynonymMode.hidden = !showSynonymMode;
+        document.querySelectorAll('[data-synonym-mode]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.synonymMode === state.synonymTestMode));
+        });
+
+        // Dropdowns: Scope & Word count
+        optScopeWrap.hidden = !m.showScope;
+        optCountWrap.hidden = !m.showCount;
+        optSelectGrid.hidden = !m.showScope && !m.showCount;
+        optSelectGrid.classList.toggle('single-col', m.showScope !== m.showCount);
+
+        if (m.showScope) {
+          scopeSelect.value = state.scope;
+        }
+        if (m.showCount) {
+          countSelect.innerHTML = '';
+          m.countOptions.forEach((n) => {
+            const opt = document.createElement('option');
+            opt.value = n;
+            opt.textContent = n + ' từ';
+            countSelect.appendChild(opt);
+          });
+          const allOpt = document.createElement('option');
+          allOpt.value = 'all';
+          allOpt.textContent = 'Tất cả (' + m.validWordsCount + ' từ)';
+          countSelect.appendChild(allOpt);
+          countSelect.value = m.shownCount;
+        }
+
+        // Switches
+        swReversed.hidden = !m.showReversed;
+        swReversed.setAttribute('aria-checked', String(state.isReversed));
+
+        swPhonetics.hidden = false;
+        swPhonetics.setAttribute('aria-checked', String(state.showPhonetics));
+
+        swShuffled.hidden = !m.showShuffle;
+        swShuffled.setAttribute('aria-checked', String(state.isShuffled));
+
+        // Collapsed options preview
+        const previewParts = [];
+        if (showQuizType && state.quizType !== 'meaning') {
+          previewParts.push(QUIZ_TYPE_LABELS[state.quizType]);
+        }
+        if (showSynonymMode && state.synonymTestMode !== 'none') {
+          previewParts.push(SYNONYM_LABELS[state.synonymTestMode]);
+        }
+        if (m.showScope && state.scope !== 'all') {
+          previewParts.push(SCOPE_LABELS[state.scope]);
+        }
+        if (m.showCount) {
+          previewParts.push(m.shownCount === 'all' ? 'Tất cả' : m.shownCount + ' từ');
+        }
+        if (m.showReversed && state.isReversed) {
+          previewParts.push('Hỏi tiếng Việt');
+        }
+        if (state.showPhonetics) {
+          previewParts.push('Phiên âm');
+        }
+        if (m.showShuffle && state.isShuffled) {
+          previewParts.push('Xáo trộn');
+        }
+        optionsPreview.textContent = previewParts.length > 0 ? previewParts.slice(0, 3).join(' · ') : 'Mặc định';
+
+        // 5. Footer summary + single filled primary button
+        const canStart = m.deckSize > 0 && !(state.studyMode === 'quiz' && !m.quizPossible);
+        startBtn.disabled = !canStart;
+
+        if (m.deckSize > 0) {
+          footerSummary.classList.remove('is-empty');
+          footerSummary.innerHTML =
+            '<strong>' + MODE_LABELS[state.studyMode] + '</strong> · ' + m.deckSize + ' từ';
+        } else {
+          footerSummary.classList.add('is-empty');
+          footerSummary.textContent = 'Chưa có từ phù hợp. Hãy chọn thêm thư mục hoặc đổi phạm vi.';
+        }
+      }
+
+      // Event bindings
+      switcherBtns.forEach((btn) => {
+        btn.addEventListener('click', () => loadPreset(btn.dataset.case, true));
+      });
+
+      modeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          state.studyMode = btn.dataset.mode;
+          render();
+        });
+      });
+
+      toggleFoldersBtn.addEventListener('click', () => {
+        state.foldersOpen = !state.foldersOpen;
+        if (state.foldersOpen) state.optionsOpen = false;
+        render();
+      });
+
+      toggleOptionsBtn.addEventListener('click', () => {
+        state.optionsOpen = !state.optionsOpen;
+        if (state.optionsOpen) state.foldersOpen = false;
+        render();
+      });
+
+      selectAllFoldersBtn.addEventListener('click', () => {
+        getCurrentPreset().folders.forEach((f) => {
+          if (f.counts.all > 0) state.selectedFolderIds.add(f.id);
+        });
+        render();
+      });
+
+      clearAllFoldersBtn.addEventListener('click', () => {
+        state.selectedFolderIds.clear();
+        render();
+      });
+
+      document.querySelectorAll('[data-quiz-type]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.quizType = btn.dataset.quizType;
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-synonym-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.synonymTestMode = btn.dataset.synonymMode;
+          render();
+        });
+      });
+
+      scopeSelect.addEventListener('change', () => {
+        state.scope = scopeSelect.value;
+        render();
+      });
+
+      countSelect.addEventListener('change', () => {
+        state.wordCountSetting = countSelect.value;
+        render();
+      });
+
+      swReversed.addEventListener('click', () => {
+        state.isReversed = !state.isReversed;
+        render();
+      });
+
+      swPhonetics.addEventListener('click', () => {
+        state.showPhonetics = !state.showPhonetics;
+        render();
+      });
+
+      swShuffled.addEventListener('click', () => {
+        state.isShuffled = !state.isShuffled;
+        render();
+      });
+
+      startBtn.addEventListener('click', () => {
+        const m = computeMetrics();
+        if (m.deckSize <= 0) return;
+        showToast('Bắt đầu buổi học: ' + MODE_LABELS[state.studyMode] + ' · ' + m.deckSize + ' từ');
+      });
+
+      closeBtn.addEventListener('click', () => {
+        showToast('Quay lại trang Từ vựng của tôi (/vocabulary)');
+      });
+
+      function syncFromHash() {
+        const raw = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+        loadPreset(raw === 'nhieu' ? 'nhieu' : 'it', false);
+      }
+
+      window.addEventListener('hashchange', syncFromHash);
+      syncFromHash();
+    })();
+  </script>
+</body>
+</html>

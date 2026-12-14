@@ -2,7 +2,8 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { PanelLeftClose, PanelLeftOpen, Trophy, Users } from 'lucide-react';
+import { MessageCircle, PanelLeftClose, PanelLeftOpen, Trophy, Users } from 'lucide-react';
+import { useUnreadMessages } from '@/lib/useUnreadMessages';
 import { useAuth } from '@/lib/authContext';
 import { ActiveTab, UserStats } from '@/components/learning/types';
 import { IconHome, IconShield } from '@/components/learning/icons';
@@ -24,6 +25,7 @@ const ALL_FEATURE_TABS = [...LEARNING_TABS, ...VOCABULARY_TABS, ...TOOLS_TABS];
 /** Fixed collapsible left sidebar for desktop (Notion / Linear style). */
 export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, animateWidth = false, onToggleCollapse }: DesktopSidebarProps) {
   const { isAdmin } = useAuth();
+  const unread = useUnreadMessages();
   const asideRef = useRef<HTMLElement>(null);
   // The rail has only icons when collapsed, so a name shows beside the icon on hover and on keyboard focus.
   // It is drawn outside the scrolling list, which would otherwise cut it off.
@@ -114,6 +116,19 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
           >
             <Users className={iconClass(activeTab === 'community')} />
             {!collapsed && <span>Phòng học chung</span>}
+          </Link>
+          <Link
+            href="/messages"
+            onClick={() => onSelectTab('messages')}
+            aria-current={activeTab === 'messages' ? 'page' : undefined}
+            {...railTip('Tin nhắn')}
+            className={itemClass(activeTab === 'messages')}
+          >
+            <MessageCircle className={iconClass(activeTab === 'messages')} />
+            {!collapsed && <span>Tin nhắn</span>}
+            {unread > 0 && (
+              <span aria-label={`${unread} tin chưa đọc hoặc lời mời`} className={`${collapsed ? 'absolute right-1 top-0' : 'ml-auto'} flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white`}>{unread > 9 ? '9+' : unread}</span>
+            )}
           </Link>
           {isAdmin && (
             <Link

@@ -4,6 +4,18 @@ import { EntityManager, In, Repository } from 'typeorm';
 import { MAX_PATHS_PER_USER, sanitizeBulkPath } from './bulk-path.js';
 import { LearningPath, LearningPathSection, LearningPathItem, LearningPathProgress } from './learning-path.entity.js';
 
+// A request body is whatever the sender likes: an `id`, `pathId` or `sectionId` in it would let
+// `save` reach another person's rows. Only these fields are ever taken from one.
+const PATH_FIELDS = ['title', 'description', 'goal', 'expectedLevel', 'isPrivate'] as const;
+const SECTION_FIELDS = ['title', 'orderIndex'] as const;
+const ITEM_FIELDS = ['title', 'type', 'referenceId', 'orderIndex'] as const;
+
+function pick<T, K extends keyof T>(data: T | undefined, keys: readonly K[]): Partial<T> {
+  const picked: Partial<T> = {};
+  for (const key of keys) if (data?.[key] !== undefined) picked[key] = data[key];
+  return picked;
+}
+
 @Injectable()
 export class LearningPathsService {
   constructor(
@@ -14,7 +26,7 @@ export class LearningPathsService {
   ) {}
 
   async createPath(userId: number, data: Partial<LearningPath>) {
-    const path = this.pathsRepo.create({ ...data, userId });
+    const path = this.pathsRepo.create({ ...pick(data, PATH_FIELDS), userId });
     return this.pathsRepo.save(path);
   }
 
@@ -80,7 +92,7 @@ export class LearningPathsService {
   async updatePath(id: number, userId: number, data: Partial<LearningPath>) {
     const path = await this.pathsRepo.findOne({ where: { id, userId } });
     if (!path) throw new NotFoundException('Path not found');
-    Object.assign(path, data);
+    Object.assign(path, pick(data, PATH_FIELDS));
     return this.pathsRepo.save(path);
   }
 
@@ -121,7 +133,7 @@ export class LearningPathsService {
     const path = await this.pathsRepo.findOne({ where: { id: section.pathId, userId } });
     if (!path) throw new ForbiddenException();
     
-    Object.assign(section, data);
+    Object.assign(section, pick(data, SECTION_FIELDS));
     return this.sectionsRepo.save(section);
   }
 
@@ -142,7 +154,7 @@ export class LearningPathsService {
     if (!path) throw new ForbiddenException();
 
     const count = await this.itemsRepo.count({ where: { sectionId } });
-    const item = this.itemsRepo.create({ ...data, sectionId, orderIndex: count });
+    const item = this.itemsRepo.create({ ...pick(data, ITEM_FIELDS), sectionId, orderIndex: count });
     return this.itemsRepo.save(item);
   }
 
@@ -154,7 +166,7 @@ export class LearningPathsService {
     const path = await this.pathsRepo.findOne({ where: { id: section?.pathId, userId } });
     if (!path) throw new ForbiddenException();
 
-    Object.assign(item, data);
+    Object.assign(item, pick(data, ITEM_FIELDS));
     return this.itemsRepo.save(item);
   }
 

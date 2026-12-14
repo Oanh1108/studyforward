@@ -46,3 +46,5 @@ playwright-report/
 
 # a second Next build used by the cookie-login browser test
 .next-e2e/
+# other throwaway build folders: Tailwind reads whatever git does not ignore, and their binary cache breaks the CSS
+/.next-*/

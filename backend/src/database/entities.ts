@@ -1,4 +1,4 @@
-import { CourseVideo, CourseVideoWatch, CoursePlaylistAccess } from '../courses/course-video.entity.js';
+import { CourseVideo, CourseVideoWatch, CourseVideoProgress, CoursePlaylistAccess } from '../courses/course-video.entity.js';
 import { ListeningLesson } from '../library/listening-lesson.entity.js';
 import { LibraryVideo } from '../library/library-video.entity.js';
 import { CommunicationScenario } from '../communication/communication-scenario.entity.js';
@@ -27,6 +27,10 @@ import { DictationProgress } from '../dictation/dictation-progress.entity.js';
 import { FocusSession } from '../focus/focus.entity.js';
 import { StudyBoard } from '../study-boards/study-board.entity.js';
 import { Companion, CompanionItem } from '../companion/companion.entity.js';
+import { Farm } from '../farm/farm.entity.js';
+import { TutorAttachment, TutorConversation } from '../tutor/tutor.entity.js';
+import { DirectMessage, Friendship, MessageFile } from '../messaging/messaging.entity.js';
+import { StudyGroup, StudyGroupMember } from '../study-groups/study-group.entity.js';
 
 /**
  * Every table the app owns. The running server and the migration tool both read this list, so a table is added in
@@ -47,6 +51,7 @@ export const ENTITIES = [
   UserLessonProgress,
   CourseVideo,
   CourseVideoWatch,
+  CourseVideoProgress,
   CoursePlaylistAccess,
   ListeningLesson,
   LibraryVideo,
@@ -69,4 +74,12 @@ export const ENTITIES = [
   StudyBoard,
   Companion,
   CompanionItem,
+  Farm,
+  TutorConversation,
+  TutorAttachment,
+  Friendship,
+  DirectMessage,
+  MessageFile,
+  StudyGroup,
+  StudyGroupMember,
 ];

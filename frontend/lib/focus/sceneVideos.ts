@@ -19,6 +19,31 @@ export const SCENE_VIDEOS: Record<Exclude<FocusMode, 'free'>, readonly SceneVide
     { id: 'pscJPZJJb5s', label: 'Study with me', minutes: 60 },
     { id: 'dgh-dbWYDOE', label: 'Đêm cabin', minutes: 60 },
     { id: 'j4tj994N_no', label: 'Đêm yên bình', minutes: 55 },
+    // cut to the length of a session, a few for each choice
+    { id: '914scRz2B_s', label: 'Chuyến bay 15 phút 1', minutes: 15 },
+    { id: 'AxRQg8qJlRk', label: 'Chuyến bay 15 phút 2', minutes: 15 },
+    { id: 'jGbur0Rd8J0', label: 'Chuyến bay 15 phút 3', minutes: 15 },
+    { id: 'rWHge_wLY88', label: 'Chuyến bay 15 phút 4', minutes: 15 },
+    { id: 'qCPhGOnhckk', label: 'Chuyến bay 15 phút 5', minutes: 15 },
+    { id: 'qW5qOHYqtBw', label: 'Chuyến bay 15 phút 6', minutes: 15 },
+    { id: 'BOwh7d0zeZo', label: 'Chuyến bay 25 phút 1', minutes: 25 },
+    { id: '1lPKNNEUFOs', label: 'Chuyến bay 25 phút 2', minutes: 25 },
+    { id: 'ltkBXGDh0wQ', label: 'Chuyến bay 25 phút 3', minutes: 25 },
+    { id: 'd-OjiW2B258', label: 'Chuyến bay 25 phút 4', minutes: 25 },
+    { id: 'GUKGZSU4cDs', label: 'Chuyến bay 45 phút 1', minutes: 45 },
+    { id: 'TJ7OTFYBi64', label: 'Chuyến bay 45 phút 2', minutes: 45 },
+    { id: 'WGJZMXfb8wU', label: 'Chuyến bay 45 phút 3', minutes: 45 },
+    { id: 'ojYNDm5C-9A', label: 'Chuyến bay 45 phút 4', minutes: 45 },
+    { id: 'z2Av_iJX178', label: 'Chuyến bay 45 phút 5', minutes: 45 },
+    { id: '2hjtil9iqvw', label: 'Chuyến bay 60 phút 1', minutes: 60 },
+    { id: '51suM0G_8Bs', label: 'Chuyến bay 60 phút 2', minutes: 61 },
+    { id: '9JKr2Q4iU3s', label: 'Chuyến bay 60 phút 3', minutes: 60 },
+    { id: 'Rh8D3UUV7W4', label: 'Chuyến bay 60 phút 4', minutes: 60 },
+    { id: '9tGD-LBtxo8', label: 'Chuyến bay 60 phút 5', minutes: 60 },
+    { id: 'H27K-F_nFsk', label: 'Chuyến bay 60 phút 6', minutes: 61 },
+    { id: '1upWKMlJWVs', label: 'Chuyến bay 90 phút 1', minutes: 90 },
+    { id: 'L2FYZhVUSf0', label: 'Chuyến bay 90 phút 2', minutes: 90 },
+    { id: 'R2CqJtFwo_E', label: 'Chuyến bay 90 phút 3', minutes: 90 },
   ],
   train: [
     { id: '0eS3Hj4TqbY', label: 'Đêm mưa', minutes: 60 },
@@ -94,6 +119,10 @@ export const SCENE_VIDEOS: Record<Exclude<FocusMode, 'free'>, readonly SceneVide
     { id: 'kHKo-un6Xtk', label: 'Tàu qua dãy Alps', minutes: 90 },
     { id: 'JuT1qIPCELM', label: 'Tokyo ngày bão', minutes: 89 },
     { id: '4_hpbq2d0aQ', label: 'Xuyên châu Âu', minutes: 91 },
+    { id: '-xl_S2gDnxM', label: 'Tàu đêm Tokyo 90 phút', minutes: 90 },
+    { id: '3Nx0TJxZAgo', label: 'Tàu mưa Tokyo 90 phút', minutes: 90 },
+    { id: '6AKxLjQK-GU', label: 'Mưa trên cửa sổ tàu', minutes: 90 },
+    { id: '6Fg0Nly-89s', label: 'Tàu solarpunk', minutes: 91 },
   ],
   cafe: [
     { id: 'vDlKWF3Qti4', label: 'Quán mưa', minutes: 61 },
@@ -101,16 +130,79 @@ export const SCENE_VIDEOS: Record<Exclude<FocusMode, 'free'>, readonly SceneVide
     { id: 'UAiWVUCEM1I', label: 'Tiếng quán mưa', minutes: 61 },
     { id: 'b3HEW1gTPW8', label: 'Mưa lớn 3 giờ', minutes: 173 },
     { id: 'LRmNqKw6Ly0', label: 'New York', minutes: 181 },
+    // cut to the length of a session, a few for each choice
+    { id: '8SlfbN2OvgI', label: 'Quán cà phê 15 phút 1', minutes: 15 },
+    { id: '2OAxzYYzzVE', label: 'Quán cà phê 15 phút 2', minutes: 15 },
+    { id: 'BwSGypdLVQY', label: 'Quán cà phê 15 phút 3', minutes: 15 },
+    { id: 'Hk5cSAmC8mQ', label: 'Quán cà phê 15 phút 4', minutes: 15 },
+    { id: '2LFfFKb7vXI', label: 'Quán cà phê 15 phút 5', minutes: 15 },
+    { id: 'M8QGccY-oxs', label: 'Quán cà phê 15 phút 6', minutes: 15 },
+    { id: 'EYx1y5gbUsM', label: 'Quán cà phê 15 phút 7', minutes: 15 },
+    { id: 'qTfRjn9ZzCI', label: 'Quán cà phê 25 phút 1', minutes: 25 },
+    { id: 'yCVoeOjPn8g', label: 'Quán cà phê 25 phút 2', minutes: 25 },
+    { id: 'hscUkvPBhL4', label: 'Quán cà phê 25 phút 3', minutes: 25 },
+    { id: '8-3G6pMSSas', label: 'Quán cà phê 25 phút 4', minutes: 25 },
+    { id: 'C6U_uzsJVVg', label: 'Quán cà phê 25 phút 5', minutes: 25 },
+    { id: '58qj4CTD4gk', label: 'Quán cà phê 25 phút 6', minutes: 25 },
+    { id: 'QAKGf6yR8wo', label: 'Quán cà phê 45 phút 1', minutes: 45 },
+    { id: 'bWGtMUdhLCs', label: 'Quán cà phê 45 phút 2', minutes: 45 },
+    { id: 'hn9lrpPXl8U', label: 'Quán cà phê 45 phút 3', minutes: 45 },
+    { id: 'fbgEx7htE4w', label: 'Quán cà phê 45 phút 4', minutes: 45 },
+    { id: 'JPHQp8y7lG8', label: 'Quán cà phê 45 phút 5', minutes: 46 },
+    { id: 'UUEFsJgr9iA', label: 'Quán cà phê 45 phút 6', minutes: 45 },
+    { id: 'eWXr335KJNs', label: 'Quán cà phê 45 phút 7', minutes: 45 },
+    { id: 'CpkOq2YLbvo', label: 'Quán cà phê 60 phút 1', minutes: 61 },
+    { id: '-ViTFvKZby4', label: 'Quán cà phê 60 phút 2', minutes: 60 },
+    { id: 'H9ocyhra-Yk', label: 'Quán cà phê 60 phút 3', minutes: 60 },
+    { id: 'KVmxdVv__tc', label: 'Quán cà phê 60 phút 4', minutes: 60 },
+    { id: 'ERK0qAt4sgA', label: 'Quán cà phê 60 phút 5', minutes: 60 },
+    { id: '74eEx2hBusU', label: 'Quán cà phê 60 phút 6', minutes: 60 },
+    { id: 'fQRlFYH_6Pw', label: 'Quán cà phê 90 phút 1', minutes: 91 },
+    { id: 'fVjylLJiJxk', label: 'Quán cà phê 90 phút 2', minutes: 90 },
+    { id: 'JForCxmujm8', label: 'Quán cà phê 90 phút 3', minutes: 90 },
+    { id: 'ba1YMRoXqa4', label: 'Quán cà phê 90 phút 4', minutes: 90 },
+    { id: 'QC_RuBNm-RU', label: 'Quán cà phê 90 phút 5', minutes: 90 },
+    { id: 'LddjFyuYG0k', label: 'Quán cà phê 90 phút 6', minutes: 90 },
   ],
   library: [
     { id: 'zrKH1lNDg4s', label: 'Thư viện nến', minutes: 60 },
     { id: 'A-YudZ4It1s', label: 'Dark Academia', minutes: 61 },
     { id: 'c20ytQ3BOiA', label: 'Thư viện đêm mưa', minutes: 60 },
     { id: 'Nz4uy4kcvu4', label: 'Thư viện 3 giờ', minutes: 180 },
+    // cut to the length of a session, a few for each choice
+    { id: '0ZXfye2hAEA', label: 'Thư viện 15 phút 1', minutes: 15 },
+    { id: '5p57RLq_XEg', label: 'Thư viện 15 phút 2', minutes: 15 },
+    { id: 'LtFbjsrKAPE', label: 'Thư viện 15 phút 3', minutes: 15 },
+    { id: 'W-Vocu2y9jo', label: 'Thư viện 15 phút 4', minutes: 15 },
+    { id: '_NcvBiyxJRg', label: 'Thư viện 15 phút 5', minutes: 15 },
+    { id: 'dlUncddQUNQ', label: 'Thư viện 15 phút 6', minutes: 15 },
+    { id: '2Tu_slHIyt8', label: 'Thư viện 25 phút 1', minutes: 25 },
+    { id: 'Gr7p9dgRVCU', label: 'Thư viện 25 phút 2', minutes: 25 },
+    { id: 'bZ0zkU1OePg', label: 'Thư viện 25 phút 3', minutes: 25 },
+    { id: 'lM8obEYJ0Gk', label: 'Thư viện 25 phút 4', minutes: 25 },
+    { id: 'w-9h-e6y9VA', label: 'Thư viện 25 phút 5', minutes: 25 },
+    { id: 'dsDGEKfai7Y', label: 'Thư viện 25 phút 6', minutes: 25 },
+    { id: '2Rh5PRHEfJI', label: 'Thư viện 45 phút 1', minutes: 45 },
+    { id: 'NPSbIckPMSk', label: 'Thư viện 45 phút 2', minutes: 45 },
+    { id: 'sqADbSRg7eY', label: 'Thư viện 45 phút 3', minutes: 46 },
+    { id: 'fdcvljAN7Lk', label: 'Thư viện 45 phút 4', minutes: 45 },
+    { id: 'wCJDS__dxSY', label: 'Thư viện 45 phút 5', minutes: 45 },
+    { id: 'BIO9FCXqYfk', label: 'Thư viện 45 phút 6', minutes: 45 },
+    { id: '6gVwly9sMoQ', label: 'Thư viện 60 phút 1', minutes: 60 },
+    { id: 'CdFRcT772a0', label: 'Thư viện 60 phút 2', minutes: 60 },
+    { id: 'Jipt5xwYeW8', label: 'Thư viện 60 phút 3', minutes: 60 },
+    { id: 'VD1pWOHkQKI', label: 'Thư viện 60 phút 4', minutes: 60 },
+    { id: 'Rjfmfac4nQY', label: 'Thư viện 60 phút 5', minutes: 60 },
+    { id: 'DokdaTE2PIo', label: 'Thư viện 90 phút 1', minutes: 90 },
+    { id: 'G5rkmpxoFkM', label: 'Thư viện 90 phút 2', minutes: 90 },
+    { id: '6USkLN-K0mE', label: 'Thư viện 90 phút 3', minutes: 90 },
+    { id: '-n7nWYuk_28', label: 'Thư viện 90 phút 4', minutes: 90 },
+    { id: '05sW6Y-Zgkk', label: 'Thư viện 90 phút 5', minutes: 90 },
+    { id: 'HKsf0ink9to', label: 'Thư viện 90 phút 6', minutes: 90 },
   ],
 };
 
-/** How many videos the picker offers at once. */
+/** The most videos taken when nothing is close to the session's length. */
 const SHOWN = 6;
 
 /**
@@ -127,26 +219,27 @@ export function fittingVideos(mode: FocusMode, minutes: number): SceneVideo[] {
   return fits;
 }
 
-/** The ones the picker shows. */
+/** The first few that fit. */
 export const videosFor = (mode: FocusMode, minutes: number): SceneVideo[] => fittingVideos(mode, minutes).slice(0, SHOWN);
 
 /**
- * The videos about as long as the session: none shorter, and at most a few minutes longer (the player stops on time).
+ * The videos as long as the session: none shorter, and at most a minute longer (the player stops on time).
  * A length nothing comes close to (3 minutes, 3 hours) gets the shortest of the longer ones.
  */
 export function videosAbout(mode: FocusMode, minutes: number): SceneVideo[] {
   const fits = fittingVideos(mode, minutes);
-  const close = fits.filter((v) => v.minutes <= minutes + Math.max(5, Math.round(minutes * 0.2)));
+  const close = fits.filter((v) => v.minutes <= minutes + 1);
   return close.length ? close : [...fits].sort((a, b) => a.minutes - b.minutes).slice(0, SHOWN);
 }
 
 /**
- * The video to play now where there is no picker: one not watched yet, otherwise the one watched longest ago.
+ * The video to play now: one not watched yet, drawn by `seed`, otherwise the one watched longest ago.
  * `watched` holds ids, oldest first; `broken` the ones that would not play.
  */
-export function nextVideo(list: readonly SceneVideo[], watched: readonly string[], broken: readonly string[] = []): SceneVideo | undefined {
+export function nextVideo(list: readonly SceneVideo[], watched: readonly string[], broken: readonly string[] = [], seed = 0): SceneVideo | undefined {
   const playable = list.filter((v) => !broken.includes(v.id));
-  return playable.find((v) => !watched.includes(v.id)) ?? [...playable].sort((a, b) => watched.indexOf(a.id) - watched.indexOf(b.id))[0];
+  const fresh = playable.filter((v) => !watched.includes(v.id));
+  return fresh[seed % fresh.length] ?? [...playable].sort((a, b) => watched.indexOf(a.id) - watched.indexOf(b.id))[0];
 }
 
 /** `watched` with `id` moved to the newest end. */

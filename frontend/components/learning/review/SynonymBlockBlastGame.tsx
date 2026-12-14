@@ -2,10 +2,9 @@
 
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { shuffle } from "@/lib/shuffle";
-import { addFarmStars } from "@/lib/farmSystem";
 import { Bomb, Lightbulb, Shuffle, Star, Zap } from "lucide-react";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
-import { SHOW_FARM, playEffectSound } from "./shared";
+import { playEffectSound } from "./shared";
 import { ownId, synonymPairs, type SynonymPair } from "@/lib/vocabulary/games";
 
 // ==========================================
@@ -112,7 +111,6 @@ export function SynonymBlockBlastGame({
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [blastedPairsCount, setBlastedPairsCount] = useState(0);
-  const [starsEarned, setStarsEarned] = useState(0);
   const [comboBanner, setComboBanner] = useState<string | null>(null);
   const [activeTooltip, setActiveTooltip] = useState<{ word: string; meaning: string } | null>(null);
   const [isGameOver, setIsGameOver] = useState(false);
@@ -179,7 +177,6 @@ export function SynonymBlockBlastGame({
     setCombo(0);
     setMaxCombo(0);
     setBlastedPairsCount(0);
-    setStarsEarned(0);
     setComboBanner(null);
     setActiveTooltip(null);
     setIsGameOver(false);
@@ -233,10 +230,6 @@ export function SynonymBlockBlastGame({
       const points = 100 * comboMultiplier;
       setScore((s) => s + points);
       setBlastedPairsCount((c) => c + 1);
-
-      const stars = 20 * comboMultiplier;
-      setStarsEarned((st) => st + stars);
-      addFarmStars(stars);
 
       const matchedItem = wordPool.find((w) => w.id === firstBlock.itemId);
       if (matchedItem && !byBomb) onWordAnswered?.(matchedItem, !missed.current.has(matchedItem.id));
@@ -416,7 +409,7 @@ export function SynonymBlockBlastGame({
           </p>
         </div>
 
-        <div className={`${SHOW_FARM ? "grid-cols-3" : "grid-cols-2"} grid gap-3 p-4 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border)]`}>
+        <div className={`grid-cols-2 grid gap-3 p-4 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border)]`}>
           <div className="flex flex-col items-center">
             <span className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400">{score}</span>
             <span className="text-[11px] font-bold text-[var(--text-muted)]">Điểm số</span>
@@ -425,12 +418,6 @@ export function SynonymBlockBlastGame({
             <span className="text-xl sm:text-2xl font-black text-amber-500">🔥 x{maxCombo}</span>
             <span className="text-[11px] font-bold text-[var(--text-muted)]">Combo cao nhất</span>
           </div>
-          {SHOW_FARM && (
-            <div className="flex flex-col items-center">
-              <span className="text-xl sm:text-2xl font-black text-emerald-500">+{starsEarned} ⭐</span>
-              <span className="text-[11px] font-bold text-[var(--text-muted)]">Sao nông trại</span>
-            </div>
-          )}
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">

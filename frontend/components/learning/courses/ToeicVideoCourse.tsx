@@ -3,9 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronLeft, ChevronRight, Compass, Download, Headphones, Globe, ListVideo, Lock, MoreVertical, Loader2, Pencil, Play, Plus, RefreshCw, Search, Target, Trash2, Users, Video, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Compass, Download, Headphones, Globe, ListVideo, Lock, MoreVertical, Loader2, Pencil, Play, Plus, RefreshCw, Search, SlidersHorizontal, Target, Trash2, Users, Video, X } from 'lucide-react';
 import { courseVideosApi } from '@/lib/courseVideosApi';
-import { byTest, isAutoCover, isOwnUpload, kindOf, partLabel, yearOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
+import { byTest, inTestOrder, isAutoCover, isOwnUpload, kindOf, partLabel, toContinue, yearOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
 import { useAuth } from '@/lib/authContext';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { errorMessage } from '@/lib/errors';
@@ -15,6 +15,8 @@ import { VideoFilters } from './Playlists';
 import { PlaylistAccessModal } from './PlaylistAccessModal';
 import { BulkAccessModal } from './BulkAccessModal';
 import { toast } from '@/lib/toastStore';
+import { ContinueCard, VideoCard } from './VideoCard';
+import { LessonPlayer, type Progress } from './LessonPlayer';
 
 const card = 'rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]';
 /** The video named in the address (/courses?video=12), if any. */
@@ -86,7 +88,7 @@ export function ToeicVideoCourse({
   const inPlaylist = selected === null ? inYear : inYear.filter((v) => v.testName === selected);
   const byPart = part === 'all' ? inPlaylist : inPlaylist.filter((v) => v.part === part);
   const q = search.trim().toLowerCase();
-  const shown = q
+  const found = q
     ? byPart.filter(
         (v) =>
           v.title.toLowerCase().includes(q) ||
@@ -94,6 +96,8 @@ export function ToeicVideoCourse({
           partLabel(v.part, kindOf(v)).toLowerCase().includes(q),
       )
     : byPart;
+  // one order for the grid, the list beside the player and "next video"
+  const shown = inTestOrder(found);
   const watching = watchId !== null && (videos === null || every.some((v) => v.id === watchId));
   // a link or a reload may name a video of the other tab
   useEffect(() => {
@@ -130,11 +134,27 @@ export function ToeicVideoCourse({
     apply(watched);
     try {
       await courseVideosApi.setWatched(video.id, watched);
+      // finished videos have no place to go back to (the server forgets it too)
+      if (watched) setVideos((list) => list?.map((v) => (v.id === video.id ? { ...v, positionSeconds: 0 } : v)) ?? list);
     } catch {
       apply(!watched);
       setError('Chưa lưu được trạng thái đã xem. Kiểm tra mạng rồi thử lại.');
     }
   };
+
+  /** Keeps the list in step with the player, so the grid is right on the way back. */
+  const onProgress = useCallback((id: number, { positionSeconds, durationSeconds, watched }: Progress) => {
+    setVideos((list) => list?.map((v) => (v.id !== id ? v : {
+      ...v,
+      positionSeconds,
+      durationSeconds: v.durationSeconds ?? durationSeconds,
+      watched: v.watched || watched,
+      lastPlayedAt: new Date().toISOString(),
+    })) ?? list);
+  }, []);
+  const thumbnailOf = (v: CourseVideo) => ({ src: thumbOf(v), onError: (e: React.SyntheticEvent<HTMLImageElement>) => fallbackThumb(v, e) });
+  // left behind while searching: the results are what was asked for
+  const unfinished = q || viewMode === 'studio' || picking ? [] : toContinue(inYear);
 
   const remove = async () => {
     if (!deleting) return;
@@ -231,7 +251,9 @@ export function ToeicVideoCourse({
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      {/* on the list the controls sit on a card with the page's name; beside a playing video they stay bare */}
+      <header className={`flex flex-wrap items-center gap-3 ${watching ? 'justify-between' : `${card} p-3`}`}>
+        {!watching && <h1 className="mr-auto px-2 text-xl font-black tracking-tight text-[var(--text-primary)]">Video bài giảng</h1>}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {watching ? (
             <button
@@ -275,28 +297,32 @@ export function ToeicVideoCourse({
           )}
           {modeSwitcher}
           {isAdmin && every.length > 0 && !watching && (
-            <>
-              <button
-                type="button"
-                onClick={() => setViewMode(viewMode === 'studio' ? 'browse' : 'studio')}
-                aria-pressed={viewMode === 'studio'}
-                className={`${quietButton} !min-h-10 ${viewMode === 'studio' ? '!border-[var(--brand)] !bg-[var(--brand-light)] !text-[var(--brand-text)]' : ''}`}
-              >
-                <ListVideo className="h-4 w-4" aria-hidden="true" /> Studio
-              </button>
-              {viewMode === 'browse' && (
-                <button
-                  type="button"
-                  onClick={() => { setPicking((on) => !on); setPicked(new Set()); }}
-                  aria-pressed={picking}
-                  className={`${quietButton} !min-h-10 ${picking ? '!border-[var(--brand)] !text-[var(--brand-text)]' : ''}`}
-                >
-                  <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong' : 'Cấp quyền'}
-                </button>
-              )}
-            </>
+            <Menu>
+              <MenuButton className={`${primaryButton} !min-h-10`}>
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Quản lý
+              </MenuButton>
+              <MenuItems anchor="bottom end" className="z-50 mt-1 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-lg focus:outline-none">
+                <MenuItem>
+                  <button type="button" onClick={() => setEditing('new')} className={`${menuItem} text-[var(--text-primary)]`}>
+                    <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
+                  </button>
+                </MenuItem>
+                <MenuItem>
+                  <button type="button" onClick={() => setViewMode(viewMode === 'studio' ? 'browse' : 'studio')} className={`${menuItem} text-[var(--text-primary)]`}>
+                    <ListVideo className="h-4 w-4" aria-hidden="true" /> {viewMode === 'studio' ? 'Thoát Studio' : 'Studio'}
+                  </button>
+                </MenuItem>
+                {viewMode === 'browse' && (
+                  <MenuItem>
+                    <button type="button" onClick={() => { setPicking((on) => !on); setPicked(new Set()); }} className={`${menuItem} text-[var(--text-primary)]`}>
+                      <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong cấp quyền' : 'Cấp quyền'}
+                    </button>
+                  </MenuItem>
+                )}
+              </MenuItems>
+            </Menu>
           )}
-          {isAdmin && every.length > 0 && (
+          {isAdmin && every.length > 0 && watching && (
             <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} !min-h-10`}>
               <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
             </button>
@@ -438,6 +464,9 @@ export function ToeicVideoCourse({
                   <Users className="h-4 w-4" aria-hidden="true" /> Cấp cho tài khoản…
                 </button>
                 {bulkBusy && <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" aria-label="Đang lưu" />}
+                <button type="button" className={`${quietButton} !min-h-9 ml-auto`} onClick={() => { setPicking(false); setPicked(new Set()); setViewMode('browse'); }}>
+                  <X className="h-4 w-4" aria-hidden="true" /> Xong
+                </button>
               </div>
             )}
 
@@ -548,6 +577,18 @@ export function ToeicVideoCourse({
               </div>
             ) : (
               <div className="space-y-4">
+                {unfinished.length > 0 && (
+                  <section aria-label="Xem tiếp" className="space-y-2.5">
+                    <div className="flex w-fit items-center gap-2 rounded-xl bg-[var(--bg-card)]/90 px-3 py-1.5">
+                      <Play className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
+                      <h2 className="text-sm font-extrabold text-[var(--text-primary)]">Xem tiếp</h2>
+                    </div>
+                    <ul className="flex snap-x gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 xl:grid-cols-3">
+                      {unfinished.map((v) => <ContinueCard key={v.id} video={v} thumbnail={thumbnailOf(v)} onOpen={() => openVideo(v.id)} />)}
+                    </ul>
+                  </section>
+                )}
+
                 {/* Playlist banner when a specific playlist is selected from the left sidebar */}
                 {selected !== null && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
@@ -566,49 +607,38 @@ export function ToeicVideoCourse({
                   </div>
                 )}
 
-                {/* Continuous YouTube Home Grid (4 cols on xl) */}
-                <ul className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {shown.map((v) => {
-                    const thumb = thumbOf(v);
-                    return (
-                    <li key={v.id} className="min-w-0">
-                      <button type="button" onClick={() => openVideo(v.id)} className={`group block w-full rounded-xl text-left cursor-pointer ${focusRing}`}>
-                        <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-[var(--border)]/80 bg-[var(--bg-muted)] shadow-2xs transition-all duration-200 group-hover:rounded-lg group-hover:shadow-md">
-                          {thumb ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={thumb} alt="" loading="lazy" onError={(e) => fallbackThumb(v, e)} className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105" />
-                          ) : (
-                            <Play className="h-10 w-10 text-[var(--brand)]" aria-hidden="true" />
-                          )}
-                          {v.watched && (
-                            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-emerald-600/95 px-1.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
-                              <Check className="h-3 w-3" aria-hidden="true" /> Đã xem
-                            </span>
-                          )}
+                {/* test by test, each under its own name */}
+                {byTest(shown).map(({ testName, videos }) => {
+                  const whole = inYear.filter((v) => v.testName === testName);
+                  return (
+                  <section key={testName} aria-label={testName} className="space-y-2.5">
+                    {/* a chosen playlist is already named by the banner above */}
+                    {selected === null && (
+                      <div className="flex w-fit flex-wrap items-center gap-2.5 rounded-xl bg-[var(--bg-card)]/90 px-3 py-1.5">
+                        {isAdmin && picking && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn đề ${testName}`}
+                            checked={picked.has(testName)}
+                            onChange={(e) => setPicked((old) => { const next = new Set(old); if (e.target.checked) next.add(testName); else next.delete(testName); return next; })}
+                            className="h-4 w-4 cursor-pointer accent-[var(--brand)]"
+                          />
+                        )}
+                        <h2 className="text-sm font-extrabold text-[var(--text-primary)]">{testName}</h2>
+                        <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">đã xem {whole.filter((v) => v.watched).length}/{whole.length}</span>
+                        <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                          <span className="block h-full rounded-full bg-[var(--brand)]" style={{ width: `${(100 * whole.filter((v) => v.watched).length) / whole.length}%` }} />
                         </span>
-                      </button>
-                      <div className="mt-2.5 flex items-start justify-between gap-2">
-                        <button type="button" onClick={() => openVideo(v.id)} className="flex min-w-0 flex-1 items-start text-left cursor-pointer">
-                          <span className="min-w-0 flex-1 space-y-1">
-                            <span className="line-clamp-2 block text-sm font-bold leading-snug text-[var(--text-primary)]">{v.title}</span>
-                            <span className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                              {v.part > 0 && (
-                                <span className="inline-flex items-center rounded-md bg-[var(--brand-light)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">
-                                  {partLabel(v.part, kindOf(v))}
-                                </span>
-                              )}
-                              <span className="truncate">
-                                {v.testName}{v.watched ? ' · Đã xem' : ''}
-                              </span>
-                            </span>
-                          </span>
-                        </button>
-                        {adminActions(v)}
                       </div>
-                    </li>
-                    );
-                  })}
-                </ul>
+                    )}
+                    <ul className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {videos.map((v) => (
+                        <VideoCard key={v.id} video={v} thumbnail={thumbnailOf(v)} onOpen={() => openVideo(v.id)} menu={adminActions(v)} />
+                      ))}
+                    </ul>
+                  </section>
+                  );
+                })}
               </div>
             )}
         </div>
@@ -620,21 +650,7 @@ export function ToeicVideoCourse({
               <>
                 <div className="overflow-hidden rounded-2xl bg-black shadow-lg">
                   <div className="mx-auto aspect-video w-full lg:max-w-[calc((100dvh-16rem)*16/9)]">
-                    {active.youtubeId ? (
-                      <iframe
-                        key={active.id}
-                        src={`https://www.youtube-nocookie.com/embed/${active.youtubeId}?rel=0`}
-                        title={active.title}
-                        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        className="h-full w-full border-0"
-                      />
-                    ) : (
-                      <video key={active.id} src={active.fileUrl!} poster={active.coverUrl || undefined} controls controlsList={isAdmin ? undefined : 'nodownload'} disablePictureInPicture={!isAdmin} onContextMenu={isAdmin ? undefined : (e) => e.preventDefault()} playsInline preload="metadata" onEnded={() => !active.watched && setWatched(active, true)} className="h-full w-full">
-                        Trình duyệt này không phát được video.
-                      </video>
-                    )}
+                    <LessonPlayer key={active.id} video={active} isAdmin={isAdmin} onProgress={onProgress} />
                   </div>
                 </div>
 

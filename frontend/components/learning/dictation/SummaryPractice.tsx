@@ -2,7 +2,7 @@
 
 import { SCAFFOLD, addScaffold, hasScaffold, withoutScaffold } from '@/lib/dictation/summaryScaffold';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertCircle, Check, FileAudio, Headphones, Loader2, Mic, MonitorPlay, Sparkles, Square, Upload, Wand2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, ChevronDown, FileAudio, Headphones, Loader2, Mic, MonitorPlay, Plus, Sparkles, Square, Upload, Wand2 } from 'lucide-react';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
 import { mediaApi } from '@/lib/mediaApi';
 import { toLessonSegments } from '@/lib/youtubeLessonState';
@@ -10,6 +10,7 @@ import { toeicYears, TOEIC_TESTS } from '@/lib/dictation/toeic';
 import { audioFor } from '@/lib/dictation/toeic/types';
 import { audioUrl } from '@/lib/dictation/audioUrl';
 import { currentOwner } from '@/lib/dictation/owner';
+import { PASS_SCORE } from '@/lib/dictation/progress';
 import { chunkLines, clipText, clock, countWords, itemClip, keepBest, loadScores, type Scores } from '@/lib/listening/summary';
 import { EMPTY_SUMMARY, memoryStore, summaryStore, type SavedSummary, type Store } from '@/lib/listening/summaryStore';
 import { transcribeLocally } from '@/lib/localWhisper';
@@ -19,8 +20,9 @@ import { useSpeechCapture } from '../useSpeechCapture';
 import { useStudyClock } from '../useStudyClock';
 import { focusRing, primaryButton, quietButton } from './PracticeParts';
 import { SentenceNote } from './SentenceNote';
-import { AudioClipPlayer, YouTubeClipPlayer } from './summary/ClipPlayers';
-import { SummaryResult } from './summary/SummaryResult';
+import { AudioClipPlayer, YouTubeClipPlayer, type ClipHandle } from './summary/ClipPlayers';
+import { OriginalScript, SummaryResult } from './summary/SummaryResult';
+import { ScriptWords } from './summary/ScriptWords';
 
 type SourceKind = SavedSummary['source'];
 
@@ -116,8 +118,18 @@ export function SummaryPractice() {
   const draft = drafts[lesson] ?? '';
   const result = results[lesson];
   const [rightView, setRightView] = useState<'result' | 'draft'>('result');
+  // after marking, an empty note steps aside until it is asked for
+  const [openNote, setOpenNote] = useState<string | null>(null);
+  const foldNote = !!result && openNote !== lesson;
+  const topRef = useRef<HTMLDivElement>(null);
+  // the lesson whose script and words were opened: loaded then, and kept while folded again
+  const [studied, setStudied] = useState<string | null>(null);
+  // the sentence of the script being replayed, through the player in step 1
+  const playerRef = useRef<ClipHandle>(null);
+  const [playingLine, setPlayingLine] = useState<number | null>(null);
   useEffect(() => {
     setRightView('result');
+    setPlayingLine(null);
   }, [lesson]);
   // the starters the learner tapped are not their words, so they do not count towards the minimum
   const words = countWords(withoutScaffold(draft));
@@ -205,6 +217,17 @@ export function SummaryPractice() {
     }
   };
 
+  // pasted text and uploaded files have no timings, so their lines cannot be replayed
+  const timed = source === 'toeic' ? toeicClip?.lines : source === 'youtube' ? videoClip?.lines : undefined;
+  const playLine =
+    timed && timed.length === original.split('\n').length
+      ? (i: number) => {
+          if (playingLine === i) return playerRef.current?.pause();
+          setPlayingLine(i);
+          playerRef.current?.playLine(timed[i].start, timed[i].end);
+        }
+      : undefined;
+
   const retry = () => {
     const without = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== lesson)) as Record<string, T>;
     saved.set((now) => ({ results: without(now.results), drafts: without(now.drafts) }));
@@ -257,10 +280,11 @@ export function SummaryPractice() {
   };
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-      {/* one column on wide screens, so the player stays in reach while a long result is read; on phones the order stays listen, write, note */}
-      <div className={`contents lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:flex lg:flex-col lg:gap-4 ${result ? 'lg:sticky lg:top-4' : ''}`}>
-      <section aria-labelledby="listen-title" className={`${card} !p-4 order-1 space-y-3`}>
+    // room under the last rows, so the floating chat button does not sit on them
+    <div ref={topRef} className={`grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr] ${result ? 'pb-24 lg:pb-16' : ''}`}>
+      {/* one column on wide screens; on phones the order is listen, write, note, then study */}
+      <div className="contents lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:flex lg:flex-col lg:gap-4">
+      <section aria-labelledby="listen-title" className={`${card} !p-4 order-1 space-y-3 lg:shrink-0`}>
           <h2 id="listen-title" className="text-base font-extrabold text-[var(--text-primary)]">1. Nghe</h2>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -288,7 +312,7 @@ export function SummaryPractice() {
 
           {source === 'toeic' && test && item && (
             toeicClip ? (
-              <AudioClipPlayer key={`${test.id}:${item.id}`} src={audioUrl(audioFor(test, part))} start={toeicClip.start} end={toeicClip.end} onError={() => setSourceError('Không tải được file nghe.')} />
+              <AudioClipPlayer key={`${test.id}:${item.id}`} ref={playerRef} onStopped={() => setPlayingLine(null)} src={audioUrl(audioFor(test, part))} start={toeicClip.start} end={toeicClip.end} onError={() => setSourceError('Không tải được file nghe.')} />
             ) : (
               <p className="text-sm text-[var(--text-secondary)]">Đoạn này chưa có mốc thời gian.</p>
             )
@@ -304,7 +328,7 @@ export function SummaryPractice() {
               </form>
               {videoId ? (
                 <>
-                  <YouTubeClipPlayer key={videoId} videoId={videoId} start={videoClip?.start ?? 0} end={videoClip?.end} onError={() => setSourceError('Video này không phát được ở trang khác.')} />
+                  <YouTubeClipPlayer key={videoId} ref={playerRef} onStopped={() => setPlayingLine(null)} videoId={videoId} start={videoClip?.start ?? 0} end={videoClip?.end} onError={() => setSourceError('Video này không phát được ở trang khác.')} />
                   {clips.length > 1 && (
                     <div role="group" aria-label="Chọn đoạn" className="grid max-h-24 grid-cols-3 gap-1.5 overflow-y-auto sm:grid-cols-4">
                       {clips.map((c, n) => chip(`yt:${videoId}:${Math.floor(c.start)}`, n === clipIndex, `${clock(c.start)}–${clock(c.end)}`, () => keep({ clipIndex: n })))}
@@ -354,10 +378,17 @@ export function SummaryPractice() {
           )}
         </section>
 
-      <section aria-labelledby="summary-note-title" className={`${card} !p-4 space-y-3 order-3`}>
-        <h2 id="summary-note-title" className="text-base font-extrabold text-[var(--text-primary)]">Ghi chú <span className="text-sm font-medium text-[var(--text-secondary)]">· tùy chọn</span></h2>
+      <section aria-labelledby="summary-note-title" className={`${card} !p-4 group/note flex flex-col gap-3 order-4 lg:shrink-0`}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="summary-note-title" className="text-base font-extrabold text-[var(--text-primary)]">Ghi chú <span className="text-sm font-medium text-[var(--text-secondary)]">· tùy chọn</span></h2>
+          {foldNote && (
+            <button type="button" onClick={() => setOpenNote(lesson)} className={`${quietButton} !min-h-9 !hidden group-has-[textarea:placeholder-shown]/note:!inline-flex group-has-[textarea:focus]/note:!hidden`}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Thêm ghi chú
+            </button>
+          )}
+        </div>
         {/* one note for each stretch being summarized; it shows up on the Notes page like the others */}
-        <div className="[&_textarea]:border [&_textarea]:border-[var(--border)] [&_textarea]:bg-[var(--bg-subtle)] [&_textarea]:rounded-xl [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:h-28 [&_textarea]:min-h-28 [&_textarea:focus]:border-[var(--brand)] [&_[role=status]]:text-[var(--text-secondary)] [&_h4>span]:text-[var(--text-secondary)] [&_section>p]:text-[var(--text-secondary)]">
+        <div className={`${foldNote ? '[&:has(textarea:placeholder-shown):not(:has(textarea:focus))]:hidden ' : ''}[&_textarea]:border [&_textarea]:border-[var(--border)] [&_textarea]:bg-[var(--bg-subtle)] [&_textarea]:rounded-xl [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:h-28 [&_textarea]:min-h-28 [&_textarea:focus]:border-[var(--brand)] [&_[role=status]]:text-[var(--text-secondary)] [&_h4>span]:text-[var(--text-secondary)] [&_section>p]:text-[var(--text-secondary)]`}>
           <SentenceNote
             key={lesson}
             target={{ type: 'lesson', id: `summary:${lesson}`.slice(0, 200), name: `Tóm tắt · ${title}`.slice(0, 200), at: 0 }}
@@ -366,6 +397,13 @@ export function SummaryPractice() {
           />
         </div>
       </section>
+      {/* under the note on wide screens, where the left column has room; on phones right after the mark */}
+      {result?.idealSummary && (
+        <section aria-labelledby="ideal-title" className={`${card} !p-4 space-y-2 order-3 lg:order-5 lg:shrink-0`}>
+          <h2 id="ideal-title" className="text-base font-extrabold text-[var(--text-primary)]">Tóm tắt mẫu</h2>
+          <p className="text-sm leading-6 text-[var(--text-primary)]">{result.idealSummary}</p>
+        </section>
+      )}
       </div>
 
         <section aria-labelledby="summary-title" className={`${card} order-2 flex flex-col gap-3 self-stretch lg:col-start-2 lg:row-start-1 lg:row-span-2`}>
@@ -395,7 +433,9 @@ export function SummaryPractice() {
           </div>
 
           {result && rightView === 'result' ? (
-            <SummaryResult result={result} original={original} onRetry={retry} onNext={next} embedded />
+            <>
+              <SummaryResult result={result} onRetry={retry} onNext={next} embedded />
+            </>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Gợi ý khung tóm tắt">
@@ -474,6 +514,43 @@ export function SummaryPractice() {
           )}
         </section>
 
+      {/* what there is to learn from the stretch, folded until it is wanted: nothing is translated or explained before */}
+      {result && original.trim() && (
+        <section aria-labelledby="review-title" className={`${card} !p-0 order-5 lg:col-span-2 lg:row-start-3`}>
+          <details key={lesson} className="group/review" onToggle={(e) => { if (e.currentTarget.open) setStudied(lesson); }}>
+            <summary className={`flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-3xl px-5 py-3 [&::-webkit-details-marker]:hidden ${focusRing}`}>
+              <h2 id="review-title" className="text-base font-extrabold text-[var(--text-primary)]">3. Học lại <span className="text-sm font-medium text-[var(--text-secondary)]">· bản dịch và từ vựng</span></h2>
+              <span className={`${quietButton} !min-h-9`}>
+                <span className="group-open/review:hidden">Xem</span>
+                <span className="hidden group-open/review:inline">Ẩn</span>
+                <ChevronDown className="h-4 w-4 transition-transform group-open/review:rotate-180" aria-hidden="true" />
+              </span>
+            </summary>
+            {studied === lesson && (
+              <div className="space-y-4 px-5 pb-5 pt-1">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[3fr_2fr]">
+                  <OriginalScript original={original} playingLine={playingLine} onPlayLine={playLine} />
+                  <ScriptWords key={original} original={original} />
+                </div>
+                {next && (
+                  <div className="flex justify-end lg:pr-12">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        next();
+                        topRef.current?.scrollIntoView({ block: 'start' });
+                      }}
+                      className={`${result.score >= PASS_SCORE ? primaryButton : quietButton} !min-h-10`}
+                    >
+                      Đoạn tiếp theo <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </details>
+        </section>
+      )}
     </div>
   );
 }

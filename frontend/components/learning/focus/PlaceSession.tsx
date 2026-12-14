@@ -1,34 +1,46 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2, Users, Volume2, VolumeX } from 'lucide-react';
-import { DEFAULT_MINUTES, DURATIONS, STATIONS, candleLeft, msToNextStation, trainPosition, type FocusMode } from '@/lib/focus/modes';
+import { DEFAULT_MINUTES, DURATIONS, FLIGHT_STOPS, STATIONS, candleLeft, modeInfo, msToNextStation, trainPosition, type FocusMode } from '@/lib/focus/modes';
 import { formatClock } from '@/lib/focus/timer';
 import { focusApi, type CabinPassenger } from '@/lib/focusApi';
 import { currentOwner } from '@/lib/dictation/owner';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
 import { YouTubePlayer, type YouTubePlayerInstance } from '../listening/YouTubePlayer';
-import { endSecondsFor, nextVideo, videosAbout, videosFor, withWatched, type SceneVideo } from '@/lib/focus/sceneVideos';
+import { endSecondsFor, nextVideo, videosAbout, withWatched, type SceneVideo } from '@/lib/focus/sceneVideos';
+import { CABIN_EVENT, loadSeat, saveSeat } from '@/lib/focus/presence';
 import { useFocusRun } from './useFocusRun';
+import { CameraButton } from '../../presence/CameraButton';
+import { CameraSelfView } from '../../presence/CameraSelfView';
 import './focus-scenes.css';
 
-type PlaceMode = Exclude<FocusMode, 'flight'>;
-
-const SCENE_IMAGES: Record<PlaceMode, string> = {
+const SCENE_IMAGES: Record<FocusMode, string> = {
+  flight: '/images/focus/flight.jpg',
   train: '/images/focus/train.jpg',
   cafe: '/images/focus/cafe.jpg',
   library: '/images/focus/library.jpg',
   free: '/images/focus/free.jpg',
 };
 
-const PLACE_SEATS: Record<PlaceMode, string[]> = {
+const PLACE_SEATS: Record<FocusMode, string[]> = {
+  flight: ['12A', '12C', '12D', '12F', '14A', '14C', '14D', '14F', '15A', '15C', '15D', '15F'],
   train: ['T1A', 'T1B', 'T1C', 'T1D', 'T2A', 'T2B', 'T2C', 'T2D', 'T3A', 'T3B', 'T3C', 'T3D'],
   cafe: ['B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07', 'B08'],
   library: ['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10'],
   free: ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08'],
 };
 
-const COPY: Record<PlaceMode, { title: string; sound: string; start: string; ask: string; prompt: string; doneBlurb: string; seatTitle: string }> = {
+const COPY: Record<FocusMode, { title: string; sound: string; start: string; ask: string; prompt: string; doneBlurb: string; seatTitle: string }> = {
+  flight: {
+    title: 'Chuyến bay tập trung • Khoang yên tĩnh',
+    sound: 'Tiếng máy bay',
+    start: 'Cất cánh',
+    ask: 'Chọn quãng đường',
+    prompt: 'Bạn học gì trên chuyến bay này? (không bắt buộc)',
+    doneBlurb: 'Máy bay đã hạ cánh.',
+    seatTitle: 'Chọn ghế trên máy bay',
+  },
   train: {
     title: 'Tàu hỏa Bắc – Nam • Toa yên tĩnh',
     sound: 'Tiếng ray tàu',
@@ -84,7 +96,7 @@ function PlaceSeatGrid({
   readonly = false,
   compact = false,
 }: {
-  mode: PlaceMode;
+  mode: FocusMode;
   selectedSeat: string;
   passengers: CabinPassenger[];
   onSelect?: (seat: string) => void;
@@ -97,7 +109,7 @@ function PlaceSeatGrid({
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--fs-muted)]">
-        <span>{COPY[mode].seatTitle}</span>
+        <span>{readonly ? COPY[mode].seatTitle.replace('Chọn ', '').replace(/^./, (c) => c.toUpperCase()) : `${COPY[mode].seatTitle} (tùy chọn)`}</span>
         <span className="inline-flex items-center gap-1 font-bold text-emerald-400">
           <Users className="h-3.5 w-3.5" aria-hidden="true" /> {passengers.length} người đang học
         </span>
@@ -105,8 +117,8 @@ function PlaceSeatGrid({
       <div className={compact ? 'grid grid-cols-4 gap-1.5' : 'grid grid-cols-4 gap-2 sm:grid-cols-6'}>
         {seats.map((code) => {
           const occ = bySeat.get(code);
-          const isMe = code === selectedSeat || Boolean(occ?.isMe);
-          const taken = Boolean(occ && !occ.isMe && code !== selectedSeat);
+          const isMe = occ ? Boolean(occ.isMe) : code === selectedSeat;
+          const taken = Boolean(occ && !occ.isMe);
           const disabled = readonly || taken;
           return (
             <button
@@ -135,6 +147,11 @@ function PlaceSeatGrid({
                   <span className="mt-0.5 text-[9px] opacity-75">{code}</span>
                   <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-400" />
                 </>
+              ) : isMe ? (
+                <>
+                  <span className="text-[10px] font-black leading-none">Bạn</span>
+                  <span className="mt-0.5 text-[9px] opacity-75">{code}</span>
+                </>
               ) : (
                 <span>{code}</span>
               )}
@@ -142,6 +159,18 @@ function PlaceSeatGrid({
           );
         })}
       </div>
+      <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--fs-muted)]" aria-label="Chú thích màu ghế">
+        {[
+          ['Ghế của bạn', 'border-amber-400 bg-amber-400'],
+          ['Người khác', 'border-emerald-400/50 bg-emerald-500/20'],
+          ['Còn trống', 'border-[var(--fs-border)] bg-[var(--fs-panel-2)]'],
+        ].map(([name, swatch]) => (
+          <li key={name} className="inline-flex items-center gap-1.5">
+            <span className={`h-3 w-3 rounded border ${swatch}`} aria-hidden="true" />
+            {name}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -153,15 +182,17 @@ function SceneStage({
   showControls,
   video,
   minutes = 25,
+  studied = 0,
   muted = false,
   ytFailed = false,
   onYtFailed,
+  onPlayingChange,
   customVideoId,
   ytInput,
   onYtSubmit,
   ytError,
 }: {
-  mode: PlaceMode;
+  mode: FocusMode;
   progress: number;
   paused?: boolean;
   showControls?: boolean;
@@ -169,9 +200,12 @@ function SceneStage({
   video?: SceneVideo;
   /** The length of the session: the video stops when it is over. */
   minutes?: number;
+  /** Seconds of the session already studied. */
+  studied?: number;
   muted?: boolean;
   ytFailed?: boolean;
   onYtFailed?: () => void;
+  onPlayingChange?: (playing: boolean) => void;
   customVideoId?: string | null;
   ytInput?: string;
   onYtSubmit?: (raw: string) => void;
@@ -181,6 +215,29 @@ function SceneStage({
   const ytRef = useRef<YouTubePlayerInstance | null>(null);
   const activeVideoId = mode === 'free' ? (customVideoId ?? null) : video?.id ?? null;
   const endSeconds = mode === 'free' ? undefined : endSecondsFor(video, minutes);
+
+  // The player is gone while the screen is closed, so on coming back it is put where the study clock is. Many of these
+  // videos count down on screen, and starting them from zero again would show a different time from the session.
+  const studiedRef = useRef(studied);
+  useEffect(() => {
+    studiedRef.current = studied;
+  }, [studied]);
+  const catchUp = useCallback(
+    (player: YouTubePlayerInstance) => {
+      const at = endSeconds ? studiedRef.current % endSeconds : studiedRef.current;
+      // a few seconds are not worth a reload of the picture
+      if (Math.abs((player.getCurrentTime?.() ?? 0) - at) > 3) player.seekTo(at, true);
+    },
+    [endSeconds],
+  );
+  // a phone stops the video in the background while the clock goes on
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && ytRef.current) catchUp(ytRef.current);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [catchUp]);
 
   useEffect(() => {
     const yt = ytRef.current;
@@ -206,7 +263,8 @@ function SceneStage({
   );
 
   return (
-    <div className="space-y-2">
+    <div className="relative space-y-2">
+      {showControls && <CameraSelfView className="absolute right-3 top-3 z-10" />}
       {showControls && mode === 'free' && onYtSubmit && (
         <form
           onSubmit={(e) => {
@@ -247,7 +305,9 @@ function SceneStage({
                   p.unMute?.();
                   p.setVolume?.(65);
                 }
+                catchUp(p);
                 if (!paused) p.playVideo();
+                else p.pauseVideo();
               }
             }}
             onEnded={() => {
@@ -255,6 +315,7 @@ function SceneStage({
               ytRef.current?.playVideo();
             }}
             onError={() => onYtFailed?.()}
+            onPlayingChange={onPlayingChange}
           />
           {bar}
         </div>
@@ -269,24 +330,25 @@ function SceneStage({
           {bar}
         </div>
       )}
+
     </div>
   );
 }
 
 /** One place: choose the time & seat, study with real YouTube ambience & peers, and log the minutes. */
-export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => void }) {
+export function PlaceSession({ mode, onBack }: { mode: FocusMode; onBack: () => void }) {
   const copy = COPY[mode];
   const { ready, run, outcome, paused, progress, remaining, elapsed, start, togglePause, finish, retry, dismiss } = useFocusRun(mode);
   const [minutes, setMinutes] = useState<number>(DEFAULT_MINUTES);
   const [label, setLabel] = useState('');
-  const [seat, setSeat] = useState<string>(PLACE_SEATS[mode][0]);
+  // '' until one is picked or given out by the server
+  const [seat, setSeat] = useState('');
   const [passengers, setPassengers] = useState<CabinPassenger[]>([]);
   const [confirmStop, setConfirmStop] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const [ytInput, setYtInput] = useState('');
   const [customYtId, setCustomYtId] = useState<string | null>(null);
   const [ytError, setYtError] = useState<string | null>(null);
-  const [videoIdx, setVideoIdx] = useState(0);
   const [muted, setMuted] = useState(false);
   const [ytFailed, setYtFailed] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
@@ -345,10 +407,9 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
   };
 
   useEffect(() => {
-    if (outcome) {
-      void focusApi.leaveCabin();
-    }
-  }, [outcome]);
+    const saved = loadSeat(window.localStorage, currentOwner(window.localStorage, window.sessionStorage));
+    if (PLACE_SEATS[mode].includes(saved)) setSeat(saved);
+  }, [mode]);
   useEffect(() => {
     if (!run) setConfirmStop(false);
   }, [run]);
@@ -364,39 +425,32 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
 
   const running = run !== null && outcome === null;
 
-  // Poll live peers and heartbeat while studying in this space
+  // who else is here; this learner's own heartbeat is sent app-wide, by CabinHeartbeat
   useEffect(() => {
     let alive = true;
-    const sync = async () => {
-      if (running && run) {
-        const res = await focusApi.boardCabin({
-          mode,
-          seat,
-          departure: copy.title,
-          destination: run.label || copy.title,
-          targetMinutes: Math.round(run.durationMs / 60_000),
-          startedAt: run.startedAt,
-          topic: run.label,
-        });
-        if (alive && res.passengers.length) setPassengers(res.passengers);
-      } else {
-        const list = await focusApi.getCabin(mode);
-        if (alive) setPassengers(list);
-      }
+    const show = (list: CabinPassenger[]) => {
+      if (!alive) return;
+      setPassengers(list);
+      // the server may have moved us to another seat
+      const mine = list.find((p) => p.isMe)?.seat;
+      if (mine) setSeat(mine);
     };
+    const sync = async () => show(await focusApi.getCabin(mode));
+    const onCabin = (e: Event) => show((e as CustomEvent<CabinPassenger[]>).detail.filter((p) => p.mode === mode));
     void sync();
-    const timer = setInterval(sync, running ? 30_000 : 20_000);
+    const timer = setInterval(sync, 20_000);
+    window.addEventListener(CABIN_EVENT, onCabin);
     return () => {
       alive = false;
       clearInterval(timer);
+      window.removeEventListener(CABIN_EVENT, onCabin);
     };
-  }, [running, run, mode, seat, copy.title]);
+  }, [mode]);
 
   useEffect(() => {
     if (!running) return;
     const prev = document.title;
-    const placeName =
-      mode === 'train' ? 'Tàu hỏa' : mode === 'cafe' ? 'Quán cà phê' : mode === 'library' ? 'Thư viện đêm' : 'Học tự do';
+    const placeName = mode === 'free' ? 'Học tự do' : modeInfo(mode).name;
     document.title = `${paused ? 'Tạm dừng' : formatClock(remaining)} · ${placeName} | StudyForward`;
     return () => {
       document.title = prev;
@@ -413,12 +467,13 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
 
   const duration = run ? Math.round(run.durationMs / 60_000) : minutes;
 
-  // the train has no picker: it brings another video each time a session is finished
-  const rotates = mode === 'train';
-  const videos = videosFor(mode, duration);
-  const video = rotates ? nextVideo(videosAbout(mode, duration), watched, brokenIds) : videos[videoIdx];
+  // no picker anywhere: each session draws a video at random, preferring ones not watched yet
+  const rotates = mode !== 'free';
+  const stations = mode === 'train' ? STATIONS : mode === 'flight' ? FLIGHT_STOPS : null;
+  // the start time is the draw: it survives a pause and a reload
+  const video = rotates ? nextVideo(videosAbout(mode, duration), watched, brokenIds, run?.startedAt ?? 0) : undefined;
   const activeVideoId = mode === 'free' ? (customYtId ?? null) : video?.id ?? null;
-  // a video that will not play: where there is a picker show the picture, otherwise go on to another video
+  // a video that will not play: go on to another one; the learner's own link falls back to the picture
   const onVideoFailed = () => (rotates && video ? setBrokenIds((ids) => [...ids, video.id]) : setYtFailed(true));
 
   const completed = outcome?.status === 'completed';
@@ -435,10 +490,17 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completed]);
 
+  // the video and the study clock stop and go together
+  const followVideo = (playing: boolean) => {
+    if (playing === paused) togglePause();
+  };
+
   if (!ready) return <div className="fs-shell" aria-busy="true" style={{ minHeight: 320 }} />;
 
   const shownProgress = run ? progress : 0;
-  const train = mode === 'train' ? trainPosition(shownProgress) : null;
+  // a seat picked earlier may have been taken since
+  const mySeat = passengers.some((p) => !p.isMe && p.seat === seat) ? '' : seat;
+  const trip = stations ? trainPosition(shownProgress, stations) : null;
 
   const shellClass = immersive
     ? 'fs-shell fixed inset-0 z-[60] overflow-y-auto rounded-none border-0'
@@ -460,26 +522,6 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
         <span>{copy.title.split('•')[0].trim()}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {running && mode !== 'free' && !rotates && !ytFailed && (
-          <div className="inline-flex rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] p-0.5 text-[11px] font-bold">
-            {videos.map((v, i) => (
-              <button
-                key={v.id}
-                type="button"
-                title={`${v.label} · video dài ${v.minutes} phút, phát đúng ${duration} phút của buổi học`}
-                onClick={() => {
-                  setYtFailed(false);
-                  setVideoIdx(i);
-                }}
-                className={`rounded-full px-2.5 py-1 cursor-pointer transition-colors ${
-                  videoIdx === i ? 'bg-[var(--fs-accent)] text-[var(--fs-ink)]' : 'text-[var(--fs-muted)] hover:text-[var(--fs-text)]'
-                }`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-        )}
         {running && activeVideoId && !ytFailed && (
           <button
             type="button"
@@ -507,6 +549,7 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
   const controls = (
     <div className="fs-controls">
       <button type="button" className="fs-btn fs-btn-primary" onClick={togglePause}>{paused ? 'Tiếp tục' : 'Tạm dừng'}</button>
+      {!paused && <CameraButton className="fs-btn fs-btn-ghost inline-flex items-center justify-center gap-2" />}
       {confirmStop ? (
         <>
           <button type="button" className="fs-btn fs-btn-stop" onClick={() => finish('aborted')}>Dừng và lưu {Math.floor(elapsed / 60_000)} phút</button>
@@ -607,29 +650,22 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
               )}
 
               {mode !== 'free' && (
-                <PlaceSeatGrid mode={mode} selectedSeat={seat} passengers={passengers} onSelect={setSeat} />
+                <PlaceSeatGrid mode={mode} selectedSeat={mySeat} passengers={passengers} onSelect={setSeat} />
               )}
 
               {mode === 'train' && <div className="fs-label">{STATIONS.length} ga trên đường: {STATIONS.map((s) => s.name).join(' – ')}.</div>}
+              {mode === 'flight' && <div className="fs-label">Phiên học chia thành {FLIGHT_STOPS.length - 1} chặng bằng nhau.</div>}
             </div>
             <div className="fs-controls">
               <button
                 type="button"
                 className="fs-btn fs-btn-primary"
                 onClick={() => {
+                  saveSeat(window.localStorage, currentOwner(window.localStorage, window.sessionStorage), mySeat);
                   start(minutes, label);
-                  void focusApi.boardCabin({
-                    mode,
-                    seat,
-                    departure: copy.title,
-                    destination: label.trim() || copy.title,
-                    targetMinutes: minutes,
-                    startedAt: Date.now(),
-                    topic: label.trim(),
-                  });
                 }}
               >
-                {mode === 'free' ? `${copy.start} · ${minutes} phút` : `${copy.start} · ${minutes} phút · Chỗ ${seat}`}
+                {mode === 'free' || !mySeat ? `${copy.start} · ${minutes} phút` : `${copy.start} · ${minutes} phút · Chỗ ${mySeat}`}
               </button>
             </div>
           </div>
@@ -638,21 +674,21 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
     );
   }
 
-  const stops = train && (
-    <ol className="fs-stops" style={{ ['--fs-stops' as string]: STATIONS.length }} aria-label="Các ga trên tuyến">
-      {STATIONS.map((s, i) => (
-        <li key={s.name} className={`fs-stop ${i < train.reached - 1 ? 'done' : i === train.reached - 1 ? 'now' : ''}`} aria-current={i === train.reached - 1 ? 'step' : undefined}>
+  const stops = trip && stations && (
+    <ol className="fs-stops" style={{ ['--fs-stops' as string]: stations.length }} aria-label={mode === 'train' ? 'Các ga trên tuyến' : 'Các chặng bay'}>
+      {stations.map((s, i) => (
+        <li key={s.name} className={`fs-stop ${i < trip.reached - 1 ? 'done' : i === trip.reached - 1 ? 'now' : ''}`} aria-current={i === trip.reached - 1 ? 'step' : undefined}>
           <i /><span>{s.name}</span>
         </li>
       ))}
     </ol>
   );
 
-  if (train) {
+  if (trip && stations) {
     return (
       <div className={shellClass}>
         {topbar}
-        <div className="fs-focus">
+        <div className="fs-focus fs-running">
           <SceneStage
             mode={mode}
             progress={shownProgress}
@@ -660,16 +696,18 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
             showControls
             video={video}
             minutes={duration}
+            studied={elapsed / 1000}
             muted={muted}
             ytFailed={ytFailed}
             onYtFailed={onVideoFailed}
+            onPlayingChange={followVideo}
           />
           <div className="flex flex-col gap-3">
             <div className="fs-hud">
               <div className="fs-hud-top">
-                <div className="fs-label">Tuyến Hà Nội – Sài Gòn • Phiên {duration} phút{run.label ? ` • ${run.label}` : ''}</div>
+                {mode === 'train' ? <div className="fs-label">{`Tuyến ${stations[0].name} – ${stations[stations.length - 1].name} • Phiên ${duration} phút${run.label ? ` • ${run.label}` : ''}`}</div> : run.label && <div className="fs-label">{run.label}</div>}
                 <div className="fs-sub" role="timer" aria-live="off">
-                  {paused ? 'Tạm dừng' : <>Còn <span className="fs-big">{formatClock(msToNextStation(shownProgress, run.durationMs))}</span> đến ga {train.next.name}</>}
+                  {paused ? 'Tạm dừng' : <>{mode === 'flight' ? `Chặng ${trip.reached}/${stations.length - 1} • còn ` : 'Còn '}<span className="fs-big">{formatClock(msToNextStation(shownProgress, run.durationMs, stations))}</span>{mode === 'train' ? ` đến ga ${trip.next.name}` : ''}</>}
                 </div>
                 {stops}
               </div>
@@ -677,7 +715,7 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
               {controls}
             </div>
             <div className="fs-hud">
-              <PlaceSeatGrid mode={mode} selectedSeat={seat} passengers={passengers} readonly compact />
+              <PlaceSeatGrid mode={mode} selectedSeat={mySeat} passengers={passengers} readonly compact />
             </div>
           </div>
         </div>
@@ -694,7 +732,7 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
   return (
     <div className={shellClass}>
       {topbar}
-      <div className="fs-focus">
+      <div className="fs-focus fs-running">
         <SceneStage
           mode={mode}
           progress={shownProgress}
@@ -702,9 +740,11 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
           showControls
           video={video}
           minutes={duration}
+          studied={elapsed / 1000}
           muted={muted}
           ytFailed={ytFailed}
           onYtFailed={onVideoFailed}
+          onPlayingChange={followVideo}
           customVideoId={customYtId}
           ytInput={ytInput}
           onYtSubmit={(raw) => {
@@ -733,7 +773,7 @@ export function PlaceSession({ mode, onBack }: { mode: PlaceMode; onBack: () => 
           </div>
           {mode !== 'free' && (
             <div className="fs-hud">
-              <PlaceSeatGrid mode={mode} selectedSeat={seat} passengers={passengers} readonly compact />
+              <PlaceSeatGrid mode={mode} selectedSeat={mySeat} passengers={passengers} readonly compact />
             </div>
           )}
         </div>

@@ -67,6 +67,8 @@ export function useCompanion() {
     error,
     busy,
     reload: load,
+    /** Takes a companion state that came back from elsewhere (the farm). */
+    replace: setState,
     clearError: () => setError(null),
     create: (preset: string, name: string) => act(() => companionApi.create(preset, name)),
     rename: (target: 'character' | 'pet', name: string) => act(() => companionApi.rename(target, name)),

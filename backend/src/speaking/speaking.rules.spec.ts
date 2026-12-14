@@ -1,3 +1,4 @@
+import { parseGuide } from './speaking.rules.js';
 import { describe, expect, it } from 'vitest';
 import { LEVELS, TOPICS, clampInt, cleanText, isUuid, normalizeLanguage, normalizeLevel, normalizeTopic, shuffle } from './speaking.rules.js';
 import { SPEAKING_BANK } from './speaking-bank.js';
@@ -48,5 +49,22 @@ describe('built-in sentence bank', () => {
     const sentences = SPEAKING_BANK.map((p) => p.sentence.toLowerCase());
     expect(new Set(sentences).size).toBe(sentences.length);
     expect(SPEAKING_BANK.every((p) => p.sentence.trim() && p.meaningVi.trim())).toBe(true);
+  });
+});
+
+describe('parseGuide', () => {
+  const sentence = 'I hope to improve my speaking skills.';
+
+  it('keeps the pattern and at most four complete words', () => {
+    const words = [{ word: 'improve', meaning: 'cải thiện' }, { word: 'no meaning' }, ...Array(5).fill({ word: 'skill', meaning: 'kỹ năng' })];
+    const guide = parseGuide({ pattern: 'I hope to [động từ] my [danh từ]', explanation: 'Nói về mong muốn.', vocabulary: words }, sentence);
+    expect(guide?.pattern).toBe('I hope to [động từ] my [danh từ]');
+    expect(guide?.vocabulary).toHaveLength(4);
+  });
+
+  it('refuses an empty answer and one that just repeats the sentence', () => {
+    expect(parseGuide(null, sentence)).toBeNull();
+    expect(parseGuide({ pattern: '' }, sentence)).toBeNull();
+    expect(parseGuide({ pattern: 'i hope to improve my speaking skills' }, sentence)).toBeNull();
   });
 });

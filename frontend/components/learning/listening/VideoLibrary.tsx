@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Bookmark, Check, Eye, EyeOff, Headphones, Loader2, Mic, Pencil, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bookmark, Check, Eye, EyeOff, Headphones, Loader2, Mic, Pencil, Play, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { Menu } from '@headlessui/react';
 import { useAuth } from '@/lib/authContext';
 import { libraryApi } from '@/lib/libraryApi';
@@ -11,6 +11,7 @@ import { errorMessage } from '@/lib/errors';
 import { LEVELS, LIBRARY, clock, mergeLibrary, pickVideos, type Level, type LibraryChange, type LibraryVideo, type ManagedVideo } from '@/lib/listening/library';
 import { LibraryVideoForm } from './LibraryVideoForm';
 import { lessonProgress, toContinue } from '@/lib/listening/progress';
+import { currentOwner } from '@/lib/dictation/owner';
 import type { VideoLessonData } from '@/lib/youtubeUtils';
 import { focusRing } from '../dictation/PracticeParts';
 import type { PracticeType } from './YouTubeSetup';
@@ -61,6 +62,35 @@ function YouTubeThumb({ videoId, className, lazy = false }: { videoId: string; c
 /** Four rows of the five-column desktop grid. */
 const PAGE_SIZE = 20;
 const GRID = 'mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
+const RESUME_DISMISSED_KEY_PREFIX = 'listening:resume-dismissed:';
+
+function readResumeDismissed(): Record<string, number> {
+  try {
+    const owner = currentOwner(window.localStorage, window.sessionStorage);
+    const raw = window.localStorage.getItem(`${RESUME_DISMISSED_KEY_PREFIX}${owner}`);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    const result: Record<string, number> = {};
+    for (const [videoId, done] of Object.entries(parsed)) {
+      if (typeof done === 'number' && Number.isFinite(done)) {
+        result[videoId] = done;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writeResumeDismissed(dismissed: Record<string, number>): void {
+  try {
+    const owner = currentOwner(window.localStorage, window.sessionStorage);
+    window.localStorage.setItem(`${RESUME_DISMISSED_KEY_PREFIX}${owner}`, JSON.stringify(dismissed));
+  } catch {
+    // Ignore storage errors (private mode, quota exceeded, etc.)
+  }
+}
 
 interface VideoLibraryProps {
   /** Controls of the page around the library, shown first in the filter row. */
@@ -105,7 +135,17 @@ export function VideoLibrary({
   const sectionRef = useRef<HTMLElement>(null);
 
   // What an admin added, edited or hid. Until it arrives (or if it cannot be had) the ready-made list shows as it is.
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const [dismissed, setDismissed] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    setDismissed(readResumeDismissed());
+  }, [user?.id]);
+
+  const dismissResume = (videoId: string, done: number) => {
+    const updated = { ...(dismissed ?? {}), [videoId]: done };
+    setDismissed(updated);
+    writeResumeDismissed(updated);
+  };
   const [changes, setChanges] = useState<LibraryChange[]>([]);
   const [form, setForm] = useState<{ video: ManagedVideo | null } | null>(null);
   const [removing, setRemoving] = useState<ManagedVideo | null>(null);
@@ -227,9 +267,9 @@ export function VideoLibrary({
     <section ref={sectionRef} aria-labelledby="yt-library-title" className="scroll-mt-24">
       <h2 id="yt-library-title" className="sr-only">Kho video luyện nghe</h2>
 
-      {next && nextProgress && (
-        <div role="group" aria-label="Học tiếp" className="mb-4 flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 pr-3">
-          <YouTubeThumb videoId={next.youtubeVideoId} className="aspect-video w-24 shrink-0 rounded-xl bg-[var(--bg-muted)] object-cover" />
+      {dismissed !== null && next && nextProgress && dismissed[next.youtubeVideoId] !== nextProgress.done && (
+        <div role="group" aria-label="Học tiếp" className="mb-4 flex items-center gap-1.5 sm:gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 pr-3">
+          <YouTubeThumb videoId={next.youtubeVideoId} className="hidden aspect-video w-24 shrink-0 rounded-xl bg-[var(--bg-muted)] object-cover sm:block" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-extrabold text-[var(--text-primary)]">{next.title}</p>
             <div className="mt-1.5 flex items-center gap-3">
@@ -239,8 +279,17 @@ export function VideoLibrary({
               <p className="shrink-0 text-xs font-semibold tabular-nums text-[var(--text-secondary)]">{nextProgress.done}/{nextProgress.total} câu</p>
             </div>
           </div>
-          <button type="button" onClick={() => onSelectSaved(next)} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] shadow-xs hover:bg-[var(--brand-hover)] ${focusRing}`}>
+          <button type="button" onClick={() => onSelectSaved(next)} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3 text-sm font-bold sm:px-5 text-[var(--text-inverse)] shadow-xs hover:bg-[var(--brand-hover)] ${focusRing}`}>
             <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Học tiếp
+          </button>
+          <button
+            type="button"
+            onClick={() => dismissResume(next.youtubeVideoId, nextProgress.done)}
+            aria-label="Ẩn gợi ý học tiếp"
+            title="Ẩn gợi ý học tiếp"
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] ${focusRing}`}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}

@@ -34,3 +34,6 @@ Thumbs.db
 frontend/public/audio/toeic/
 backend/uploads/
 frontend/tmp/
+
+# copied from node_modules by scripts/copy-mediapipe.mjs
+frontend/public/mediapipe/

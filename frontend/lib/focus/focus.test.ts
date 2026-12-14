@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STATIONS, candleLeft, cupLevel, isMode, msToNextStation, placesFor, trainPosition } from './modes.ts';
-import { clearRun, elapsedMs, formatClock, isFinished, loadRun, minutesDone, parseRun, pause, progressOf, remainingMs, resume, saveRun, startRun } from './timer.ts';
+import { clearRun, elapsedMs, formatClock, isFinished, loadRun, minutesDone, parseRun, pause, progressOf, remainingMs, resume, saveRun, startRun, adoptOldFlight } from './timer.ts';
 import { minutesByMode, streakDays, todayMinutes } from './stats.ts';
 import {
   DEFAULT_CHILL_TRACKS,
@@ -160,4 +160,17 @@ test('chill music: tracks, selection and volume persist per account', () => {
   assert.equal(parseCustomSource('youtube', 'https://www.youtube.com/watch?v=jfKfPfyJRdk'), 'jfKfPfyJRdk');
   assert.equal(parseCustomSource('url', 'https://example.com/chill.mp3'), 'https://example.com/chill.mp3');
   assert.equal(parseCustomSource('url', 'ftp://bad.com/a.mp3'), null);
+});
+
+test('the flight is measured in legs flown, like the train in stations', () => {
+  assert.deepEqual(placesFor('flight', 0.5, 'Part 7'), { departure: 'Cất cánh', destination: 'Chặng 2' });
+  assert.equal(placesFor('flight', 1, '').destination, 'Hạ cánh');
+});
+
+test('a flight left running in the old screen is carried over once', () => {
+  const store = new Map([['sf_focus_session', JSON.stringify({ startTime: 1000, targetMinutes: 25, pauseTime: 61_000, totalPausedMs: 0, status: 'paused', topic: 'Part 5' })]]);
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+  adoptOldFlight(storage, 'me');
+  assert.deepEqual(loadRun(storage, 'me'), { mode: 'flight', label: 'Part 5', startedAt: 1000, durationMs: 25 * 60_000, pausedAt: 61_000, pausedMs: 0 });
+  assert.equal(store.has('sf_focus_session'), false);
 });

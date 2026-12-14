@@ -53,3 +53,23 @@ export function shuffle<T>(items: T[], random: () => number = Math.random): T[] 
   }
   return out;
 }
+
+/** How to build one sentence: its pattern with the slots left open, why, and the words worth knowing. */
+export interface SentenceGuide {
+  pattern: string;
+  explanation: string;
+  vocabulary: { word: string; meaning: string }[];
+}
+
+/** The AI's answer made safe to show, or null when there is nothing useful in it (or it just repeats the answer). */
+export function parseGuide(raw: unknown, sentence: string): SentenceGuide | null {
+  const data = (raw ?? {}) as { pattern?: unknown; explanation?: unknown; vocabulary?: unknown };
+  const pattern = cleanText(data.pattern, 200);
+  const bare = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  if (!pattern || bare(pattern) === bare(sentence)) return null;
+  const vocabulary = (Array.isArray(data.vocabulary) ? data.vocabulary : [])
+    .map((v) => ({ word: cleanText(v?.word, 80), meaning: cleanText(v?.meaning, 120) }))
+    .filter((v) => v.word && v.meaning)
+    .slice(0, 4);
+  return { pattern, explanation: cleanText(data.explanation, 400), vocabulary };
+}

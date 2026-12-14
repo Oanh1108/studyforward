@@ -1,7 +1,13 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, ParseUUIDPipe, UseGuards, Request } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Put, Delete, Body, Param, ParseUUIDPipe, UploadedFile, UseGuards, UseInterceptors, Request } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import { memoryStorage } from 'multer';
+import { imageType, storeImage } from '../common/image-store.js';
 import { StudyBoardsService } from './study-boards.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { BoardDataDto, BoardNameDto } from './study-boards.dto.js';
+
+const imageUpload = { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } };
 
 @Controller('study-boards')
 @UseGuards(JwtAuthGuard)
@@ -27,6 +33,17 @@ export class StudyBoardsController {
   @Put(':id/data')
   async updateData(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BoardDataDto, @Request() req: any) {
     return this.studyBoardsService.updateData(id, req.user.id, dto.data, dto.version);
+  }
+
+  /** A picture for one of the caller's boards. The drawing keeps the returned address, so every device sees it. */
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @Post(':id/images')
+  @UseInterceptors(FileInterceptor('file', imageUpload))
+  async addImage(@Param('id', ParseUUIDPipe) id: string, @Request() req: any, @UploadedFile() file?: Express.Multer.File) {
+    await this.studyBoardsService.findOne(id, req.user.id); // 404 unless the board is theirs
+    const type = file && imageType(file.buffer);
+    if (!file || !type) throw new BadRequestException('Chỉ chấp nhận ảnh định dạng JPG, PNG, WebP hoặc GIF.');
+    return { url: await storeImage('boards', req.user.id, file.buffer, type, id) };
   }
 
   @Put(':id/name')

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus,
@@ -14,9 +14,11 @@ import {
   Sparkles,
   RefreshCw,
   X,
+  Upload,
 } from 'lucide-react';
 import { studyBoardsApi } from '@/lib/studyBoardsApi';
 import { isTemplateKey, templateStorageKey } from '@/lib/studyBoardTemplates';
+import { BOARD_FILE_EXTENSION, BoardFileError, readBoardFile } from './boardFile';
 
 interface StudyBoardSummary {
   id: string;
@@ -111,6 +113,34 @@ export function StudyBoardManagerView({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [showCreateModal, boardToDelete]);
+
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+
+  /** A board file becomes a new board; the ones already there are never written over. */
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // the same file can be picked again
+    if (!file || importing) return;
+    setImporting(true);
+    setNotice(null);
+    try {
+      const { name, document } = await readBoardFile(file);
+      const board = await studyBoardsApi.createBoard(name);
+      try {
+        await studyBoardsApi.updateBoardData(board.id, document, board.version);
+      } catch (err) {
+        await studyBoardsApi.deleteBoard(board.id).catch(() => {}); // no empty board left behind
+        throw err;
+      }
+      onOpenBoard(board.id);
+    } catch (err) {
+      console.error(err);
+      setNotice(err instanceof BoardFileError ? err.message : 'Không nhập được bảng. Hãy thử lại.');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,6 +248,18 @@ export function StudyBoardManagerView({
           </div>
         </div>
 
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <input ref={fileInput} type="file" accept={BOARD_FILE_EXTENSION} onChange={(e) => void handleImport(e)} data-testid="board-file" className="hidden" />
+        <button
+          type="button"
+          disabled={importing}
+          onClick={() => fileInput.current?.click()}
+          title={`Mở file bảng ${BOARD_FILE_EXTENSION} thành một bảng mới`}
+          className="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+        >
+          {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+          Nhập file
+        </button>
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
@@ -226,6 +268,7 @@ export function StudyBoardManagerView({
           <Plus className="w-4 h-4" />
           Bảng mới
         </button>
+        </div>
       </div>
 
       {/* ================= BOARDS GRID OR VISUAL STUDIO TEMPLATES ================= */}

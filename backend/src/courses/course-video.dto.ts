@@ -46,6 +46,26 @@ export class CourseVideoDto {
   @IsString()
   @MaxLength(1000)
   coverUrl?: string;
+
+  /** The video's length, when the form's player could read it. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(86400)
+  durationSeconds?: number;
+}
+
+export class ProgressDto {
+  @IsInt()
+  @Min(0)
+  @Max(86400)
+  positionSeconds!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(86400)
+  durationSeconds?: number;
 }
 
 export class WatchedDto {

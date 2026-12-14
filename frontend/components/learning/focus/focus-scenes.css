@@ -44,6 +44,11 @@ button.fs-pill:hover { color: var(--fs-text); border-color: var(--fs-accent); }
 .fs-btn-sm { padding: 7px 14px; font-size: 0.82rem; border-radius: 12px; min-height: 34px; }
 .fs-btn:focus-visible, .fs-chip:focus-visible, .fs-pill:focus-visible, .fs-input:focus-visible { outline: 2px solid var(--fs-accent-hi); outline-offset: 2px; }
 .fs-focus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 310px); align-items: start; gap: 18px; }
+/* while studying, the picture and the column beside it end on the same line */
+.fs-focus.fs-running { align-items: stretch; }
+.fs-running > :first-child { display: flex; flex-direction: column; }
+.fs-running > :first-child > .fs-stage { flex: 1 0 auto; max-height: none; }
+.fs-running > :last-child > .fs-hud:last-child { flex: 1; justify-content: flex-start; }
 .fs-stage { background: var(--fs-midnight); border: 1px solid var(--fs-border); border-radius: 20px; overflow: hidden; }
 .fs-stage svg { width: 100%; height: auto; display: block; }
 .fs-hud { background: var(--fs-panel); border: 1px solid var(--fs-border); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }

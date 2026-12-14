@@ -1,8 +1,10 @@
 import { In, type EntityManager, type EntityTarget } from 'typeorm';
 import { PasswordResetToken } from '../auth/password-reset-token.entity.js';
-import { CoursePlaylistAccess, CourseVideoWatch } from '../courses/course-video.entity.js';
+import { Companion, CompanionItem } from '../companion/companion.entity.js';
+import { CoursePlaylistAccess, CourseVideoProgress, CourseVideoWatch } from '../courses/course-video.entity.js';
 import { UserLessonProgress } from '../courses/user-lesson-progress.entity.js';
 import { DictationProgress } from '../dictation/dictation-progress.entity.js';
+import { Farm } from '../farm/farm.entity.js';
 import { FocusSession } from '../focus/focus.entity.js';
 import {
   LearningPath,
@@ -15,6 +17,9 @@ import { StudyNote } from '../notes/note.entity.js';
 import { PlacementTestResult } from '../placement-test/placement-test-result.entity.js';
 import { SpeakingHistory } from '../speaking/speaking-history.entity.js';
 import { TodoItem } from '../todos/todo.entity.js';
+import { TutorAttachment, TutorConversation } from '../tutor/tutor.entity.js';
+import { DirectMessage, Friendship, MessageFile } from '../messaging/messaging.entity.js';
+import { StudyGroup, StudyGroupMember } from '../study-groups/study-group.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { UserPresence } from '../users/user-presence.entity.js';
 import { CustomVocabulary } from '../vocabulary/custom-vocabulary.entity.js';
@@ -29,6 +34,7 @@ import { VocabularyStudySession } from '../vocabulary/vocabulary-study-session.e
 export const USER_OWNED: EntityTarget<{ userId: number }>[] = [
   PasswordResetToken,
   CourseVideoWatch,
+  CourseVideoProgress,
   CoursePlaylistAccess,
   UserLessonProgress,
   DictationProgress,
@@ -44,6 +50,12 @@ export const USER_OWNED: EntityTarget<{ userId: number }>[] = [
   CustomVocabulary,
   VocabularyFolder,
   VocabularyStudySession,
+  TutorConversation,
+  TutorAttachment,
+  Companion,
+  CompanionItem,
+  Farm,
+  StudyGroupMember,
 ];
 
 /** Removes everything a learner owns, inside the caller's transaction. */
@@ -57,6 +69,19 @@ export async function purgeUserData(manager: EntityManager, userId: number): Pro
     await manager.delete(LearningPathSection, { pathId: In(pathIds) });
     await manager.delete(LearningPath, { id: In(pathIds) });
   }
+  // groups this account owned go with it, other people's memberships included
+  const groupIds = (await manager.find(StudyGroup, { where: { ownerId: userId }, select: { id: true } })).map((g) => g.id);
+  if (groupIds.length) {
+    await manager.delete(StudyGroupMember, { groupId: In(groupIds) });
+    await manager.delete(StudyGroup, { id: In(groupIds) });
+  }
+  // friendships and messages name two accounts: either side leaving removes them
+  await manager.delete(Friendship, { requesterId: userId });
+  await manager.delete(Friendship, { addresseeId: userId });
+  await manager.delete(DirectMessage, { senderId: userId });
+  await manager.delete(DirectMessage, { recipientId: userId });
+  await manager.delete(MessageFile, { senderId: userId });
+  await manager.delete(MessageFile, { recipientId: userId });
   for (const entity of USER_OWNED) {
     await manager.delete(entity, { userId });
   }

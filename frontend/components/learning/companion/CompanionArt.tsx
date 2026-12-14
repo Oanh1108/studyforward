@@ -1,5 +1,6 @@
 import React from 'react';
-import { characterSvg, clothingSvg, iconSvg, petSvg } from '@/lib/companion/art';
+import { Utensils } from 'lucide-react';
+import { characterSvg, clothingSvg, iconSvg, petSvg, withBlink } from '@/lib/companion/art';
 import type { Mood, Outfit } from '@/lib/companionApi';
 import './companion.css';
 
@@ -23,12 +24,18 @@ function Heart() {
 function Alive({ kind, mood, reaction, children }: { kind: 'char' | 'pet'; mood: Mood; reaction?: Reaction; children: React.ReactNode }) {
   return (
     <div className="relative">
+      <span className="cmp-ground" aria-hidden="true" />
       <div
         key={reaction?.n ?? 0}
         className={`cmp-fig cmp-fig--${kind} cmp-fig--hover cmp-mood-${mood} ${reaction ? `cmp-r-${reaction.kind}` : ''}`}
       >
         {children}
       </div>
+      {mood === 'hungry' && !reaction && (
+        <span className="cmp-want" aria-hidden="true">
+          <Utensils />
+        </span>
+      )}
       {reaction && (
         <span key={`h${reaction.n}`} aria-hidden="true">
           <Heart />
@@ -42,7 +49,7 @@ function Alive({ kind, mood, reaction, children }: { kind: 'char' | 'pet'; mood:
 
 /** The learner's character, dressed, with the face that matches its mood. Fills the width it is given. */
 export function CharacterFigure({ preset, outfit, mood, name, className = 'w-full', animated = false, reaction = null }: { preset: string; outfit: Outfit; mood: Mood; name: string; className?: string; animated?: boolean; reaction?: Reaction }) {
-  const art = <Svg markup={characterSvg(preset, outfit, mood)} label={`Nhân vật ${name}`} className={animated ? undefined : className} />;
+  const art = <Svg markup={animated ? withBlink(characterSvg(preset, outfit, mood)) : characterSvg(preset, outfit, mood)} label={`Nhân vật ${name}`} className={animated ? undefined : className} />;
   if (!animated) return art;
   return (
     <div className={className}>
@@ -52,7 +59,7 @@ export function CharacterFigure({ preset, outfit, mood, name, className = 'w-ful
 }
 
 export function PetFigure({ kind, mood, name, className = 'w-full', animated = false, reaction = null }: { kind: string; mood: Mood; name: string; className?: string; animated?: boolean; reaction?: Reaction }) {
-  const art = <Svg markup={petSvg(kind, mood)} label={`Thú cưng ${name}`} className={animated ? undefined : className} />;
+  const art = <Svg markup={animated ? withBlink(petSvg(kind, mood)) : petSvg(kind, mood)} label={`Thú cưng ${name}`} className={animated ? undefined : className} />;
   if (!animated) return art;
   return (
     <div className={className}>

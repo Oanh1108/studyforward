@@ -1,12 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
 import { clock } from '@/lib/listening/summary';
 import { YouTubePlayer, type YouTubePlayerInstance } from '../../listening/YouTubePlayer';
 import { focusRing } from '../PracticeParts';
 
 const SPEEDS = [0.75, 1, 1.25];
+
+/** Lets the script below play one of its sentences through the same player. */
+export interface ClipHandle {
+  playLine: (start: number, end: number) => void;
+  pause: () => void;
+}
 
 function SpeedButtons({ speed, onChoose }: { speed: number; onChoose: (s: number) => void }) {
   return (
@@ -21,8 +27,10 @@ function SpeedButtons({ speed, onChoose }: { speed: number; onChoose: (s: number
 }
 
 /** Plays one stretch of a recording and stops at its end. Give it a new `key` for a new stretch. */
-export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string; start?: number; end?: number; onError?: () => void }) {
+export function AudioClipPlayer({ src, start = 0, end, onError, ref, onStopped }: { src: string; start?: number; end?: number; onError?: () => void; ref?: Ref<ClipHandle>; onStopped?: () => void }) {
   const audio = useRef<HTMLAudioElement>(null);
+  // where the sentence being replayed ends; null while the whole stretch is played
+  const lineEnd = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -37,7 +45,7 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
       const el = audio.current;
       if (!el) return;
       setPosition(Math.max(0, el.currentTime - start));
-      if (!el.paused && !el.ended && el.currentTime >= stop) {
+      if (!el.paused && !el.ended && el.currentTime >= (lineEnd.current ?? stop)) {
         el.pause();
       }
     }, 100);
@@ -48,6 +56,7 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
     const el = audio.current;
     if (!el) return;
     if (!el.paused) return el.pause();
+    lineEnd.current = null;
     if (el.currentTime < start || el.currentTime >= stop - 0.1) el.currentTime = start;
     el.playbackRate = speed;
     el.play().catch(() => onError?.());
@@ -57,12 +66,30 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
     (delta: number) => {
       const el = audio.current;
       if (!el) return;
+      lineEnd.current = null;
       const maxTime = Number.isFinite(stop) ? stop : el.duration || start;
       const next = Math.min(Math.max(start, el.currentTime + delta), maxTime);
       el.currentTime = next;
       setPosition(Math.max(0, next - start));
     },
     [start, stop],
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      playLine: (from, to) => {
+        const el = audio.current;
+        if (!el) return;
+        lineEnd.current = to;
+        el.currentTime = from;
+        setPosition(Math.max(0, from - start));
+        el.playbackRate = speed;
+        el.play().catch(() => onError?.());
+      },
+      pause: () => audio.current?.pause(),
+    }),
+    [onError, speed, start],
   );
 
   useEffect(() => {
@@ -93,11 +120,15 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
         src={src}
         preload="metadata"
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPause={() => {
+          setPlaying(false);
+          onStopped?.();
+        }}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
           if (Number.isFinite(el.duration)) setDuration(el.duration);
-          el.currentTime = start;
+          // a sentence asked for before the file was ready keeps its place
+          if (lineEnd.current === null) el.currentTime = start;
         }}
         onError={onError}
       />
@@ -134,6 +165,7 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
           aria-label="Vị trí trong đoạn nghe"
           onChange={(e) => {
             const value = Number(e.target.value);
+            lineEnd.current = null;
             setPosition(value);
             if (audio.current) audio.current.currentTime = start + value;
           }}
@@ -149,19 +181,41 @@ export function AudioClipPlayer({ src, start = 0, end, onError }: { src: string;
 }
 
 /** The video, with a button that plays one stretch of it. */
-export function YouTubeClipPlayer({ videoId, start, end, onError }: { videoId: string; start: number; end?: number; onError: () => void }) {
+export function YouTubeClipPlayer({ videoId, start, end, onError, ref, onStopped }: { videoId: string; start: number; end?: number; onError: () => void; ref?: Ref<ClipHandle>; onStopped?: () => void }) {
   const [player, setPlayer] = useState<YouTubePlayerInstance | null>(null);
   const [speed, setSpeed] = useState(1);
   const watching = useRef(false);
+  const lineEnd = useRef<number | null>(null);
+  const stopped = useRef(onStopped);
+  useEffect(() => {
+    stopped.current = onStopped;
+  });
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      playLine: (from, to) => {
+        if (!player) return;
+        lineEnd.current = to;
+        player.setPlaybackRate(speed);
+        player.seekTo(from, true);
+        player.playVideo();
+        watching.current = true;
+      },
+      pause: () => player?.pauseVideo(),
+    }),
+    [player, speed],
+  );
 
   useEffect(() => {
     watching.current = false;
     if (player?.getPlayerState?.() === 1) player.pauseVideo();
     if (!player || end === undefined) return;
     const timer = setInterval(() => {
-      if (watching.current && player.getCurrentTime() >= end) {
+      if (watching.current && player.getCurrentTime() >= (lineEnd.current ?? end)) {
         watching.current = false;
         player.pauseVideo();
+        stopped.current?.();
       }
     }, 200);
     return () => clearInterval(timer);
@@ -178,6 +232,7 @@ export function YouTubeClipPlayer({ videoId, start, end, onError }: { videoId: s
           disabled={!player}
           onClick={() => {
             if (!player) return;
+            lineEnd.current = null;
             player.setPlaybackRate(speed);
             player.seekTo(start, true);
             player.playVideo();

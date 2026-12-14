@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byTest, emptyForm, formProblem, isOwnUpload, toPayload, coverText, partLabel } from './videos.ts';
+import { byTest, emptyForm, formProblem, isOwnUpload, toPayload, coverText, partLabel, inTestOrder } from './videos.ts';
 
 test('says what is still missing', () => {
   const f = emptyForm('ETS 2024 Test 1');
@@ -39,4 +39,10 @@ test('a theory video is grouped by topic and labelled its own way', () => {
   assert.equal(partLabel(0, 'theory'), 'Chung');
   assert.equal(coverText({ ...form, testName: 'Ngữ pháp' }).part, 'Lý thuyết');
   assert.equal(coverText({ ...form, part: 5 }).part, 'Part 5');
+});
+
+test('videos stand test by test, then by part, then by question number', () => {
+  const v = (testName: string, part: number, title: string) => ({ testName, part, title });
+  const out = inTestOrder([v('B', 7, 'Câu 176'), v('A', 2, 'Câu 7'), v('B', 7, 'Câu 2'), v('B', 1, 'Câu 1')]);
+  assert.deepEqual(out.map((x) => [x.testName, x.title]), [['B', 'Câu 1'], ['B', 'Câu 2'], ['B', 'Câu 176'], ['A', 'Câu 7']]);
 });

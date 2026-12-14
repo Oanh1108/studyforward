@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Activity &amp; Stat Tiles Mock</title>
+  <style>
+    :root {
+      --page-bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.04);
+
+      --tile-bg: #eef2ff;
+      --tile-bg-hover: #e4ebff;
+      --tile-border: rgba(79, 124, 255, 0.14);
+      --tile-border-hover: rgba(79, 124, 255, 0.34);
+      --tile-shadow-hover: 0 6px 16px rgba(79, 124, 255, 0.12);
+
+      --text: #0f172a;
+      --muted: #64748b;
+      --brand: #4f7cff;
+      --brand-soft: rgba(79, 124, 255, 0.12);
+
+      --heat-0: #f1f5f9;
+      --heat-1: #dbe4ff;
+      --heat-2: #a5bfff;
+      --heat-3: #759cff;
+      --heat-4: #4f7cff;
+
+      --flame: #f97316;
+      --flame-bg: rgba(249, 115, 22, 0.12);
+      --trophy: #eab308;
+      --trophy-bg: rgba(234, 179, 8, 0.14);
+      --star: #4f7cff;
+      --star-bg: rgba(79, 124, 255, 0.14);
+
+      --toggle-bg: #e2e8f0;
+      --toggle-thumb: #ffffff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page-bg: #090e1a;
+        --card-bg: #111827;
+        --card-border: rgba(148, 163, 184, 0.16);
+        --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.3);
+
+        --tile-bg: #19233c;
+        --tile-bg-hover: #1f2b49;
+        --tile-border: rgba(107, 147, 255, 0.2);
+        --tile-border-hover: rgba(107, 147, 255, 0.44);
+        --tile-shadow-hover: 0 8px 18px rgba(0, 0, 0, 0.36);
+
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --brand: #6b93ff;
+        --brand-soft: rgba(107, 147, 255, 0.16);
+
+        --heat-0: #1e293b;
+        --heat-1: #23335a;
+        --heat-2: #2f4987;
+        --heat-3: #3e64bc;
+        --heat-4: #4f7cff;
+
+        --flame: #fb923c;
+        --flame-bg: rgba(251, 146, 60, 0.16);
+        --trophy: #facc15;
+        --trophy-bg: rgba(250, 204, 21, 0.16);
+        --star: #7aa0ff;
+        --star-bg: rgba(122, 160, 255, 0.18);
+
+        --toggle-bg: #1e293b;
+        --toggle-thumb: #334155;
+      }
+    }
+
+    /* CSS-only theme preview toggle (works without JS) */
+    #theme-toggle {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #theme-toggle:checked ~ .stage {
+      --page-bg: #090e1a;
+      --card-bg: #111827;
+      --card-border: rgba(148, 163, 184, 0.16);
+      --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.3);
+
+      --tile-bg: #19233c;
+      --tile-bg-hover: #1f2b49;
+      --tile-border: rgba(107, 147, 255, 0.2);
+      --tile-border-hover: rgba(107, 147, 255, 0.44);
+      --tile-shadow-hover: 0 8px 18px rgba(0, 0, 0, 0.36);
+
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --brand: #6b93ff;
+      --brand-soft: rgba(107, 147, 255, 0.16);
+
+      --heat-0: #1e293b;
+      --heat-1: #23335a;
+      --heat-2: #2f4987;
+      --heat-3: #3e64bc;
+      --heat-4: #4f7cff;
+
+      --flame: #fb923c;
+      --flame-bg: rgba(251, 146, 60, 0.16);
+      --trophy: #facc15;
+      --trophy-bg: rgba(250, 204, 21, 0.16);
+      --star: #7aa0ff;
+      --star-bg: rgba(122, 160, 255, 0.18);
+
+      --toggle-bg: #1e293b;
+      --toggle-thumb: #334155;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      #theme-toggle:checked ~ .stage {
+        --page-bg: #f8fafc;
+        --card-bg: #ffffff;
+        --card-border: #e2e8f0;
+        --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.04);
+
+        --tile-bg: #eef2ff;
+        --tile-bg-hover: #e4ebff;
+        --tile-border: rgba(79, 124, 255, 0.14);
+        --tile-border-hover: rgba(79, 124, 255, 0.34);
+        --tile-shadow-hover: 0 6px 16px rgba(79, 124, 255, 0.12);
+
+        --text: #0f172a;
+        --muted: #64748b;
+        --brand: #4f7cff;
+        --brand-soft: rgba(79, 124, 255, 0.12);
+
+        --heat-0: #f1f5f9;
+        --heat-1: #dbe4ff;
+        --heat-2: #a5bfff;
+        --heat-3: #759cff;
+        --heat-4: #4f7cff;
+
+        --flame: #f97316;
+        --flame-bg: rgba(249, 115, 22, 0.12);
+        --trophy: #eab308;
+        --trophy-bg: rgba(234, 179, 8, 0.14);
+        --star: #4f7cff;
+        --star-bg: rgba(79, 124, 255, 0.14);
+
+        --toggle-bg: #e2e8f0;
+        --toggle-thumb: #ffffff;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .stage {
+      min-height: 100vh;
+      background-color: var(--page-bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      transition: background-color 220ms ease, color 220ms ease;
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin-bottom: 10px;
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--toggle-bg);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid var(--card-border);
+      transition: color 180ms ease, background-color 180ms ease;
+    }
+
+    .theme-btn:hover {
+      color: var(--text);
+    }
+
+    .study-card {
+      width: 100%;
+      max-width: 720px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      box-shadow: var(--card-shadow);
+      padding: 20px;
+      transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    /* Minimal heatmap context above the 3 stat tiles */
+    .heatmap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .heatmap-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .heatmap-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+
+    .heat-col {
+      display: grid;
+      grid-template-rows: repeat(5, 10px);
+      gap: 4px;
+    }
+
+    .cell {
+      border-radius: 3px;
+      background: var(--heat-0);
+    }
+
+    .cell.l1 { background: var(--heat-1); }
+    .cell.l2 { background: var(--heat-2); }
+    .cell.l3 { background: var(--heat-3); }
+    .cell.l4 {
+      background: var(--heat-4);
+      box-shadow: 0 0 0 1px rgba(79, 124, 255, 0.25);
+    }
+
+    /* 3 Compact Stat Tiles Row */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .stat-tile {
+      position: relative;
+      height: 70px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--tile-bg);
+      border: 1px solid var(--tile-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(8px);
+      animation: tile-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transition:
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 200ms ease,
+        border-color 200ms ease,
+        box-shadow 200ms ease;
+    }
+
+    .stat-tile:nth-child(1) { animation-delay: 40ms; }
+    .stat-tile:nth-child(2) { animation-delay: 110ms; }
+    .stat-tile:nth-child(3) { animation-delay: 180ms; }
+
+    .stat-tile:hover {
+      transform: translateY(-2px);
+      background: var(--tile-bg-hover);
+      border-color: var(--tile-border-hover);
+      box-shadow: var(--tile-shadow-hover);
+    }
+
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 18px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.25;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stat-icon-wrap {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stat-icon {
+      width: 13px;
+      height: 13px;
+      display: block;
+    }
+
+    .stat-bottom {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      line-height: 1.15;
+    }
+
+    .stat-value {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .stat-meta {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      margin-left: auto;
+    }
+
+    /* Per-tile subtle icon accents */
+    /* 1. Flame (Chuỗi hiện tại) */
+    .tile-streak .stat-icon-wrap {
+      background: var(--flame-bg);
+      color: var(--flame);
+    }
+
+    .tile-streak .stat-icon {
+      transform-origin: 50% 80%;
+      animation: flame-flicker 2.8s ease-in-out infinite;
+    }
+
+    .tile-streak:hover .stat-icon-wrap {
+      transform: scale(1.08);
+    }
+
+    /* 2. Trophy (Chuỗi dài nhất) */
+    .tile-best .stat-icon-wrap {
+      position: relative;
+      overflow: hidden;
+      background: var(--trophy-bg);
+      color: var(--trophy);
+    }
+
+    .tile-best .stat-icon-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        115deg,
+        transparent 25%,
+        rgba(255, 255, 255, 0.55) 50%,
+        transparent 75%
+      );
+      transform: translateX(-120%);
+      animation: trophy-glint 4.2s ease-in-out infinite;
+    }
+
+    .tile-best:hover .stat-icon-wrap {
+      transform: translateY(-1px) scale(1.06);
+    }
+
+    /* 3. Star (Ngày học nhiều nhất) */
+    .tile-peak .stat-icon-wrap {
+      background: var(--star-bg);
+      color: var(--star);
+    }
+
+    .tile-peak .stat-icon {
+      animation: star-twinkle 3.4s ease-in-out infinite;
+    }
+
+    .tile-peak:hover .stat-icon-wrap {
+      transform: rotate(14deg) scale(1.06);
+    }
+
+    @keyframes tile-enter {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes flame-flicker {
+      0%, 100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 0.95;
+      }
+      35% {
+        transform: scale(1.07, 1.12) rotate(-2.5deg);
+        opacity: 1;
+      }
+      70% {
+        transform: scale(0.97, 1.03) rotate(2deg);
+        opacity: 0.92;
+      }
+    }
+
+    @keyframes trophy-glint {
+      0%, 68% {
+        transform: translateX(-130%);
+      }
+      85%, 100% {
+        transform: translateX(130%);
+      }
+    }
+
+    @keyframes star-twinkle {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.92;
+      }
+      50% {
+        transform: scale(1.12);
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .stats-row {
+        grid-template-columns: 1fr;
+      }
+
+      .heatmap-grid {
+        grid-template-columns: repeat(16, minmax(0, 1fr));
+      }
+
+      .heat-col:nth-child(n + 17) {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage,
+      .study-card,
+      .theme-btn,
+      .stat-tile,
+      .stat-icon-wrap,
+      .stat-icon,
+      .tile-best .stat-icon-wrap::after {
+        animation: none !important;
+        transition: none !important;
+      }
+
+      .stat-tile {
+        opacity: 1;
+        transform: none;
+      }
+
+      .stat-tile:hover,
+      .tile-streak:hover .stat-icon-wrap,
+      .tile-best:hover .stat-icon-wrap,
+      .tile-peak:hover .stat-icon-wrap {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <input type="checkbox" id="theme-toggle" aria-label="Đổi giao diện sáng tối" />
+
+  <div class="stage">
+    <div class="toolbar">
+      <label class="theme-btn" for="theme-toggle">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <span>Light / Dark preview</span>
+      </label>
+    </div>
+
+    <section class="study-card" aria-label="Hoạt động học tập">
+      <div class="heatmap-header">
+        <h2 class="heatmap-title">Hoạt động học tập</h2>
+        <div class="heatmap-legend" aria-hidden="true">
+          <span>Ít</span>
+          <span class="legend-dot" style="background: var(--heat-0);"></span>
+          <span class="legend-dot" style="background: var(--heat-1);"></span>
+          <span class="legend-dot" style="background: var(--heat-2);"></span>
+          <span class="legend-dot" style="background: var(--heat-3);"></span>
+          <span class="legend-dot" style="background: var(--heat-4);"></span>
+          <span>Nhiều</span>
+        </div>
+      </div>
+
+      <!-- Compact heatmap context -->
+      <div class="heatmap-grid" aria-hidden="true">
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+        <div class="heat-col"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell l4"></span></div>
+      </div>
+
+      <!-- Row of 3 small stat tiles (~70px height) -->
+      <div class="stats-row">
+        <article class="stat-tile tile-streak">
+          <div class="stat-top">
+            <span class="stat-label">Chuỗi hiện tại</span>
+            <span class="stat-icon-wrap" aria-hidden="true">
+              <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M13.5 2.4c.2 2.4-.9 4-2.2 5.4-1.2 1.3-2.3 2.5-2.3 4.3 0 1.4.8 2.6 2 3.2-.4-.8-.4-1.8.2-2.6.5-.7 1.3-1.2 1.8-2 .9 1.1 1.7 2.2 1.7 3.7 0 1.4-.8 2.6-2 3.3 2.7-.2 4.8-2.4 4.8-5.3 0-2.7-1.6-4.7-2.8-6.4-.7-1-1.1-2-1.2-3.6zM12 22a6.5 6.5 0 0 1-6.5-6.5c0-3.1 2-5.1 3.7-6.9 1.2-1.3 2.4-2.6 2.5-4.9 0-.4.3-.7.7-.7.2 0 .4.1.6.3 1.4 1.7 2.2 3.1 3.1 4.4 1.3 1.9 2.4 3.6 2.4 6.8A6.5 6.5 0 0 1 12 22z"/>
+              </svg>
+            </span>
+          </div>
+          <div class="stat-bottom">
+            <span class="stat-value">1 ngày</span>
+          </div>
+        </article>
+
+        <article class="stat-tile tile-best">
+          <div class="stat-top">
+            <span class="stat-label">Chuỗi dài nhất</span>
+            <span class="stat-icon-wrap" aria-hidden="true">
+              <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                <path d="M4 22h16"></path>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+              </svg>
+            </span>
+          </div>
+          <div class="stat-bottom">
+            <span class="stat-value">1 ngày</span>
+          </div>
+        </article>
+
+        <article class="stat-tile tile-peak">
+          <div class="stat-top">
+            <span class="stat-label">Ngày học nhiều nhất</span>
+            <span class="stat-icon-wrap" aria-hidden="true">
+              <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2.5l2.85 5.78 6.38.93-4.61 4.5 1.09 6.35L12 17.06l-5.71 3 1.09-6.35-4.61-4.5 6.38-.93L12 2.5z"/>
+              </svg>
+            </span>
+          </div>
+          <div class="stat-bottom">
+            <span class="stat-value">3 phút</span>
+            <span class="stat-meta">7/12/2026</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

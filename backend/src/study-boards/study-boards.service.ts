@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { StudyBoard } from './study-board.entity.js';
+import { boardPicturesIn, listBoardPictures, removeBoardPictures } from '../common/image-store.js';
 
 @Injectable()
 export class StudyBoardsService {
@@ -51,6 +52,21 @@ export class StudyBoardsService {
 
   async remove(id: string, userId: string): Promise<void> {
     const board = await this.findOne(id, userId);
+    const drawing = JSON.stringify(board.data ?? {});
     await this.studyBoardRepository.remove(board);
+    // the board is gone either way; a file left behind must not turn that into an error
+    await this.removePictures(id, userId, drawing).catch((error) => console.warn('Could not clear the pictures of a board:', error));
+  }
+
+  /** The deleted board's pictures, except those another board still shows (a picture can be copied across). */
+  private async removePictures(boardId: string, userId: string, drawing: string): Promise<void> {
+    const candidates = new Set([...(await listBoardPictures(userId, boardId)), ...boardPicturesIn(drawing, userId)]);
+    if (candidates.size === 0) return;
+    const others = await this.studyBoardRepository.find({ where: { userId }, select: { id: true, data: true } });
+    for (const other of others) {
+      if (other.id === boardId) continue;
+      for (const used of boardPicturesIn(JSON.stringify(other.data ?? {}), userId)) candidates.delete(used);
+    }
+    await removeBoardPictures([...candidates]);
   }
 }

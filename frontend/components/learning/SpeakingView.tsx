@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronDown, Languages, Loader2, Shuffle, Sparkles, Volume2 } from 'lucide-react';
 import { speakingApi, SpeakingStatData } from '@/lib/speakingApi';
 import { useAuth } from '@/lib/authContext';
+import { toast, useToastStore } from '@/lib/toastStore';
 import { errorMessage } from '@/lib/errors';
 import { LANGUAGE_LABEL } from '@/lib/speaking/practice';
 import { useSuppressTetMusic } from './tet/useTetMusic';
@@ -109,7 +110,6 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
   const { language, stats } = data;
   const [choice, setChoice] = useState(() => initialChoice(stats));
   const [busy, setBusy] = useState<'start' | 'seed' | null>(null);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [showAllTopics, setShowAllTopics] = useState(false);
 
   const { topic, level, mode } = choice;
@@ -117,14 +117,23 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
   const topics = [...new Set(stats.map((s) => s.topic))];
   const available = countOf(topic, level);
   const count = Math.min(choice.count, available);
+
+  // said once per empty choice; moving to another one takes the old notice away instead of stacking them
+  const emptyNotice = available === 0 ? `Chưa có câu ở ${topic} (${level}). Hãy chọn chủ đề/trình độ khác hoặc bấm AI tạo thêm câu.` : null;
+  useEffect(() => {
+    if (!emptyNotice) return;
+    toast.warning(emptyNotice);
+    return () => {
+      const { toasts, removeToast } = useToastStore.getState();
+      toasts.filter((t) => t.message === emptyNotice).forEach((t) => removeToast(t.id));
+    };
+  }, [emptyNotice]);
   const set = (patch: Partial<typeof choice>) => {
-    setMessage(null);
     setChoice((c) => ({ ...c, ...patch }));
   };
 
   const start = async (settings: { topic: string; level: string; mode: string; count: number }) => {
     setBusy('start');
-    setMessage(null);
     try {
       localStorage.setItem(CHOICE_KEY, JSON.stringify(choice));
       const session = await speakingApi.createSession({
@@ -136,20 +145,19 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
       });
       router.push(`/speaking/session/${session.id}`);
     } catch (err) {
-      setMessage({ text: errorMessage(err, 'Không tạo được phiên luyện.'), error: true });
+      toast.error(errorMessage(err, 'Không tạo được phiên luyện.'));
       setBusy(null);
     }
   };
 
   const seed = async () => {
     setBusy('seed');
-    setMessage(null);
     try {
       const res = await speakingApi.seedAiPrompts(topic, level, language);
       await onReload();
-      setMessage({ text: res.message, error: false });
+      toast.success(res.message);
     } catch (err) {
-      setMessage({ text: errorMessage(err, 'Chưa tạo thêm được câu.'), error: true });
+      toast.error(errorMessage(err, 'Chưa tạo thêm được câu.'));
     } finally {
       setBusy(null);
     }
@@ -273,20 +281,6 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
           </div>
         </div>
 
-        {(available === 0 || message) && (
-          <div className="text-xs sm:text-sm" aria-live="polite">
-            {available === 0 && (
-              <p className="font-medium text-rose-600 dark:text-rose-400">
-                Chưa có câu ở {topic} ({level}). Hãy chọn chủ đề/trình độ khác hoặc bấm AI tạo thêm câu.
-              </p>
-            )}
-            {message && (
-              <p className={`font-semibold ${message.error ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
-                {message.text}
-              </p>
-            )}
-          </div>
-        )}
       </header>
 
       {/* Main Illustrated Topic Card Gallery */}

@@ -3,10 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEndpointer, speechChunks } from '@/lib/voiceCall';
 
-export type CallState = 'off' | 'listening' | 'review' | 'thinking' | 'speaking';
-
-/** How long what the microphone heard stays on screen, to be fixed or redone, before it is sent on its own. */
-export const REVIEW_MS = 3500;
+export type CallState = 'off' | 'listening' | 'thinking' | 'speaking' | 'feedback';
 
 interface SpeechLike {
   isRecording: boolean;
@@ -19,18 +16,15 @@ interface SpeechLike {
 }
 
 /**
- * A hands-free call with the tutor: it listens, sends what you said once you stop, speaks the answer, then listens again.
- * `reply` sends the text and gives back the tutor's English answer (or null when it failed).
+ * A hands-free call with the tutor: it listens, sends what you said as soon as you stop, speaks the answer, then listens
+ * again. When there is something to correct it waits instead (state "feedback", microphone off) until `resume`.
+ * `reply` sends the text and gives back the tutor's English answer (null when it failed) and whether to wait.
  */
-export function useVoiceCall(speech: SpeechLike, reply: (text: string) => Promise<string | null>) {
+export function useVoiceCall(speech: SpeechLike, reply: (text: string) => Promise<{ answer: string | null; hold: boolean }>) {
   const [state, setState] = useState<CallState>('off');
   const [heard, setHeard] = useState('');
   const [notice, setNotice] = useState('');
-  const [draft, setDraftState] = useState('');
-  const [held, setHeld] = useState(false);
-  const draftRef = useRef('');
-  const reviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const deliverRef = useRef<() => void>(() => {});
+  const holdRef = useRef(false);
   const stateRef = useRef<CallState>('off');
   const speechRef = useRef(speech);
   const replyRef = useRef(reply);
@@ -73,6 +67,7 @@ export function useVoiceCall(speech: SpeechLike, reply: (text: string) => Promis
       if (done) return;
       done = true;
       if (id !== callId.current || stateRef.current === 'off') return;
+      if (holdRef.current) return go('feedback');
       go('listening');
       listen(200);
     };
@@ -95,63 +90,37 @@ export function useVoiceCall(speech: SpeechLike, reply: (text: string) => Promis
     setTimeout(back, Math.max(4000, text.length * 110 + 3000));
   }, [listen, supportedVoice]);
 
-  const clearReview = () => {
-    if (reviewTimer.current) clearTimeout(reviewTimer.current);
-    reviewTimer.current = null;
-  };
-
-  /** Send the checked sentence (or the one the person fixed) and speak the answer. */
-  const deliver = useCallback((override?: string) => {
-    if (stateRef.current !== 'review') return;
-    clearReview();
-    const text = (override ?? draftRef.current).trim();
+  /** Send what was said and speak the answer. */
+  const deliver = useCallback((text: string) => {
     const id = callId.current;
-    if (!text) {
-      go('listening');
-      listen(100);
-      return;
-    }
+    holdRef.current = false;
     setHeard(text);
     setNotice('');
     go('thinking');
-    void replyRef.current(text).then((answer) => {
+    void replyRef.current(text).then(({ answer, hold }) => {
       if (id !== callId.current || stateRef.current === 'off') return;
-      if (answer) speak(answer);
-      else {
+      if (answer) {
+        holdRef.current = hold;
+        speak(answer);
+      } else {
         setNotice('Chưa nhận được câu trả lời. Mình nghe lại nhé.');
         go('listening');
         listen(600);
       }
     });
   }, [speak, listen]);
-  useEffect(() => { deliverRef.current = () => deliver(); });
 
-  /** Throw away what was heard and say it again. */
-  const retry = useCallback(() => {
-    if (stateRef.current !== 'review') return;
-    clearReview();
-    callId.current++;
+  /** Back to talking after looking at a correction. */
+  const resume = useCallback(() => {
+    if (stateRef.current !== 'feedback') return;
+    holdRef.current = false;
     setHeard('');
-    draftRef.current = '';
-    setDraftState('');
     go('listening');
     listen(100);
   }, [listen]);
 
-  const setDraft = useCallback((value: string) => {
-    draftRef.current = value;
-    setDraftState(value);
-  }, []);
-
-  /** Stop the countdown: the person is reading or fixing the sentence and will send it themselves. */
-  const holdReview = useCallback(() => {
-    clearReview();
-    setHeld(true);
-  }, []);
-
   const end = useCallback(() => {
     callId.current++;
-    clearReview();
     if (listenTimer.current) clearTimeout(listenTimer.current);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     const wasListening = stateRef.current === 'listening';
@@ -174,6 +143,7 @@ export function useVoiceCall(speech: SpeechLike, reply: (text: string) => Promis
     if (stateRef.current !== 'speaking') return;
     callId.current++;
     window.speechSynthesis?.cancel();
+    if (holdRef.current) return go('feedback');
     go('listening');
     listen(100);
   }, [listen]);
@@ -192,19 +162,12 @@ export function useVoiceCall(speech: SpeechLike, reply: (text: string) => Promis
     return () => clearInterval(timer);
   }, [state, speech.isRecording]);
 
-  // What was said arrives as text: send it, then speak the answer.
+  // What was said arrives as text: send it at once.
   useEffect(() => {
-    const text = speech.finalTranscript;
+    const text = speech.finalTranscript?.trim();
     if (!text || stateRef.current !== 'listening') return;
-    // the machine may have misheard: show the sentence first, and send it on its own only if nobody touches it
-    setHeard(text);
-    setDraft(text);
-    setHeld(false);
-    setNotice('');
-    go('review');
-    clearReview();
-    reviewTimer.current = setTimeout(() => deliverRef.current(), REVIEW_MS);
-  }, [speech.finalTranscript, setDraft]);
+    deliver(text.slice(0, 1000));
+  }, [speech.finalTranscript, deliver]);
 
   // A recording that gave no text: try again, unless the microphone itself cannot be opened.
   useEffect(() => {
@@ -220,10 +183,9 @@ export function useVoiceCall(speech: SpeechLike, reply: (text: string) => Promis
   // Leaving the page ends the call.
   useEffect(() => () => {
     callId.current++;
-    if (reviewTimer.current) clearTimeout(reviewTimer.current);
     if (listenTimer.current) clearTimeout(listenTimer.current);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   }, []);
 
-  return { state, heard, notice, draft, setDraft, held, deliver, retry, holdReview, start, end, interrupt, finishTalking, canCall: speech.supported };
+  return { state, heard, notice, resume, start, end, interrupt, finishTalking, canCall: speech.supported };
 }

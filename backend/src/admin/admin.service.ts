@@ -7,7 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThan, Repository, type EntityManager } from 'typeorm';
+import { DataSource, LessThan, Repository, type EntityManager, MoreThanOrEqual } from 'typeorm';
+import { FocusSession } from '../focus/focus.entity.js';
 import { User, UserRole } from '../users/user.entity.js';
 import { AdminLog, AdminAction } from './admin-log.entity.js';
 import { SiteSetting } from './site-setting.entity.js';
@@ -16,7 +17,7 @@ import { Vocabulary, CourseType } from '../vocabulary/vocabulary.entity.js';
 import { CustomVocabulary } from '../vocabulary/custom-vocabulary.entity.js';
 import { VocabularyFolder } from '../vocabulary/vocabulary-folder.entity.js';
 import { UserVocabulary } from '../vocabulary/user-vocabulary.entity.js';
-import { removeStoredImage } from '../common/image-store.js';
+import { removeAllBoardPictures, removeStoredImage } from '../common/image-store.js';
 import { purgeUserData } from './user-data.js';
 import type { CreateCurriculumWordDto, UpdateCurriculumWordDto } from './dto/admin.dto.js';
 
@@ -183,6 +184,62 @@ export class AdminService {
    * Locks every admin row for the rest of the transaction and returns how many are active.
    * Without the lock two admins demoting each other at once both count 2 and both succeed.
    */
+  /**
+   * How long each account has studied: since the viewer's midnight, over the last seven days and in all. For the
+   * admin's eyes only; the public study room shows no such totals per person.
+   */
+  async getStudyReport(params: { since?: unknown; search?: string; page?: number; limit?: number }, now = Date.now()) {
+    const day = 86_400_000;
+    const asked = Number(params.since);
+    const today = Number.isFinite(asked) && asked > 0 ? Math.min(Math.max(asked, now - 2 * day), now) : now - day / 2;
+    const week = today - 6 * day;
+    const sessions = this.dataSource.getRepository(FocusSession);
+    const [users, totals, recent] = await Promise.all([
+      this.userRepo.find({ select: { id: true, name: true, email: true } }),
+      sessions
+        .createQueryBuilder('s')
+        .select('s.userId', 'userId')
+        .addSelect('SUM(s.actualMinutes)', 'minutes')
+        .addSelect('COUNT(*)', 'sessions')
+        .addSelect('MAX(s.createdAt)', 'last')
+        .where('s.actualMinutes > 0')
+        .groupBy('s.userId')
+        .getRawMany<{ userId: number; minutes: string; sessions: string; last: Date }>(),
+      // a day's slack in the query, then the exact cut on the values as the app reads them
+      sessions.find({ where: { createdAt: MoreThanOrEqual(new Date(week - day)) } }),
+    ]);
+
+    const rows = new Map(
+      users.map((u) => [u.id, { id: u.id, name: u.name, email: u.email, todayMinutes: 0, weekMinutes: 0, totalMinutes: 0, sessions: 0, lastStudiedAt: null as Date | null }]),
+    );
+    for (const t of totals) {
+      const row = rows.get(Number(t.userId));
+      if (row) Object.assign(row, { totalMinutes: Number(t.minutes), sessions: Number(t.sessions), lastStudiedAt: t.last });
+    }
+    for (const s of recent) {
+      const row = rows.get(s.userId);
+      const at = new Date(s.createdAt).getTime();
+      if (!row || s.actualMinutes <= 0 || at < week) continue;
+      row.weekMinutes += s.actualMinutes;
+      if (at >= today) row.todayMinutes += s.actualMinutes;
+    }
+
+    const all = [...rows.values()];
+    const summary = {
+      learnersToday: all.filter((r) => r.todayMinutes > 0).length,
+      minutesToday: all.reduce((sum, r) => sum + r.todayMinutes, 0),
+      minutesWeek: all.reduce((sum, r) => sum + r.weekMinutes, 0),
+    };
+    const term = params.search?.trim().toLowerCase() ?? '';
+    const found = all
+      .filter((r) => !term || r.name.toLowerCase().includes(term) || r.email.toLowerCase().includes(term))
+      .sort((a, b) => b.todayMinutes - a.todayMinutes || b.weekMinutes - a.weekMinutes || b.totalMinutes - a.totalMinutes || a.id - b.id);
+    const limit = Math.min(Math.max(Math.trunc(Number(params.limit)) || 20, 1), 100);
+    const totalPages = Math.max(1, Math.ceil(found.length / limit));
+    const page = Math.min(Math.max(Math.trunc(Number(params.page)) || 1, 1), totalPages);
+    return { summary, users: found.slice((page - 1) * limit, page * limit), total: found.length, page, totalPages };
+  }
+
   private async lockAdmins(manager: EntityManager): Promise<number> {
     const admins = await manager.getRepository(User).find({
       where: { role: UserRole.ADMIN },
@@ -338,6 +395,10 @@ export class AdminService {
     );
     await removeStoredImage(removed.coverImage, 'covers', targetUserId).catch((err) =>
       this.logger.warn(`Could not remove cover of user ${targetUserId}: ${err}`),
+    );
+    // the boards themselves went with the account; their pictures are files
+    await removeAllBoardPictures(targetUserId).catch((err) =>
+      this.logger.warn(`Could not remove board pictures of user ${targetUserId}: ${err}`),
     );
 
     return { success: true, message: 'Đã xóa tài khoản thành công' };

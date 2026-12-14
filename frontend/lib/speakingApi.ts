@@ -57,7 +57,26 @@ export interface SpeakingSessionData {
   isCompleted: boolean;
 }
 
+export interface SentenceGuideData {
+  /** The sentence with its content left open, as "[loại từ]" slots. */
+  pattern: string;
+  explanation: string;
+  vocabulary: { word: string; meaning: string }[];
+}
+
 export const speakingApi = {
+  async getGuide(promptId: string): Promise<SentenceGuideData> {
+    const res = await fetch(`${API_BASE}/api/speaking/prompts/${encodeURIComponent(promptId)}/guide`, {
+      headers: { ...getAuthHeader() },
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.message || 'Không tải được cấu trúc câu.');
+    }
+    return res.json();
+  },
+
   async getTopics(language: string = 'en'): Promise<SpeakingTopicData[]> {
     const res = await fetch(`${API_BASE}/api/speaking/topics?language=${encodeURIComponent(language)}`, {
       headers: { ...getAuthHeader() },

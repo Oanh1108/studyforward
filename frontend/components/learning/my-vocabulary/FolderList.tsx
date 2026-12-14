@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
 import {
   ArrowRight,
   BookOpen,
-  Clock,
   FileSpreadsheet,
   FolderPlus,
   MoreVertical,
@@ -92,17 +90,6 @@ interface FolderListProps {
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
 const card = 'rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]';
 
-function formatRelativeDate(iso?: string): string {
-  if (!iso) return 'Mới tạo';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Mới tạo';
-  const diffDays = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays <= 0) return 'Cập nhật hôm nay';
-  if (diffDays === 1) return 'Cập nhật hôm qua';
-  if (diffDays < 30) return `Cập nhật ${diffDays} ngày trước`;
-  return `Cập nhật ${date.toLocaleDateString('vi-VN')}`;
-}
-
 type FolderWithOptionalProgress = VocabularyFolder & {
   progressPercent?: number;
   masteredCount?: number;
@@ -172,84 +159,60 @@ export function FolderList({
   return (
     <div className="space-y-7 animate-fade-up pb-12">
       {/* A low opening band on a readable backing, so the folders are on the first screen */}
-      <header className="rounded-2xl bg-[var(--bg-card)]/75 p-5 backdrop-blur-sm lg:flex lg:items-stretch lg:gap-6">
-        <div className="min-w-0 flex-1 space-y-3">
-          <div>
-            <h1 className="text-2xl sm:text-[28px] font-black tracking-tight text-[var(--text-primary)]">
-              Từ vựng của tôi
-            </h1>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Học từ vựng mỗi ngày – Tiến bộ từng bước!
-            </p>
-          </div>
+      <header className="flex flex-col gap-4 rounded-2xl bg-[var(--bg-card)]/75 p-5 backdrop-blur-sm md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="text-2xl sm:text-[28px] font-black tracking-tight text-[var(--text-primary)]">
+            Từ vựng của tôi
+          </h1>
 
-          {/* plain counts in one line: they are facts, and only the words are somewhere to go */}
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[var(--text-secondary)]">
-            <button
-              type="button"
-              onClick={() => onSelect('all')}
-              className={`rounded font-bold text-[var(--brand-text)] underline underline-offset-4 cursor-pointer ${focusRing}`}
-            >
-              {totalWords} từ
-            </button>
-            <span aria-hidden="true">·</span>
-            <span>{folders.length} thư mục</span>
-            {unassignedCount > 0 && (
+          {/* words outside every folder would otherwise be out of sight */}
+          {unassignedCount > 0 && (
+            <p>
               <button
                 type="button"
                 onClick={() => onSelect('unassigned')}
-                className={`ml-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-500/25 cursor-pointer dark:text-amber-200 ${focusRing}`}
+                className={`inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-500/25 cursor-pointer dark:text-amber-200 ${focusRing}`}
               >
                 {unassignedCount} chưa phân loại <ArrowRight className="h-3 w-3" />
               </button>
-            )}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {totalWords > 0 && (
-              <button
-                type="button"
-                onClick={onStudy}
-                className={`inline-flex h-10 items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 px-5 text-xs sm:text-sm font-extrabold text-white shadow-sm transition-all cursor-pointer ${focusRing}`}
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                Học từ vựng
-              </button>
-            )}
-            {/* solid only while there is nothing to study yet: one main action at a time */}
-            <button
-              type="button"
-              onClick={onCreate}
-              className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${focusRing} ${
-                totalWords > 0
-                  ? 'border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--brand)] hover:text-[var(--brand-text)]'
-                  : 'bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-[var(--on-brand)]'
-              }`}
-            >
-              <FolderPlus className="h-4 w-4" />
-              Tạo thư mục
-            </button>
-            {onImportExcel && (
-              <button
-                type="button"
-                onClick={onImportExcel}
-                className={`inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 text-xs sm:text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] transition-colors cursor-pointer ${focusRing}`}
-              >
-                <FileSpreadsheet className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                Nhập Excel
-              </button>
-            )}
-          </div>
+            </p>
+          )}
         </div>
 
-        <div className="relative hidden w-[40%] max-w-md min-h-44 shrink-0 overflow-hidden rounded-xl bg-[var(--bg-subtle)] lg:block">
-          <Image
-            src="/images/vocab-hero.jpg"
-            alt="Góc học từ vựng"
-            fill
-            sizes="(min-width: 1024px) 28rem, 100vw"
-            className="object-cover object-[50%_35%]"
-          />
+        <div className="flex flex-wrap items-center gap-2.5 md:justify-end">
+          {totalWords > 0 && (
+            <button
+              type="button"
+              onClick={onStudy}
+              className={`inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] px-5 text-xs sm:text-sm font-extrabold text-[var(--on-brand)] shadow-sm transition-all cursor-pointer ${focusRing}`}
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Học từ vựng
+            </button>
+          )}
+          {/* solid only while there is nothing to study yet: one main action at a time */}
+          <button
+            type="button"
+            onClick={onCreate}
+            className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${focusRing} ${
+              totalWords > 0
+                ? 'border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--brand)] hover:text-[var(--brand-text)]'
+                : 'bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-[var(--on-brand)]'
+            }`}
+          >
+            <FolderPlus className="h-4 w-4" />
+            Tạo thư mục
+          </button>
+          {onImportExcel && (
+            <button
+              type="button"
+              onClick={onImportExcel}
+              className={`inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 text-xs sm:text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] transition-colors cursor-pointer ${focusRing}`}
+            >
+              <FileSpreadsheet className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              Nhập Excel
+            </button>
+          )}
         </div>
       </header>
 
@@ -417,7 +380,6 @@ export function FolderList({
             {visibleFolders.map((folder) => {
               const menuOpen = menuFolderId === folder.id;
               const folderColor = folder.color || '#2563eb';
-              const relativeTime = formatRelativeDate(folder.updatedAt || folder.createdAt);
               const progress = getFolderProgress(folder);
               return (
                 <li
@@ -435,7 +397,7 @@ export function FolderList({
                   </button>
 
                   <div className="pointer-events-none relative flex h-full flex-col justify-between gap-3">
-                    <div className="flex items-start gap-3.5 pr-8">
+                    <div className="flex items-center gap-3.5 pr-8">
                       <span
                         aria-hidden="true"
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
@@ -451,12 +413,6 @@ export function FolderList({
                         <h3 className="line-clamp-2 break-words text-base font-bold leading-snug text-[var(--text-primary)] group-hover:text-[var(--brand-text)] transition-colors">
                           {folder.name}
                         </h3>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--text-muted)]">
-                          <span className="font-bold text-[var(--text-primary)]">{folder.wordCount} từ</span>
-                          <span aria-hidden="true">·</span>
-                          <Clock className="h-3.5 w-3.5 shrink-0" />
-                          <span>{relativeTime}</span>
-                        </p>
                       </div>
                     </div>
 
