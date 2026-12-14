@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Keyboard, Lightbulb, Loader2, Lock, Mic, Play, RotateCcw, Square, Turtle, Volume2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertCircle, ArrowRight, CheckCircle2, Keyboard, Lightbulb, Loader2, Lock, Mic, Play, RotateCcw, Square, Turtle, Volume2 } from 'lucide-react';
 import { speakingApi, SpeakingPromptData, SpeakingSessionData } from '@/lib/speakingApi';
 import { errorMessage } from '@/lib/errors';
 import { checkDictation, type CellStatus } from '@/lib/landing/dictationCheck';
@@ -10,11 +10,15 @@ import { LANGUAGE_LABEL, opening, scoreReading, scoreTone, splitBold } from '@/l
 import { speakText } from '../speechHelper';
 import { useSpeechCapture } from '../useSpeechCapture';
 import { useWordStudy } from '../dictation/SentenceWords';
+import { SentenceGuide } from './SentenceGuide';
 
 const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] shadow-sm';
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
 const ghost = `inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--text-primary)] hover:border-indigo-400 disabled:cursor-default disabled:opacity-40 ${focus}`;
 const primary = `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 font-bold text-white hover:bg-indigo-700 disabled:cursor-default disabled:opacity-50 ${focus}`;
+
+const iconButton = `inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-indigo-400 ${focus}`;
+const label = 'text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]';
 
 const CHIP: Record<CellStatus, string> = {
   ok: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -75,10 +79,9 @@ export function SentenceStage({
   const [saveError, setSaveError] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
-  const [comparing, setComparing] = useState(false);
-  const nextRef = useRef<HTMLButtonElement>(null);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const primaryRef = useRef<HTMLButtonElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
-  const compareRun = useRef(0);
 
   const answer = (typing ? typed : finalTranscript ?? '').trim();
   const busy = speech.isTranscribing || grading;
@@ -103,15 +106,12 @@ export function SentenceStage({
 
   /** Stops anything being played, so it is not recorded or talked over. */
   const hush = () => {
-    compareRun.current++;
-    setComparing(false);
     audioRef.current?.pause();
     modelRef.current?.pause();
     window.speechSynthesis?.cancel();
   };
   useEffect(
     () => () => {
-      compareRun.current++;
       modelRef.current?.pause();
       window.speechSynthesis?.cancel();
     },
@@ -140,18 +140,6 @@ export function SentenceStage({
 
   const playMine = () => {
     hush();
-    if (!audioRef.current) return;
-    audioRef.current.currentTime = 0;
-    audioRef.current.play().catch(() => {});
-  };
-
-  const compare = async () => {
-    hush();
-    const run = compareRun.current;
-    setComparing(true);
-    await sayModel(0.95);
-    if (run !== compareRun.current) return; // something else was pressed meanwhile
-    setComparing(false);
     if (!audioRef.current) return;
     audioRef.current.currentTime = 0;
     audioRef.current.play().catch(() => {});
@@ -216,7 +204,7 @@ export function SentenceStage({
   }, [isRecording]);
 
   useEffect(() => {
-    if (result) nextRef.current?.focus();
+    if (result) primaryRef.current?.focus();
   }, [result]);
 
   // Space starts and stops the recording when nothing else is focused.
@@ -233,8 +221,8 @@ export function SentenceStage({
   const cells = result && instant ? checkDictation(prompt.sentence, answer).cells : null;
 
   /** The sentence in the language being learnt: every word can be clicked to hear it. */
-  const sentence = (
-    <p lang={prompt.language} className="flex flex-wrap justify-center gap-x-1.5 gap-y-1 text-2xl font-extrabold leading-snug tracking-tight text-[var(--text-primary)] md:text-[1.75rem]">
+  const sentence = (inResult: boolean, after?: ReactNode) => (
+    <p lang={prompt.language} className={`flex flex-wrap items-center gap-y-1 ${inResult ? 'gap-x-2' : 'justify-center gap-x-1.5'} text-2xl font-extrabold leading-snug tracking-tight text-[var(--text-primary)] md:text-[1.75rem]`}>
       {words.map((token, i) => {
         const cell = cells?.[i];
         return (
@@ -245,12 +233,13 @@ export function SentenceStage({
             disabled={isRecording}
             title={cell?.typed ? `nghe thành "${cell.typed}". Bấm để nghe` : 'Bấm để nghe từ này'}
             aria-label={cell ? `${token}: ${STATUS_NAME[cell.status]}` : undefined}
-            className={`cursor-pointer rounded-lg px-1.5 disabled:cursor-default ${focus} ${cell ? CHIP[cell.status] : `border-b-2 border-dashed border-[var(--border)] hover:bg-indigo-500/10 ${picked === bareWord(token) ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' : ''}`}`}
+            className={`cursor-pointer rounded-lg ${inResult && !cell ? '' : 'px-1.5'} disabled:cursor-default ${focus} ${cell ? CHIP[cell.status] : `border-b-2 border-dashed ${inResult ? 'border-transparent hover:border-[var(--border)]' : 'border-[var(--border)]'} hover:bg-indigo-500/10 ${picked === bareWord(token) ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' : ''}`}`}
           >
             {token}
           </button>
         );
       })}
+      {after}
     </p>
   );
 
@@ -272,63 +261,87 @@ export function SentenceStage({
 
   if (result) {
     const tone = scoreTone(result.score);
+    const perfect = result.score >= 100;
+    // a weak answer is worth another go, so that is what Enter does
+    const weak = result.score < 50;
+    const VerdictIcon = weak ? AlertCircle : CheckCircle2;
+    const longFeedback = result.feedback.length > 160;
+    const retry = (
+      <button type="button" ref={weak ? primaryRef : undefined} onClick={() => { hush(); onRetry(); }} className={weak ? primary : ghost}>
+        <RotateCcw className="h-4 w-4" aria-hidden /> {isRead ? 'Đọc lại' : 'Thử lại'}
+        {weak && <span className="rounded-md bg-white/20 px-1.5 text-xs">Enter</span>}
+      </button>
+    );
+    const forward = (
+      <button type="button" ref={weak ? undefined : primaryRef} onClick={onNext} className={weak ? ghost : primary}>
+        {nextLabel} {weak ? <ArrowRight className="h-4 w-4" aria-hidden /> : <span className="rounded-md bg-white/20 px-1.5 text-xs">Enter</span>}
+      </button>
+    );
     return (
-      <div className={`${card} space-y-4 p-5 md:p-6`}>
-        <div className="flex items-center gap-4 border-b border-[var(--border)] pb-4" aria-live="polite">
-          <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(${tone.ring} ${result.score * 3.6}deg, var(--bg-subtle) 0)` }}>
-            <span className={`flex h-[66px] w-[66px] items-center justify-center rounded-full bg-[var(--bg-card)] text-2xl font-black ${tone.text}`}>{result.score}</span>
-          </div>
-          <div className="min-w-0">
-            <h2 className={`text-xl font-extrabold ${tone.text}`}>{tone.label}</h2>
-            <p className="text-sm text-[var(--text-secondary)]">{isRead ? prompt.meaningVi : `Câu gốc: “${prompt.meaningVi}”`}</p>
-          </div>
+      <div className={`${card} space-y-4 p-5 md:p-8`}>
+        <div className="space-y-3 border-b border-[var(--border)] pb-4" aria-live="polite">
+          <h2 className={`flex items-center gap-2 text-base font-extrabold ${tone.text}`}>
+            <VerdictIcon className="h-5 w-5 shrink-0" aria-hidden /> {tone.label} · {result.score} điểm
+          </h2>
+          <p className="text-lg font-bold leading-snug text-[var(--text-primary)]">{prompt.meaningVi}</p>
         </div>
 
-        {!isRead && <p className="text-center text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Câu tham khảo</p>}
-        {sentence}
-        {cells && (
-          <p className="flex flex-wrap justify-center gap-x-4 text-xs text-[var(--text-muted)]">
-            <span className="text-emerald-600 dark:text-emerald-400">● Nghe đúng</span>
-            <span className="text-rose-600 dark:text-rose-400">● Nghe khác</span>
-            <span>● Chưa nghe rõ</span>
-          </p>
+        <div className="space-y-1.5">
+          <p className={label}>{isRead ? 'Câu cần đọc' : 'Nên nói'}</p>
+          {sentence(
+            true,
+            <span className="ml-1 inline-flex gap-1.5">
+              <button type="button" onClick={() => listen(0.95)} aria-label="Nghe mẫu" title="Nghe mẫu" className={iconButton}><Volume2 className="h-4 w-4" aria-hidden /></button>
+              <button type="button" onClick={() => listen(0.7)} aria-label="Nghe chậm" title="Nghe chậm" className={iconButton}><Turtle className="h-4 w-4" aria-hidden /></button>
+            </span>,
+          )}
+          {cells && (
+            <p className="flex flex-wrap gap-x-4 text-xs text-[var(--text-muted)]">
+              <span className="text-emerald-600 dark:text-emerald-400">● Nghe đúng</span>
+              <span className="text-rose-600 dark:text-rose-400">● Nghe khác</span>
+              <span>● Chưa nghe rõ</span>
+            </p>
+          )}
+          {!picked && <p className="text-xs text-[var(--text-muted)]">Bấm vào từ để nghe.</p>}
+          <div className="[&>div]:mx-0">{wordRow}</div>
+        </div>
+
+        {!perfect && (
+          <div className="space-y-1.5">
+            <p className={label}>{typing ? 'Bạn đã gõ' : 'Bạn nói'}</p>
+            <div className="flex items-center gap-2">
+              <p lang={prompt.language} className="min-w-0 break-words text-base font-semibold text-[var(--text-secondary)]">{answer}</p>
+              {recordingUrl && !typing && (
+                <button type="button" onClick={playMine} aria-label="Nghe giọng bạn" title="Nghe giọng bạn" className={iconButton}><Play className="h-4 w-4" aria-hidden /></button>
+              )}
+            </div>
+            {recordingUrl && !typing && <audio ref={audioRef} src={recordingUrl} />}
+          </div>
         )}
-        {wordRow}
 
-        <p className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm text-[var(--text-secondary)]">
-          {typing ? 'Bạn đã gõ' : 'Máy nghe được'}: <span lang={prompt.language} className="font-bold text-[var(--text-primary)]">{answer}</span>
-        </p>
-
-        {!instant && (
-          <div className="rounded-2xl border border-[var(--border)] p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Nhận xét chi tiết</p>
-            <p className="mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-primary)]">
+        {!perfect && !instant && (
+          <div className="border-t border-[var(--border)] pt-4">
+            <p className={label}>Nhận xét chi tiết</p>
+            <p className={`mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-primary)] ${longFeedback && !showFeedback ? 'line-clamp-2' : ''}`}>
               {splitBold(result.feedback).map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : <span key={i}>{p.text}</span>))}
             </p>
+            {longFeedback && (
+              <button type="button" aria-expanded={showFeedback} onClick={() => setShowFeedback((v) => !v)} className={`mt-1 cursor-pointer rounded text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300 ${focus}`}>
+                {showFeedback ? 'Thu gọn' : 'Xem thêm'}
+              </button>
+            )}
           </div>
         )}
 
-        <div className="flex flex-wrap justify-center gap-2">
-          {recordingUrl && !typing ? (
-            <>
-              <button type="button" onClick={compare} disabled={comparing} className={ghost}><Volume2 className="h-4 w-4" aria-hidden /> {comparing ? 'Đang đọc mẫu...' : 'Nghe mẫu rồi nghe bạn'}</button>
-              <button type="button" onClick={playMine} className={ghost}><Play className="h-4 w-4" aria-hidden /> Nghe giọng bạn</button>
-              <audio ref={audioRef} src={recordingUrl} />
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => listen(0.95)} className={ghost}><Volume2 className="h-4 w-4" aria-hidden /> Nghe mẫu</button>
-              <button type="button" onClick={() => listen(0.7)} className={ghost}><Turtle className="h-4 w-4" aria-hidden /> Nghe chậm</button>
-            </>
-          )}
-        </div>
+        {!perfect && !isRead && (
+          <div className="border-t border-[var(--border)] pt-4">
+            <SentenceGuide promptId={prompt.id} lang={prompt.language} />
+          </div>
+        )}
         {notes}
 
-        <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-4">
-          <button type="button" onClick={() => { hush(); onRetry(); }} className={ghost}><RotateCcw className="h-4 w-4" aria-hidden /> {isRead ? 'Đọc lại' : 'Thử lại'}</button>
-          <button type="button" ref={nextRef} onClick={onNext} className={primary}>
-            {nextLabel} <span className="rounded-md bg-white/20 px-1.5 text-xs">Enter</span>
-          </button>
+        <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap justify-between gap-2 rounded-b-3xl border-t border-[var(--border)] bg-[var(--bg-card)] px-5 py-4 md:-mx-8 md:-mb-8 md:px-8 md:py-5">
+          {weak ? <>{forward}{retry}</> : <>{retry}{forward}</>}
         </div>
       </div>
     );
@@ -355,7 +368,7 @@ export function SentenceStage({
           </p>
           {isRead ? (
             <>
-              {sentence}
+              {sentence(false)}
               {prompt.ipa && <p className="text-sm text-[var(--text-secondary)]">{prompt.ipa}</p>}
               {!picked && <p className="text-xs text-[var(--text-muted)]">Bấm vào từ để nghe cách đọc</p>}
               {wordRow}
@@ -368,14 +381,21 @@ export function SentenceStage({
           ) : (
             <h1 className="text-2xl font-extrabold leading-snug text-[var(--text-primary)] md:text-[1.75rem]">“{prompt.meaningVi}”</h1>
           )}
-          {(prompt.hint || !isRead) && (
-            <div>
+          <div>
               <button type="button" aria-expanded={showHint} onClick={() => setShowHint((v) => !v)} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-amber-700 hover:bg-amber-500/10 dark:text-amber-300 ${focus}`}>
                 <Lightbulb className="h-3.5 w-3.5" aria-hidden /> {showHint ? 'Ẩn gợi ý' : 'Gợi ý'}
               </button>
-              {showHint && <p className="mx-auto mt-1 max-w-xl text-sm text-amber-800 dark:text-amber-200">{isRead ? prompt.hint : <>Câu bắt đầu bằng: <strong>{opening(prompt.sentence)}</strong></>}</p>}
+              {showHint && (
+                <div className="mx-auto mt-2 max-w-xl space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-left">
+                  <SentenceGuide promptId={prompt.id} lang={prompt.language} />
+                  {(!isRead || prompt.hint) && (
+                    <p className="border-t border-[var(--border)] pt-3 text-sm text-amber-800 dark:text-amber-200">
+                      {isRead ? prompt.hint : <>Câu bắt đầu bằng: <strong lang={prompt.language}>{opening(prompt.sentence)}</strong></>}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
-          )}
         </div>
 
         <div className="mt-4 flex flex-col items-center gap-2 border-t border-[var(--border)] pt-5">

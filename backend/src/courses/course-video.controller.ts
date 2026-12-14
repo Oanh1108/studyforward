@@ -4,7 +4,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { UserRole } from '../users/user.entity.js';
 import { CourseVideoService } from './course-video.service.js';
-import { BulkPlaylistAccessDto, CourseVideoDto, PlaylistAccessDto, WatchedDto } from './course-video.dto.js';
+import { BulkPlaylistAccessDto, CourseVideoDto, PlaylistAccessDto, ProgressDto, WatchedDto } from './course-video.dto.js';
 
 /** A learner watches the playlists granted to them; only an admin changes videos and grants. */
 @Controller('course-videos')
@@ -51,6 +51,11 @@ export class CourseVideoController {
   @Roles(UserRole.ADMIN)
   remove(@Param('id') id: string) {
     return this.service.remove(Number(id));
+  }
+
+  @Post(':id/progress')
+  saveProgress(@Request() req: any, @Param('id') id: string, @Body() body: ProgressDto) {
+    return this.service.saveProgress(req.user?.id ?? req.user?.sub, Number(id), body, req.user?.role === UserRole.ADMIN);
   }
 
   @Post(':id/watched')

@@ -1,29 +1,35 @@
 "use client";
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Headphones, Mic, RotateCcw, Square, Volume2, X } from 'lucide-react';
 import { useSpeechCapture } from '@/components/learning/useSpeechCapture';
 import { scoreReading, scoreTone } from '@/lib/speaking/practice';
 
 /**
- * Read the tutor's corrected sentence aloud and see how much of it the microphone caught.
+ * Read the tutor's corrected sentence (or one word of it) aloud and see how much of it the microphone caught.
  * The score is the share of words heard, so the screen also shows what was heard: a word the machine
  * missed may be the machine's fault, and the learner can judge that by listening to themselves.
  */
 export function ReadAgainPanel({ target, onListen, onClose }: { target: string; onListen: (sentence: string) => void; onClose: () => void }) {
-  const cap = useSpeechCapture('en');
+  // the server engine writes down what it heard, mistakes included; the sentence is not given to it as a hint
+  const cap = useSpeechCapture('en', false, { engine: 'server' });
   const result = useMemo(() => (cap.finalTranscript ? scoreReading(target, cap.finalTranscript) : null), [target, cap.finalTranscript]);
   const tone = result ? scoreTone(result.score) : null;
   const busy = cap.isRecording || cap.isTranscribing;
+  // it opens below the card, which may be below the fold; the result makes it taller still
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [result, busy]);
 
   const hearMyself = () => {
     if (cap.recordingUrl) void new Audio(cap.recordingUrl).play().catch(() => {});
   };
 
   return (
-    <div data-testid="read-again" className="mt-1.5 max-w-[85%] space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 text-xs shadow-xs">
+    <div ref={box} data-testid="read-again" className="w-full space-y-2 text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 text-xs shadow-xs">
       <div className="flex items-start justify-between gap-2">
-        <p className="font-semibold text-[var(--text-secondary)]">Đọc to câu này:</p>
+        <p className="font-semibold text-[var(--text-secondary)]">Đọc to {target.includes(' ') ? 'câu' : 'từ'} này:</p>
         <button type="button" onClick={onClose} aria-label="Đóng phần đọc lại" className="-m-1 cursor-pointer rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"><X className="h-3.5 w-3.5" /></button>
       </div>
       <p className="text-sm font-bold text-[var(--text-primary)]">{target}</p>

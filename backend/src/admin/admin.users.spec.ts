@@ -1,10 +1,14 @@
 import 'reflect-metadata';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { AdminService, escapeLike } from './admin.service.js';
 import { ChangeUserRoleDto, CreateCurriculumWordDto, UpdateCurriculumWordDto } from './dto/admin.dto.js';
 import { purgeUserData, USER_OWNED } from './user-data.js';
+import { removeAllBoardPictures } from '../common/image-store.js';
+
+// deleting an account clears its files; a test must never do that to the real uploads folder
+vi.mock('../common/image-store.js', () => ({ removeStoredImage: vi.fn(async () => {}), removeAllBoardPictures: vi.fn(async () => {}) }));
 import { User, UserRole } from '../users/user.entity.js';
 import { AdminLog } from './admin-log.entity.js';
 
@@ -89,6 +93,14 @@ describe('admin safety rules', () => {
     await svc.deleteUser(me, 2);
     expect(events.indexOf('purge')).toBeGreaterThan(-1);
     expect(events.indexOf('purge')).toBeLessThan(events.indexOf('remove-user'));
+    expect(removeAllBoardPictures).toHaveBeenCalledWith(2);
+  });
+
+  it('keeps the files when the account could not be deleted', async () => {
+    vi.mocked(removeAllBoardPictures).mockClear();
+    const { svc } = setup([admin(1), learner(2)], { failLog: true });
+    await expect(svc.deleteUser(me, 2)).rejects.toThrow('log table down');
+    expect(removeAllBoardPictures).not.toHaveBeenCalled();
   });
 });
 
@@ -102,8 +114,12 @@ describe('purgeUserData', () => {
       },
     };
     await purgeUserData(manager as never, 42);
-    expect(calls).toHaveLength(USER_OWNED.length);
-    expect(calls.every((c) => c.where.userId === 42)).toBe(true);
+    const owned = calls.filter((c) => 'userId' in c.where);
+    expect(owned).toHaveLength(USER_OWNED.length);
+    expect(owned.every((c) => c.where.userId === 42)).toBe(true);
+    // friendships, messages and their files name two accounts: both sides are cleared
+    const sides = calls.filter((c) => !('userId' in c.where)).map((c) => Object.entries(c.where)[0]);
+    expect(sides).toEqual([['requesterId', 42], ['addresseeId', 42], ['senderId', 42], ['recipientId', 42], ['senderId', 42], ['recipientId', 42]]);
   });
 });
 

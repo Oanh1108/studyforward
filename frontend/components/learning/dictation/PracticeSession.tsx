@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Eye, Lightbulb, Headphones, Mic, Pause, Play, Settings, Volume2, VolumeX } from 'lucide-react';
+import { Check, ChevronLeft, Eye, Lightbulb, Headphones, Mic, Pause, Play, Repeat, Settings, Volume2, VolumeX } from 'lucide-react';
 import { compareWords, type WordComparison } from '@/lib/speechAudio';
 
 import type { PracticeSegment, PracticeSpec, SegmentOutcome } from './types';
@@ -12,7 +12,7 @@ import { useSegmentPlayer } from './useSegmentPlayer';
 import { useStudyClock } from '../useStudyClock';
 import { CheckedTextarea } from './CheckedTextarea';
 import { useTypingHint } from './useTypingHint';
-import { Key, PracticeHeader, ProgressTrack, ResultView, actionsCell, focusRing, primaryButton, quietButton } from './PracticeParts';
+import { PracticeHeader, ProgressTrack, ResultView, actionsCell, focusRing, primaryButton, quietButton } from './PracticeParts';
 import { SPEEDS, usePlaybackSpeed, usePracticeKeys, useTranslation } from './usePracticeControls';
 import { clearResume, groupsCompletedBy, loadResume, saveResume } from '@/lib/dictation/session';
 import { currentOwner } from '@/lib/dictation/owner';
@@ -309,8 +309,8 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
         </div>
 
         {/* wide screens: listen and do on the left, what came of it on the right, so nothing has to be scrolled to */}
-        {/* shadowing is one column in the middle: its result comes under the microphone, so nothing moves aside */}
-        <div className={`mt-4 border-t border-[var(--border)] lg:grid lg:min-h-[28rem] lg:grid-rows-[auto_auto_1fr] ${practiceMode === 'shadowing' ? 'lg:grid-cols-[minmax(0,42rem)] lg:justify-center' : 'lg:grid-cols-2'}`}>
+        {/* wide screens: listen and do on the left, what came of it on the right, so nothing has to be scrolled to */}
+        <div className="mt-4 border-t border-[var(--border)] lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
         {/* Listen */}
         <div className="px-5 pt-4 md:px-8 lg:col-start-1 lg:row-start-1">
           {notice && <p role="status" className="mb-2 text-xs text-amber-600 dark:text-amber-400">{notice}</p>}
@@ -377,6 +377,20 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
               {duration > 0 && <span className="hidden sm:inline"> / {formatTime(duration)}</span>}
             </span>
 
+            {/* repeating is part of listening, so it sits with the sample */}
+            {practiceMode === 'shadowing' && (
+              <button
+                type="button"
+                onClick={() => setLoopShadow((v) => !v)}
+                aria-pressed={loopShadow}
+                aria-label="Lặp câu"
+                title={loopShadow ? 'Đang lặp câu' : 'Lặp câu'}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${loopShadow ? 'bg-[var(--brand-light)] text-[var(--brand-text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'} ${focusRing}`}
+              >
+                <Repeat className="h-[18px] w-[18px]" />
+              </button>
+            )}
+
             <div className="relative hidden shrink-0 sm:block">
               <button
                 type="button"
@@ -393,7 +407,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                 {volume > 0 ? <Volume2 className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px]" />}
               </button>
               {volumeOpen && (
-                <div role="group" aria-label="Chỉnh âm lượng" className="absolute right-0 top-full z-10 mt-2 flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 shadow-[var(--shadow-md)]">
+                <div role="group" aria-label="Chỉnh âm lượng" className="absolute right-0 top-full z-10 mt-2 flex w-max items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 shadow-[var(--shadow-md)]">
                   <button
                     type="button"
                     onClick={() => setVolume(volume > 0 ? 0 : 1)}
@@ -409,7 +423,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                     value={volume}
                     onChange={(e) => setVolume(Number(e.target.value))}
                     aria-label="Âm lượng"
-                    className="h-1.5 w-28 cursor-pointer accent-[var(--brand)]"
+                    className="h-1.5 w-28 shrink-0 cursor-pointer accent-[var(--brand)]"
                   />
                 </div>
               )}
@@ -471,8 +485,6 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
             stopAudio={stopAudio}
             onPlaySample={playSegment}
             samplePlaying={isPlaying}
-            loop={loopShadow}
-            onToggleLoop={() => setLoopShadow((v) => !v)}
           />
         ) : (
         /* Write */
@@ -520,7 +532,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                 <>
                   <button type="button" onClick={retypeSentence} className={quietButton}>Gõ lại</button>
                   <button type="button" onClick={next} className={`${primaryButton} max-sm:w-full`}>
-                    {index < queue.length - 1 ? 'Đoạn tiếp theo' : 'Xem kết quả'} <Key onBrand>Enter</Key>
+                    {index < queue.length - 1 ? 'Đoạn tiếp theo' : 'Xem kết quả'}
                   </button>
                 </>
               ) : (
@@ -532,7 +544,7 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
                     <Eye className="h-4 w-4" /> Xem đáp án
                   </button>
                   <button type="button" onClick={() => check()} disabled={!input.trim()} className={`${primaryButton} max-sm:w-full`}>
-                    Kiểm tra <Key onBrand>Enter</Key>
+                    Kiểm tra
                   </button>
                 </>
               )}

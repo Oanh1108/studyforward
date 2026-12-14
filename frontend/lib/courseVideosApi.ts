@@ -8,9 +8,10 @@ const UPLOAD_ROUTE = '/api/course-videos/upload';
 
 const token = () => (typeof window === 'undefined' ? '' : getAccessToken() || '');
 
-async function send<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+async function send<T>(path: string, method = 'GET', body?: unknown, keepalive = false): Promise<T> {
   const res = await fetch(`${API_BASE}/api/course-videos${path}`, {
     method,
+    keepalive,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -26,6 +27,9 @@ export const courseVideosApi = {
   update: (id: number, form: VideoForm) => send<CourseVideo>(`/${id}`, 'PATCH', toPayload(form)),
   remove: (id: number) => send<{ success: boolean }>(`/${id}`, 'DELETE'),
   setWatched: (id: number, watched: boolean) => send<{ success: boolean }>(`/${id}/watched`, 'POST', { watched }),
+  /** Remembers where this account is. `keepalive` lets the request outlive a closing page. */
+  saveProgress: (id: number, positionSeconds: number, durationSeconds: number | null, keepalive = false) =>
+    send<{ watched: boolean }>(`/${id}/progress`, 'POST', { positionSeconds, ...(durationSeconds ? { durationSeconds } : {}) }, keepalive),
   playlistAccess: (testName: string) => send<{ isPublic: boolean; userIds: number[] }>(`/access?testName=${encodeURIComponent(testName)}`),
   setPlaylistAccess: (testName: string, userId: number, allowed: boolean) => send<{ success: boolean }>('/access', 'PUT', { testName, userId, allowed }),
   /** The same grant (or withdrawal) for several playlists at once; userId 0 is every account. */

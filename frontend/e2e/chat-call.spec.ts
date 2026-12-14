@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // A voice call with the floating tutor: it listens (a fake microphone plays one loud sound, then silence), sends what was
 // heard, shows and speaks the answer, listens again, and "Kết thúc" ends it. The tutor's answer and the speech-to-text
@@ -18,31 +18,43 @@ test.beforeAll(async ({ request }) => {
   user = JSON.stringify(body.user);
 });
 
+/** The tutor endpoint answering in its stream of JSON lines; returns what each turn sent. */
+async function fakeTutor(page: Page, answer: { reply: string; textVi?: string; correction?: string; tip?: string }) {
+  const sent: string[] = [];
+  const messages: object[] = [];
+  await page.route('**/api/tutor/chat', async (route) => {
+    const { text } = route.request().postDataJSON() as { text: string };
+    sent.push(text);
+    messages.push({ role: 'user', text });
+    const start = { type: 'start', conversation: { id: 'c1', title: text }, messages: [...messages] };
+    messages[messages.length - 1] = { role: 'user', text, correction: answer.correction, tip: answer.tip };
+    messages.push({ role: 'model', text: answer.reply, textVi: answer.textVi });
+    await route.fulfill({
+      headers: { 'content-type': 'application/x-ndjson', 'access-control-allow-origin': 'http://localhost:3124', 'access-control-allow-credentials': 'true' },
+      body: [start, { type: 'delta', text: answer.reply }, { type: 'done', messages, xpEarned: 2 }].map((e) => JSON.stringify(e) + '\n').join(''),
+    });
+  });
+  return sent;
+}
+
 test('call: listen, send, show the answer, listen again, hang up', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => { if (!/playVideo|pauseVideo|seekTo|YT\./.test(e.message)) problems.push(e.message); });
-  const sent: string[][] = [];
-  await page.route('**/api/communication/chat', async (route) => {
-    const body = route.request().postDataJSON() as { messages: Array<{ role: string; text: string }> };
-    sent.push(body.messages.filter((m) => m.role === 'user').map((m) => m.text));
-    await route.fulfill({ json: { reply: 'Nice to meet you! What do you do?', replyVi: 'Rất vui được gặp bạn!', feedback: null } });
-  });
+  const sent = await fakeTutor(page, { reply: 'Nice to meet you! What do you do?', textVi: 'Rất vui được gặp bạn!' });
   await page.route('**/api/speaking/transcribe', (route) => route.fulfill({ json: { transcript: 'Hello, my name is Anna.' } }));
   await page.route(/huggingface\.co|hf\.co/, (route) => route.abort()); // the on-device model: fall back to the server
   await page.addInitScript(([t, u]) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('accessToken', t); localStorage.setItem('user', u); localStorage.setItem('rememberMe', 'true'); } }, [token, user]);
   await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
 
   await page.getByRole('button', { name: 'Mở chat với gia sư AI' }).click();
-  await page.getByRole('button', { name: 'Gọi thoại với gia sư AI' }).click();
+  await page.getByRole('button', { name: 'Trò chuyện bằng giọng nói' }).click();
   await expect(page.getByTestId('call-view')).toBeVisible();
   await expect(page.getByText('Đang nghe bạn nói...')).toBeVisible({ timeout: 15_000 });
 
-  // what the machine heard is shown first, with a countdown, so a wrong guess can be fixed; left alone it is sent
-  await expect(page.getByTestId('call-review')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByLabel(/Máy nghe được/)).toHaveValue('Hello, my name is Anna.');
+  // what was heard is sent at once, with no step in between
   await expect(page.getByText('Hello, my name is Anna.').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Nice to meet you! What do you do?').last()).toBeVisible({ timeout: 30_000 });
-  expect(sent.at(-1)).toEqual(['Hello, my name is Anna.']);
+  expect(sent).toEqual(['Hello, my name is Anna.']);
 
   // after the answer it listens again
   await expect(page.getByText(/Đang nghe|Đang bật micro/)).toBeVisible({ timeout: 40_000 });
@@ -55,29 +67,22 @@ test('call: listen, send, show the answer, listen again, hang up', async ({ page
   expect(problems).toEqual([]);
 });
 
-test('call: a wrong guess can be fixed before it is sent, and the countdown stops while fixing', async ({ page }) => {
-  const sent: string[] = [];
-  await page.route('**/api/communication/chat', async (route) => {
-    const body = route.request().postDataJSON() as { messages: Array<{ role: string; text: string }> };
-    sent.push(body.messages.filter((m) => m.role === 'user').at(-1)?.text ?? '');
-    await route.fulfill({ json: { reply: 'Good choice!', replyVi: 'Lựa chọn tốt!', feedback: null } });
-  });
-  await page.route('**/api/speaking/transcribe', (route) => route.fulfill({ json: { transcript: 'I want to replace the fur nature.' } }));
+test('call: a mistake is scored and the tutor waits for "Nói tiếp"', async ({ page }) => {
+  await fakeTutor(page, { reply: 'Nice!', correction: 'Yesterday I went to school.', tip: 'Dùng quá khứ.' });
+  await page.route('**/api/speaking/transcribe', (route) => route.fulfill({ json: { transcript: 'Yesterday I go to school.' } }));
   await page.route(/huggingface\.co|hf\.co/, (route) => route.abort());
   await page.addInitScript(([t, u]) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('accessToken', t); localStorage.setItem('user', u); localStorage.setItem('rememberMe', 'true'); } }, [token, user]);
   await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Mở chat với gia sư AI' }).click();
-  await page.getByRole('button', { name: 'Gọi thoại với gia sư AI' }).click();
+  await page.getByRole('button', { name: 'Trò chuyện bằng giọng nói' }).click();
 
-  const box = page.getByLabel(/Máy nghe được/);
-  await expect(box).toHaveValue('I want to replace the fur nature.', { timeout: 30_000 });
-  await box.fill('I want to replace the furniture.');
-  await expect(page.getByText('Đã dừng đếm')).toBeVisible();
-  await page.waitForTimeout(4500); // longer than the countdown: nothing may be sent meanwhile
-  expect(sent).toEqual([]);
-  await page.getByRole('button', { name: 'Gửi', exact: true }).click();
-  await expect(page.getByText('Good choice!').last()).toBeVisible({ timeout: 30_000 });
-  expect(sent).toEqual(['I want to replace the furniture.']);
+  const card = page.getByTestId('mistake-card');
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByTestId('mistake-score')).toHaveText('80/100');
+  await card.getByRole('button', { name: 'Đọc lại từ went' }).click();
+  await expect(card.getByTestId('read-again')).toContainText('went');
+  await page.getByRole('button', { name: 'Nói tiếp' }).click();
+  await expect(page.getByText(/Đang nghe|Đang bật micro/)).toBeVisible({ timeout: 15_000 });
 });
 
 test('chat: what the microphone heard lands in the box with "Nói lại", and saying it again clears it', async ({ page }) => {
@@ -105,7 +110,7 @@ test('chat: what the microphone heard lands in the box with "Nói lại", and sa
 });
 
 test('chat: a correction can be read aloud and is scored by what the microphone heard', async ({ page }) => {
-  await page.route('**/api/communication/chat', (route) => route.fulfill({ json: { reply: 'Good choice!', replyVi: 'Lựa chọn tốt!', feedback: { correction: 'I want to replace the furniture.', tip: 'Dùng "furniture", không phải "fur nature".' } } }));
+  await fakeTutor(page, { reply: 'Good choice!', textVi: 'Lựa chọn tốt!', correction: 'I want to replace the furniture.', tip: 'Dùng "furniture", không phải "fur nature".' });
   await page.route('**/api/speaking/transcribe', (route) => route.fulfill({ json: { transcript: 'I want to replace the fur nature.' } }));
   await page.route(/huggingface\.co|hf\.co/, (route) => route.abort());
   await page.addInitScript(([t, u]) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('accessToken', t); localStorage.setItem('user', u); localStorage.setItem('rememberMe', 'true'); } }, [token, user]);

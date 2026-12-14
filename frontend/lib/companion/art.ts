@@ -25,6 +25,11 @@ export function petSvg(kind: string, mood: Mood): string {
   return wrap('0 0 200 200', pickFace(PET_ART[kind] ?? '', mood));
 }
 
+/** Marks each open eye so it can blink: the iris and the three dots drawn on it. Closed, smiling eyes are left alone. */
+export function withBlink(markup: string): string {
+  return markup.replace(/<circle [^>]*fill="url\(#\w+-eye\)"\/>(?:<circle [^>]*\/>){3}/g, '<g class="cmp-blink">$&</g>');
+}
+
 /** A clothing item drawn alone, as it sits on the character (for shop and wardrobe tiles). */
 export function clothingSvg(id: string): string {
   // cropped to where the item sits so it fills a small tile

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { focusApi } from '@/lib/focusApi';
 import { currentOwner } from '@/lib/dictation/owner';
 import { placesFor, type FocusMode } from '@/lib/focus/modes';
-import { clearRun, elapsedMs, isFinished, isPaused, loadRun, minutesDone, pause, progressOf, remainingMs, resume, saveRun, startRun, type Run } from '@/lib/focus/timer';
+import { RUN_EVENT } from '@/lib/focus/presence';
+import { adoptOldFlight, clearRun, elapsedMs, isFinished, isPaused, loadRun, minutesDone, pause, progressOf, remainingMs, resume, saveRun, startRun, type Run } from '@/lib/focus/timer';
 
 export interface Outcome {
   status: 'completed' | 'aborted';
@@ -17,6 +18,8 @@ export interface Outcome {
 }
 
 const owner = () => currentOwner(window.localStorage, window.sessionStorage);
+/** Tells the study room at once, without waiting for its next heartbeat. */
+const announce = () => window.dispatchEvent(new Event(RUN_EVENT));
 
 /**
  * The timer of one place: starts, pauses and finishes a run that lives in the browser (so a reload or a closed tab
@@ -31,6 +34,7 @@ export function useFocusRun(mode: FocusMode) {
 
   // pick up a run that was going on when the page was closed
   useEffect(() => {
+    adoptOldFlight(window.localStorage, owner());
     const stored = loadRun(window.localStorage, owner());
     if (stored && stored.mode === mode) setRun(stored);
     setReady(true);
@@ -53,6 +57,7 @@ export function useFocusRun(mode: FocusMode) {
     try {
       await focusApi.createSession({ mode: finished.mode, departure, destination, targetMinutes, actualMinutes: minutes, status });
       clearRun(window.localStorage, owner());
+      announce();
       setOutcome({ ...base, saved: true, error: false });
       setRun(null);
     } catch {
@@ -80,6 +85,7 @@ export function useFocusRun(mode: FocusMode) {
   const start = (minutes: number, label: string) => {
     const next = startRun(mode, minutes, Date.now(), label);
     saveRun(window.localStorage, owner(), next);
+    announce();
     setOutcome(null);
     setNow(next.startedAt);
     setRun(next);
@@ -90,6 +96,7 @@ export function useFocusRun(mode: FocusMode) {
     const at = Date.now();
     const next = isPaused(run) ? resume(run, at) : pause(run, at);
     saveRun(window.localStorage, owner(), next);
+    announce();
     setNow(at);
     setRun(next);
   };
@@ -106,6 +113,7 @@ export function useFocusRun(mode: FocusMode) {
     setOutcome(null);
     setRun(null);
     clearRun(window.localStorage, owner());
+    announce();
   };
 
   return {

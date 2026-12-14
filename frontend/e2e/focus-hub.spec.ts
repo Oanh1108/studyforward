@@ -40,42 +40,111 @@ test('a met goal, one highlighted card, honest card footers and no "Mới" stamp
 
   await expect(page.getByText('Mới', { exact: true })).toHaveCount(0);
 
-  // exactly one card is marked as the last place used, and it is the café
+  // the big card is the last place used, and it is the café
   await expect(page.getByTestId('last-used')).toHaveCount(1);
-  const cafe = page.locator('article', { hasText: 'Quán cà phê' });
-  await expect(cafe.getByTestId('last-used')).toBeVisible();
-  await expect(cafe).toContainText('Đã học 25 phút');
-  await expect(cafe).toContainText('Gợi ý 15–45 phút'); // the suggestion is labelled, and stays beside the learner's own minutes
-  // a place never tried shows only the suggestion
-  const library = page.locator('article', { hasText: 'Thư viện đêm' });
-  await expect(library).toContainText('Gợi ý 45–90 phút');
-  await expect(library).not.toContainText('Đã học');
+  const hero = page.locator('article').first();
+  await expect(hero.getByTestId('last-used')).toBeVisible();
+  await expect(hero).toContainText('Quán cà phê');
+  await expect(hero).toContainText('Đã học 25 phút');
+  await expect(hero).toContainText('Gợi ý 15–45 phút');
+  // the small cards say what each place suits
+  await expect(page.locator('article', { hasText: 'Thư viện đêm' })).toContainText('Hợp phiên 45–90 phút');
 });
 
-test('the layout: the goal bar uses the room it has and the five buttons share one bottom edge', async ({ page }) => {
+test('the layout: one big card, then four equal ones side by side', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/flights', { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('goal-label')).toContainText('Đạt mục tiêu', { timeout: 15_000 });
-
-  const section = (await page.getByRole('region', { name: 'Thống kê tập trung' }).boundingBox())!;
-  const bar = (await page.getByRole('progressbar', { name: /mục tiêu tập trung/ }).boundingBox())!;
-  expect(bar.x + bar.width).toBeGreaterThan(section.x + section.width - 60); // reaches the end of the white bar, no empty right side
-
-  const buttons = await page.locator('article').getByRole('button', { name: /Vào học|Tiếp tục/ }).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
-  expect(buttons).toHaveLength(5);
-  expect(new Set(buttons).size).toBe(1);
+  await expect(page.getByRole('button', { name: /^(Vào học|Tiếp tục):/ })).toHaveCount(5);
+  const boxes = await page.locator('article').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) })));
+  expect(boxes).toHaveLength(5);
+  const [big, ...small] = boxes;
+  expect(new Set(small.map((b) => `${b.y} ${b.w} ${b.h}`)).size).toBe(1);
+  expect(big.w).toBeGreaterThan(small[0].w * 3);
 });
 
 test('the last rows can be scrolled clear of the chat button', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/flights', { waitUntil: 'domcontentloaded' });
-  const last = page.getByRole('region', { name: 'Những lần học gần đây' }).locator('li').last();
-  await expect(last).toBeVisible({ timeout: 15_000 });
+  const log = page.getByRole('region', { name: 'Những lần học gần đây' });
+  const toggle = page.getByRole('button', { name: 'Nhật ký học gần đây' });
+  // closed until asked for from the header, and closes again
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 15_000 });
+  await expect(log.locator('li')).toHaveCount(0);
+  await toggle.click();
+  await expect(log.locator('li')).toHaveCount(2);
+  await toggle.click();
+  await expect(log.locator('li')).toHaveCount(0);
+  await toggle.click();
+  await expect(log.getByRole('heading', { name: 'Hôm nay · 50 phút' })).toBeVisible();
+  await expect(log.getByRole('img', { name: 'Học xong' })).toHaveCount(2);
+  await expect(log).not.toContainText('→'); // the made-up route is gone
+  const last = log.locator('li').last();
+  await expect(last).toBeVisible();
+  // one study day takes the whole card
+  expect((await last.boundingBox())!.width).toBeGreaterThan((await log.boundingBox())!.width - 60);
+  await page.screenshot({ path: test.info().outputPath('log.png'), animations: 'disabled' });
   await last.scrollIntoViewIfNeeded();
   await page.evaluate(() => { document.querySelectorAll('*').forEach((el) => { if (el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight; }); window.scrollTo(0, document.body.scrollHeight); });
-  const fab = await page.getByRole('button', { name: 'Mở chat với gia sư AI' }).boundingBox();
-  const row = await last.boundingBox();
-  expect(fab && row).toBeTruthy();
-  const overlaps = row!.y + row!.height > fab!.y && row!.y < fab!.y + fab!.height && row!.x + row!.width > fab!.x;
-  expect(overlaps).toBe(false);
+  const fab = page.getByRole('button', { name: 'Mở chat với gia sư AI' });
+  // polled: the page scrolls smoothly, so the first measurement can catch it halfway
+  await expect.poll(async () => {
+    const [f, row] = [await fab.boundingBox(), await last.boundingBox()];
+    return !!f && !!row && (row.y + row.height <= f.y || row.y >= f.y + f.height || row.x + row.width <= f.x);
+  }).toBe(true);
+});
+
+test('four whole days side by side, with totals, the icon of the place and what is left out', async ({ page }) => {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const row = (id: number, days: number, mode: string, minutes: number, status = 'completed') => ({
+    id: String(id), mode, departure: 'A', destination: 'B', targetMinutes: 25, actualMinutes: minutes, status, createdAt: ago(days),
+  });
+  const rows = [
+    row(1, 0, 'flight', 25), row(2, 0, 'cafe', 30), row(3, 1, 'train', 45), row(4, 2, 'library', 10, 'abandoned'), row(5, 2, 'free', 25),
+    ...[6, 7, 8, 9, 10, 11].map((id) => row(id, 3, 'flight', 10)), // a full day: more than is listed
+    row(12, 4, 'cafe', 25), // the fifth day
+  ];
+  await page.route('**/api/focus/history', (route) => route.fulfill({ json: rows }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/flights', { waitUntil: 'domcontentloaded' });
+  const log = page.getByRole('region', { name: 'Những lần học gần đây' });
+  await page.getByRole('button', { name: 'Nhật ký học gần đây' }).click({ timeout: 15_000 });
+  const headings = log.getByRole('heading', { level: 3 });
+  await expect(headings).toHaveCount(4);
+  await expect(headings.nth(0)).toHaveText('Hôm nay · 55 phút');
+  await expect(headings.nth(1)).toHaveText('Hôm qua · 45 phút');
+  await expect(headings.nth(3)).toContainText('· 60 phút'); // counts the sessions not listed
+  await expect(log).toContainText('+ 2 buổi nữa');
+  await expect(log.locator('li')).toHaveCount(9);
+  await expect(log.getByRole('img', { name: 'Dừng sớm' })).toHaveCount(1);
+  const boxes = await headings.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y })));
+  expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+  expect(boxes[3].x).toBeGreaterThan(boxes[0].x + 700);
+  const card = (await log.boundingBox())!;
+  const lastColumn = (await headings.nth(3).boundingBox())!;
+  expect(card.x + card.width - (lastColumn.x + lastColumn.width)).toBeLessThan(40); // no empty strip on the right
+  await log.scrollIntoViewIfNeeded();
+  await log.screenshot({ path: test.info().outputPath('days.png'), animations: 'disabled' });
+  await log.getByRole('button', { name: 'Xem cả 12 lần học' }).click();
+  await expect(headings).toHaveCount(5);
+  await expect(log.locator('li')).toHaveCount(12);
+  await log.getByRole('button', { name: 'Thu gọn' }).click();
+  await expect(log.locator('li')).toHaveCount(9);
+});
+
+test('a session whose time is up says so and offers its result, with the log heading still on the first screen', async ({ page }) => {
+  await page.addInitScript(([u]) => {
+    const owner = String(JSON.parse(u).id);
+    localStorage.setItem(`focus:run:v1:${owner}`, JSON.stringify({ mode: 'library', label: '', startedAt: Date.now() - 30 * 60_000, durationMs: 25 * 60_000, pausedAt: null, pausedMs: 0 }));
+  }, [user]);
+  await page.setViewportSize({ width: 1536, height: 704 });
+  await page.goto('/flights', { waitUntil: 'domcontentloaded' });
+  const result = page.getByRole('button', { name: 'Xem kết quả: Thư viện đêm' });
+  await expect(result).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Đã xong')).toBeVisible();
+  await expect(page.getByText('Đang học', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nhật ký học gần đây' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: test.info().outputPath('hub-over.png'), animations: 'disabled' });
+  await result.click();
+  await expect(page.getByText('Hoàn thành', { exact: true })).toBeVisible();
 });

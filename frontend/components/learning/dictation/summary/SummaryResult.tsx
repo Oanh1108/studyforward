@@ -1,32 +1,99 @@
 "use client";
 
 import { AlertCircle, ArrowRight, CheckCircle2, RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { SummaryEvaluation } from '@/lib/mediaApi';
+import { scriptLines } from '@/lib/dictation/script';
+import { translateToVietnamese } from '@/lib/dictation/translate';
 import { PASS_SCORE } from '@/lib/dictation/progress';
-import { primaryButton, quietButton } from '../PracticeParts';
+import { focusRing, primaryButton, quietButton } from '../PracticeParts';
 
 /** "W:", "M1:" at the start of a line of a TOEIC script. */
 const SPEAKER = /^([WM])(\d?):\s*/;
 
-function ScriptLine({ line }: { line: string }) {
+function ScriptLine({ line, meaning, playing, onPlay }: { line: string; meaning?: string; playing?: boolean; onPlay?: () => void }) {
   const who = SPEAKER.exec(line);
-  if (!who) return <p>{line}</p>;
+  const text = (
+    <>
+      <span lang="en" className="block">
+        {who && <strong className="font-extrabold text-[var(--brand-text)]">{who[1] === 'W' ? 'Nữ' : 'Nam'}{who[2] && ` ${who[2]}`}: </strong>}
+        {who ? line.slice(who[0].length) : line}
+      </span>
+      {meaning && <span className="block text-[var(--text-secondary)]">{meaning}</span>}
+    </>
+  );
+  if (!onPlay) return <div>{text}</div>;
   return (
-    <p>
-      <strong className="font-extrabold text-[var(--brand-text)]">{who[1] === 'W' ? 'Nữ' : 'Nam'}{who[2] && ` ${who[2]}`}:</strong> {line.slice(who[0].length)}
-    </p>
+    <button
+      type="button"
+      onClick={onPlay}
+      aria-pressed={playing}
+      title={playing ? 'Bấm để dừng' : 'Bấm để nghe câu này'}
+      className={`-mx-2 block w-[calc(100%+1rem)] rounded-xl px-2 py-1 text-left cursor-pointer ${focusRing} ${playing ? 'bg-[var(--brand-light)]' : 'hover:bg-[var(--bg-subtle)]'}`}
+    >
+      {text}
+    </button>
+  );
+}
+
+/** The Vietnamese of each line, by its text without the speaker mark; a line that cannot be had is left out. */
+function useLineMeanings(original: string) {
+  const [meanings, setMeanings] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    setFailed(false);
+    // one after another: the translation service turns away a burst
+    void (async () => {
+      for (const text of scriptLines(original)) {
+        try {
+          const out = await translateToVietnamese(text);
+          if (gone) return;
+          setMeanings((all) => ({ ...all, [text]: out }));
+        } catch {
+          if (!gone) setFailed(true);
+          return;
+        }
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [original, attempt]);
+  return { meanings, failed, retry: () => setAttempt((n) => n + 1) };
+}
+
+export function OriginalScript({ original, playingLine, onPlayLine }: { original: string; playingLine?: number | null; onPlayLine?: (index: number) => void }) {
+  const { meanings, failed, retry } = useLineMeanings(original);
+  return (
+    <section aria-label="Bản gốc và bản dịch" className="min-w-0">
+      <h3 className="text-sm font-extrabold text-[var(--text-primary)]">Bản gốc và bản dịch</h3>
+      {onPlayLine && <p className="text-xs text-[var(--text-secondary)]">Bấm vào một câu để nghe lại</p>}
+      <div className="mt-3 space-y-2.5 text-sm leading-6 text-[var(--text-primary)]">
+        {original.split('\n').map((line, i) => (
+          <ScriptLine key={i} line={line} meaning={meanings[scriptLines(line)[0] ?? '']} playing={playingLine === i} onPlay={onPlayLine && (() => onPlayLine(i))} />
+        ))}
+        {failed && (
+          <p role="alert" className="text-[var(--text-secondary)]">
+            Chưa dịch được hết.{' '}
+            <button type="button" onClick={retry} className="font-semibold text-[var(--brand-text)] hover:underline">
+              Thử lại
+            </button>
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 
 export function SummaryResult({
   result,
-  original,
   onRetry,
   onNext,
   embedded = false,
 }: {
   result: SummaryEvaluation;
-  original: string;
   onRetry: () => void;
   onNext?: () => void;
   embedded?: boolean;
@@ -78,22 +145,6 @@ export function SummaryResult({
           </div>
         ))}
       </div>
-
-      {result.idealSummary && (
-        <div className="rounded-2xl border border-[var(--border)] p-3">
-          <h3 className="text-sm font-extrabold text-[var(--brand-text)]">Tóm tắt mẫu</h3>
-          <p className="mt-1 text-sm leading-6 text-[var(--text-primary)]">{result.idealSummary}</p>
-        </div>
-      )}
-
-      <details className="rounded-2xl border border-[var(--border)] p-3 text-sm">
-        <summary className="cursor-pointer font-bold text-[var(--text-secondary)]">Xem bản gốc</summary>
-        <div className="mt-2 space-y-1 leading-6 text-[var(--text-primary)]">
-          {original.split('\n').map((line, i) => (
-            <ScriptLine key={i} line={line} />
-          ))}
-        </div>
-      </details>
     </section>
   );
 }

@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { CoursePlaylistAccess, CourseVideo, CourseVideoWatch, EVERYONE } from './course-video.entity.js';
-import type { CourseVideoDto } from './course-video.dto.js';
+import { CoursePlaylistAccess, CourseVideo, CourseVideoProgress, CourseVideoWatch, EVERYONE } from './course-video.entity.js';
+import type { CourseVideoDto, ProgressDto } from './course-video.dto.js';
 
 /** The id inside a YouTube link (watch, youtu.be, shorts, live, embed) or a bare id; null for anything else. */
 export function youtubeIdOf(value: string): string | null {
@@ -44,6 +44,10 @@ export function toVideo(dto: CourseVideoDto) {
   return { kind: dto.kind ?? 'test', title, testName, part: dto.part, description: dto.description?.trim() ?? '', youtubeId, fileUrl: youtube ? null : fileUrl!, coverUrl };
 }
 
+/** Past this share of a video it has been watched: the last seconds are goodbyes. */
+const FINISHED_AT = 0.95;
+const MIN_KEPT_SECONDS = 5;
+
 @Injectable()
 export class CourseVideoService {
   constructor(
@@ -53,16 +57,20 @@ export class CourseVideoService {
     private readonly watches: Repository<CourseVideoWatch>,
     @InjectRepository(CoursePlaylistAccess)
     private readonly access: Repository<CoursePlaylistAccess>,
+    @InjectRepository(CourseVideoProgress)
+    private readonly progress: Repository<CourseVideoProgress>,
   ) {}
 
   /** An admin sees everything; anybody else the public playlists and those granted to them. */
   async list(userId: number, isAdmin = false) {
-    const [all, watched, allowed, shared] = await Promise.all([
+    const [all, watched, allowed, shared, stopped] = await Promise.all([
       this.videos.find(),
       this.watches.find({ where: { userId } }),
       isAdmin ? null : this.allowedTests(userId),
       this.access.find({ where: { userId: EVERYONE } }),
+      this.progress.find({ where: { userId } }),
     ]);
+    const left = new Map(stopped.map((p) => [p.videoId, p]));
     const open = new Set(shared.map((r) => r.testName));
     const videos = allowed ? all.filter((v) => allowed.has(v.testName)) : all;
     const seen = new Set(watched.map((w) => w.videoId));
@@ -70,21 +78,34 @@ export class CourseVideoService {
     const order = new Intl.Collator('vi', { numeric: true });
     return videos
       .sort((a, b) => order.compare(a.testName, b.testName) || a.part - b.part || order.compare(a.title, b.title) || a.id - b.id)
-      .map((v) => ({ ...v, watched: seen.has(v.id), isPublic: open.has(v.testName) }));
+      .map((v) => ({
+        ...v,
+        watched: seen.has(v.id),
+        isPublic: open.has(v.testName),
+        durationSeconds: v.durationSeconds ?? left.get(v.id)?.durationSeconds ?? null,
+        positionSeconds: left.get(v.id)?.positionSeconds ?? 0,
+        lastPlayedAt: left.get(v.id)?.updatedAt ?? null,
+      }));
   }
 
   create(dto: CourseVideoDto) {
-    return this.videos.save(this.videos.create(toVideo(dto)));
+    return this.videos.save(this.videos.create({ ...toVideo(dto), durationSeconds: dto.durationSeconds ?? null }));
   }
 
   async update(id: number, dto: CourseVideoDto) {
     const video = await this.find(id);
-    return this.videos.save(Object.assign(video, toVideo(dto)));
+    const next = toVideo(dto);
+    // another recording: the old length and the places people stopped at mean nothing any more
+    const replaced = next.youtubeId !== video.youtubeId || next.fileUrl !== video.fileUrl;
+    if (replaced) await this.progress.delete({ videoId: id });
+    const durationSeconds = dto.durationSeconds ?? (replaced ? null : video.durationSeconds);
+    return this.videos.save(Object.assign(video, next, { durationSeconds }));
   }
 
   async remove(id: number) {
     const video = await this.find(id);
     await this.watches.delete({ videoId: id });
+    await this.progress.delete({ videoId: id });
     await this.videos.remove(video);
     return { success: true };
   }
@@ -121,11 +142,40 @@ export class CourseVideoService {
   }
 
   async setWatched(userId: number, videoId: number, watched: boolean, isAdmin = false) {
-    const video = await this.find(videoId);
-    if (!isAdmin && !(await this.allowedTests(userId)).has(video.testName)) throw new NotFoundException('Không tìm thấy video.');
-    if (watched) await this.watches.upsert({ userId, videoId }, ['userId', 'videoId']);
+    await this.watchable(userId, videoId, isAdmin);
+    if (watched) await this.markWatched(userId, videoId);
     else await this.watches.delete({ userId, videoId });
     return { success: true, watched };
+  }
+
+  /** Remembers where this account is in a video; near the end it counts as watched instead. */
+  async saveProgress(userId: number, videoId: number, dto: ProgressDto, isAdmin = false) {
+    const video = await this.watchable(userId, videoId, isAdmin);
+    // everyone sees the video's length, so only an admin's player may set it
+    if (isAdmin && dto.durationSeconds && dto.durationSeconds !== video.durationSeconds) {
+      await this.videos.update(videoId, { durationSeconds: dto.durationSeconds });
+    }
+    const length = video.durationSeconds ?? dto.durationSeconds ?? null;
+    if (length && dto.positionSeconds >= length * FINISHED_AT) {
+      await this.markWatched(userId, videoId);
+      return { watched: true };
+    }
+    // a few seconds is a look, not a place to come back to
+    if (dto.positionSeconds >= MIN_KEPT_SECONDS) {
+      await this.progress.upsert({ userId, videoId, positionSeconds: dto.positionSeconds, durationSeconds: length }, ['userId', 'videoId']);
+    }
+    return { watched: false };
+  }
+
+  private async markWatched(userId: number, videoId: number) {
+    await this.watches.upsert({ userId, videoId }, ['userId', 'videoId']);
+    await this.progress.delete({ userId, videoId });
+  }
+
+  private async watchable(userId: number, videoId: number, isAdmin: boolean) {
+    const video = await this.find(videoId);
+    if (!isAdmin && !(await this.allowedTests(userId)).has(video.testName)) throw new NotFoundException('Không tìm thấy video.');
+    return video;
   }
 
   private async find(id: number) {

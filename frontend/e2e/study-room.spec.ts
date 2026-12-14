@@ -34,10 +34,25 @@ test('a learner sees who else is studying, and the dashboard links to the room',
   const row = page.getByTestId('room-learner').filter({ hasText: 'Studymate' });
   await expect(row).toBeVisible();
   await expect(row).toContainText('Part 5 TOEIC');
-  await expect(row).toContainText('mục tiêu 45 phút');
-  await expect(page.getByRole('region', { name: 'Quán cà phê' })).toBeVisible();
+  // one or two learners get a large card with the time left in big figures
+  await expect(row.getByRole('timer')).toHaveText(/^\d{1,2}:\d{2}$/);
+  await expect(row).toContainText(/\d+ \/ 45 phút/);
+  await expect(row).toContainText('Quán cà phê');
+  await expect(page.getByRole('region', { name: 'Góc học khác' })).toContainText('Chưa có ai');
   await expect(page.getByRole('link', { name: /Vào học cùng/ })).toHaveAttribute('href', '/flights');
-  await expect(page.getByTestId('room-total')).toContainText('phút');
+  // the room shows no totals: those are for the admin
+  await expect(page.getByTestId('room-total')).toHaveCount(0);
+  await expect(page.getByTestId('room-today')).toHaveCount(0);
+  // one invitation only, and the card fits the screen
+  const invite = page.getByRole('button', { name: 'Sao chép link mời' });
+  await expect(invite).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Mời bạn vào chỗ trống' })).toHaveCount(0);
+  const box = (await row.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.screenshot({ path: test.info().outputPath('room.png'), animations: 'disabled' });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await invite.click();
+  await expect(page.getByRole('button', { name: 'Đã sao chép link' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: /Studymate/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Phòng học chung' }).first()).toHaveAttribute('aria-current', 'page');
 

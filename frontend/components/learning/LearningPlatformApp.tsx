@@ -22,7 +22,9 @@ import { DictationView } from './listening/DictationView';
 import { LearningPathsView } from './paths/LearningPathsView';
 import { ProgressTrackerView } from './analytics/ProgressTrackerView';
 import { LeaderboardView } from './leaderboard/LeaderboardView';
-import { StudyRoomView } from './community/StudyRoomView';
+import { CommunityView } from './community/CommunityView';
+import { MessagesView } from './messages/MessagesView';
+import { loginPath } from '@/lib/focus/invite';
 import { NotesView } from './notes/NotesView';
 import { TodoListView } from './todos/TodoListView';
 import { FocusPlayground } from './focus/FocusPlayground';
@@ -37,6 +39,8 @@ import { useRouter } from 'next/navigation';
 
 interface LearningPlatformAppProps {
   initialTab?: ActiveTab;
+  /** A page of its own that sits under "Tập trung" in the menu, shown instead of the playground. */
+  focusContent?: React.ReactNode;
 }
 
 const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>> = {
@@ -55,6 +59,7 @@ const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>>
   analytics: { title: 'Tiến độ' },
   leaderboard: { title: 'Đua top' },
   community: { title: 'Phòng học chung' },
+  messages: { title: 'Tin nhắn' },
   admin: { title: 'Quản trị' },
   profile: { title: 'Hồ sơ cá nhân' },
 };
@@ -63,12 +68,12 @@ const TAB_ROUTES: Partial<Record<ActiveTab, string>> = {
   dashboard: '/dashboard', overview: '/dashboard', paths: '/paths', courses: '/courses', dictation: '/dictation',
   speaking: '/speaking', communication: '/communication', vocabulary: '/vocabulary', study_board: '/study-board',
   srs: '/vocabulary/srs', notes: '/notes', todos: '/todos', focus: '/flights', profile: '/profile',
-  analytics: '/analytics', admin: '/admin', leaderboard: '/leaderboard', community: '/community',
+  analytics: '/analytics', admin: '/admin', leaderboard: '/leaderboard', community: '/community', messages: '/messages',
 };
 
 let clientHydrated = false;
 
-export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatformAppProps) {
+export function LearningPlatformApp({ initialTab = 'dashboard', focusContent }: LearningPlatformAppProps) {
   const { user, isAdmin, currentLanguage, isAuthenticated, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
@@ -169,7 +174,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
-      router.replace('/login');
+      router.replace(loginPath(window.location.pathname, window.location.search));
     }
   }, [authLoading, isAuthenticated, router]);
 
@@ -339,14 +344,16 @@ export function LearningPlatformApp({ initialTab = 'dashboard' }: LearningPlatfo
         return <ProgressTrackerView onNavigate={goToTab} />;
       case 'leaderboard':
         return <LeaderboardView />;
+      case 'messages':
+        return <MessagesView />;
       case 'community':
-        return <StudyRoomView />;
+        return <CommunityView />;
       case 'notes':
         return <NotesView onNavigate={goToTab} />;
       case 'todos':
         return <TodoListView onNavigate={goToTab} />;
       case 'focus':
-        return <FocusPlayground onNavigate={goToTab} dailyGoalMinutes={stats.dailyGoalMinutes} />;
+        return focusContent ?? <FocusPlayground onNavigate={goToTab} dailyGoalMinutes={stats.dailyGoalMinutes} />;
       case 'profile':
         return <ProfileView stats={stats} onUpdateStats={handleUpdateStats} onNavigate={goToTab} />;
       case 'admin':

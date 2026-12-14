@@ -1,0 +1,35 @@
+/* Life in the garden. The drawings mark their plants with .farm-plant. */
+.farm-plant { transform-box: fill-box; transform-origin: 50% 100%; animation: farm-sway 3.8s ease-in-out infinite; }
+li:nth-child(even) .farm-plant { animation-delay: -1.9s; }
+
+.farm-art { transform-origin: 50% 90%; }
+.farm-pop { animation: farm-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.4) 1; }
+.farm-glow { background: radial-gradient(closest-side, rgba(255, 214, 82, 0.75), rgba(255, 214, 82, 0)); animation: farm-glow 1.8s ease-in-out infinite; }
+.farm-lift { transition: transform 0.18s ease; }
+.farm-lift:hover { transform: translateY(-4px); }
+
+/* what flies out of a bed after sowing, watering, harvesting or unlocking */
+.farm-burst { position: absolute; left: 50%; top: 38%; z-index: 10; pointer-events: none; }
+.farm-burst > span { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 999px; opacity: 0; animation: farm-fly 0.95s ease-out forwards; }
+.farm-burst--plant > span { background: #8a5530; box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.25); }
+.farm-burst--grow > span { background: #53bdf0; border-radius: 0 999px 999px 999px; rotate: 45deg; box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.7); }
+.farm-burst--harvest > span,
+.farm-burst--unlock > span { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 0; background: #ffc93c; clip-path: polygon(50% 0, 63% 34%, 98% 35%, 70% 57%, 80% 91%, 50% 71%, 20% 91%, 30% 57%, 2% 35%, 37% 34%); }
+
+/* the home-grown food on its way to the character */
+.farm-meal { position: absolute; left: 50%; top: -12px; z-index: 10; width: 44px; height: 44px; pointer-events: none; animation: farm-meal 0.9s ease-in forwards; }
+
+.farm-bump { display: inline-block; animation: farm-bump 0.45s ease-out 1; }
+
+@keyframes farm-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes farm-pop { 0% { transform: scale(0.82); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes farm-glow { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes farm-fly { 0% { opacity: 1; transform: translate(0, 0) scale(0.6); } 55% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.1); } }
+@keyframes farm-meal { 0% { opacity: 0; transform: translate(60px, -30px) scale(1.1); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 70px) scale(0.4); } }
+@keyframes farm-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .farm-plant, .farm-pop, .farm-glow, .farm-bump { animation: none; }
+  .farm-burst, .farm-meal { display: none; }
+  .farm-lift, .farm-lift:hover { transition: none; transform: none; }
+}

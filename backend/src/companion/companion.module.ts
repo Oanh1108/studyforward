@@ -8,5 +8,6 @@ import { CompanionController } from './companion.controller.js';
   imports: [TypeOrmModule.forFeature([Companion, CompanionItem])],
   providers: [CompanionService],
   controllers: [CompanionController],
+  exports: [CompanionService],
 })
 export class CompanionModule {}

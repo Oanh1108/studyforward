@@ -56,12 +56,14 @@ type Saving = { state: 'saving' | 'failed' } | { state: 'saved'; folderId: numbe
 /** Every word kept from dictation goes into this notebook folder. */
 const FOLDER = 'Nghe chép';
 
-function Row({ text, ipa, meaning, phrase, active, alreadyInVocab, saving, onPlay, onSave }: {
+function Row({ text, ipa, meaning, phrase, active, tight, alreadyInVocab, saving, onPlay, onSave }: {
   text: string;
   ipa: string;
   meaning: string;
   phrase: boolean;
   active: boolean;
+  /** A long list sits closer together. */
+  tight?: boolean;
   alreadyInVocab?: boolean;
   saving?: Saving;
   onPlay: (slow?: boolean) => void;
@@ -72,7 +74,7 @@ function Row({ text, ipa, meaning, phrase, active, alreadyInVocab, saving, onPla
   return (
     <li className={`rounded-xl transition-colors ${active ? 'bg-[var(--brand-light)]' : 'hover:bg-[var(--bg-subtle)]'}`}>
       <div className="flex items-center gap-1.5 pr-1">
-        <button type="button" onMouseDown={keepFocus} onClick={() => onPlay()} className={`flex min-w-0 flex-1 items-start gap-2.5 rounded-xl px-2 py-1.5 text-left ${focusRing}`}>
+        <button type="button" onMouseDown={keepFocus} onClick={() => onPlay()} className={`flex min-w-0 flex-1 items-start gap-2.5 rounded-xl px-2 text-left ${tight ? 'py-0.5 leading-5' : 'py-1.5'} ${focusRing}`}>
           <Volume2 className={`mt-1 h-4 w-4 shrink-0 ${active ? 'text-[var(--brand-text)]' : 'text-[var(--text-muted)]'}`} aria-hidden="true" />
           <span className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-2">
@@ -133,7 +135,18 @@ function Row({ text, ipa, meaning, phrase, active, alreadyInVocab, saving, onPla
 }
 
 /** The words and phrases of a sentence with how they sound and what they mean there. */
-export function SentenceWords({ sentence, translation, study, onCount }: { sentence: string; translation?: string | null; study: ReturnType<typeof useWordStudy>; onCount?: (count: number | null) => void }) {
+export function SentenceWords({ sentence, translation, study, onCount, lines, title = 'Từ và cụm từ trong câu · bấm để nghe', limit }: {
+  sentence: string;
+  translation?: string | null;
+  study: ReturnType<typeof useWordStudy>;
+  onCount?: (count: number | null) => void;
+  /** When `sentence` is a longer stretch: its lines, so a saved word keeps the one it came from as its example. */
+  lines?: readonly string[];
+  title?: string;
+  /** Show this many at first and the rest on request. */
+  limit?: number;
+}) {
+  const [showAll, setShowAll] = useState(false);
   // undefined while the answer is on its way, null when there is none
   const [items, setItems] = useState<SentenceItem[] | null | undefined>(undefined);
   // without meanings, the single words and their transcriptions are still worth showing
@@ -192,7 +205,7 @@ export function SentenceWords({ sentence, translation, study, onCount }: { sente
         meaning: item.meaning || suggested?.meaning || (await translateToVietnamese(item.text)),
         ipa: item.ipa || suggested?.ipa,
         partOfSpeech: item.kind === 'phrase' ? 'khác' : suggested?.partOfSpeech,
-        example: sentence,
+        example: lines?.find((line) => line.toLowerCase().includes(item.text.toLowerCase())) ?? sentence,
         exampleTranslation: translation || undefined,
       });
       set({ state: 'saved', folderId, already: !!result.isDuplicate });
@@ -215,13 +228,15 @@ export function SentenceWords({ sentence, translation, study, onCount }: { sente
       setSavingAll(false);
     }
   };
+  // one more row is no longer than the button that would hide it
+  const folded = limit !== undefined && !showAll && list.length > limit + 1;
   const count = items === undefined ? null : list.length;
   useEffect(() => onCount?.(count), [count, onCount]);
 
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-[var(--text-muted)]">Từ và cụm từ trong câu · bấm để nghe</p>
+        <p className="text-xs font-semibold text-[var(--text-muted)]">{title}</p>
         {list.length > 0 && (
           unsavedItems.length > 0 ? (
             <button
@@ -255,7 +270,7 @@ export function SentenceWords({ sentence, translation, study, onCount }: { sente
         </p>
       )}
       <ul aria-label="Từ và cụm từ trong câu" className="space-y-0.5">
-        {list.map((item) => (
+        {(folded ? list.slice(0, limit) : list).map((item) => (
           <Row
             key={item.text}
             text={item.text}
@@ -263,6 +278,7 @@ export function SentenceWords({ sentence, translation, study, onCount }: { sente
             meaning={item.meaning}
             phrase={item.kind === 'phrase'}
             active={!!study.word && same(study.word, item.text)}
+            tight={limit !== undefined}
             alreadyInVocab={existingWords.has(item.text.trim().toLowerCase())}
             saving={saves[item.text]}
             onPlay={(slow) => void study.study(item.text, slow)}
@@ -270,6 +286,11 @@ export function SentenceWords({ sentence, translation, study, onCount }: { sente
           />
         ))}
       </ul>
+      {folded && (
+        <button type="button" onMouseDown={keepFocus} onClick={() => setShowAll(true)} className={`rounded-full px-2 py-1 text-sm font-semibold text-[var(--brand-text)] hover:underline ${focusRing}`}>
+          Xem thêm {list.length - limit!} từ
+        </button>
+      )}
     </div>
   );
 }

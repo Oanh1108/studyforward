@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { getFarmStars, addFarmStars } from "@/lib/farmSystem";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
-import { SHOW_FARM, playEffectSound } from "./shared";
+import { playEffectSound } from "./shared";
 import { ChevronLeft, ChevronRight, Flame, Lightbulb, Volume2 } from "lucide-react";
 import { focusRing } from "../dictation/PracticeParts";
 import { GameSummary } from "./GameSummary";
@@ -47,17 +46,6 @@ export function ListeningVocabGame({
   const [speechSpeed, setSpeechSpeed] = useState<0.8 | 1.0>(1.0);
   const [showHint, setShowHint] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [farmStars, setFarmStars] = useState<number>(getFarmStars());
-
-  useEffect(() => {
-    const handleStarsUpdate = (e: Event) => {
-      const detail = (e as CustomEvent<number>).detail;
-      if (typeof detail === "number") setFarmStars(detail);
-      else setFarmStars(getFarmStars());
-    };
-    window.addEventListener("farm-stars-updated", handleStarsUpdate);
-    return () => window.removeEventListener("farm-stars-updated", handleStarsUpdate);
-  }, []);
 
   const currentItem = queue[index];
   const targetStructure = currentItem ? analyzeWordStructure(currentItem.word) : null;
@@ -99,7 +87,6 @@ export function ListeningVocabGame({
     const run = correct ? streak + 1 : 0;
     setStreak(run);
     setBestStreak(Math.max(bestStreak, run));
-    if (correct) addFarmStars(100 * Math.min(run, 5));
   };
 
   const handleCheck = () => {
@@ -230,11 +217,6 @@ export function ListeningVocabGame({
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
         <div className="ml-auto flex items-center gap-2">
-          {SHOW_FARM && (
-            <Link href="/farm" className="rounded-full border border-emerald-500/30 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-              ⭐ {farmStars.toLocaleString()} · Nông Trại
-            </Link>
-          )}
           {streak > 1 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/10 px-3 py-1.5 text-sm font-bold text-orange-700 dark:text-orange-300">
               <Flame className="h-4 w-4" aria-hidden="true" /> Chuỗi {streak}

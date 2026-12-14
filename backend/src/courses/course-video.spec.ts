@@ -67,13 +67,14 @@ describe('CourseVideoService', () => {
   it('lists tests in number order and marks what this learner watched', async () => {
     const videos = { find: vi.fn(async () => [row(1, 'Test 10', 1), row(2, 'Test 2', 5), row(3, 'Test 2', 1)]) };
     const watches = { find: vi.fn(async () => [{ videoId: 3 }]) };
-    const list = await new CourseVideoService(videos as never, watches as never, { find: async () => [] } as never).list(7, true);
+    const none = { find: async () => [] } as never;
+    const list = await new CourseVideoService(videos as never, watches as never, none, none).list(7, true);
     expect(list.map((v) => [v.id, v.watched])).toEqual([[3, true], [2, false], [1, false]]);
   });
 
   it('answers not-found for a bad id instead of touching another row', async () => {
     const videos = { findOne: vi.fn(), remove: vi.fn() };
-    const service = new CourseVideoService(videos as never, { delete: vi.fn() } as never, {} as never);
+    const service = new CourseVideoService(videos as never, { delete: vi.fn() } as never, {} as never, {} as never);
     await expect(service.remove(Number('abc'))).rejects.toMatchObject({ status: 404 });
     expect(videos.findOne).not.toHaveBeenCalled();
   });
@@ -96,7 +97,7 @@ describe('playlist access', () => {
       return rows.filter((r) => ids.includes(r.userId));
     },
   };
-  const service = new CourseVideoService(videos as never, watches as never, grants as never);
+  const service = new CourseVideoService(videos as never, watches as never, grants as never, { find: async () => [], delete: async () => {} } as never);
 
   it('shows a learner only the granted playlists, and an admin all of them', async () => {
     expect((await service.list(7)).map((v) => v.id)).toEqual([1]);
@@ -126,7 +127,7 @@ describe('bulk playlist access', () => {
       upsert: async (rows: unknown, keys: unknown) => void upserts.push({ rows, keys }),
       delete: async (where: unknown) => void deletes.push(where),
     };
-    return { service: new CourseVideoService(videos as never, {} as never, grants as never), upserts, deletes };
+    return { service: new CourseVideoService(videos as never, {} as never, grants as never, {} as never), upserts, deletes };
   }
 
   it('grants one account every chosen playlist in one go, ignoring names that do not exist', async () => {

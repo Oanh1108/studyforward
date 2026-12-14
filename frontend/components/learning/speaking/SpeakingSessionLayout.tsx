@@ -89,7 +89,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
   return (
     <div className={screen}>
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg-card)]">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2.5">
           <button type="button" onClick={exit} aria-label="Lưu và thoát" title="Lưu và thoát" className={`-ml-2 inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focus}`}>
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </button>
@@ -119,7 +119,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl px-4 py-4 md:py-5">
+      <main className="mx-auto w-full max-w-3xl px-4 py-4 md:py-5">
         {syncError && <p role="status" className="mb-4 rounded-xl bg-amber-500/10 px-4 py-2 text-sm text-amber-800 dark:text-amber-200">Chưa lưu được tiến độ. Kiểm tra mạng; tiến độ sẽ được lưu ở câu tiếp theo.</p>}
         {prompt ? (
           <SentenceStage

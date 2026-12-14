@@ -13,6 +13,8 @@ import {
   IconShield,
 } from '@/components/learning/icons';
 import { getTabGroup } from '@/components/learning/Navigation';
+import { MessageCircle } from 'lucide-react';
+import { useUnreadMessages } from '@/lib/useUnreadMessages';
 
 interface MobileBottomBarProps {
   activeTab: ActiveTab;
@@ -23,12 +25,14 @@ const navItems: { id: ActiveTab | string; label: string; icon: React.ComponentTy
   { id: 'dashboard', label: 'Trang chủ', icon: IconHome, href: '/dashboard' },
   { id: 'vocabulary_hub', label: 'Từ vựng', icon: IconCards, href: '/vocabulary' },
   { id: 'tools', label: 'Công cụ', icon: IconPlay, href: '/notes' },
+  { id: 'messages', label: 'Tin nhắn', icon: MessageCircle, href: '/messages' },
   { id: 'analytics', label: 'Tiến độ', icon: IconFire, href: '/analytics' },
   { id: 'leaderboard', label: 'Đua top', icon: Trophy, href: '/leaderboard' },
 ];
 
 export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps) {
   const { isAdmin } = useAuth();
+  const unread = useUnreadMessages();
 
   const currentNavItems = isAdmin
     ? [...navItems, { id: 'admin' as ActiveTab, label: 'Quản trị', icon: IconShield, href: '/admin' }]
@@ -64,6 +68,9 @@ export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps
             <span className="text-[10px] tracking-tight mt-0.5">
               {item.label}
             </span>
+            {item.id === 'messages' && unread > 0 && (
+              <span aria-label={`${unread} tin chưa đọc hoặc lời mời`} className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{unread > 9 ? '9+' : unread}</span>
+            )}
           </Link>
         );
       })}

@@ -37,6 +37,10 @@ export class CourseVideo {
   @Column({ type: 'text', nullable: true })
   coverUrl: string | null;
 
+  /** Read from the player; null until someone who may set it has loaded the video. */
+  @Column({ type: 'int', nullable: true })
+  durationSeconds: number | null;
+
   @CreateDateColumn()
   createdAt: Date;
 
@@ -56,6 +60,30 @@ export class CourseVideoWatch {
 
   @Column()
   videoId: number;
+}
+
+/** Where an account stopped in a video it has not finished. */
+@Entity('course_video_progress')
+@Unique('UQ_course_video_progress', ['userId', 'videoId'])
+export class CourseVideoProgress {
+  @PrimaryGeneratedColumn({ primaryKeyConstraintName: 'PK_course_video_progress' })
+  id: number;
+
+  @Column()
+  userId: number;
+
+  @Column()
+  videoId: number;
+
+  @Column({ type: 'int' })
+  positionSeconds: number;
+
+  /** As this account's player saw it, so its bar can be drawn while the video's own length is unknown. */
+  @Column({ type: 'int', nullable: true })
+  durationSeconds: number | null;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
 }
 
 /** The user id that stands for every account: a playlist granted to it is public. */

@@ -35,3 +35,7 @@ test('progressOf is capped at 1 and safe with no target', () => {
 test('totalMinutes adds everyone up', () => {
   assert.equal(totalMinutes([{ startedAt: 0 }, { startedAt: 60_000 }], 180_000), 5);
 });
+
+test('a paused learner stops gaining minutes', () => {
+  assert.equal(totalMinutes([{ startedAt: 0, paused: true, elapsedMs: 120_000 }], 600_000), 2);
+});

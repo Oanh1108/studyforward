@@ -73,3 +73,20 @@ test('a length nothing comes close to takes the shortest of the longer videos', 
   assert.ok(videosAbout('train', 3).every((v) => v.minutes <= 20));
   assert.ok(videosAbout('train', 3).length > 0 && videosAbout('train', 170).length > 0);
 });
+
+test('the draw picks among the videos not watched yet', () => {
+  const [a, b, c] = SCENE_VIDEOS.library;
+  assert.equal(nextVideo([a, b, c], [a.id], [], 0)!.id, b.id);
+  assert.equal(nextVideo([a, b, c], [a.id], [], 1)!.id, c.id);
+  assert.equal(nextVideo([a, b, c], [a.id, b.id, c.id], [], 7)!.id, a.id);
+});
+
+test('every place has several videos of exactly each length on offer', () => {
+  for (const mode of ['flight', 'train', 'cafe', 'library'] as const) {
+    for (const minutes of [15, 25, 45, 60, 90]) {
+      const list = videosAbout(mode, minutes);
+      assert.ok(list.length >= 3, `${mode} ${minutes}: ${list.length}`);
+      assert.ok(list.every((v) => v.minutes === minutes || v.minutes === minutes + 1), `${mode} ${minutes}`);
+    }
+  }
+});

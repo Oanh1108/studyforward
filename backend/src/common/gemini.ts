@@ -46,3 +46,36 @@ export async function geminiFetch(apiKey: string, init: RequestInit, totalMs = N
   if (lastResponse) return lastResponse;
   throw lastError ?? new Error('Gemini request failed');
 }
+
+/**
+ * The same model fallback for a reply that arrives piece by piece (server-sent events). The time limit covers only the
+ * wait for the first byte: once a model starts answering, the caller's signal is what stops it.
+ */
+export async function geminiStream(apiKey: string, body: string, signal: AbortSignal, totalMs: number): Promise<Response> {
+  const deadline = Date.now() + totalMs;
+  let lastResponse: Response | undefined;
+  let lastError: unknown;
+
+  for (const model of MODELS) {
+    const left = deadline - Date.now();
+    if (left <= 0 || signal.aborted) break;
+    const slow = new AbortController();
+    const timer = setTimeout(() => slow.abort(), Math.min(TIMEOUT_MS, left));
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey.trim()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        signal: AbortSignal.any([signal, slow.signal]),
+      });
+      if (res.ok || !(RETRY_SAME_MODEL.has(res.status) || NEXT_MODEL.has(res.status))) return res;
+      lastResponse = res;
+    } catch (err) {
+      lastError = err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (lastResponse) return lastResponse;
+  throw lastError ?? new Error('Gemini request failed');
+}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// The folder page of "Từ vựng của tôi": folders are on the first screen, each says how many words it holds, an empty one
+// The folder page of "Từ vựng của tôi": folders are on the first screen with no counts or dates, an empty one
 // asks for words instead of offering to study, and only one action is filled.
 test.skip(process.env.E2E_MODE !== 'classic', 'needs a classic-mode build');
 
@@ -23,16 +23,16 @@ test.beforeAll(async ({ request }) => {
   expect(word.ok(), await word.text()).toBeTruthy();
 });
 
-test('folders sit on the first screen with their word counts and one filled action', async ({ page }, testInfo) => {
+test('folders sit on the first screen without counts and with one filled action', async ({ page }, testInfo) => {
   await page.addInitScript(([t, u]) => { localStorage.setItem('accessToken', t); localStorage.setItem('user', u); localStorage.setItem('rememberMe', 'true'); }, [token, user]);
   await page.setViewportSize({ width: 1536, height: 704 });
   await page.goto('/vocabulary', { waitUntil: 'domcontentloaded' });
 
   const full = page.getByRole('listitem').filter({ hasText: 'Có từ' });
   const empty = page.getByRole('listitem').filter({ hasText: 'Còn trống' });
-  await expect(full).toContainText('1 từ', { timeout: 20_000 });
-  await expect(full).toContainText('Vào học ngay');
-  await expect(empty).toContainText('0 từ');
+  await expect(full).toContainText('Vào học ngay', { timeout: 20_000 });
+  await expect(full).not.toContainText('Cập nhật');
+  await expect(page.getByText(/\d+ thư mục/)).toHaveCount(0);
   await expect(empty).toContainText('Thêm từ');
   await expect(empty).not.toContainText('Vào học ngay');
   await expect(empty).toBeInViewport({ ratio: 1 });

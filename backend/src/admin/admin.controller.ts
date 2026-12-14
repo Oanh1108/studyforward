@@ -46,6 +46,17 @@ export class AdminController {
     return this.presenceService.roster();
   }
 
+  // Who has studied, and for how long
+  @Get('study')
+  getStudyReport(
+    @Query('since') since?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.getStudyReport({ since, search, page: Number(page), limit: Number(limit) });
+  }
+
   // 2. User Management
   @Get('users')
   getUsers(

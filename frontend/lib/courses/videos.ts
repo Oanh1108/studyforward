@@ -17,6 +17,11 @@ export interface CourseVideo {
   fileUrl: string | null;
   coverUrl?: string | null;
   watched: boolean;
+  /** Seconds; null while nobody's player has read it. */
+  durationSeconds?: number | null;
+  /** Where this account stopped; 0 when not started or finished. */
+  positionSeconds?: number;
+  lastPlayedAt?: string | null;
   /** Its playlist is open to every account. */
   isPublic?: boolean;
 }
@@ -33,6 +38,8 @@ export interface VideoForm {
   youtube: string;
   fileUrl: string;
   coverUrl: string;
+  /** Read by the form's player from the chosen source; null when it has not (yet). */
+  durationSeconds: number | null;
 }
 
 export const partLabel = (part: number, kind: VideoKind = 'test') => (part === 0 ? (kind === 'theory' ? 'Chung' : 'Cả đề') : `Part ${part}`);
@@ -42,7 +49,7 @@ export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 export const MAX_COVER_BYTES = 4 * 1024 * 1024;
 export const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-export const emptyForm = (testName = '', kind: VideoKind = 'test'): VideoForm => ({ kind, title: '', testName, part: 0, description: '', source: 'youtube', youtube: '', fileUrl: '', coverUrl: '' });
+export const emptyForm = (testName = '', kind: VideoKind = 'test'): VideoForm => ({ kind, title: '', testName, part: 0, description: '', source: 'youtube', youtube: '', fileUrl: '', coverUrl: '', durationSeconds: null });
 
 export const formOf = (v: CourseVideo): VideoForm => ({
   kind: kindOf(v),
@@ -54,6 +61,7 @@ export const formOf = (v: CourseVideo): VideoForm => ({
   youtube: v.youtubeId ? `https://youtu.be/${v.youtubeId}` : '',
   fileUrl: v.fileUrl ?? '',
   coverUrl: v.coverUrl ?? '',
+  durationSeconds: null,
 });
 
 /** What is still missing, or null when the form can be saved. */
@@ -74,9 +82,37 @@ export function toPayload(form: VideoForm) {
     part: form.part,
     description: form.description.trim(),
     coverUrl: form.coverUrl,
+    ...(form.durationSeconds ? { durationSeconds: form.durationSeconds } : {}),
     ...(form.source === 'youtube' ? { youtube: form.youtube.trim() } : { fileUrl: form.fileUrl.trim() }),
   };
 }
+
+/** 24:15, or 1:02:15 past an hour. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+}
+
+type Played = Pick<CourseVideo, 'watched' | 'durationSeconds' | 'positionSeconds'>;
+
+/** Started and not finished. */
+export const isStarted = (v: Played) => !v.watched && (v.positionSeconds ?? 0) > 0;
+
+/** How far through, 0 to 1, or null when there is nothing to draw. */
+export const playedShare = (v: Played) => (isStarted(v) && v.durationSeconds ? Math.min(1, v.positionSeconds! / v.durationSeconds) : null);
+
+/** The line under a video's name. */
+export function progressText(v: Played): string {
+  if (v.watched) return 'Đã xem';
+  if (!isStarted(v)) return 'Chưa xem';
+  if (!v.durationSeconds) return `Đang xem dở ở ${clock(v.positionSeconds!)}`;
+  return `Còn ${Math.max(1, Math.ceil((v.durationSeconds - v.positionSeconds!) / 60))} phút`;
+}
+
+/** The unfinished videos, the one played last first. */
+export const toContinue = <T extends Played & { lastPlayedAt?: string | null }>(videos: T[], most = 3): T[] =>
+  videos.filter(isStarted).sort((a, b) => Date.parse(b.lastPlayedAt ?? '') - Date.parse(a.lastPlayedAt ?? '') || 0).slice(0, most);
 
 /** The year written in a test's name ("2026 - TEST 1"), or "Khác" when there is none. */
 export const yearOf = (testName: string) => testName.match(/20\d\d/)?.[0] ?? 'Khác';
@@ -147,3 +183,8 @@ export const FILE_TYPES = [
   'image/png',
   'image/webp',
 ];
+
+/** The videos test by test (tests keep the server's order), and within a test by part, then by title read as numbers. */
+export function inTestOrder<T extends { testName: string; part: number; title: string }>(videos: T[]): T[] {
+  return byTest(videos).flatMap((g) => [...g.videos].sort((a, b) => a.part - b.part || a.title.localeCompare(b.title, 'vi', { numeric: true })));
+}

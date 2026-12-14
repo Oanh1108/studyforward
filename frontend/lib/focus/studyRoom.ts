@@ -4,7 +4,13 @@ export interface RoomLearner {
   mode?: string;
   startedAt: number;
   targetMinutes: number;
+  paused?: boolean;
+  elapsedMs?: number;
 }
+
+/** The moment a learner's time is counted up to: now, or where they paused. */
+export const countedTo = (l: { startedAt: number; paused?: boolean; elapsedMs?: number }, now: number) =>
+  l.paused ? l.startedAt + (l.elapsedMs ?? 0) : now;
 
 /** Whole minutes since `startedAt`, never negative. */
 export function minutesSince(startedAt: number, now: number): number {
@@ -38,6 +44,6 @@ export function progressOf(startedAt: number, targetMinutes: number, now: number
 }
 
 /** Total minutes the whole room has studied so far. */
-export function totalMinutes(learners: { startedAt: number }[], now: number): number {
-  return learners.reduce((sum, l) => sum + minutesSince(l.startedAt, now), 0);
+export function totalMinutes(learners: { startedAt: number; paused?: boolean; elapsedMs?: number }[], now: number): number {
+  return learners.reduce((sum, l) => sum + minutesSince(l.startedAt, countedTo(l, now)), 0);
 }

@@ -35,6 +35,25 @@ export interface PresenceRoster {
   entries: PresenceEntry[];
 }
 
+export interface StudyReportRow {
+  id: number;
+  name: string;
+  email: string;
+  todayMinutes: number;
+  weekMinutes: number;
+  totalMinutes: number;
+  sessions: number;
+  lastStudiedAt: string | null;
+}
+
+export interface StudyReport {
+  summary: { learnersToday: number; minutesToday: number; minutesWeek: number };
+  users: StudyReportRow[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
 export interface AdminLogItem {
   id: number;
   adminId: number;
@@ -112,6 +131,12 @@ export const adminApi = {
   // Stats
   async getStats(): Promise<AdminStats> {
     return requestAdminApi<AdminStats>('/api/admin/stats');
+  },
+
+  async getStudyReport(params: { since: number; search?: string; page?: number }): Promise<StudyReport> {
+    const q = new URLSearchParams({ since: String(params.since), page: String(params.page ?? 1) });
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    return requestAdminApi<StudyReport>(`/api/admin/study?${q}`);
   },
 
   // Users

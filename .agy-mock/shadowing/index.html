@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyForward · Thiết kế lại màn hình Shadowing</title>
+  <style>
+    :root {
+      /* StudyForward soft light palette with dark green primary */
+      --bg-page: #f2f5f1;
+      --bg-card: #ffffff;
+      --bg-stage: #f6f9f6;
+      --bg-subtle: #edf2ec;
+      --bg-muted: #e3eae3;
+
+      --border: #d9e2d9;
+      --border-subtle: #e7ede7;
+
+      /* High-contrast readable text tokens (all clear WCAG AA >= 4.5:1) */
+      --text-primary: #14261e;
+      --text-secondary: #374c43;
+      --text-muted: #4e635a;
+      --text-inverse: #ffffff;
+
+      /* Dark green brand */
+      --brand: #155d44;
+      --brand-hover: #0f4935;
+      --brand-soft: #e6f2ec;
+      --brand-soft-hover: #d8ebe1;
+      --brand-text: #114e39;
+      --brand-ring: rgba(21, 93, 68, 0.24);
+
+      /* Semantic status colors (readable on white & soft tints) */
+      --ok-text: #146c43;
+      --ok-bar: #1f9d63;
+      --ok-bg: #e7f6ee;
+
+      --warn-text: #9a3d0a;
+      --warn-bar: #e3901f;
+      --warn-bg: #fff1db;
+      --warn-underline: #d97706;
+      --warn-border: #f3c98b;
+
+      --rec: #c52639;
+      --rec-hover: #a51d2d;
+      --rec-bg: #fdecef;
+      --rec-border: #f3b8c0;
+
+      --shadow-card: 0 12px 32px -10px rgba(16, 40, 30, 0.09), 0 2px 8px -2px rgba(16, 40, 30, 0.04);
+      --shadow-sm: 0 1px 3px rgba(16, 40, 30, 0.05), 0 4px 10px -3px rgba(16, 40, 30, 0.04);
+      --shadow-primary: 0 8px 20px -6px rgba(21, 93, 68, 0.42);
+
+      --radius-card: 24px;
+      --radius-stage: 18px;
+      --radius-bar: 15px;
+      --radius-pill: 999px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(50% 58% at 6% 4%, rgba(21, 93, 68, 0.08), transparent 68%),
+        radial-gradient(45% 55% at 95% 96%, rgba(227, 144, 31, 0.07), transparent 65%),
+        var(--bg-page);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100dvh;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    button, input, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+    }
+
+    /* Consistent, unmistakable keyboard focus ring */
+    :focus-visible {
+      outline: 2.5px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .btn-primary:focus-visible,
+    .btn-record:focus-visible {
+      outline: 2.5px solid #0b3325;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px var(--brand-ring);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* =========================================================
+       OUTER MOCKUP STATE SWITCHER (outside app frame)
+       ========================================================= */
+    .mock-switcher {
+      height: 34px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      background: #1b2823;
+      color: #dce6e1;
+      border-bottom: 1px solid #2b3c35;
+      font-size: 12px;
+      z-index: 40;
+    }
+
+    .mock-switcher__meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: #c7d6cf;
+      white-space: nowrap;
+    }
+
+    .mock-switcher__dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #36c989;
+      flex-shrink: 0;
+    }
+
+    .mock-switcher__controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #121c18;
+      padding: 2px;
+      border-radius: var(--radius-pill);
+      border: 1px solid #2d4038;
+    }
+
+    .mock-switcher__btn {
+      border: 0;
+      background: transparent;
+      color: #c3d3cc;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 11px;
+      border-radius: var(--radius-pill);
+      transition: background-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .mock-switcher__btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .mock-switcher__btn[aria-pressed="true"] {
+      background: #238664;
+      color: #ffffff;
+    }
+
+    .mock-switcher__btn:focus-visible {
+      outline: 2px solid #8ef0c3;
+      outline-offset: 1px;
+    }
+
+    .mock-switcher__hash {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: #9fb5ab;
+      white-space: nowrap;
+    }
+
+    /* =========================================================
+       APP SHELL (56px Icon Sidebar + Main Workspace)
+       ========================================================= */
+    .app-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      width: 100%;
+    }
+
+    .app-sidebar {
+      width: 56px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.88);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0;
+      gap: 6px;
+    }
+
+    .sidebar-brand {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--brand);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+      box-shadow: 0 4px 10px -4px rgba(21, 93, 68, 0.45);
+      flex-shrink: 0;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .sidebar-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .sidebar-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .sidebar-btn[aria-current="page"] {
+      background: var(--brand-soft);
+      color: var(--brand-text);
+    }
+
+    .sidebar-btn[aria-current="page"]::before {
+      content: "";
+      position: absolute;
+      left: -6px;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--brand);
+    }
+
+    .sidebar-avatar {
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: transparent;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sidebar-avatar__circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      border: 1px solid var(--border);
+      color: var(--brand-text);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 24px;
+    }
+
+    /* Main White Practice Card */
+    .practice-card {
+      width: 100%;
+      max-width: 960px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 12px 22px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* =========================================================
+       1. HEADER & 4-SEGMENT PROGRESS TRACK
+       ========================================================= */
+    .card-top {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .practice-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.4;
+    }
+
+    .back-btn {
+      margin-left: -8px;
+    }
+
+    .title-group {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .lesson-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lesson-sub {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Single clear counter wording */
+    .counter-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Mode Switch */
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 0 3px;
+      flex-shrink: 0;
+    }
+
+    .mode-tab {
+      min-height: 44px;
+      padding: 0 11px;
+      border: 0;
+      background: transparent;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .mode-tab__inner {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 10px;
+      margin: 0 -10px;
+      border-radius: var(--radius-pill);
+      transition: background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+    }
+
+    .mode-tab:hover .mode-tab__inner {
+      color: var(--text-primary);
+    }
+
+    .mode-tab[aria-selected="true"] .mode-tab__inner {
+      background: var(--bg-card);
+      color: var(--brand-text);
+      box-shadow: 0 1px 3px rgba(16, 40, 30, 0.10);
+    }
+
+    /* 4-Segment Progress Bar */
+    .progress-track {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      gap: 6px;
+    }
+
+    .progress-seg {
+      height: 6px;
+      flex: 1;
+      border-radius: var(--radius-pill);
+      background: var(--bg-muted);
+      transition: background-color 0.25s ease;
+    }
+
+    .progress-seg.is-current {
+      background: rgba(21, 93, 68, 0.42);
+    }
+
+    .progress-seg.is-ok {
+      background: var(--ok-bar);
+    }
+
+    .progress-seg.is-warn {
+      background: var(--warn-bar);
+    }
+
+    /* =========================================================
+       2. UNIFIED AUDIO PLAYER BAR (Sample + Your Voice + Loop)
+       ========================================================= */
+    .audio-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 54px;
+      padding: 4px 10px 4px 6px;
+      border-radius: var(--radius-bar);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+
+    .audio-bar.is-muted-by-mic {
+      opacity: 0.58;
+      background: var(--bg-stage);
+    }
+
+    .audio-play-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .play-sample-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .play-sample-btn:hover:not(:disabled) {
+      background: var(--brand-soft-hover);
+    }
+
+    .play-sample-btn.is-playing {
+      background: var(--brand);
+      color: var(--text-inverse);
+    }
+
+    .kbd-hint {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-stage);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      user-select: none;
+    }
+
+    .kbd-hint--on-brand {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+
+    /* Compact 'Nghe giọng bạn' button placed next to sample control */
+    .voice-compare-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-stage);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .voice-compare-btn:hover:not(:disabled) {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+    }
+
+    .voice-compare-btn.is-playing {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+    }
+
+    svg[hidden] { display: none !important; }
+    .voice-compare-btn[hidden] {
+      display: none;
+    }
+
+    .mini-eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+
+    .mini-eq i {
+      display: block;
+      width: 2.5px;
+      border-radius: 2px;
+      background: currentColor;
+      height: 5px;
+    }
+
+    .voice-compare-btn.is-playing .mini-eq i:nth-child(1) { animation: eq-bounce 0.7s infinite ease-in-out; }
+    .voice-compare-btn.is-playing .mini-eq i:nth-child(2) { animation: eq-bounce 0.7s 0.15s infinite ease-in-out; }
+    .voice-compare-btn.is-playing .mini-eq i:nth-child(3) { animation: eq-bounce 0.7s 0.3s infinite ease-in-out; }
+
+    @keyframes eq-bounce {
+      0%, 100% { height: 4px; }
+      50% { height: 12px; }
+    }
+
+    /* Seek slider with 44px vertical touch hit area */
+    .seek-wrap {
+      flex: 1;
+      min-width: 80px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      padding: 0 6px;
+      border-radius: 10px;
+      touch-action: none;
+    }
+
+    .seek-track {
+      position: relative;
+      width: 100%;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-muted);
+    }
+
+    .seek-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 34%;
+      border-radius: var(--radius-pill);
+      background: var(--brand);
+    }
+
+    .seek-thumb {
+      position: absolute;
+      top: 50%;
+      left: 34%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.5px solid var(--brand);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 1px 4px rgba(16, 40, 30, 0.18);
+    }
+
+    .audio-time {
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding: 0 4px;
+    }
+
+    .audio-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .audio-aux {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .loop-btn {
+      min-height: 44px;
+      padding: 0 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .loop-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .loop-btn[aria-pressed="true"] {
+      background: var(--brand-soft);
+      border-color: rgba(21, 93, 68, 0.35);
+      color: var(--brand-text);
+    }
+
+    .speed-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 8px;
+      border-radius: var(--radius-pill);
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .speed-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    /* =========================================================
+       3. UNIFIED HERO STAGE (Sentence + Mic + Result/Tabs)
+       ========================================================= */
+    .hero-stage {
+      background: var(--bg-stage);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-stage);
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .hero-stage.is-recording {
+      border-color: var(--rec-border);
+      background: linear-gradient(180deg, #fffafa 0%, #fdf4f5 100%);
+    }
+
+    /* Stage Top Row (Before & During Recording) */
+    .stage-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 10px 0 18px;
+      min-height: 48px;
+    }
+
+    .stage-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--brand-text);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .rec-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--rec-bg);
+      border: 1px solid var(--rec-border);
+      color: var(--rec);
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rec-badge__dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--rec);
+      animation: rec-pulse 1.15s infinite ease-in-out;
+    }
+
+    @keyframes rec-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    .stage-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .tool-btn {
+      min-height: 44px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      background: var(--bg-card);
+      color: var(--text-primary);
+    }
+
+    .tool-btn[aria-pressed="true"] {
+      background: var(--brand-soft);
+      color: var(--brand-text);
+    }
+
+    /* Stage Body (Before & During) */
+    .stage-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px 24px 16px;
+      gap: 14px;
+    }
+
+    /* HERO SENTENCE: 32-36px centered */
+    .hero-sentence {
+      margin: 0;
+      font-size: clamp(25px, 2.8vw, 34px);
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      line-height: 1.26;
+      color: var(--text-primary);
+      max-width: 780px;
+      text-wrap: balance;
+    }
+
+    .hero-sentence--hidden {
+      font-size: 15px;
+      font-weight: 500;
+      font-style: italic;
+      color: var(--text-muted);
+      letter-spacing: 0;
+      padding: 8px 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.7);
+      border: 1px dashed var(--border);
+    }
+
+    .hero-meaning {
+      margin: -6px 0 0;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    /* Live Waveform during recording */
+    .live-wave {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 30px;
+      padding: 0 12px;
+    }
+
+    .live-wave span {
+      display: block;
+      width: 4px;
+      border-radius: 4px;
+      background: var(--rec);
+      height: 8px;
+      animation: wave-live 0.95s ease-in-out infinite;
+    }
+
+    .live-wave span:nth-child(2n) { animation-delay: 0.14s; }
+    .live-wave span:nth-child(3n) { animation-delay: 0.28s; }
+    .live-wave span:nth-child(4n) { animation-delay: 0.42s; }
+    .live-wave span:nth-child(5n) { animation-delay: 0.56s; }
+
+    @keyframes wave-live {
+      0%, 100% { height: 7px; opacity: 0.45; }
+      50% { height: 28px; opacity: 1; }
+    }
+
+    .mic-action-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .btn-primary {
+      min-height: 46px;
+      padding: 0 24px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(180deg, #196b4f 0%, var(--brand) 100%);
+      color: var(--text-inverse);
+      font-size: 14.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      box-shadow: var(--shadow-primary);
+      transition: filter 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-primary--hero {
+      min-height: 50px;
+      padding: 0 28px;
+      font-size: 15px;
+    }
+
+    .btn-record {
+      min-height: 50px;
+      padding: 0 28px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--rec);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      white-space: nowrap;
+      box-shadow: 0 0 0 0 rgba(197, 38, 57, 0.36), 0 8px 20px -6px rgba(197, 38, 57, 0.48);
+      animation: record-ring 1.8s infinite ease-out;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-record:hover {
+      background: var(--rec-hover);
+    }
+
+    @keyframes record-ring {
+      0% { box-shadow: 0 0 0 0 rgba(197, 38, 57, 0.36), 0 8px 20px -6px rgba(197, 38, 57, 0.45); }
+      70% { box-shadow: 0 0 0 11px rgba(197, 38, 57, 0), 0 8px 20px -6px rgba(197, 38, 57, 0.45); }
+      100% { box-shadow: 0 0 0 0 rgba(197, 38, 57, 0), 0 8px 20px -6px rgba(197, 38, 57, 0.45); }
+    }
+
+    .stage-caption {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================
+       AFTER RECORDING: TABS + DIRECT COLOURED HERO SENTENCE
+       ========================================================= */
+    .stage-after {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .stage-tabs-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 10px 0 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.55);
+      border-radius: var(--radius-stage) var(--radius-stage) 0 0;
+    }
+
+    .result-tablist {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .result-tab {
+      min-height: 44px;
+      padding: 0 2px;
+      margin-bottom: -1px;
+      border: 0;
+      border-bottom: 2.5px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .result-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .result-tab[aria-selected="true"] {
+      color: var(--brand-text);
+      border-bottom-color: var(--brand);
+    }
+
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+      font-size: 11.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tab-note-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--brand);
+      display: none;
+    }
+
+    .tab-note-dot.is-visible {
+      display: inline-block;
+    }
+
+    .stage-tabs-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 12.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .retry-mic-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 0;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .retry-mic-btn__pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .retry-mic-btn:hover .retry-mic-btn__pill {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+    }
+
+    /* Tab Panel: Kết quả */
+    .tab-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    .panel-result {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px 20px 12px;
+      gap: 8px;
+    }
+
+    /* Big sentence with direct word-by-word colouring */
+    .scored-sentence {
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 2px 6px;
+      max-width: 820px;
+    }
+
+    .hero-word {
+      min-height: 44px;
+      padding: 0 6px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      font-size: clamp(25px, 2.8vw, 34px);
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      display: inline-flex;
+      align-items: center;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .hero-word:hover {
+      background: var(--brand-soft);
+    }
+
+    .hero-word.is-ok {
+      color: var(--ok-text);
+    }
+
+    .hero-word.is-miss {
+      color: var(--warn-text);
+      background: var(--warn-bg);
+      text-decoration: underline;
+      text-decoration-color: var(--warn-underline);
+      text-decoration-thickness: 2.5px;
+      text-underline-offset: 5px;
+    }
+
+    .hero-word.is-miss:hover {
+      background: #ffe4bc;
+    }
+
+    .hero-word.is-selected {
+      box-shadow: inset 0 0 0 2px var(--brand);
+    }
+
+    .result-meaning {
+      margin: -2px 0 0;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 14px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-swatch--ok { background: var(--ok-bar); }
+    .legend-swatch--miss { background: var(--warn-underline); }
+
+    /* Compact feedback bar: Heard + Extra */
+    .feedback-strip {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 8px 14px;
+      margin-top: 2px;
+      border-radius: 13px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      text-align: left;
+      font-size: 13.5px;
+    }
+
+    .feedback-heard {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+
+    .feedback-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .feedback-heard__text {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .feedback-extra {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .extra-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 7px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: line-through;
+      text-decoration-thickness: 1.5px;
+    }
+
+    .word-ipa-bar {
+      min-height: 22px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .word-ipa-bar strong {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .word-ipa-pill {
+      padding: 1px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    /* Tab Panel: Từ vựng (2) */
+    .panel-vocab {
+      padding: 8px 18px 12px;
+      gap: 6px;
+    }
+
+    .vocab-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 44px;
+    }
+
+    .vocab-head__label {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .save-all-btn {
+      min-height: 44px;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .save-all-btn__pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-soft);
+      color: var(--brand-text);
+      font-size: 12px;
+      font-weight: 700;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .save-all-btn:hover:not(:disabled) .save-all-btn__pill {
+      background: var(--brand);
+      color: #ffffff;
+    }
+
+    .save-all-btn.is-done .save-all-btn__pill {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    .vocab-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .vocab-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px 4px 6px;
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .vocab-item:hover {
+      border-color: var(--border);
+    }
+
+    .vocab-item.is-speaking {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+    }
+
+    .vocab-main-btn {
+      flex: 1;
+      min-width: 0;
+      min-height: 48px;
+      padding: 6px 8px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .vocab-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .vocab-word-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 7px;
+    }
+
+    .vocab-word {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .vocab-ipa {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .vocab-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+
+    .vocab-meaning {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .vocab-action-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--bg-stage);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .vocab-action-btn:hover {
+      background: var(--brand-soft);
+      color: var(--brand-text);
+    }
+
+    .vocab-action-btn.is-saved {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    /* Tab Panel: Ghi chú */
+    .panel-note {
+      padding: 8px 18px 12px;
+      gap: 6px;
+    }
+
+    .note-chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      min-height: 44px;
+    }
+
+    .note-chips-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .chip-btn {
+      min-height: 44px;
+      padding: 0 2px;
+      border: 0;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .chip-btn__pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 700;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .chip-btn:hover .chip-btn__pill {
+      border-color: var(--brand);
+      color: var(--brand-text);
+    }
+
+    .chip-btn--miss .chip-btn__pill {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .note-textarea {
+      width: 100%;
+      height: 110px;
+      resize: none;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      padding: 10px 14px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .note-textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .note-textarea:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px var(--brand-ring);
+    }
+
+    .note-status {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 20px;
+    }
+
+    .note-status.is-saved {
+      color: var(--ok-text);
+    }
+
+    /* =========================================================
+       4. BOTTOM ACTION FOOTER
+       ========================================================= */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .footer-left,
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-outline {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--bg-stage);
+      border-color: #bcc8bc;
+      color: var(--text-primary);
+    }
+
+    .btn-outline:disabled {
+      opacity: 0.42;
+    }
+
+    .btn-outline--icon {
+      min-width: 44px;
+      padding: 0 12px;
+    }
+
+    /* Outlined brand self-rating: clearly secondary to the filled Mic CTA */
+    .btn-outline--brand {
+      border: 1.5px solid var(--brand);
+      color: var(--brand-text);
+      background: var(--bg-card);
+    }
+
+    .btn-outline--brand:hover:not(:disabled) {
+      background: var(--brand-soft);
+      border-color: var(--brand-hover);
+      color: var(--brand-hover);
+    }
+
+    .btn-outline--warn-icon svg {
+      color: var(--warn-underline);
+    }
+
+    .btn-next {
+      min-height: 44px;
+      padding: 0 22px;
+      font-size: 14px;
+    }
+
+    /* Toast feedback for prototype interactions */
+    .proto-toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      background: #172721;
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .proto-toast.is-open {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* =========================================================
+       STATE VISIBILITY CONTROL
+       ========================================================= */
+    [data-view-only] {
+      display: none !important;
+    }
+
+    body[data-state="truoc"] [data-view-only~="truoc"],
+    body[data-state="dang"] [data-view-only~="dang"],
+    body[data-state="sau"] [data-view-only~="sau"] {
+      display: flex !important;
+    }
+
+    body[data-state="truoc"] span[data-view-only~="truoc"],
+    body[data-state="dang"] span[data-view-only~="dang"],
+    body[data-state="sau"] span[data-view-only~="sau"],
+    body[data-state="truoc"] button[data-view-only~="truoc"],
+    body[data-state="dang"] button[data-view-only~="dang"],
+    body[data-state="sau"] button[data-view-only~="sau"] {
+      display: inline-flex !important;
+    }
+
+    /* =========================================================
+       RESPONSIVE: MOBILE 390px (scrolling ok, primary reachable)
+       ========================================================= */
+    @media (max-width: 767px) {
+      .mock-switcher {
+        height: auto;
+        min-height: 36px;
+        padding: 5px 10px;
+        justify-content: center;
+      }
+
+      .mock-switcher__meta,
+      .mock-switcher__hash {
+        display: none;
+      }
+
+      .app-sidebar {
+        display: none;
+      }
+
+      .workspace {
+        justify-content: flex-start;
+        padding: 10px 10px 0;
+      }
+
+      .practice-card {
+        border-radius: 20px;
+        padding: 12px 14px 0;
+        gap: 10px;
+      }
+
+      .practice-header {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .title-group {
+        flex-basis: calc(100% - 54px);
+      }
+
+      .counter-pill {
+        order: 2;
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+
+      .mode-switch {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .mode-tab {
+        flex: 1;
+        justify-content: center;
+        padding: 0 8px;
+        font-size: 12.5px;
+      }
+
+      .mode-tab__inner {
+        width: 100%;
+        justify-content: center;
+        padding: 7px 10px;
+        margin: 0 -8px;
+      }
+
+      /* Audio bar wraps into 2 neat rows on 390px */
+      .audio-bar {
+        flex-wrap: wrap;
+        padding: 6px 8px;
+        row-gap: 4px;
+      }
+
+      .kbd-hint,
+      .audio-divider,
+      .volume-btn {
+        display: none;
+      }
+
+      .audio-play-group {
+        order: 1;
+      }
+
+      .seek-wrap {
+        order: 2;
+        min-width: 110px;
+      }
+
+      .audio-time {
+        order: 3;
+      }
+
+      .speed-btn {
+        order: 4;
+      }
+
+      .voice-compare-btn {
+        order: 5;
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+
+      .audio-aux {
+        order: 6;
+        flex: 1 1 auto;
+        justify-content: flex-end;
+      }
+
+      .loop-btn {
+        border-color: var(--border);
+        background: var(--bg-stage);
+        width: 100%;
+        justify-content: center;
+      }
+
+      .hero-stage {
+        min-height: 260px;
+      }
+
+      .stage-top-bar {
+        flex-wrap: wrap;
+        padding: 6px 10px 0 12px;
+      }
+
+      .stage-center {
+        padding: 12px 14px 16px;
+      }
+
+      .hero-sentence,
+      .hero-word {
+        font-size: 26px;
+      }
+
+      .btn-primary--hero,
+      .btn-record {
+        width: 100%;
+      }
+
+      .stage-tabs-header {
+        flex-wrap: wrap;
+        padding: 4px 10px 0 12px;
+        gap: 4px;
+      }
+
+      .result-tablist {
+        gap: 14px;
+      }
+
+      .stage-tabs-actions {
+        width: 100%;
+        justify-content: space-between;
+        padding-bottom: 4px;
+      }
+
+      .panel-result {
+        padding: 12px 12px 14px;
+      }
+
+      .feedback-strip {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      .panel-vocab,
+      .panel-note {
+        padding: 8px 12px 12px;
+      }
+
+      .vocab-head {
+        flex-wrap: wrap;
+      }
+
+      /* Sticky footer keeps primary action reachable on mobile */
+      .card-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 20;
+        margin: 0 -14px;
+        padding: 10px 14px 12px;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(8px);
+        border-radius: 0 0 20px 20px;
+        box-shadow: 0 -6px 18px -8px rgba(16, 40, 30, 0.14);
+      }
+
+      .footer-right {
+        flex: 1;
+        justify-content: flex-end;
+      }
+
+      .footer-right .btn-next {
+        flex: 1;
+      }
+
+      .footer-right .btn-outline {
+        padding: 0 12px;
+        font-size: 13px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-state="truoc">
+  <!-- =========================================================
+       OUTER STATE SWITCHER (outside app frame; supports #truoc, #dang, #sau)
+       ========================================================= -->
+  <div class="mock-switcher" role="region" aria-label="Chuyển trạng thái mockup">
+    <div class="mock-switcher__meta">
+      <span class="mock-switcher__dot" aria-hidden="true"></span>
+      <span>Mockup · Shadowing</span>
+    </div>
+    <div class="mock-switcher__controls" role="group" aria-label="Chọn trạng thái màn hình">
+      <button type="button" class="mock-switcher__btn" data-set-state="truoc" aria-pressed="true">Trước khi thu</button>
+      <button type="button" class="mock-switcher__btn" data-set-state="dang" aria-pressed="false">Đang thu</button>
+      <button type="button" class="mock-switcher__btn" data-set-state="sau" aria-pressed="false">Sau khi thu</button>
+    </div>
+    <span class="mock-switcher__hash" id="hash-label">#truoc</span>
+  </div>
+
+  <!-- =========================================================
+       APP FRAME (56px Icon Sidebar + Main Shadowing Screen)
+       ========================================================= -->
+  <div class="app-shell">
+    <!-- 56px Icon Sidebar -->
+    <aside class="app-sidebar" aria-label="Điều hướng chính">
+      <div class="sidebar-brand" title="StudyForward" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+          <path d="m9 9.5 3 2.5-3 2.5" />
+        </svg>
+      </div>
+      <nav class="sidebar-nav" aria-label="Các mục học tập">
+        <button type="button" class="sidebar-btn" aria-label="Trang chủ" title="Trang chủ">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+            <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
+        </button>
+        <button type="button" class="sidebar-btn" aria-current="page" aria-label="Luyện nghe & Shadowing" title="Luyện nghe & Shadowing">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+          </svg>
+        </button>
+        <button type="button" class="sidebar-btn" aria-label="Sổ từ vựng" title="Sổ từ vựng">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 7v14" />
+            <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+          </svg>
+        </button>
+        <button type="button" class="sidebar-btn" aria-label="Ghi chú" title="Ghi chú">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+            <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+            <path d="M10 13H8" />
+            <path d="M16 17H8" />
+            <path d="M16 13h-2" />
+          </svg>
+        </button>
+        <button type="button" class="sidebar-btn" aria-label="Tiến độ học" title="Tiến độ học">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+            <path d="M18 17V9" />
+            <path d="M13 17V5" />
+            <path d="M8 17v-3" />
+          </svg>
+        </button>
+      </nav>
+      <button type="button" class="sidebar-avatar" aria-label="Tài khoản học viên" title="Tài khoản học viên">
+        <span class="sidebar-avatar__circle">M</span>
+      </button>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="workspace">
+      <section class="practice-card" aria-label="Phiên luyện Shadowing">
+        <!-- 1. HEADER + PROGRESS BAR -->
+        <div class="card-top">
+          <header class="practice-header">
+            <button type="button" class="icon-btn back-btn" aria-label="Quay lại danh sách bài" title="Thoát">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 19-7-7 7-7" />
+                <path d="M19 12H5" />
+              </svg>
+            </button>
+
+            <div class="title-group">
+              <h1 class="lesson-title">ETS 2026 · Test 1</h1>
+              <p class="lesson-sub">Part 2 · Hỏi – đáp</p>
+            </div>
+
+            <!-- One clear counter wording -->
+            <span class="counter-pill" aria-label="Câu 7, đoạn 1 trên 4, câu hỏi">Câu 7 · Đoạn 1/4: câu hỏi</span>
+
+            <!-- Mode switch -->
+            <div class="mode-switch" role="tablist" aria-label="Chế độ luyện tập">
+              <button type="button" role="tab" aria-selected="false" class="mode-tab" id="mode-dictation">
+                <span class="mode-tab__inner">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+                  </svg>
+                  Chép chính tả
+                </span>
+              </button>
+              <button type="button" role="tab" aria-selected="true" class="mode-tab" id="mode-shadowing">
+                <span class="mode-tab__inner">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" x2="12" y1="19" y2="22" />
+                  </svg>
+                  Shadowing
+                </span>
+              </button>
+            </div>
+          </header>
+
+          <!-- 4-segment progress track (amber = still hard, green = fine) -->
+          <ol class="progress-track" aria-label="Tiến độ 4 đoạn trong câu 7 (xanh: đọc ổn, cam: còn khó)">
+            <li class="progress-seg is-current" id="seg-1" aria-current="step" title="Đoạn 1/4: đang luyện"></li>
+            <li class="progress-seg" title="Đoạn 2/4: chưa luyện"></li>
+            <li class="progress-seg" title="Đoạn 3/4: chưa luyện"></li>
+            <li class="progress-seg" title="Đoạn 4/4: chưa luyện"></li>
+          </ol>
+        </div>
+
+        <!-- 2. UNIFIED AUDIO PLAYER (Sample + 'Nghe giọng bạn' + 'Lặp câu') -->
+        <div class="audio-bar" id="audio-bar" role="region" aria-label="Điều khiển âm thanh">
+          <div class="audio-play-group">
+            <button
+              type="button"
+              class="play-sample-btn"
+              id="btn-play-sample"
+              aria-label="Nghe câu mẫu"
+              aria-pressed="false"
+              title="Nghe câu mẫu (Ctrl)"
+            >
+              <svg class="icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="7 4 20 12 7 20 7 4" />
+              </svg>
+              <svg class="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+            </button>
+            <kbd class="kbd-hint" aria-hidden="true">Ctrl</kbd>
+          </div>
+
+          <!-- Replaces native <audio>: compact comparison button right next to sample play -->
+          <button
+            type="button"
+            class="voice-compare-btn"
+            id="btn-play-voice"
+            data-view-only="sau"
+            aria-pressed="false"
+            aria-label="Nghe lại giọng thu âm của bạn"
+            title="So sánh nhanh với câu mẫu"
+          >
+            <span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="voice-compare-label">Nghe giọng bạn</span>
+          </button>
+
+          <!-- Seek Slider -->
+          <div
+            class="seek-wrap"
+            id="seek-slider"
+            role="slider"
+            tabindex="0"
+            aria-label="Vị trí âm thanh mẫu"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="34"
+          >
+            <div class="seek-track">
+              <div class="seek-fill" id="seek-fill"></div>
+              <div class="seek-thumb" id="seek-thumb"></div>
+            </div>
+          </div>
+
+          <span class="audio-time" id="audio-time" aria-hidden="true">0:01 / 0:03</span>
+
+          <span class="audio-divider" aria-hidden="true"></span>
+
+          <!-- Loop moved into the player bar -->
+          <div class="audio-aux">
+            <button type="button" class="loop-btn" id="btn-loop" aria-pressed="false" title="Tự động lặp câu mẫu">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m17 2 4 4-4 4" />
+                <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                <path d="m7 22-4-4 4-4" />
+                <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+              </svg>
+              <span id="loop-label">Lặp câu</span>
+            </button>
+
+            <button type="button" class="speed-btn" id="btn-speed" aria-label="Tốc độ phát, đang 1x" title="Đổi tốc độ phát">1x</button>
+
+            <button type="button" class="icon-btn volume-btn" id="btn-volume" aria-label="Tắt tiếng âm thanh mẫu" aria-pressed="false" title="Âm lượng">
+              <svg class="icon-vol-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                <path d="M16 9a5 5 0 0 1 0 6" />
+                <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+              </svg>
+              <svg class="icon-vol-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true">
+                <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                <line x1="22" x2="16" y1="9" y2="15" />
+                <line x1="16" x2="22" y1="9" y2="15" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. UNIFIED HERO STAGE CARD (Sentence + Mic + Result/Tabs) -->
+        <div class="hero-stage" id="hero-stage">
+          <!-- ===== STATE: TRƯỚC KHI THU & ĐANG THU ===== -->
+          <div class="stage-top-bar" data-view-only="truoc dang">
+            <span class="stage-eyebrow" data-view-only="truoc">Câu mẫu · Nói nhại</span>
+            <span class="rec-badge" data-view-only="dang" role="status" aria-live="polite">
+              <span class="rec-badge__dot" aria-hidden="true"></span>
+              <span id="rec-timer">Đang thu âm · 0:02</span>
+            </span>
+
+            <div class="stage-tools">
+              <button type="button" class="tool-btn" id="btn-toggle-meaning" aria-pressed="false">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m5 8 6 6" />
+                  <path d="m4 14 6-6 2-3" />
+                  <path d="M2 5h12" />
+                  <path d="M7 2h1" />
+                  <path d="m22 22-5-10-5 10" />
+                  <path d="M14 18h6" />
+                </svg>
+                <span id="meaning-btn-label">Xem nghĩa</span>
+              </button>
+              <button type="button" class="tool-btn" id="btn-toggle-text" aria-pressed="false">
+                <svg class="icon-eye-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                  <path d="m2 2 20 20" />
+                </svg>
+                <svg class="icon-eye-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true">
+                  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <span id="text-btn-label">Ẩn chữ</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="stage-center" data-view-only="truoc dang">
+            <p class="hero-sentence" id="pre-sentence">Where is the conference being held?</p>
+            <p class="hero-meaning" id="pre-meaning" hidden>Hội nghị được tổ chức ở đâu?</p>
+
+            <!-- Live level waveform only while recording -->
+            <div class="live-wave" data-view-only="dang" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+
+            <!-- Primary CTA inside the Hero card -->
+            <div class="mic-action-stack" data-view-only="truoc">
+              <button type="button" class="btn-primary btn-primary--hero" id="btn-start-mic">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" x2="12" y1="19" y2="22" />
+                </svg>
+                Bấm để nói nhại
+              </button>
+              <p class="stage-caption">Chỉ lần đọc chấm bằng mic mới tính vào tiến độ đề.</p>
+            </div>
+
+            <div class="mic-action-stack" data-view-only="dang">
+              <button type="button" class="btn-record" id="btn-stop-mic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="3" />
+                </svg>
+                Dừng &amp; chấm điểm
+              </button>
+              <p class="stage-caption">Âm thanh mẫu tạm dừng để không lẫn vào bản thu của bạn.</p>
+            </div>
+          </div>
+
+          <!-- ===== STATE: SAU KHI THU (Tabs + Direct Coloured Hero Sentence) ===== -->
+          <div class="stage-after" data-view-only="sau">
+            <div class="stage-tabs-header">
+              <div class="result-tablist" role="tablist" aria-label="Chi tiết sau khi thu">
+                <button type="button" role="tab" id="tab-ketqua" aria-controls="panel-ketqua" aria-selected="true" class="result-tab" data-tab="ketqua">
+                  Kết quả
+                </button>
+                <button type="button" role="tab" id="tab-tuvung" aria-controls="panel-tuvung" aria-selected="false" class="result-tab" data-tab="tuvung">
+                  Từ vựng <span class="tab-count">2</span>
+                </button>
+                <button type="button" role="tab" id="tab-ghichu" aria-controls="panel-ghichu" aria-selected="false" class="result-tab" data-tab="ghichu">
+                  Ghi chú <span class="tab-note-dot" id="note-dot" aria-label="đã có ghi chú"></span>
+                </button>
+              </div>
+
+              <div class="stage-tabs-actions">
+                <span class="score-chip" role="status">67% đúng</span>
+                <button type="button" class="retry-mic-btn" id="btn-retry-mic" title="Thu âm nói lại câu này">
+                  <span class="retry-mic-btn__pill">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <line x1="12" x2="12" y1="19" y2="22" />
+                    </svg>
+                    Nói lại
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <!-- TAB 1: KẾT QUẢ (Big sentence coloured directly, no duplication) -->
+            <div class="tab-panel panel-result" id="panel-ketqua" role="tabpanel" aria-labelledby="tab-ketqua">
+              <p class="scored-sentence" aria-label="Câu mẫu chấm theo từng từ: Where và is chưa nghe rõ; the conference being held đọc đúng">
+                <button type="button" class="hero-word is-miss" data-word="Where" data-ipa="/weər/" data-vi="ở đâu">Where<span class="sr-only"> (chưa nghe rõ)</span></button>
+                <button type="button" class="hero-word is-miss" data-word="is" data-ipa="/ɪz/" data-vi="là, đang">is<span class="sr-only"> (chưa nghe rõ)</span></button>
+                <button type="button" class="hero-word is-ok" data-word="the" data-ipa="/ðə/" data-vi="mạo từ xác định">the</button>
+                <button type="button" class="hero-word is-ok" data-word="conference" data-ipa="/ˈkɒn.fər.əns/" data-vi="hội nghị">conference</button>
+                <button type="button" class="hero-word is-ok" data-word="being" data-ipa="/ˈbiː.ɪŋ/" data-vi="đang được">being</button>
+                <button type="button" class="hero-word is-ok" data-word="held" data-ipa="/held/" data-vi="tổ chức (quá khứ phân từ)">held?</button>
+              </p>
+
+              <p class="result-meaning">Hội nghị được tổ chức ở đâu?</p>
+
+              <div class="legend-row">
+                <span>Bạn đọc đúng <strong>67%</strong> số từ (4/6)</span>
+                <span aria-hidden="true">·</span>
+                <span class="legend-item"><span class="legend-swatch legend-swatch--ok" aria-hidden="true"></span>Xanh: đúng</span>
+                <span class="legend-item"><span class="legend-swatch legend-swatch--miss" aria-hidden="true"></span>Cam: chưa nghe rõ</span>
+              </div>
+
+              <div class="feedback-strip">
+                <div class="feedback-heard">
+                  <span class="feedback-label">Máy nghe được:</span>
+                  <span class="feedback-heard__text">Wage the conference being held.</span>
+                </div>
+                <div class="feedback-extra">
+                  <span class="feedback-label">Đọc thừa:</span>
+                  <span class="extra-pill">wage</span>
+                </div>
+              </div>
+
+              <div class="word-ipa-bar" id="word-ipa-bar" aria-live="polite">
+                Bấm vào từng từ trong câu trên để xem phiên âm IPA.
+              </div>
+            </div>
+
+            <!-- TAB 2: TỪ VỰNG (2) -->
+            <div class="tab-panel panel-vocab" id="panel-tuvung" role="tabpanel" aria-labelledby="tab-tuvung" hidden>
+              <div class="vocab-head">
+                <p class="vocab-head__label">Từ và cụm từ quan trọng trong câu · bấm để nghe</p>
+                <button type="button" class="save-all-btn" id="btn-save-all">
+                  <span class="save-all-btn__pill" id="save-all-label">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                      <line x1="12" x2="12" y1="7" y2="13" />
+                      <line x1="15" x2="9" y1="10" y2="10" />
+                    </svg>
+                    Lưu tất cả (2)
+                  </span>
+                </button>
+              </div>
+
+              <ul class="vocab-list" aria-label="Từ vựng trong câu">
+                <li class="vocab-item" data-vocab="conference">
+                  <button type="button" class="vocab-main-btn" data-speak="conference">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                      <path d="M16 9a5 5 0 0 1 0 6" />
+                    </svg>
+                    <span class="vocab-text">
+                      <span class="vocab-word-line">
+                        <strong class="vocab-word">conference</strong>
+                        <span class="vocab-ipa">/ˈkɒn.fər.əns/</span>
+                      </span>
+                      <span class="vocab-meaning">hội nghị, cuộc họp lớn</span>
+                    </span>
+                  </button>
+                  <button type="button" class="vocab-action-btn" data-speak-slow="conference" aria-label="Đọc chậm conference" title="Đọc chậm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </button>
+                  <button type="button" class="vocab-action-btn btn-save-word" data-save-word="conference" aria-label="Lưu từ conference vào sổ từ" aria-pressed="false" title="Lưu vào sổ từ">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                    </svg>
+                  </button>
+                </li>
+
+                <li class="vocab-item" data-vocab="be held">
+                  <button type="button" class="vocab-main-btn" data-speak="be held">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                      <path d="M16 9a5 5 0 0 1 0 6" />
+                    </svg>
+                    <span class="vocab-text">
+                      <span class="vocab-word-line">
+                        <strong class="vocab-word">be held</strong>
+                        <span class="vocab-ipa">/biː held/</span>
+                        <span class="vocab-tag">cụm từ</span>
+                      </span>
+                      <span class="vocab-meaning">được tổ chức, diễn ra</span>
+                    </span>
+                  </button>
+                  <button type="button" class="vocab-action-btn" data-speak-slow="be held" aria-label="Đọc chậm be held" title="Đọc chậm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </button>
+                  <button type="button" class="vocab-action-btn btn-save-word" data-save-word="be held" aria-label="Lưu cụm từ be held vào sổ từ" aria-pressed="false" title="Lưu vào sổ từ">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                    </svg>
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <!-- TAB 3: GHI CHÚ -->
+            <div class="tab-panel panel-note" id="panel-ghichu" role="tabpanel" aria-labelledby="tab-ghichu" hidden>
+              <div class="note-chips-row">
+                <span class="note-chips-label">Chèn nhanh:</span>
+                <button type="button" class="chip-btn chip-btn--miss" data-insert="Where is">
+                  <span class="chip-btn__pill">+ Where is</span>
+                </button>
+                <button type="button" class="chip-btn" data-insert="conference">
+                  <span class="chip-btn__pill">+ conference</span>
+                </button>
+                <button type="button" class="chip-btn" data-insert="being held">
+                  <span class="chip-btn__pill">+ being held</span>
+                </button>
+              </div>
+              <textarea
+                class="note-textarea"
+                id="note-input"
+                aria-label="Ghi chú cho câu này"
+                placeholder="Chỗ mình đọc nhầm, quy tắc nối âm (Where is → /weə.rɪz/), từ cần nhớ..."
+              ></textarea>
+              <p class="note-status" id="note-status" role="status">Tự lưu khi bạn bấm ra ngoài hoặc sang câu khác.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. BOTTOM ACTION ROW ('Nghe lại' removed, 'Lặp câu' moved to player) -->
+        <footer class="card-footer">
+          <div class="footer-left">
+            <button type="button" class="btn-outline btn-outline--icon" disabled aria-label="Đoạn trước" title="Đoạn trước (đang ở đoạn đầu tiên)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Before / during recording: self-rating is OUTLINED so Mic is the sole filled CTA -->
+          <div class="footer-right" data-view-only="truoc dang">
+            <button type="button" class="btn-outline btn-outline--warn-icon" id="btn-rate-hard">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 14V2" />
+                <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+              </svg>
+              Còn khó
+            </button>
+            <button type="button" class="btn-outline btn-outline--brand" id="btn-rate-good">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 10v12" />
+                <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+              </svg>
+              Đọc ổn · Tiếp
+            </button>
+          </div>
+
+          <!-- After recording: 'Đoạn tiếp theo' becomes the sole filled primary CTA -->
+          <div class="footer-right" data-view-only="sau">
+            <button type="button" class="btn-primary btn-next" id="btn-next-segment">
+              Đoạn tiếp theo
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+              <kbd class="kbd-hint kbd-hint--on-brand" aria-hidden="true">Enter</kbd>
+            </button>
+          </div>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <div class="proto-toast" id="proto-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const VALID_STATES = ['truoc', 'dang', 'sau'];
+      const body = document.body;
+      const hashLabel = document.getElementById('hash-label');
+      const switchBtns = document.querySelectorAll('[data-set-state]');
+      const heroStage = document.getElementById('hero-stage');
+      const audioBar = document.getElementById('audio-bar');
+      const seg1 = document.getElementById('seg-1');
+
+      const btnPlaySample = document.getElementById('btn-play-sample');
+      const btnPlayVoice = document.getElementById('btn-play-voice');
+      const voiceLabel = document.getElementById('voice-compare-label');
+      const btnLoop = document.getElementById('btn-loop');
+      const loopLabel = document.getElementById('loop-label');
+      const btnSpeed = document.getElementById('btn-speed');
+      const btnVolume = document.getElementById('btn-volume');
+      const seekSlider = document.getElementById('seek-slider');
+      const seekFill = document.getElementById('seek-fill');
+      const seekThumb = document.getElementById('seek-thumb');
+      const audioTime = document.getElementById('audio-time');
+      const btnRateHard = document.getElementById('btn-rate-hard');
+      const btnRateGood = document.getElementById('btn-rate-good');
+      const recTimer = document.getElementById('rec-timer');
+
+      let samplePlaying = false;
+      let sampleProgress = 34;
+      let sampleInterval = null;
+      let voicePlaying = false;
+      let voiceTimer = null;
+      let recSeconds = 2;
+      let recInterval = null;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        const el = document.getElementById('proto-toast');
+        el.textContent = msg;
+        el.classList.add('is-open');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-open'), 2100);
+      }
+
+      function stopAllPlayback() {
+        samplePlaying = false;
+        clearInterval(sampleInterval);
+        btnPlaySample.classList.remove('is-playing');
+        btnPlaySample.setAttribute('aria-pressed', 'false');
+        btnPlaySample.setAttribute('aria-label', 'Nghe câu mẫu');
+        btnPlaySample.querySelector('.icon-play').toggleAttribute('hidden', false);
+        btnPlaySample.querySelector('.icon-pause').toggleAttribute('hidden', true);
+
+        voicePlaying = false;
+        clearTimeout(voiceTimer);
+        btnPlayVoice.classList.remove('is-playing');
+        btnPlayVoice.setAttribute('aria-pressed', 'false');
+        voiceLabel.textContent = 'Nghe giọng bạn';
+      }
+
+      function renderProgress(pct) {
+        sampleProgress = Math.max(0, Math.min(100, pct));
+        seekFill.style.width = sampleProgress + '%';
+        seekThumb.style.left = sampleProgress + '%';
+        seekSlider.setAttribute('aria-valuenow', String(Math.round(sampleProgress)));
+        const sec = Math.round((sampleProgress / 100) * 3);
+        audioTime.textContent = '0:0' + sec + ' / 0:03';
+      }
+
+      function setState(state, syncHash) {
+        const next = VALID_STATES.includes(state) ? state : 'truoc';
+        body.setAttribute('data-state', next);
+        hashLabel.textContent = '#' + next;
+
+        switchBtns.forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.setState === next));
+        });
+
+        const isRec = next === 'dang';
+        heroStage.classList.toggle('is-recording', isRec);
+        audioBar.classList.toggle('is-muted-by-mic', isRec);
+        btnPlaySample.disabled = isRec;
+        btnLoop.disabled = isRec;
+        btnSpeed.disabled = isRec;
+        btnVolume.disabled = isRec;
+        btnRateHard.disabled = isRec;
+        btnRateGood.disabled = isRec;
+
+        // Progress bar segment 1 reflects live state: active green-tint -> amber (67% scored)
+        seg1.classList.remove('is-current', 'is-ok', 'is-warn');
+        if (next === 'sau') {
+          seg1.classList.add('is-warn');
+          seg1.title = 'Đoạn 1/4: 67% — cần luyện thêm';
+        } else {
+          seg1.classList.add('is-current');
+          seg1.title = 'Đoạn 1/4: đang luyện';
+        }
+
+        if (isRec) {
+          stopAllPlayback();
+          recSeconds = 2;
+          recTimer.textContent = 'Đang thu âm · 0:02';
+          clearInterval(recInterval);
+          recInterval = setInterval(() => {
+            recSeconds = recSeconds >= 9 ? 1 : recSeconds + 1;
+            recTimer.textContent = 'Đang thu âm · 0:0' + recSeconds;
+          }, 1000);
+        } else {
+          clearInterval(recInterval);
+        }
+
+        if (next === 'sau') {
+          selectResultTab('ketqua');
+        }
+
+        if (syncHash && location.hash !== '#' + next) {
+          history.replaceState(null, '', '#' + next);
+        }
+      }
+
+      function stateFromHash() {
+        const raw = location.hash.replace('#', '').toLowerCase();
+        return VALID_STATES.includes(raw) ? raw : 'truoc';
+      }
+
+      switchBtns.forEach((btn) => {
+        btn.addEventListener('click', () => setState(btn.dataset.setState, true));
+      });
+      window.addEventListener('hashchange', () => setState(stateFromHash(), false));
+
+      // In-app state transitions
+      document.getElementById('btn-start-mic').addEventListener('click', () => setState('dang', true));
+      document.getElementById('btn-stop-mic').addEventListener('click', () => setState('sau', true));
+      document.getElementById('btn-retry-mic').addEventListener('click', () => setState('dang', true));
+
+      // Audio sample play / pause simulation
+      function toggleSample() {
+        if (body.getAttribute('data-state') === 'dang') return;
+        if (samplePlaying) {
+          stopAllPlayback();
+          return;
+        }
+        stopAllPlayback();
+        samplePlaying = true;
+        if (sampleProgress >= 98) renderProgress(0);
+        btnPlaySample.classList.add('is-playing');
+        btnPlaySample.setAttribute('aria-pressed', 'true');
+        btnPlaySample.setAttribute('aria-label', 'Dừng câu mẫu');
+        btnPlaySample.querySelector('.icon-play').toggleAttribute('hidden', true);
+        btnPlaySample.querySelector('.icon-pause').toggleAttribute('hidden', false);
+
+        sampleInterval = setInterval(() => {
+          if (sampleProgress >= 100) {
+            if (btnLoop.getAttribute('aria-pressed') === 'true') {
+              renderProgress(0);
+            } else {
+              stopAllPlayback();
+              renderProgress(0);
+            }
+          } else {
+            renderProgress(sampleProgress + 5);
+          }
+        }, 150);
+      }
+
+      btnPlaySample.addEventListener('click', toggleSample);
+
+      // 'Nghe giọng bạn' playback toggle
+      btnPlayVoice.addEventListener('click', () => {
+        if (voicePlaying) {
+          stopAllPlayback();
+          return;
+        }
+        stopAllPlayback();
+        voicePlaying = true;
+        btnPlayVoice.classList.add('is-playing');
+        btnPlayVoice.setAttribute('aria-pressed', 'true');
+        voiceLabel.textContent = 'Đang phát giọng bạn';
+        voiceTimer = setTimeout(() => {
+          stopAllPlayback();
+        }, 2800);
+      });
+
+      // Seek bar pointer & keyboard interaction
+      function seekFromClientX(clientX) {
+        const rect = seekSlider.getBoundingClientRect();
+        const pct = ((clientX - rect.left) / rect.width) * 100;
+        renderProgress(pct);
+      }
+
+      seekSlider.addEventListener('pointerdown', (e) => {
+        if (body.getAttribute('data-state') === 'dang') return;
+        seekSlider.setPointerCapture(e.pointerId);
+        seekFromClientX(e.clientX);
+      });
+
+      seekSlider.addEventListener('pointermove', (e) => {
+        if (!seekSlider.hasPointerCapture(e.pointerId)) return;
+        seekFromClientX(e.clientX);
+      });
+
+      seekSlider.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          renderProgress(sampleProgress + 10);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          renderProgress(sampleProgress - 10);
+        }
+      });
+
+      // Loop toggle in player bar
+      btnLoop.addEventListener('click', () => {
+        const next = btnLoop.getAttribute('aria-pressed') !== 'true';
+        btnLoop.setAttribute('aria-pressed', String(next));
+        loopLabel.textContent = next ? 'Đang lặp' : 'Lặp câu';
+      });
+
+      // Speed cycle
+      const speeds = ['0.75x', '1x', '1.25x'];
+      let speedIdx = 1;
+      btnSpeed.addEventListener('click', () => {
+        speedIdx = (speedIdx + 1) % speeds.length;
+        btnSpeed.textContent = speeds[speedIdx];
+        btnSpeed.setAttribute('aria-label', 'Tốc độ phát, đang ' + speeds[speedIdx]);
+      });
+
+      // Volume mute toggle
+      btnVolume.addEventListener('click', () => {
+        const muted = btnVolume.getAttribute('aria-pressed') !== 'true';
+        btnVolume.setAttribute('aria-pressed', String(muted));
+        btnVolume.setAttribute('aria-label', muted ? 'Bật tiếng âm thanh mẫu' : 'Tắt tiếng âm thanh mẫu');
+        btnVolume.querySelector('.icon-vol-on').toggleAttribute('hidden', muted);
+        btnVolume.querySelector('.icon-vol-off').toggleAttribute('hidden', !muted);
+      });
+
+      // Pre-recording meaning & hide-text toggles
+      const btnMeaning = document.getElementById('btn-toggle-meaning');
+      const preMeaning = document.getElementById('pre-meaning');
+      const meaningBtnLabel = document.getElementById('meaning-btn-label');
+      btnMeaning.addEventListener('click', () => {
+        const open = preMeaning.hidden;
+        preMeaning.hidden = !open;
+        btnMeaning.setAttribute('aria-pressed', String(open));
+        meaningBtnLabel.textContent = open ? 'Ẩn nghĩa' : 'Xem nghĩa';
+      });
+
+      const btnText = document.getElementById('btn-toggle-text');
+      const preSentence = document.getElementById('pre-sentence');
+      const textBtnLabel = document.getElementById('text-btn-label');
+      let textHidden = false;
+      btnText.addEventListener('click', () => {
+        textHidden = !textHidden;
+        btnText.setAttribute('aria-pressed', String(textHidden));
+        btnText.querySelector('.icon-eye-off').toggleAttribute('hidden', textHidden);
+        btnText.querySelector('.icon-eye-on').toggleAttribute('hidden', !textHidden);
+        textBtnLabel.textContent = textHidden ? 'Hiện chữ' : 'Ẩn chữ';
+        preSentence.classList.toggle('hero-sentence--hidden', textHidden);
+        preSentence.textContent = textHidden
+          ? 'Đang ẩn chữ để luyện nghe và nhại theo trí nhớ. Bấm “Hiện chữ” nếu cần xem lại.'
+          : 'Where is the conference being held?';
+      });
+
+      // Result Tabs (Kết quả | Từ vựng (2) | Ghi chú)
+      const resultTabs = document.querySelectorAll('.result-tab');
+      const resultPanels = document.querySelectorAll('.tab-panel');
+      function selectResultTab(id) {
+        resultTabs.forEach((tab) => {
+          const active = tab.dataset.tab === id;
+          tab.setAttribute('aria-selected', String(active));
+        });
+        resultPanels.forEach((panel) => {
+          panel.hidden = panel.id !== 'panel-' + id;
+        });
+      }
+
+      resultTabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => selectResultTab(tab.dataset.tab));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + resultTabs.length) % resultTabs.length;
+            resultTabs[nextIdx].focus();
+            selectResultTab(resultTabs[nextIdx].dataset.tab);
+          }
+        });
+      });
+
+      // Clickable words in big scored sentence -> inline IPA bar
+      const wordBtns = document.querySelectorAll('.hero-word');
+      const ipaBar = document.getElementById('word-ipa-bar');
+      wordBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          wordBtns.forEach((b) => b.classList.remove('is-selected'));
+          btn.classList.add('is-selected');
+          ipaBar.innerHTML =
+            '<strong>' + btn.dataset.word + '</strong>' +
+            '<span class="word-ipa-pill">' + btn.dataset.ipa + '</span>' +
+            '<span>' + btn.dataset.vi + '</span>';
+        });
+      });
+
+      // Vocab tab interactive save & speak highlight
+      const saveWordBtns = document.querySelectorAll('.btn-save-word');
+      const btnSaveAll = document.getElementById('btn-save-all');
+      const saveAllLabel = document.getElementById('save-all-label');
+
+      function updateSaveAllState() {
+        const unsaved = Array.from(saveWordBtns).filter((b) => !b.classList.contains('is-saved')).length;
+        if (unsaved === 0) {
+          btnSaveAll.classList.add('is-done');
+          btnSaveAll.disabled = true;
+          saveAllLabel.textContent = '✓ Đã lưu hết';
+        } else {
+          btnSaveAll.classList.remove('is-done');
+          btnSaveAll.disabled = false;
+          saveAllLabel.textContent = 'Lưu tất cả (' + unsaved + ')';
+        }
+      }
+
+      saveWordBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const saved = !btn.classList.contains('is-saved');
+          btn.classList.toggle('is-saved', saved);
+          btn.setAttribute('aria-pressed', String(saved));
+          updateSaveAllState();
+          showToast(saved ? 'Đã lưu “' + btn.dataset.saveWord + '” vào sổ từ.' : 'Đã bỏ lưu “' + btn.dataset.saveWord + '”.');
+        });
+      });
+
+      btnSaveAll.addEventListener('click', () => {
+        saveWordBtns.forEach((btn) => {
+          btn.classList.add('is-saved');
+          btn.setAttribute('aria-pressed', 'true');
+        });
+        updateSaveAllState();
+        showToast('Đã lưu cả 2 từ vào sổ từ “Nghe chép”.');
+      });
+
+      document.querySelectorAll('[data-speak], [data-speak-slow]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const row = btn.closest('.vocab-item');
+          const word = btn.dataset.speak || btn.dataset.speakSlow;
+          const slow = Boolean(btn.dataset.speakSlow);
+          document.querySelectorAll('.vocab-item').forEach((el) => el.classList.remove('is-speaking'));
+          row.classList.add('is-speaking');
+          setTimeout(() => row.classList.remove('is-speaking'), 900);
+          showToast((slow ? 'Đang đọc chậm: ' : 'Đang phát âm: ') + word);
+        });
+      });
+
+      // Notes tab quick-insert + auto-save indicator
+      const noteInput = document.getElementById('note-input');
+      const noteStatus = document.getElementById('note-status');
+      const noteDot = document.getElementById('note-dot');
+
+      function markNoteSaved() {
+        const hasText = noteInput.value.trim().length > 0;
+        noteDot.classList.toggle('is-visible', hasText);
+        if (hasText) {
+          noteStatus.textContent = '✓ Đã tự lưu ghi chú cho đoạn này.';
+          noteStatus.classList.add('is-saved');
+        } else {
+          noteStatus.textContent = 'Tự lưu khi bạn bấm ra ngoài hoặc sang câu khác.';
+          noteStatus.classList.remove('is-saved');
+        }
+      }
+
+      document.querySelectorAll('[data-insert]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const snippet = btn.dataset.insert;
+          const cur = noteInput.value;
+          const sep = cur.length === 0 || cur.endsWith('\n') ? '' : '\n';
+          noteInput.value = cur + sep + snippet + ': ';
+          noteInput.focus();
+          markNoteSaved();
+        });
+      });
+
+      noteInput.addEventListener('blur', markNoteSaved);
+
+      // Gentle prototype feedback on non-destructive actions
+      document.getElementById('mode-dictation').addEventListener('click', () => {
+        showToast('Mockup này minh hoạ chế độ Shadowing.');
+      });
+      btnRateHard.addEventListener('click', () => {
+        seg1.classList.remove('is-current', 'is-ok');
+        seg1.classList.add('is-warn');
+        showToast('Đã đánh dấu “Còn khó” (vạch cam) · chuyển đoạn tiếp.');
+      });
+      btnRateGood.addEventListener('click', () => {
+        seg1.classList.remove('is-current', 'is-warn');
+        seg1.classList.add('is-ok');
+        showToast('Đã đánh dấu “Đọc ổn” (vạch xanh) · chuyển đoạn tiếp.');
+      });
+      document.getElementById('btn-next-segment').addEventListener('click', () => {
+        showToast('Chuyển sang Câu 7 · Đoạn 2/4: lựa chọn A.');
+      });
+
+      // Ctrl shortcut replays sample (when not typing in notes)
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Control' && document.activeElement !== noteInput) {
+          toggleSample();
+        }
+      });
+
+      // Initialise from URL hash (#truoc, #dang, #sau)
+      renderProgress(34);
+      setState(stateFromHash(), false);
+    })();
+  </script>
+</body>
+</html>

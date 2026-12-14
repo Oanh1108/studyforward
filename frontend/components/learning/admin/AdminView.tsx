@@ -7,20 +7,22 @@ import {
   adminApi,
   AdminStats,
   AdminUserItem,
-  CurriculumVocabItem,
 } from '@/lib/adminApi';
 import { useAuth } from '@/lib/authContext';
-import { LANGUAGE_LIST, SupportedLanguage, getLanguageInfo } from '@/lib/languages';
 import { Select } from '@/components/ui/Select';
 import { errorMessage } from '@/lib/errors';
 import { AdminThemeManager } from './AdminThemeManager';
 import { AdminContentManager } from './AdminContentManager';
+import { AdminStudyTable } from './AdminStudyTable';
+
+// rows are numbered through the pages, so a deleted account leaves no gap
+const USERS_PER_PAGE = 10;
 
 export function AdminView() {
   const { user } = useAuth();
 
   // Active sub-tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'curriculum' | 'content' | 'themes'>(() => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'study' | 'users' | 'content' | 'themes'>(() => {
     if (typeof window !== 'undefined') {
       const target = window.sessionStorage.getItem('sf:admin-tab');
       if (target === 'themes') {
@@ -45,16 +47,6 @@ export function AdminView() {
   const [userStatusFilter, setUserStatusFilter] = useState('all');
   const [usersLoading, setUsersLoading] = useState(false);
 
-  // Curriculum Vocab state
-  const [curriculumWords, setCurriculumWords] = useState<CurriculumVocabItem[]>([]);
-  const [vocabTotal, setVocabTotal] = useState(0);
-  const [vocabPage, setVocabPage] = useState(1);
-  const [vocabTotalPages, setVocabTotalPages] = useState(1);
-  const [vocabSearch, setVocabSearch] = useState('');
-  const [vocabTopicFilter, setVocabTopicFilter] = useState('all');
-  const [vocabLanguageFilter, setVocabLanguageFilter] = useState<string>('all');
-  const [vocabLoading, setVocabLoading] = useState(false);
-
   // Modal Dialogs
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -73,45 +65,6 @@ export function AdminView() {
   });
 
   const [isSubmittingAction, setIsSubmittingAction] = useState(false);
-
-  // Vocab Modal (Add/Edit)
-  const [vocabModal, setVocabModal] = useState<{
-    isOpen: boolean;
-    wordToEdit: CurriculumVocabItem | null;
-  }>({
-    isOpen: false,
-    wordToEdit: null,
-  });
-
-  const [vocabForm, setVocabForm] = useState<{
-    topic: string;
-    word: string;
-    meaning: string;
-    language: SupportedLanguage;
-    ipa: string;
-    pinyin: string;
-    kana: string;
-    romaji: string;
-    romaja: string;
-    thaiReading: string;
-    partOfSpeech: string;
-    exampleEn: string;
-    exampleVi: string;
-  }>({
-    topic: 'Business & Finance',
-    word: '',
-    meaning: '',
-    language: 'en',
-    ipa: '',
-    pinyin: '',
-    kana: '',
-    romaji: '',
-    romaja: '',
-    thaiReading: '',
-    partOfSpeech: 'noun',
-    exampleEn: '',
-    exampleVi: '',
-  });
 
   // Toast
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -143,7 +96,7 @@ export function AdminView() {
         role: userRoleFilter,
         status: userStatusFilter,
         page: usersPage,
-        limit: 10,
+        limit: USERS_PER_PAGE,
       });
       setUsers(data.users);
       setUsersTotal(data.total);
@@ -155,33 +108,11 @@ export function AdminView() {
     }
   }, [userSearch, userRoleFilter, userStatusFilter, usersPage]);
 
-  // Fetch Curriculum Vocab
-  const fetchCurriculum = useCallback(async () => {
-    setVocabLoading(true);
-    try {
-      const data = await adminApi.getCurriculumVocab({
-        search: vocabSearch,
-        topic: vocabTopicFilter,
-        language: vocabLanguageFilter,
-        page: vocabPage,
-        limit: 12,
-      });
-      setCurriculumWords(data.words);
-      setVocabTotal(data.total);
-      setVocabTotalPages(data.totalPages);
-    } catch (err) {
-      showToast(errorMessage(err, 'Không thể tải từ vựng dùng chung'), 'error');
-    } finally {
-      setVocabLoading(false);
-    }
-  }, [vocabSearch, vocabTopicFilter, vocabLanguageFilter, vocabPage]);
-
   // Initial & Tab Switch Loader
   useEffect(() => {
     if (activeTab === 'overview') fetchStats();
     if (activeTab === 'users') fetchUsers();
-    if (activeTab === 'curriculum') fetchCurriculum();
-  }, [activeTab, fetchStats, fetchUsers, fetchCurriculum]);
+  }, [activeTab, fetchStats, fetchUsers]);
 
   // Handle User Lock / Unlock
   const handleToggleLock = (targetUser: AdminUserItem) => {
@@ -260,88 +191,6 @@ export function AdminView() {
     });
   };
 
-  // Handle Save Curriculum Word
-  const handleSaveVocab = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!vocabForm.word.trim() || !vocabForm.meaning.trim()) {
-      showToast('Vui lòng nhập từ / cụm từ và nghĩa tiếng Việt', 'error');
-      return;
-    }
-
-    try {
-      setIsSubmittingAction(true);
-      if (vocabModal.wordToEdit) {
-        await adminApi.updateCurriculumWord(vocabModal.wordToEdit.id, {
-          topic: vocabForm.topic,
-          word: vocabForm.word.trim(),
-          meaning: vocabForm.meaning.trim(),
-          language: vocabForm.language,
-          ipa: vocabForm.ipa.trim(),
-          pinyin: vocabForm.pinyin.trim(),
-          kana: vocabForm.kana.trim(),
-          romaji: vocabForm.romaji.trim(),
-          romaja: vocabForm.romaja.trim(),
-          thaiReading: vocabForm.thaiReading.trim(),
-          partOfSpeech: vocabForm.partOfSpeech,
-          exampleEn: vocabForm.exampleEn.trim(),
-          exampleVi: vocabForm.exampleVi.trim(),
-          example: vocabForm.exampleEn.trim(),
-          exampleTranslation: vocabForm.exampleVi.trim(),
-        });
-        showToast(`Đã cập nhật từ "${vocabForm.word}"`);
-      } else {
-        await adminApi.createCurriculumWord({
-          topic: vocabForm.topic,
-          word: vocabForm.word.trim(),
-          meaning: vocabForm.meaning.trim(),
-          language: vocabForm.language,
-          ipa: vocabForm.ipa.trim(),
-          pinyin: vocabForm.pinyin.trim(),
-          kana: vocabForm.kana.trim(),
-          romaji: vocabForm.romaji.trim(),
-          romaja: vocabForm.romaja.trim(),
-          thaiReading: vocabForm.thaiReading.trim(),
-          partOfSpeech: vocabForm.partOfSpeech,
-          exampleEn: vocabForm.exampleEn.trim(),
-          exampleVi: vocabForm.exampleVi.trim(),
-          example: vocabForm.exampleEn.trim(),
-          exampleTranslation: vocabForm.exampleVi.trim(),
-        });
-        showToast(`Đã thêm từ vựng khóa học "${vocabForm.word}"`);
-      }
-      setVocabModal({ isOpen: false, wordToEdit: null });
-      fetchCurriculum();
-    } catch (err) {
-      showToast(errorMessage(err, 'Không thể lưu từ vựng'), 'error');
-    } finally {
-      setIsSubmittingAction(false);
-    }
-  };
-
-  // Handle Delete Curriculum Word
-  const handleDeleteVocab = (item: CurriculumVocabItem) => {
-    setConfirmModal({
-      isOpen: true,
-      title: 'Xác nhận xóa từ vựng khóa học',
-      message: `Bạn có chắc muốn xóa từ "${item.word}" khỏi bộ từ vựng dùng chung?`,
-      actionLabel: 'Xóa từ vựng',
-      actionType: 'danger',
-      onConfirm: async () => {
-        try {
-          setIsSubmittingAction(true);
-          await adminApi.deleteCurriculumWord(item.id);
-          showToast(`Đã xóa từ "${item.word}"`);
-          fetchCurriculum();
-          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-        } catch (err) {
-          showToast(errorMessage(err, 'Không thể xóa từ vựng'), 'error');
-        } finally {
-          setIsSubmittingAction(false);
-        }
-      },
-    });
-  };
-
   return (
     <div className="space-y-6 pb-20 md:pb-8 animate-fade-up">
       {/* Toast Banner */}
@@ -368,7 +217,7 @@ export function AdminView() {
             </span>
           </h1>
           <p className="text-xs md:text-sm text-[var(--text-secondary)] mt-0.5">
-            Quản lý tài khoản người dùng, giám sát an toàn hệ thống và bộ từ vựng khóa học dùng chung.
+            Quản lý tài khoản người dùng, nội dung bài học và giám sát an toàn hệ thống.
           </p>
         </div>
       </div>
@@ -377,8 +226,8 @@ export function AdminView() {
       <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-subtle)] border border-[var(--border)] rounded-2xl w-full sm:w-fit overflow-x-auto no-scrollbar">
         {([
           { id: 'overview', label: 'Tổng quan', icon: '📊' },
+          { id: 'study', label: 'Thời gian học', icon: '⏱️' },
           { id: 'users', label: 'Tài khoản', icon: '👥' },
-          { id: 'curriculum', label: 'Nội dung dùng chung', icon: '📚' },
           { id: 'content', label: 'Bài nghe · nói · giao tiếp', icon: '🎧' },
           { id: 'themes', label: 'Giao diện Lễ hội 2027', icon: '🎨' },
         ] as const).map((tab) => (
@@ -410,7 +259,7 @@ export function AdminView() {
           ) : stats ? (
             <>
               {/* KPI Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
                   <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase">Tổng tài khoản</div>
                   <div className="text-2xl md:text-3xl font-black text-blue-600 mt-1">{stats.totalUsers}</div>
@@ -421,12 +270,6 @@ export function AdminView() {
                   <div className="text-[11px] font-bold text-rose-500 uppercase">Tài khoản bị khóa</div>
                   <div className="text-2xl md:text-3xl font-black text-rose-600 mt-1">{stats.totalLockedUsers}</div>
                   <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Đã thu hồi phiên</div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
-                  <div className="text-[11px] font-bold text-cyan-500 uppercase">Từ vựng khóa học</div>
-                  <div className="text-2xl md:text-3xl font-black text-cyan-600 mt-1">{stats.totalCurriculumWords}</div>
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Nội dung dùng chung</div>
                 </div>
               </div>
 
@@ -508,7 +351,7 @@ export function AdminView() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-bold border-b border-[var(--border)]">
                   <tr>
-                    <th className="p-3 w-12 text-center">ID</th>
+                    <th className="p-3 w-12 text-center">STT</th>
                     <th className="p-3 min-w-[160px]">Họ và Tên</th>
                     <th className="p-3 min-w-[180px]">Email</th>
                     <th className="p-3 min-w-[100px]">Vai trò</th>
@@ -518,10 +361,10 @@ export function AdminView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
-                  {users.map((u) => (
+                  {users.map((u, i) => (
                     <tr key={u.id} className="hover:bg-[var(--bg-subtle)] transition-colors">
                       <td className="p-3 text-center text-[var(--text-muted)] font-mono">
-                        {u.id}
+                        {(usersPage - 1) * USERS_PER_PAGE + i + 1}
                       </td>
                       <td className="p-3 font-bold text-[var(--text-primary)]">
                         {u.name}
@@ -635,261 +478,12 @@ export function AdminView() {
       )}
 
       {/* ========================================================
-          SUB-TAB 3: NỘI DUNG DÙNG CHUNG (CURRICULUM VOCABULARY)
-         ======================================================== */}
-      {activeTab === 'curriculum' && (
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl p-4 md:p-5 space-y-4 shadow-sm">
-          {/* Top Filter and Add button */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
-              {/* Search */}
-              <div className="relative flex-1 max-w-sm">
-                <span className="absolute left-3 top-2.5 text-xs text-[var(--text-muted)]">🔍</span>
-                <input
-                  type="text"
-                  value={vocabSearch}
-                  onChange={(e) => {
-                    setVocabSearch(e.target.value);
-                    setVocabPage(1);
-                  }}
-                  placeholder="Tìm từ vựng khóa học..."
-                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                />
-              </div>
-
-              {/* Language Filter */}
-              <div className="w-full sm:w-44 shrink-0">
-                <Select
-                  value={vocabLanguageFilter}
-                  onChange={(val) => {
-                    setVocabLanguageFilter(val);
-                    setVocabPage(1);
-                  }}
-                  options={[
-                    { value: 'all', label: '🌐 Tất cả ngôn ngữ' },
-                    ...LANGUAGE_LIST.map((l) => ({
-                      value: l.code,
-                      label: `${l.flag} ${l.name}`,
-                    })),
-                  ]}
-                  className="w-full text-xs md:text-sm font-medium"
-                />
-              </div>
-
-              {/* Topic */}
-              <div className="w-full sm:w-44 shrink-0">
-                <Select
-                  value={vocabTopicFilter}
-                  onChange={(val) => {
-                    setVocabTopicFilter(val);
-                    setVocabPage(1);
-                  }}
-                  options={[
-                    { value: 'all', label: 'Tất cả chủ đề' },
-                    { value: 'Business & Finance', label: 'Business & Finance' },
-                    { value: 'Human Resources', label: 'Human Resources' },
-                    { value: 'Marketing', label: 'Marketing' },
-                    { value: 'Office & Technology', label: 'Office & Technology' },
-                    { value: 'Travel & Transportation', label: 'Travel & Transportation' },
-                    { value: 'Daily Life', label: 'Giao tiếp hàng ngày' },
-                  ]}
-                  className="w-full text-xs md:text-sm font-medium"
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                const targetLang = (vocabLanguageFilter !== 'all' ? vocabLanguageFilter : 'en') as SupportedLanguage;
-                setVocabForm({
-                  topic: 'Business & Finance',
-                  word: '',
-                  meaning: '',
-                  language: targetLang,
-                  ipa: '',
-                  pinyin: '',
-                  kana: '',
-                  romaji: '',
-                  romaja: '',
-                  thaiReading: '',
-                  partOfSpeech: 'noun',
-                  exampleEn: '',
-                  exampleVi: '',
-                });
-                setVocabModal({ isOpen: true, wordToEdit: null });
-              }}
-              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center gap-1.5 self-start sm:self-auto shrink-0"
-            >
-              <span>+</span>
-              <span>Thêm từ vựng khóa học</span>
-            </button>
-          </div>
-
-          {/* Curriculum Table */}
-          {vocabLoading ? (
-            <div className="p-8 text-center space-y-2">
-              <span className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin inline-block" />
-              <p className="text-xs text-[var(--text-muted)]">Đang tải danh sách từ vựng dùng chung...</p>
-            </div>
-          ) : curriculumWords.length === 0 ? (
-            <div className="p-12 text-center space-y-2">
-              <div className="text-3xl">📭</div>
-              <p className="text-sm font-semibold text-[var(--text-primary)]">
-                Không tìm thấy từ vựng nào trong danh mục này.
-              </p>
-              <p className="text-xs text-[var(--text-muted)]">
-                Nội dung chưa tạo hiển thị trạng thái trống rõ ràng, không tạo dữ liệu giả.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto border border-[var(--border)] rounded-xl">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-bold border-b border-[var(--border)]">
-                  <tr>
-                    <th className="p-3 w-12 text-center">ID</th>
-                    <th className="p-3 min-w-[100px]">Ngôn ngữ</th>
-                    <th className="p-3 min-w-[120px]">Chủ đề</th>
-                    <th className="p-3 min-w-[140px]">Từ / Cụm từ</th>
-                    <th className="p-3 min-w-[110px]">Cách đọc / Phiên âm</th>
-                    <th className="p-3 min-w-[80px]">Từ loại</th>
-                    <th className="p-3 min-w-[160px]">Nghĩa tiếng Việt</th>
-                    <th className="p-3 min-w-[200px]">Ví dụ & Dịch</th>
-                    <th className="p-3 min-w-[90px] text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {curriculumWords.map((item) => {
-                    const itemLang = (item.language || 'en') as SupportedLanguage;
-                    const langCfg = getLanguageInfo(itemLang);
-                    const primaryReading =
-                      item.ipa ||
-                      item.pinyin ||
-                      item.kana ||
-                      item.romaji ||
-                      item.romaja ||
-                      item.thaiReading ||
-                      item.phonetic ||
-                      '';
-
-                    return (
-                      <tr key={item.id} className="hover:bg-[var(--bg-subtle)] transition-colors">
-                        <td className="p-3 text-center text-[var(--text-muted)] font-mono">
-                          {item.id}
-                        </td>
-                        <td className="p-3">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
-                            <span>{langCfg.flag}</span>
-                            <span>{langCfg.name}</span>
-                          </span>
-                        </td>
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--bg-subtle)] border border-[var(--border)] text-[var(--text-secondary)]">
-                            {item.topic}
-                          </span>
-                        </td>
-                        <td className="p-3 font-bold text-[var(--text-primary)] text-sm">
-                          {item.word}
-                        </td>
-                        <td className="p-3 font-mono text-[var(--text-muted)]">
-                          {primaryReading ? `[${primaryReading}]` : '-'}
-                        </td>
-                        <td className="p-3">
-                          <span className="italic text-[var(--text-secondary)]">
-                            {item.partOfSpeech || '—'}
-                          </span>
-                        </td>
-                        <td className="p-3 text-[var(--text-primary)] font-medium">
-                          {item.meaning}
-                        </td>
-                        <td className="p-3 max-w-xs space-y-0.5">
-                          <p className="text-[var(--text-secondary)] italic truncate" title={item.example || item.exampleEn}>
-                            {item.example || item.exampleEn || '-'}
-                          </p>
-                          {(item.exampleTranslation || item.exampleVi) && (
-                            <p className="text-[var(--text-muted)] text-[11px] truncate" title={item.exampleTranslation || item.exampleVi}>
-                              ↳ {item.exampleTranslation || item.exampleVi}
-                            </p>
-                          )}
-                        </td>
-                        <td className="p-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setVocabForm({
-                                  topic: item.topic,
-                                  word: item.word,
-                                  meaning: item.meaning,
-                                  language: (item.language || 'en') as SupportedLanguage,
-                                  ipa: item.ipa || item.phonetic || '',
-                                  pinyin: item.pinyin || '',
-                                  kana: item.kana || '',
-                                  romaji: item.romaji || '',
-                                  romaja: item.romaja || '',
-                                  thaiReading: item.thaiReading || '',
-                                  partOfSpeech: item.partOfSpeech || 'noun',
-                                  exampleEn: item.example || item.exampleEn || '',
-                                  exampleVi: item.exampleTranslation || item.exampleVi || '',
-                                });
-                                setVocabModal({ isOpen: true, wordToEdit: item });
-                              }}
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-xs text-[var(--text-muted)] hover:text-blue-600 hover:bg-[var(--bg-subtle)]"
-                              title="Sửa từ"
-                            >
-                              ✏️
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteVocab(item)}
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-xs text-[var(--text-muted)] hover:text-rose-600 hover:bg-rose-500/10"
-                              title="Xóa từ"
-                            >
-                              🗑️
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Vocab Pagination */}
-          <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs text-[var(--text-secondary)]">
-            <div>
-              Tổng số: <strong>{vocabTotal}</strong> từ khóa học
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={vocabPage <= 1}
-                onClick={() => setVocabPage((p) => Math.max(p - 1, 1))}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 font-semibold"
-              >
-                ← Trước
-              </button>
-              <span className="font-bold">
-                Trang {vocabPage} / {vocabTotalPages || 1}
-              </span>
-              <button
-                disabled={vocabPage >= vocabTotalPages}
-                onClick={() => setVocabPage((p) => p + 1)}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 font-semibold"
-              >
-                Sau →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================
           SUB-TAB 5: GIAO DIỆN CHỦ ĐỀ & LỄ HỘI 2027
          ======================================================== */}
       {activeTab === 'content' && <AdminContentManager />}
 
       {activeTab === 'themes' && <AdminThemeManager />}
+      {activeTab === 'study' && <AdminStudyTable />}
 
       {/* ========================================================
           CONFIRMATION MODAL
@@ -941,217 +535,6 @@ export function AdminView() {
         </div>
       )}
 
-      {/* ========================================================
-          ADD/EDIT CURRICULUM VOCAB MODAL
-         ======================================================== */}
-      {vocabModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between p-4 border-b border-[var(--border)] shrink-0">
-              <h3 className="font-bold text-sm md:text-base text-[var(--text-primary)]">
-                {vocabModal.wordToEdit ? 'Chỉnh sửa từ vựng khóa học' : 'Thêm từ vựng khóa học'}
-              </h3>
-              <button
-                onClick={() => setVocabModal({ isOpen: false, wordToEdit: null })}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveVocab} className="p-4 md:p-5 space-y-3.5 overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Ngôn ngữ học <span className="text-rose-500">*</span>
-                  </label>
-                  <Select
-                    value={vocabForm.language}
-                    onChange={(val) => setVocabForm({ ...vocabForm, language: val as SupportedLanguage })}
-                    options={LANGUAGE_LIST.map((l) => ({
-                      value: l.code,
-                      label: `${l.flag} ${l.name} (${l.code})`,
-                    }))}
-                    className="w-full text-xs md:text-sm font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Chủ đề (Topic) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={vocabForm.topic}
-                    onChange={(e) => setVocabForm({ ...vocabForm, topic: e.target.value })}
-                    placeholder="Ví dụ: Business & Finance, Marketing..."
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Từ / Cụm từ ({getLanguageInfo(vocabForm.language).name}) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={vocabForm.word}
-                    onChange={(e) => setVocabForm({ ...vocabForm, word: e.target.value })}
-                    placeholder={
-                      vocabForm.language === 'en'
-                        ? 'negotiate'
-                        : vocabForm.language === 'zh'
-                        ? '谈判'
-                        : vocabForm.language === 'ja'
-                        ? '交渉'
-                        : vocabForm.language === 'ko'
-                        ? '협상'
-                        : 'เจรจา'
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-bold"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    {vocabForm.language === 'en'
-                      ? 'Phiên âm IPA'
-                      : vocabForm.language === 'zh'
-                      ? 'Bính âm Pinyin'
-                      : vocabForm.language === 'ja'
-                      ? 'Cách đọc Kana'
-                      : vocabForm.language === 'ko'
-                      ? 'Phiên âm Romaja'
-                      : 'Cách đọc tiếng Thái'}
-                  </label>
-                  <input
-                    type="text"
-                    value={
-                      vocabForm.language === 'en'
-                        ? vocabForm.ipa
-                        : vocabForm.language === 'zh'
-                        ? vocabForm.pinyin
-                        : vocabForm.language === 'ja'
-                        ? vocabForm.kana
-                        : vocabForm.language === 'ko'
-                        ? vocabForm.romaja
-                        : vocabForm.thaiReading
-                    }
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (vocabForm.language === 'en') setVocabForm({ ...vocabForm, ipa: val });
-                      else if (vocabForm.language === 'zh') setVocabForm({ ...vocabForm, pinyin: val });
-                      else if (vocabForm.language === 'ja') setVocabForm({ ...vocabForm, kana: val });
-                      else if (vocabForm.language === 'ko') setVocabForm({ ...vocabForm, romaja: val });
-                      else setVocabForm({ ...vocabForm, thaiReading: val });
-                    }}
-                    placeholder={
-                      vocabForm.language === 'en'
-                        ? '/nɪˈɡoʊʃieɪt/'
-                        : vocabForm.language === 'zh'
-                        ? 'tánpàn'
-                        : vocabForm.language === 'ja'
-                        ? 'こうしょう'
-                        : vocabForm.language === 'ko'
-                        ? 'hyeopsang'
-                        : 'chēn-ra-chā'
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono"
-                  />
-                </div>
-              </div>
-
-              {vocabForm.language === 'ja' && (
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Romaji (tùy chọn)
-                  </label>
-                  <input
-                    type="text"
-                    value={vocabForm.romaji}
-                    onChange={(e) => setVocabForm({ ...vocabForm, romaji: e.target.value })}
-                    placeholder="koushou"
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm font-mono"
-                  />
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Nghĩa tiếng Việt <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={vocabForm.meaning}
-                    onChange={(e) => setVocabForm({ ...vocabForm, meaning: e.target.value })}
-                    placeholder="đàm phán, thương lượng"
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Từ loại
-                  </label>
-                  <input
-                    type="text"
-                    value={vocabForm.partOfSpeech}
-                    onChange={(e) => setVocabForm({ ...vocabForm, partOfSpeech: e.target.value })}
-                    placeholder="Danh từ, Động từ..."
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                  Câu ví dụ ({getLanguageInfo(vocabForm.language).name})
-                </label>
-                <input
-                  type="text"
-                  value={vocabForm.exampleEn}
-                  onChange={(e) => setVocabForm({ ...vocabForm, exampleEn: e.target.value })}
-                  placeholder="Ví dụ minh họa ngữ cảnh..."
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                  Bản dịch ví dụ tiếng Việt
-                </label>
-                <input
-                  type="text"
-                  value={vocabForm.exampleVi}
-                  onChange={(e) => setVocabForm({ ...vocabForm, exampleVi: e.target.value })}
-                  placeholder="Dịch nghĩa của câu ví dụ..."
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
-                <button
-                  type="button"
-                  onClick={() => setVocabModal({ isOpen: false, wordToEdit: null })}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingAction}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20"
-                >
-                  {isSubmittingAction ? 'Đang lưu...' : vocabModal.wordToEdit ? 'Cập nhật' : 'Thêm từ'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

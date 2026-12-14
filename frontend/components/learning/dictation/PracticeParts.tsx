@@ -77,6 +77,8 @@ function SpokenVerdict({ result, heard }: { result: WordComparison; heard: strin
   const passed = result.score >= PASS_SCORE;
   const perfect = result.score === 100 && result.extra.length === 0;
   const tone = passed ? '#10b981' : '#f59e0b';
+  // not one word matched: listing the whole sentence as "heard as oh" helps nobody
+  const nothing = result.score === 0;
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-4 rounded-2xl bg-[var(--bg-subtle)] p-4">
@@ -85,14 +87,15 @@ function SpokenVerdict({ result, heard }: { result: WordComparison; heard: strin
         </span>
         <div className="min-w-0">
           <p role="status" className="text-base font-extrabold text-[var(--text-primary)]">
-            {perfect ? 'Đọc chính xác!' : passed ? 'Đọc được rồi' : 'Cần đọc lại'}
+            {nothing ? 'Máy chưa nghe được câu này' : perfect ? 'Đọc chính xác!' : passed ? 'Đọc được rồi' : 'Cần đọc lại'}
           </p>
           <p className="text-sm text-[var(--text-secondary)]">
             Máy nghe được: <span lang="en" className="font-medium text-[var(--text-primary)]">{heard}</span>
           </p>
+          {nothing && <p className="text-sm text-[var(--text-secondary)]">Đọc to, gần mic hơn rồi thử lại.</p>}
         </div>
       </div>
-      {(swaps.length > 0 || unheard.length > 0 || extra.length > 0) && (
+      {!nothing && (swaps.length > 0 || unheard.length > 0 || extra.length > 0) && (
         <ul aria-label="Chỗ đọc chưa đúng" className="space-y-1 text-sm text-[var(--text-secondary)]">
           {swaps.map((m, i) => (
             <li key={i}>

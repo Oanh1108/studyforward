@@ -10,7 +10,7 @@ export interface ModeInfo {
 }
 
 export const MODES: ModeInfo[] = [
-  { id: 'flight', name: 'Chuyến bay', blurb: 'Cất cánh, bay qua nửa vòng trái đất và chỉ hạ cánh khi học xong.', suggested: '25–90 phút' },
+  { id: 'flight', name: 'Chuyến bay', blurb: 'Ngồi bên cửa sổ máy bay, phiên học chia thành từng chặng ngắn.', suggested: '25–90 phút' },
   { id: 'train', name: 'Tàu hỏa', blurb: 'Ngồi toa tàu Bắc – Nam, mỗi ga đi qua là một chặng học xong.', suggested: '25–60 phút' },
   { id: 'cafe', name: 'Quán cà phê', blurb: 'Một góc quán ấm cùng mưa ngoài cửa sổ, ly cà phê đầy dần theo giờ học.', suggested: '15–45 phút' },
   { id: 'library', name: 'Thư viện đêm', blurb: 'Ngọn nến ngắn dần bên giá sách yên tĩnh, hợp cho những buổi học dài.', suggested: '45–90 phút' },
@@ -56,21 +56,31 @@ export interface TrainPosition {
   leg: number;
 }
 
-export function trainPosition(progress: number): TrainPosition {
+/** The flight is laid out the same way as the train, as five equal legs; each point is where a leg ends. */
+export const FLIGHT_STOPS: Station[] = [
+  { name: 'Cất cánh', at: 0 },
+  { name: 'Chặng 1', at: 0.2 },
+  { name: 'Chặng 2', at: 0.4 },
+  { name: 'Chặng 3', at: 0.6 },
+  { name: 'Chặng 4', at: 0.8 },
+  { name: 'Hạ cánh', at: 1 },
+];
+
+export function trainPosition(progress: number, stations: Station[] = STATIONS): TrainPosition {
   const p = clamp01(progress);
   let i = 0;
-  while (i < STATIONS.length - 2 && p >= STATIONS[i + 1].at) i++;
-  const from = STATIONS[i];
-  const next = STATIONS[Math.min(i + 1, STATIONS.length - 1)];
+  while (i < stations.length - 2 && p >= stations[i + 1].at) i++;
+  const from = stations[i];
+  const next = stations[Math.min(i + 1, stations.length - 1)];
   const span = next.at - from.at;
-  const reached = STATIONS.filter((s) => p >= s.at).length;
+  const reached = stations.filter((s) => p >= s.at).length;
   return { from, next, reached, leg: span > 0 ? clamp01((p - from.at) / span) : 1 };
 }
 
-/** Milliseconds until the train reaches its next station. */
-export function msToNextStation(progress: number, durationMs: number): number {
+/** Milliseconds until the train (or the plane) reaches its next stop. */
+export function msToNextStation(progress: number, durationMs: number, stations: Station[] = STATIONS): number {
   const p = clamp01(progress);
-  const { next } = trainPosition(p);
+  const { next } = trainPosition(p, stations);
   return Math.max(0, Math.round((next.at - p) * durationMs));
 }
 
@@ -86,13 +96,12 @@ export const candleLeft = (progress: number) => 1 - 0.85 * clamp01(progress);
 /** The two place names kept in the logbook for a session: where it began and where it got to. */
 export function placesFor(mode: FocusMode, progress: number, label: string): { departure: string; destination: string } {
   const what = label.trim();
-  if (mode === 'train') {
-    const p = clamp01(progress);
-    const reached = STATIONS.filter((st) => st.at <= p).at(-1) ?? STATIONS[0];
-    return { departure: STATIONS[0].name, destination: reached.name };
-  }
   if (mode === 'cafe') return { departure: 'Quán cà phê', destination: what || 'Ly cà phê' };
   if (mode === 'library') return { departure: 'Thư viện đêm', destination: what || 'Buổi học đêm' };
   if (mode === 'free') return { departure: 'Học tự do', destination: what || 'Phiên tự do' };
-  return { departure: 'Sân bay', destination: what || 'Chuyến bay' };
+  // train and flight: the line's first stop, and the last one reached
+  const stations = mode === 'train' ? STATIONS : FLIGHT_STOPS;
+  const p = clamp01(progress);
+  const reached = stations.filter((st) => st.at <= p).at(-1) ?? stations[0];
+  return { departure: stations[0].name, destination: reached.name };
 }

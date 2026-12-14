@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Plus,
   Check,
   Trash2,
+  Pencil,
   Flame,
   Clock,
   BookOpen,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { todosApi, TodoItem } from '@/lib/todosApi';
 import { ActiveTab } from '../types';
+import { TodoEditor } from './TodoEditor';
 
 interface StudyTemplate {
   title: string;
@@ -94,6 +96,14 @@ export function TodoListView({
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [filter, setFilter] = useState<'active' | 'completed' | 'all'>('active');
+
+  // one card at a time is open for editing; closing it puts the focus back on its pencil
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const refocusId = useRef<number | null>(null);
+  const closeEditor = (id: number) => {
+    refocusId.current = id;
+    setEditingId(null);
+  };
 
   const loadTodos = useCallback(async () => {
     try {
@@ -412,6 +422,20 @@ export function TodoListView({
                   todo.dueDate && !todo.isCompleted && new Date(todo.dueDate) < new Date();
                 const cfg = PRIORITY_CONFIG[todo.priority] ?? PRIORITY_CONFIG.medium;
 
+                if (todo.id === editingId) {
+                  return (
+                    <TodoEditor
+                      key={todo.id}
+                      todo={todo}
+                      onSaved={(saved) => {
+                        setTodos((prev) => prev.map((t) => (t.id === saved.id ? saved : t)));
+                        closeEditor(saved.id);
+                      }}
+                      onCancel={() => closeEditor(todo.id)}
+                    />
+                  );
+                }
+
                 return (
                   <div
                     key={todo.id}
@@ -498,7 +522,7 @@ export function TodoListView({
                         <button
                           type="button"
                           onClick={() => onNavigate('focus')}
-                          className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-indigo-500/15 text-xs font-bold text-indigo-600 dark:text-indigo-400 transition-colors cursor-pointer"
+                          className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-indigo-500/15 text-xs font-bold text-indigo-600 dark:text-indigo-400 transition cursor-pointer [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                         >
                           <Clock className="w-3.5 h-3.5" />
                           Học ngay
@@ -506,9 +530,24 @@ export function TodoListView({
                       )}
                       <button
                         type="button"
+                        ref={(el) => {
+                          if (el && refocusId.current === todo.id) {
+                            refocusId.current = null;
+                            el.focus();
+                          }
+                        }}
+                        onClick={() => setEditingId(todo.id)}
+                        aria-label={`Chỉnh sửa: ${todo.title}`}
+                        title="Chỉnh sửa"
+                        className="p-2 text-[var(--text-muted)] hover:text-indigo-600 hover:bg-indigo-500/10 rounded-xl transition cursor-pointer [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => void handleDelete(todo.id)}
                         aria-label="Xóa mục tiêu"
-                        className="p-2 text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
+                        className="p-2 text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 rounded-xl transition cursor-pointer [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tin nhắn — StudyForward</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f6f7f5;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f3f6f4;
+      --bg-tint: #e3efe8;
+      --bg-tint-strong: #d3e5da;
+      --primary: #14532d;
+      --primary-hover: #0f3f22;
+      --border: #dfe5e1;
+      --border-strong: #c8d3cc;
+      --text-main: #132219;
+      --text-secondary: #43554a;
+      --text-muted: #52645a;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --danger-border: #f8c8c8;
+      --online: #15803d;
+      --radius-card: 20px;
+      --radius-inner: 16px;
+      --radius-modal: 24px;
+      --radius-control: 12px;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* Hidden radio controls for CSS-only mobile single-column switching */
+    .mobile-view-toggle {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       MAIN DESKTOP VIEWPORT (1536 x 704 FULL WIDTH)
+       ============================================================ */
+    .app-viewport {
+      width: 100%;
+      height: 704px;
+      min-height: 704px;
+      display: flex;
+      background-color: var(--bg-page);
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* 68px Icon Sidebar */
+    .icon-sidebar {
+      width: 68px;
+      flex: 0 0 68px;
+      background-color: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      justify-content: space-between;
+    }
+
+    .sidebar-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      width: 100%;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background-color: var(--primary);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .nav-icon-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-icon-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--primary);
+    }
+
+    .nav-icon-btn.is-active {
+      background-color: var(--bg-tint);
+      color: var(--primary);
+      border-color: #c7ddd0;
+    }
+
+    .nav-badge-dot {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background-color: var(--primary);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-surface);
+    }
+
+    .sidebar-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidebar-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background-color: var(--bg-tint);
+      border: 1px solid #c7ddd0;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Two-Column Messages Workspace */
+    .messages-workspace {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      gap: 14px;
+      padding: 14px;
+      height: 100%;
+    }
+
+    /* ============================================================
+       LEFT COLUMN: 320px CONTACTS & FRIEND REQUESTS
+       ============================================================ */
+    .contacts-column {
+      width: 320px;
+      flex: 0 0 320px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100%;
+    }
+
+    .contacts-header {
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .contacts-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .btn-add-email {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--primary);
+      background-color: var(--primary);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-add-email:hover {
+      background-color: var(--primary-hover);
+    }
+
+    /* Pending Friend Requests Block */
+    .requests-block {
+      margin: 10px 12px 6px;
+      padding: 10px 11px;
+      background-color: var(--bg-tint);
+      border: 1px solid #c9ded1;
+      border-radius: var(--radius-inner);
+      flex-shrink: 0;
+    }
+
+    .requests-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .requests-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: 0.01em;
+    }
+
+    .requests-count {
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background-color: var(--primary);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .request-item {
+      background-color: var(--bg-surface);
+      border: 1px solid #d5e4db;
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .request-item + .request-item {
+      margin-top: 6px;
+    }
+
+    .request-user {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background-color: var(--bg-tint);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid #cde0d4;
+    }
+
+    .avatar-sm {
+      width: 30px;
+      height: 30px;
+      font-size: 11.5px;
+    }
+
+    .avatar-admin {
+      background-color: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .request-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .request-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .request-email {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .request-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-accept,
+    .btn-decline {
+      flex: 1;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .btn-accept {
+      background-color: var(--primary);
+      border: 1px solid var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-accept:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-decline {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+    }
+
+    .btn-decline:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    /* Contacts Scroll List */
+    .contacts-list {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 6px 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .contacts-group-label {
+      padding: 6px 8px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .contact-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .contact-item:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .contact-item.is-selected {
+      background-color: var(--bg-tint);
+      border-color: #c7ddd0;
+    }
+
+    .contact-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .contact-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+
+    .contact-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .contact-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .support-badge {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background-color: var(--bg-tint);
+      border: 1px solid #bfd7c9;
+      color: var(--primary);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .contact-time {
+      flex-shrink: 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .contact-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .contact-preview {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-item.has-unread .contact-preview {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .unread-badge {
+      flex-shrink: 0;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background-color: var(--primary);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ============================================================
+       RIGHT COLUMN: OPEN CONVERSATION (FILLS REMAINING WIDTH)
+       ============================================================ */
+    .chat-column {
+      flex: 1 1 auto;
+      min-width: 0;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100%;
+    }
+
+    .chat-header {
+      height: 64px;
+      flex-shrink: 0;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      background-color: var(--bg-surface);
+    }
+
+    .chat-peer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-back-btn {
+      display: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .peer-name {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    .peer-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background-color: var(--online);
+      display: inline-block;
+    }
+
+    /* Overflow menu (Hủy kết bạn) */
+    .overflow-menu-wrap {
+      position: relative;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .icon-btn.is-open {
+      background-color: var(--bg-tint);
+      border-color: #bfd7c9;
+      color: var(--primary);
+    }
+
+    .overflow-popover {
+      position: absolute;
+      top: 44px;
+      right: 0;
+      width: 196px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 8px 20px rgba(19, 34, 25, 0.08);
+      z-index: 10;
+    }
+
+    .menu-action {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border: none;
+      background-color: transparent;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-main);
+      text-align: left;
+    }
+
+    .menu-action:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .menu-action-danger {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .menu-action-danger:hover {
+      background-color: var(--danger-bg);
+    }
+
+    .menu-divider {
+      height: 1px;
+      background-color: var(--border);
+      margin: 4px 6px;
+    }
+
+    /* Message Stream */
+    .chat-messages {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 14px 24px 16px;
+      background-color: #fafbfa;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .date-separator {
+      align-self: center;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background-color: var(--bg-tint);
+      border: 1px solid #d1e3d8;
+      color: var(--primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 100%;
+    }
+
+    .msg-row.theirs {
+      justify-content: flex-start;
+    }
+
+    .msg-row.mine {
+      justify-content: flex-end;
+    }
+
+    .msg-stack {
+      display: flex;
+      flex-direction: column;
+      max-width: 560px;
+      gap: 3px;
+    }
+
+    .msg-row.mine .msg-stack {
+      align-items: flex-end;
+    }
+
+    .msg-row.theirs .msg-stack {
+      align-items: flex-start;
+    }
+
+    .msg-bubble-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 18px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      word-break: break-word;
+    }
+
+    .msg-row.theirs .msg-bubble {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-bottom-left-radius: 6px;
+    }
+
+    .msg-row.mine .msg-bubble {
+      background-color: var(--primary);
+      border: 1px solid var(--primary);
+      color: #ffffff;
+      border-bottom-right-radius: 6px;
+    }
+
+    .msg-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 0 4px;
+    }
+
+    /* Small Report Action on Received Message */
+    .btn-report {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-report:hover {
+      border-color: var(--danger-border);
+      background-color: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    /* Image Message Card */
+    .msg-image-bubble {
+      padding: 8px;
+      max-width: 310px;
+    }
+
+    .msg-image-frame {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background-color: #f8faf8;
+      display: block;
+    }
+
+    .msg-image-caption {
+      margin: 7px 4px 2px;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    /* PDF File Message Card */
+    .pdf-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      min-width: 320px;
+      max-width: 400px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      border-bottom-left-radius: 6px;
+    }
+
+    .pdf-badge {
+      width: 42px;
+      height: 44px;
+      border-radius: 11px;
+      background-color: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .pdf-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pdf-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pdf-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .pdf-download {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid #c9ded1;
+      background-color: var(--bg-tint);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .pdf-download:hover {
+      background-color: var(--bg-tint-strong);
+    }
+
+    /* One-Row Composer */
+    .chat-composer {
+      flex-shrink: 0;
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background-color: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .composer-attach {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-subtle);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .composer-attach:hover {
+      background-color: var(--bg-tint);
+      border-color: #c7ddd0;
+    }
+
+    .composer-input {
+      flex: 1 1 auto;
+      height: 42px;
+      padding: 0 15px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .composer-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .composer-input:focus {
+      border-color: var(--primary);
+      background-color: var(--bg-surface);
+    }
+
+    .composer-send {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--primary);
+      background-color: var(--primary);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .composer-send:hover {
+      background-color: var(--primary-hover);
+    }
+
+    /* ============================================================
+       SECONDARY STATES SHOWCASE BELOW THE MAIN SCREEN
+       ============================================================ */
+    .states-section {
+      max-width: 1536px;
+      margin: 0 auto;
+      padding: 28px 32px 44px;
+    }
+
+    .states-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .states-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .responsive-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background-color: var(--bg-tint);
+      border: 1px solid #c9ded1;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .states-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .state-wrapper {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+
+    .state-topbar {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #fbfcfb;
+    }
+
+    .state-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .state-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    /* State 1: No Friends Yet */
+    .empty-state-body {
+      padding: 28px 26px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .empty-illustration {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      background-color: var(--bg-tint);
+      border: 1px solid #c9ded1;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .empty-desc {
+      margin: 0 0 18px;
+      max-width: 390px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .empty-add-form {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .empty-input {
+      flex: 1;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-page);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .empty-input:focus {
+      border-color: var(--primary);
+      background-color: var(--bg-surface);
+    }
+
+    .btn-primary {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid var(--primary);
+      background-color: var(--primary);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .empty-support-note {
+      width: 100%;
+      max-width: 400px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .empty-support-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .empty-support-text strong {
+      color: var(--text-main);
+    }
+
+    /* State 2: Admin Broadcast Modal */
+    .modal-backdrop-preview {
+      padding: 20px;
+      background-color: #e6ece8;
+      display: flex;
+      justify-content: center;
+    }
+
+    .admin-modal {
+      width: 100%;
+      max-width: 560px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-modal);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-head-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .modal-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background-color: var(--bg-tint);
+      border: 1px solid #c7ddd0;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .modal-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .modal-body {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .audience-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background-color: var(--bg-tint);
+      border: 1px solid #c9ded1;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .field-input,
+    .field-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .field-input:focus,
+    .field-textarea:focus {
+      border-color: var(--primary);
+      background-color: var(--bg-surface);
+    }
+
+    .field-textarea {
+      resize: vertical;
+      min-height: 76px;
+      line-height: 1.5;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+    }
+
+    .modal-foot {
+      padding: 14px 20px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      background-color: #fbfcfb;
+    }
+
+    /* ============================================================
+       RESPONSIVE: ON PHONES SHOW ONE COLUMN AT A TIME
+       ============================================================ */
+    @media (max-width: 1024px) {
+      .states-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .app-viewport {
+        flex-direction: column;
+        height: 100vh;
+        min-height: 640px;
+      }
+
+      .icon-sidebar {
+        width: 100%;
+        flex: 0 0 56px;
+        flex-direction: row;
+        padding: 0 12px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .sidebar-top {
+        flex-direction: row;
+        gap: 10px;
+        width: auto;
+      }
+
+      .sidebar-nav {
+        flex-direction: row;
+        gap: 4px;
+        width: auto;
+      }
+
+      .sidebar-bottom {
+        flex-direction: row;
+      }
+
+      .messages-workspace {
+        padding: 10px;
+        gap: 0;
+      }
+
+      .contacts-column {
+        width: 100%;
+        flex: 1 1 100%;
+      }
+
+      .chat-column {
+        width: 100%;
+        flex: 1 1 100%;
+      }
+
+      .mobile-back-btn {
+        display: inline-flex;
+      }
+
+      /* Show one column at a time based on CSS radio selection */
+      #view-list:checked ~ .app-viewport .chat-column {
+        display: none;
+      }
+
+      #view-chat:checked ~ .app-viewport .contacts-column {
+        display: none;
+      }
+
+      .pdf-card {
+        min-width: 0;
+        width: 100%;
+      }
+
+      .states-section {
+        padding: 20px 14px 32px;
+      }
+
+      .empty-add-form {
+        flex-direction: column;
+      }
+
+      .modal-foot {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Pure CSS single-column view state on mobile screens -->
+  <input class="mobile-view-toggle" type="radio" name="mobile-view" id="view-list" />
+  <input class="mobile-view-toggle" type="radio" name="mobile-view" id="view-chat" checked />
+
+  <!-- ============================================================
+       MAIN DESKTOP SCREEN (1536 x 704)
+       ============================================================ -->
+  <div class="app-viewport">
+    <!-- 68px Icon Sidebar -->
+    <aside class="icon-sidebar" aria-label="Điều hướng chính StudyForward">
+      <div class="sidebar-top">
+        <a href="#" class="brand-mark" aria-label="StudyForward">SF</a>
+        <nav class="sidebar-nav">
+          <a href="#" class="nav-icon-btn" title="Tổng quan" aria-label="Tổng quan">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+            </svg>
+          </a>
+          <a href="#" class="nav-icon-btn" title="Khóa học" aria-label="Khóa học">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+          </a>
+          <a href="#" class="nav-icon-btn" title="Luyện tập" aria-label="Luyện tập">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.5 12l1.8 1.8L15 10" />
+            </svg>
+          </a>
+          <a href="#" class="nav-icon-btn is-active" title="Tin nhắn" aria-label="Tin nhắn" aria-current="page">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+            <span class="nav-badge-dot" aria-label="3 tin nhắn chưa đọc">3</span>
+          </a>
+          <a href="#" class="nav-icon-btn" title="Từ vựng" aria-label="Từ vựng">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="3" />
+              <path d="M8 9h8" />
+              <path d="M8 13h5" />
+            </svg>
+          </a>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <a href="#" class="nav-icon-btn" title="Cài đặt" aria-label="Cài đặt">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </a>
+        <div class="sidebar-avatar" title="Tài khoản của bạn">MQ</div>
+      </div>
+    </aside>
+
+    <!-- Main Two-Column Messages Workspace -->
+    <main class="messages-workspace">
+      <!-- LEFT COLUMN (320px) -->
+      <section class="contacts-column" aria-label="Danh sách tin nhắn và bạn bè">
+        <header class="contacts-header">
+          <h1 class="contacts-title">Tin nhắn</h1>
+          <button type="button" class="btn-add-email" title="Thêm bạn bằng địa chỉ email">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="8.5" cy="7" r="4" />
+              <line x1="20" y1="8" x2="20" y2="14" />
+              <line x1="23" y1="11" x2="17" y2="11" />
+            </svg>
+            Thêm bạn qua email
+          </button>
+        </header>
+
+        <!-- Pending Friend Requests Block -->
+        <div class="requests-block" aria-label="Lời mời kết bạn đang chờ">
+          <div class="requests-header">
+            <span class="requests-title">Lời mời kết bạn</span>
+            <span class="requests-count">2</span>
+          </div>
+
+          <div class="request-item">
+            <div class="request-user">
+              <div class="avatar avatar-sm">MK</div>
+              <div class="request-meta">
+                <div class="request-name">Trần Minh Khôi</div>
+                <div class="request-email">minhkhoi.tran@gmail.com</div>
+              </div>
+            </div>
+            <div class="request-actions">
+              <button type="button" class="btn-accept">Chấp nhận</button>
+              <button type="button" class="btn-decline">Từ chối</button>
+            </div>
+          </div>
+
+          <div class="request-item">
+            <div class="request-user">
+              <div class="avatar avatar-sm">BA</div>
+              <div class="request-meta">
+                <div class="request-name">Vũ Bảo An</div>
+                <div class="request-email">baoan.ielts@outlook.com</div>
+              </div>
+            </div>
+            <div class="request-actions">
+              <button type="button" class="btn-accept">Chấp nhận</button>
+              <button type="button" class="btn-decline">Từ chối</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contacts List -->
+        <div class="contacts-list" role="list">
+          <!-- Pinned Admin Support Contacts -->
+          <div class="contacts-group-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 17v5" />
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+            </svg>
+            Đã ghim
+          </div>
+
+          <label for="view-chat" class="contact-item" role="listitem">
+            <div class="avatar avatar-admin">SF</div>
+            <div class="contact-body">
+              <div class="contact-top">
+                <div class="contact-name-wrap">
+                  <span class="contact-name">StudyForward</span>
+                  <span class="support-badge">Hỗ trợ</span>
+                </div>
+                <span class="contact-time">09:15</span>
+              </div>
+              <div class="contact-bottom">
+                <span class="contact-preview">Bạn cần hỗ trợ lộ trình IELTS không?</span>
+              </div>
+            </div>
+          </label>
+
+          <label for="view-chat" class="contact-item" role="listitem">
+            <div class="avatar avatar-admin">TH</div>
+            <div class="contact-body">
+              <div class="contact-top">
+                <div class="contact-name-wrap">
+                  <span class="contact-name">Cô Thanh Hà</span>
+                  <span class="support-badge">Hỗ trợ</span>
+                </div>
+                <span class="contact-time">Hôm qua</span>
+              </div>
+              <div class="contact-bottom">
+                <span class="contact-preview">Tài liệu ôn tập tuần này đã cập nhật.</span>
+              </div>
+            </div>
+          </label>
+
+          <!-- Friend Contacts -->
+          <div class="contacts-group-label">Bạn bè</div>
+
+          <label for="view-chat" class="contact-item is-selected" role="listitem">
+            <div class="avatar">TL</div>
+            <div class="contact-body">
+              <div class="contact-top">
+                <div class="contact-name-wrap">
+                  <span class="contact-name">Nguyễn Thảo Linh</span>
+                </div>
+                <span class="contact-time">14:38</span>
+              </div>
+              <div class="contact-bottom">
+                <span class="contact-preview">Bạn: Tối nay 8 giờ cùng luyện nói nhé!</span>
+              </div>
+            </div>
+          </label>
+
+          <label for="view-chat" class="contact-item has-unread" role="listitem">
+            <div class="avatar">HN</div>
+            <div class="contact-body">
+              <div class="contact-top">
+                <div class="contact-name-wrap">
+                  <span class="contact-name">Lê Hoàng Nam</span>
+                </div>
+                <span class="contact-time">14:12</span>
+              </div>
+              <div class="contact-bottom">
+                <span class="contact-preview">Tối nay luyện Speaking Part 2 không?</span>
+                <span class="unread-badge" aria-label="2 tin nhắn chưa đọc">2</span>
+              </div>
+            </div>
+          </label>
+
+          <label for="view-chat" class="contact-item has-unread" role="listitem">
+            <div class="avatar">GH</div>
+            <div class="contact-body">
+              <div class="contact-top">
+                <div class="contact-name-wrap">
+                  <span class="contact-name">Phạm Gia Huy</span>
+                </div>
+                <span class="contact-time">11:40</span>
+              </div>
+              <div class="contact-bottom">
+                <span class="contact-preview">Cảm ơn cậu, mình hiểu cấu trúc này rồi!</span>
+                <span class="unread-badge" aria-label="1 tin nhắn chưa đọc">1</span>
+              </div>
+            </div>
+          </label>
+
+          <label for="view-chat" class="contact-item" role="listitem">
+            <div class="avatar">NA</div>
+            <div class="contact-body">
+              <div class="contact-top">
+                <div class="contact-name-wrap">
+                  <span class="contact-name">Đỗ Ngọc Anh</span>
+                </div>
+                <span class="contact-time">Hôm qua</span>
+              </div>
+              <div class="contact-bottom">
+                <span class="contact-preview">Cậu làm xong bài nghe Unit 4 chưa?</span>
+              </div>
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (OPEN CONVERSATION, FILLS ALL REMAINING WIDTH) -->
+      <section class="chat-column" aria-label="Cuộc trò chuyện đang mở với Nguyễn Thảo Linh">
+        <!-- Conversation Header -->
+        <header class="chat-header">
+          <div class="chat-peer">
+            <label for="view-list" class="mobile-back-btn" title="Quay lại danh sách" aria-label="Quay lại danh sách tin nhắn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </label>
+            <div class="avatar">TL</div>
+            <div>
+              <h2 class="peer-name">Nguyễn Thảo Linh</h2>
+              <div class="peer-status">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>Đang hoạt động</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-menu-wrap">
+            <button type="button" class="icon-btn is-open" aria-label="Tùy chọn hội thoại" aria-expanded="true" title="Tùy chọn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.2" fill="currentColor" />
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+                <circle cx="12" cy="19" r="1.2" fill="currentColor" />
+              </svg>
+            </button>
+
+            <div class="overflow-popover" role="menu" aria-label="Menu tùy chọn bạn bè">
+              <button type="button" class="menu-action" role="menuitem">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                Xem hồ sơ học tập
+              </button>
+              <div class="menu-divider" role="separator"></div>
+              <button type="button" class="menu-action menu-action-danger" role="menuitem">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="8.5" cy="7" r="4" />
+                  <line x1="23" y1="11" x2="17" y2="11" />
+                </svg>
+                Hủy kết bạn
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Message Thread -->
+        <div class="chat-messages">
+          <div class="date-separator">Hôm nay, 14/12</div>
+
+          <!-- Received text message + small report action -->
+          <div class="msg-row theirs">
+            <div class="avatar avatar-sm">TL</div>
+            <div class="msg-stack">
+              <div class="msg-bubble-line">
+                <div class="msg-bubble">
+                  Chào cậu! Cậu ôn xong phần IELTS Writing Task 2 chủ đề Education chưa? Mình có sơ đồ dàn ý và bộ từ vựng chọn lọc muốn chia sẻ nè.
+                </div>
+                <button type="button" class="btn-report" title="Báo cáo tin nhắn này" aria-label="Báo cáo tin nhắn">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                    <line x1="4" y1="22" x2="4" y2="15" />
+                  </svg>
+                  Báo cáo
+                </button>
+              </div>
+              <span class="msg-meta">14:20</span>
+            </div>
+          </div>
+
+          <!-- Sent text message (mine on the right) -->
+          <div class="msg-row mine">
+            <div class="msg-stack">
+              <div class="msg-bubble">
+                Mình mới viết xong mở bài thôi. Cậu gửi mình tham khảo với nhé, cảm ơn cậu nhiều!
+              </div>
+              <span class="msg-meta">14:22 · Đã xem</span>
+            </div>
+          </div>
+
+          <!-- Image message (theirs on the left) -->
+          <div class="msg-row theirs">
+            <div class="avatar avatar-sm">TL</div>
+            <div class="msg-stack">
+              <div class="msg-bubble msg-image-bubble">
+                <div class="msg-image-frame" role="img" aria-label="Ảnh ghi chú sơ đồ dàn ý bài viết IELTS Writing Task 2">
+                  <svg viewBox="0 0 294 118" width="294" height="118" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+                    <rect width="294" height="118" fill="#f7f9f7" />
+                    <rect x="12" y="10" width="270" height="22" rx="6" fill="#e3efe8" stroke="#c5dbce" />
+                    <text x="147" y="25" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#14532d">IELTS Writing Task 2 — Cấu trúc bài luận</text>
+                    <!-- Nodes -->
+                    <rect x="14" y="44" width="76" height="58" rx="8" fill="#ffffff" stroke="#d5e1da" />
+                    <text x="52" y="61" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="700" fill="#14532d">Mở bài</text>
+                    <line x1="24" y1="71" x2="80" y2="71" stroke="#dce5df" stroke-width="2" />
+                    <line x1="24" y1="80" x2="72" y2="80" stroke="#dce5df" stroke-width="2" />
+                    <line x1="24" y1="89" x2="64" y2="89" stroke="#dce5df" stroke-width="2" />
+
+                    <line x1="90" y1="73" x2="108" y2="73" stroke="#14532d" stroke-width="1.6" />
+                    <polygon points="108,73 103,70 103,76" fill="#14532d" />
+
+                    <rect x="109" y="44" width="76" height="58" rx="8" fill="#ffffff" stroke="#d5e1da" />
+                    <text x="147" y="61" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="700" fill="#14532d">Thân bài 1-2</text>
+                    <line x1="119" y1="71" x2="175" y2="71" stroke="#dce5df" stroke-width="2" />
+                    <line x1="119" y1="80" x2="170" y2="80" stroke="#dce5df" stroke-width="2" />
+                    <line x1="119" y1="89" x2="162" y2="89" stroke="#dce5df" stroke-width="2" />
+
+                    <line x1="185" y1="73" x2="203" y2="73" stroke="#14532d" stroke-width="1.6" />
+                    <polygon points="203,73 198,70 198,76" fill="#14532d" />
+
+                    <rect x="204" y="44" width="76" height="58" rx="8" fill="#ffffff" stroke="#d5e1da" />
+                    <text x="242" y="61" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="700" fill="#14532d">Kết bài</text>
+                    <line x1="214" y1="71" x2="270" y2="71" stroke="#dce5df" stroke-width="2" />
+                    <line x1="214" y1="80" x2="262" y2="80" stroke="#dce5df" stroke-width="2" />
+                    <line x1="214" y1="89" x2="254" y2="89" stroke="#dce5df" stroke-width="2" />
+                  </svg>
+                </div>
+                <p class="msg-image-caption">Sơ đồ dàn ý bài viết mẫu mình vừa tổng hợp lại.</p>
+              </div>
+              <span class="msg-meta">14:25</span>
+            </div>
+          </div>
+
+          <!-- PDF file message (theirs on the left) -->
+          <div class="msg-row theirs">
+            <div class="avatar avatar-sm">TL</div>
+            <div class="msg-stack">
+              <div class="pdf-card">
+                <div class="pdf-badge" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                  </svg>
+                  <span>PDF</span>
+                </div>
+                <div class="pdf-info">
+                  <div class="pdf-name">IELTS_Writing_Task2_Education_Vocab.pdf</div>
+                  <div class="pdf-meta">Tệp PDF · 1,4 MB · 12 trang</div>
+                </div>
+                <button type="button" class="pdf-download" title="Tải xuống tệp PDF" aria-label="Tải xuống IELTS_Writing_Task2_Education_Vocab.pdf">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                </button>
+              </div>
+              <span class="msg-meta">14:26</span>
+            </div>
+          </div>
+
+          <!-- Sent text message (mine on the right) -->
+          <div class="msg-row mine">
+            <div class="msg-stack">
+              <div class="msg-bubble">
+                Tuyệt vời quá, mình tải về đọc ngay đây. Tối nay 8 giờ cùng luyện nói nhé!
+              </div>
+              <span class="msg-meta">14:38 · Đã gửi</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- One-Row Composer: Attach icon, Input, Send icon -->
+        <form class="chat-composer" action="#" method="get" aria-label="Soạn tin nhắn">
+          <button type="button" class="composer-attach" title="Đính kèm tệp hoặc hình ảnh" aria-label="Đính kèm tệp hoặc hình ảnh">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+            </svg>
+          </button>
+
+          <input
+            type="text"
+            class="composer-input"
+            placeholder="Nhập tin nhắn cho Nguyễn Thảo Linh..."
+            aria-label="Nội dung tin nhắn"
+          />
+
+          <button type="submit" class="composer-send" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============================================================
+       SMALL STATES BELOW THE MAIN SCREEN
+       ============================================================ -->
+  <section class="states-section" aria-label="Các trạng thái bổ sung của màn hình Tin nhắn">
+    <div class="states-header">
+      <h2 class="states-title">Các trạng thái bổ sung</h2>
+      <div class="responsive-note">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="7" y="2" width="10" height="20" rx="2" />
+          <line x1="12" y1="18" x2="12.01" y2="18" />
+        </svg>
+        <span>Hiển thị trên điện thoại: chỉ hiện một cột tại một thời điểm (danh sách hoặc khung trò chuyện)</span>
+      </div>
+    </div>
+
+    <div class="states-grid">
+      <!-- Small State 1: No Friends Yet -->
+      <article class="state-wrapper" aria-label="Trạng thái chưa có bạn bè">
+        <div class="state-topbar">
+          <span class="state-label">Trạng thái: Chưa có bạn bè</span>
+          <span class="state-tag">Hộp thư trống</span>
+        </div>
+
+        <div class="empty-state-body">
+          <div class="empty-illustration" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="8.5" cy="7" r="4" />
+              <line x1="20" y1="8" x2="20" y2="14" />
+              <line x1="23" y1="11" x2="17" y2="11" />
+            </svg>
+          </div>
+
+          <h3 class="empty-title">Bạn chưa có bạn bè nào</h3>
+          <p class="empty-desc">
+            Thêm bạn học bằng địa chỉ email StudyForward để trao đổi bài tập, chia sẻ tài liệu PDF và cùng luyện tiếng Anh mỗi ngày.
+          </p>
+
+          <form class="empty-add-form" action="#" method="get">
+            <input
+              type="email"
+              class="empty-input"
+              placeholder="Nhập email bạn bè (vd: banhoc@gmail.com)"
+              aria-label="Nhập email để kết bạn"
+            />
+            <button type="submit" class="btn-primary">Gửi lời mời</button>
+          </form>
+
+          <div class="empty-support-note">
+            <div class="avatar avatar-sm avatar-admin">SF</div>
+            <div class="empty-support-text">
+              <strong>StudyForward</strong> <span class="support-badge">Hỗ trợ</span><br />
+              Kênh hỗ trợ luôn được ghim sẵn ở đầu danh sách khi bạn cần giải đáp.
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Small State 2: Admin Broadcast Announcement Modal -->
+      <article class="state-wrapper" aria-label="Hộp thoại quản trị gửi thông báo tới mọi người dùng">
+        <div class="state-topbar">
+          <span class="state-label">Hộp thoại quản trị: Gửi thông báo toàn hệ thống</span>
+          <span class="state-tag">Chỉ dành cho quản trị viên</span>
+        </div>
+
+        <div class="modal-backdrop-preview">
+          <div class="admin-modal" role="dialog" aria-modal="false" aria-labelledby="admin-modal-title">
+            <header class="modal-head">
+              <div class="modal-head-left">
+                <div class="modal-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="modal-title" id="admin-modal-title">Gửi thông báo tới tất cả người dùng</h3>
+                  <p class="modal-subtitle">Tin nhắn sẽ hiển thị từ kênh Hỗ trợ StudyForward</p>
+                </div>
+              </div>
+              <button type="button" class="modal-close" aria-label="Đóng hộp thoại">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </header>
+
+            <form action="#" method="get">
+              <div class="modal-body">
+                <div class="audience-banner">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  <span>Người nhận: Toàn bộ tài khoản học viên (12.480 người dùng)</span>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="announce-title">Tiêu đề thông báo</label>
+                  <input
+                    id="announce-title"
+                    type="text"
+                    class="field-input"
+                    value="Cập nhật bộ đề luyện thi IELTS quý 4"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="announce-body">Nội dung thông báo</label>
+                  <textarea id="announce-body" class="field-textarea">Chào các bạn học viên, StudyForward vừa bổ sung 15 đề luyện nghe và đọc mới kèm giải thích chi tiết. Hãy truy cập mục Luyện tập để trải nghiệm ngay hôm nay.</textarea>
+                </div>
+
+                <label class="checkbox-row">
+                  <input type="checkbox" checked />
+                  <span>Ghim thông báo lên đầu hội thoại Hỗ trợ của người dùng</span>
+                </label>
+              </div>
+
+              <footer class="modal-foot">
+                <button type="button" class="btn-secondary">Hủy bỏ</button>
+                <button type="submit" class="btn-primary">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                  </svg>
+                  Gửi tới mọi người dùng
+                </button>
+              </footer>
+            </form>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</body>
+</html>

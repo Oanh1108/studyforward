@@ -1,13 +1,17 @@
-import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Tldraw, getSnapshot, toRichText, createShapeId, type Editor, type TLShapePartial } from '@tldraw/tldraw';
+import { Tldraw, getSnapshot, toRichText, createShapeId, type Editor, type TLAssetStore, type TLShapePartial } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
 import { BoardApiError, studyBoardsApi } from '@/lib/studyBoardsApi';
 import { STARTER_SHAPES, isTemplateKey, templateStorageKey } from '@/lib/studyBoardTemplates';
 import { ArrowLeft, Save, CheckCircle2, AlertCircle, LayoutGrid, RefreshCw } from 'lucide-react';
+import { BoardExportMenu } from './BoardExportMenu';
+import { BOARD_IMAGE_TYPES, MAX_PICKED_IMAGE_BYTES, keepImagesOnServer, uploadBoardImage } from './boardImages';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 const SAVE_DELAY_MS = 2000;
+/** A video would stay in this browser only, so none is taken. */
+const NO_VIDEOS: string[] = [];
 
 /** What the drawing keeps on the server: the document (shapes, pages), not the camera or the selection. */
 const documentOf = (editor: Editor) => getSnapshot(editor.store).document;
@@ -37,6 +41,23 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string; onB
   const [boardName, setBoardName] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [isGrid, setIsGrid] = useState(false);
+
+  const [imageNote, setImageNote] = useState<string | null>(null);
+  // pictures go to the server, not into this browser, so the board looks the same on every device
+  const assets = useMemo<Partial<TLAssetStore>>(
+    () => ({
+      upload: async (_asset, file) => {
+        setImageNote(null);
+        try {
+          return { src: await uploadBoardImage(boardId, file) };
+        } catch (err) {
+          setImageNote('Không tải được ảnh lên máy chủ. Hãy chèn lại.');
+          throw err;
+        }
+      },
+    }),
+    [boardId],
+  );
 
   const editorRef = useRef<Editor | null>(null);
   const versionRef = useRef(0);
@@ -202,6 +223,10 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string; onB
             <LayoutGrid className="w-4 h-4" />
           </button>
 
+          {imageNote && <span role="alert" className="max-w-xs text-xs font-bold leading-tight text-rose-500">{imageNote}</span>}
+
+          <BoardExportMenu editor={editor} name={boardName} />
+
           <div className="w-px h-6 bg-[var(--border)] mx-1"></div>
 
           <div role="status" aria-live="polite" data-testid="save-status" className="flex items-center">
@@ -226,6 +251,10 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string; onB
       <div className="flex-1 relative">
         <Tldraw
           persistenceKey={`studyboard-${boardId}`}
+          assets={assets as TLAssetStore}
+          acceptedImageMimeTypes={BOARD_IMAGE_TYPES}
+          acceptedVideoMimeTypes={NO_VIDEOS}
+          maxAssetSize={MAX_PICKED_IMAGE_BYTES}
           onMount={(mounted) => {
             editorRef.current = mounted;
             setEditor(mounted);
@@ -248,6 +277,11 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string; onB
             }
             // only the user's own changes to the drawing count: moving the camera or selecting is not a reason to save
             const stop = mounted.store.listen(scheduleSave, { source: 'user', scope: 'document' });
+            // after the listener, so the new addresses are saved like any other change
+            void keepImagesOnServer(mounted, boardId).then(({ missing, failed }) => {
+              if (failed) setImageNote(`${failed} ảnh chưa lưu được lên máy chủ. Mở lại bảng để thử lại.`);
+              else if (missing) setImageNote(`${missing} ảnh đang nằm ở máy đã chèn. Mở bảng trên máy đó để lưu lên.`);
+            });
             return stop; // editorRef stays: the pending save on leaving still needs the store
           }}
         />

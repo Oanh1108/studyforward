@@ -64,6 +64,17 @@ export const studyBoardsApi = {
     return res.json();
   },
 
+  /** Stores a picture for a board and answers with the address the drawing keeps. */
+  async uploadImage(id: string, picture: Blob): Promise<string> {
+    const body = new FormData();
+    body.append('file', picture, 'picture');
+    const res = await ensureOk(
+      await fetch(`${API_BASE}/api/study-boards/${id}/images`, { method: 'POST', headers: getAuthHeader(), body }),
+      'Failed to upload picture',
+    );
+    return (await res.json()).url;
+  },
+
   async deleteBoard(id: string) {
     const res = await ensureOk(await fetch(`${API_BASE}/api/study-boards/${id}`, { method: 'DELETE', headers: getAuthHeader() }), 'Failed to delete board');
     return res.text();

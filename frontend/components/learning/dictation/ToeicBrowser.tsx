@@ -45,31 +45,16 @@ function ScoreBadge({ best }: { best?: number }) {
   );
 }
 
-const GENDER_LABELS: Record<string, string> = { W: 'Nữ', M: 'Nam' };
-const REGION_LABELS: Record<string, string> = { Am: 'Mỹ', Br: 'Anh', Au: 'Úc', Cn: 'Canada' };
-
-function formatAccent(code: string): string {
-  const [g, r] = code.split('-');
-  if (GENDER_LABELS[g] && REGION_LABELS[r]) return `${GENDER_LABELS[g]} (${REGION_LABELS[r]})`;
-  return code;
-}
-
 function ItemRow({ item, best, onStart }: { item: DictationItem; best?: number; onStart: () => void }) {
   return (
     <li>
       <button
         type="button"
         onClick={onStart}
-        className={`group flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3.5 text-left transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] ${focusRing}`}
+        className={`flex h-full min-h-12 w-full flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2 py-2 transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] ${focusRing}`}
       >
-        <span className="min-w-0 flex-1">
-          <span className="block text-base font-bold text-[var(--text-primary)]">{item.label}</span>
-          <span className="block truncate text-sm text-[var(--text-secondary)]">
-            {[...item.accents.map(formatAccent), `${item.segments.length} đoạn`].join(' · ')}
-          </span>
-        </span>
+        <span className="whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">{item.label}</span>
         <ScoreBadge best={best} />
-        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-text)]" />
       </button>
     </li>
   );
@@ -105,14 +90,12 @@ export function ToeicBrowser({
     setYearState(y);
     onNavChange({ ...nav, year: y });
   };
-  const part = nav.part;
   const tests = years.find((y) => y.year === year)?.tests ?? [];
 
   const open = (id: string) => {
     onNavChange({ testId: id, part: 1, year });
     window.scrollTo({ top: 0 });
   };
-  const setPart = (p: ToeicPart) => onNavChange({ testId: nav.testId, part: p, year });
 
   // ---------- Page 1: choose a test ----------
   if (!test) {
@@ -215,110 +198,86 @@ export function ToeicBrowser({
     );
   }
 
-  // ---------- Page 2: parts and items of one test ----------
+  // ---------- Page 2: every part of one test, one under the other ----------
   const shownItems = shownItemsOf(test);
   const shownParts = partsOf(test).filter((p) => SHOWN_PARTS.includes(p));
-  const items = shownItems.filter((i) => i.part === part);
   const partStats = (p: ToeicPart) => summarize(progress, test.items.filter((i) => i.part === p).map((i) => progressKey(test, i)));
-  const current = partStats(part);
 
   return (
     <div className="space-y-5 rounded-2xl bg-[var(--bg-card)]/75 p-5 backdrop-blur-sm">
-      <div className="flex items-start gap-2.5">
-        <button type="button" onClick={() => onNavChange({ testId: null, part: 1, year })} aria-label="Tất cả đề" title="Tất cả đề" className="-ml-1.5 mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] shadow-2xs transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <button type="button" onClick={() => onNavChange({ testId: null, part: 1, year })} aria-label="Tất cả đề" title="Tất cả đề" className="-ml-2 mt-0.5 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:text-[var(--brand-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
 
-        <section aria-label="Tổng quan đề">
-          <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">{test.title}</h2>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            {shownItems.reduce((n, i) => n + i.segments.length, 0)} đoạn để chép · giọng đọc gốc của đề
-          </p>
-        </section>
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div role="tablist" aria-label="Phần thi" className="inline-flex h-12 max-w-full gap-1 overflow-x-auto rounded-full bg-[var(--border)] p-1 hide-scrollbar">
-            {shownParts.map((p) => {
-              const active = p === part;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  role="tab"
-                  id={`part-tab-${p}`}
-                  aria-selected={active}
-                  aria-controls="part-panel"
-                  onClick={() => setPart(p)}
-                  className={`flex h-full shrink-0 items-center gap-2 rounded-full px-4 text-sm transition-colors cursor-pointer ${focusRing} ${
-                    active ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <span className="font-bold">{PART_INFO[p].title}</span>
-                  <span className="text-xs">
-                    {PART_INFO[p].subtitle}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <div role="group" aria-label="Kiểu luyện tập TOEIC" className="inline-flex h-12 rounded-full bg-[var(--border)] p-1">
-              {(
-                [
-                  { id: 'dictation', label: 'Chép chính tả', icon: Headphones },
-                  { id: 'shadowing', label: 'Shadowing', icon: Mic },
-                ] as const
-              ).map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={practiceType === id}
-                  onClick={() => setPracticeType(id)}
-                  className={`inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
-                    practiceType === id
-                      ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" /> {label}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onStart({ ...specForPart(test, part), initialMode: practiceType })}
-              className={`inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--brand)] px-6 text-sm font-bold text-[var(--on-brand)] shadow-[0_8px_20px_-8px_var(--brand)] transition hover:brightness-95 cursor-pointer ${focusRing}`}
-            >
-              <ListChecks className="h-4 w-4" /> Luyện cả {PART_INFO[part].title}
-            </button>
-          </div>
-        </div>
-
-        <div id="part-panel" role="tabpanel" aria-labelledby={`part-tab-${part}`} className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h3 className="sr-only">{PART_INFO[part].subtitle}</h3>
-            <p className="text-sm font-semibold tabular-nums text-[var(--text-secondary)]">
-              Đã luyện {current.practised}/{current.total} câu
-              {current.practised > 0 && ` · TB ${current.averageBest}%`}
+          <section aria-label="Tổng quan đề">
+            <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">{test.title}</h2>
+            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+              {shownItems.length} câu · {shownItems.reduce((n, i) => n + i.segments.length, 0)} đoạn để chép · giọng đọc gốc của đề
             </p>
-            {/* an empty track reads as a disabled line: the bar appears with the first item practised */}
-            {current.practised > 0 && (
-              <div className="w-full sm:w-64">
-                <Meter value={Math.round((current.practised / Math.max(1, current.total)) * 100)} label={`Tiến độ ${PART_INFO[part].title}`} />
-              </div>
-            )}
-          </div>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((item) => (
-              <ItemRow key={item.id} item={item} best={progress[progressKey(test, item)]?.best} onStart={() => onStart({ ...specForItem(test, item), initialMode: practiceType })} />
-            ))}
-          </ul>
+          </section>
+        </div>
+
+        <div role="group" aria-label="Kiểu luyện tập TOEIC" className="inline-flex h-12 rounded-full bg-[var(--border)] p-1">
+          {(
+            [
+              { id: 'dictation', label: 'Chép chính tả', icon: Headphones },
+              { id: 'shadowing', label: 'Shadowing', icon: Mic },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={practiceType === id}
+              onClick={() => setPracticeType(id)}
+              className={`inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
+                practiceType === id
+                  ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
         </div>
       </div>
+
+      {shownParts.map((p) => {
+        const stats = partStats(p);
+        return (
+          <section key={p} aria-labelledby={`part-title-${p}`} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h3 id={`part-title-${p}`} className="text-lg font-extrabold text-[var(--text-primary)]">
+                  {PART_INFO[p].title} <span className="text-sm font-semibold text-[var(--text-secondary)]">{PART_INFO[p].subtitle}</span>
+                </h3>
+                <p className="text-sm tabular-nums text-[var(--text-secondary)]">
+                  Đã luyện {stats.practised}/{stats.total} câu
+                  {stats.practised > 0 && ` · TB ${stats.averageBest}%`}
+                </p>
+              </div>
+              {/* outlined: with one on every part, a filled button would not point anywhere */}
+              <button
+                type="button"
+                onClick={() => onStart({ ...specForPart(test, p), initialMode: practiceType })}
+                className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--brand)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand-light)] cursor-pointer ${focusRing}`}
+              >
+                <ListChecks className="h-4 w-4" /> Luyện cả {PART_INFO[p].title}
+              </button>
+            </div>
+            {/* an empty track reads as a disabled line: the bar appears with the first item practised */}
+            {stats.practised > 0 && <Meter value={Math.round((stats.practised / Math.max(1, stats.total)) * 100)} label={`Tiến độ ${PART_INFO[p].title}`} />}
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8 xl:grid-cols-10">
+              {shownItems
+                .filter((i) => i.part === p)
+                .map((item) => (
+                  <ItemRow key={item.id} item={item} best={progress[progressKey(test, item)]?.best} onStart={() => onStart({ ...specForItem(test, item), initialMode: practiceType })} />
+                ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }

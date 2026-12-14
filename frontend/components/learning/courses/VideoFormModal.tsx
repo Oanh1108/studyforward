@@ -17,6 +17,7 @@ import { CoverField } from './CoverField';
 import { useAccessDraft } from './useAccessDraft';
 import { drawCover } from './drawCover';
 import { YouTubeCheck } from './YouTubeCheck';
+import { YouTubeLength } from './YouTubeLength';
 
 const field = 'w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15';
 const label = 'mb-1.5 block text-sm font-bold text-[var(--text-primary)]';
@@ -65,7 +66,8 @@ export function VideoFormModal({
     courseVideosApi.uploadEnabled().then(setUploadReady);
   }, []);
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  // the length is read by itself, so it is not a change the admin would lose
+  const dirty = JSON.stringify({ ...form, durationSeconds: null }) !== JSON.stringify({ ...initial, durationSeconds: null });
   const discard = () => {
     uploaded.current.forEach((url) => courseVideosApi.deleteUpload(url));
     onClose();
@@ -219,18 +221,19 @@ export function VideoFormModal({
           {form.source === 'youtube' && (
             <label className="block">
               <span className="sr-only">Link YouTube</span>
-              <input className={field} value={form.youtube} onChange={(e) => set({ youtube: e.target.value })} placeholder="https://youtu.be/..." />
+              <input className={field} value={form.youtube} onChange={(e) => set({ youtube: e.target.value, durationSeconds: null })} placeholder="https://youtu.be/..." />
             </label>
           )}
           {form.source === 'youtube' && <YouTubeCheck value={form.youtube} />}
+          {form.source === 'youtube' && <YouTubeLength value={form.youtube} onLength={(durationSeconds) => set({ durationSeconds })} />}
           {form.source === 'link' && (
             <label className="block">
               <span className="sr-only">Link file video</span>
-              <input className={field} value={form.fileUrl} onChange={(e) => set({ fileUrl: e.target.value })} placeholder="https://.../video.mp4" />
+              <input className={field} value={form.fileUrl} onChange={(e) => set({ fileUrl: e.target.value, durationSeconds: null })} placeholder="https://.../video.mp4" />
             </label>
           )}
           {form.source !== 'youtube' && /^https:/i.test(form.fileUrl) && (
-            <video key={form.fileUrl} src={form.fileUrl} controls preload="metadata" className="max-h-32 rounded-xl bg-black" />
+            <video key={form.fileUrl} src={form.fileUrl} controls preload="metadata" onLoadedMetadata={(e) => { const length = Math.round(e.currentTarget.duration); if (Number.isFinite(length) && length > 0) set({ durationSeconds: length }); }} className="max-h-32 rounded-xl bg-black" />
           )}
           {form.source === 'upload' &&
             (uploadReady === false ? (

@@ -3,9 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { AlertCircle, CheckCircle2, Star, Volume2, XCircle } from "lucide-react";
 import { ModalDialog } from "@/components/ui/ModalDialog";
-import { addFarmStars } from "@/lib/farmSystem";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
-import { SHOW_FARM, playEffectSound } from "./shared";
+import { playEffectSound } from "./shared";
 import { TOEIC_SYNONYM_PAIRS } from "./SynonymBlockBlastGame";
 import { ownId, wordAndSynonyms } from "@/lib/vocabulary/games";
 
@@ -220,7 +219,6 @@ export function MultiSelectQuizGame({
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
-  const [farmStarsEarned, setFarmStarsEarned] = useState(0);
   const [perfectCount, setPerfectCount] = useState(0);
   const [isGameOver, setIsGameOver] = useState(false);
 
@@ -435,7 +433,6 @@ export function MultiSelectQuizGame({
     setScore(0);
     setStreak(0);
     setMaxStreak(0);
-    setFarmStarsEarned(0);
     setPerfectCount(0);
     setIsGameOver(false);
   }, [wordPool]);
@@ -504,18 +501,12 @@ export function MultiSelectQuizGame({
       const comboMult = nextStreak >= 3 ? 2 : 1;
       const points = 100 * comboMult;
       setScore((s) => s + points);
-      const stars = 15;
-      setFarmStarsEarned((f) => f + stars);
-      addFarmStars(stars);
       setPerfectCount((p) => p + 1);
       setSubmissionResult("perfect");
     } else if (isPartial) {
       playEffectSound("correct", soundEnabled);
       setStreak(1);
       setScore((s) => s + 50);
-      const stars = 5;
-      setFarmStarsEarned((f) => f + stars);
-      addFarmStars(stars);
       setSubmissionResult("partial");
     } else {
       playEffectSound("wrong", soundEnabled);
@@ -537,11 +528,8 @@ export function MultiSelectQuizGame({
       setIsSubmitted(false);
       setSubmissionResult(null);
     } else {
-      // Game completed! Bonus farm stars
       setIsGameOver(true);
       playEffectSound("victory", soundEnabled);
-      addFarmStars(30);
-      setFarmStarsEarned((s) => s + 30);
       onGameComplete?.();
     }
   };
@@ -603,7 +591,7 @@ export function MultiSelectQuizGame({
         </div>
 
         {/* Stats Grid */}
-        <div className={`grid grid-cols-2 gap-3 ${SHOW_FARM ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="p-3 rounded-2xl bg-[var(--bg-muted)] border" style={{ borderColor: "var(--border)" }}>
             <div className="text-[11px] font-bold text-[var(--text-muted)]">Điểm số</div>
             <div className="text-xl font-black text-purple-600 dark:text-purple-400 mt-0.5">{score}</div>
@@ -616,12 +604,6 @@ export function MultiSelectQuizGame({
             <div className="text-[11px] font-bold text-[var(--text-muted)]">Chuỗi đỉnh cao</div>
             <div className="text-xl font-black text-rose-500 mt-0.5">🔥 x{maxStreak}</div>
           </div>
-          {SHOW_FARM && (
-            <div className="p-3 rounded-2xl bg-[var(--bg-muted)] border" style={{ borderColor: "var(--border)" }}>
-              <div className="text-[11px] font-bold text-[var(--text-muted)]">Sao nông trại</div>
-              <div className="text-xl font-black text-amber-500 mt-0.5">⭐ +{farmStarsEarned}</div>
-            </div>
-          )}
         </div>
 
         {/* Action Buttons */}

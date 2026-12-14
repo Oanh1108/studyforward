@@ -15,6 +15,7 @@ import {
 } from './companion.catalog.js';
 import type { AdoptPetDto, BuyDto, CreateCompanionDto, EquipDto, FeedDto, RenameDto } from './companion.dto.js';
 import { Companion, CompanionItem } from './companion.entity.js';
+import { lockCompanion, spendStars } from './wallet.js';
 import { MAX_FULLNESS, MINUTES_PER_STAR, STREAK_BONUS_FROM, STREAK_BONUS_STARS, clampFullness, currentFullness, moodFor } from './companion.logic.js';
 
 const UNIQUE_VIOLATION = '23505';
@@ -51,7 +52,7 @@ export class CompanionService {
 
   async rename(userId: number, dto: RenameDto) {
     await this.dataSource.transaction(async (manager) => {
-      const companion = await this.lock(manager, userId);
+      const companion = await lockCompanion(manager, userId);
       if (dto.target === 'pet') {
         if (!companion.petKind) throw new BadRequestException('Bạn chưa có thú cưng.');
         await manager.update(Companion, { userId }, { petName: dto.name });
@@ -67,16 +68,16 @@ export class CompanionService {
     const food = foodById(dto.itemId);
     if (!clothing && !food) throw new BadRequestException('Món đồ này không có trong cửa hàng.');
     await this.dataSource.transaction(async (manager) => {
-      await this.lock(manager, userId);
+      await lockCompanion(manager, userId);
       const owned = await manager.findOne(CompanionItem, { where: { userId, itemId: dto.itemId } });
       if (clothing) {
         if (owned) throw new ConflictException('Bạn đã có món này rồi.');
-        await this.spend(manager, userId, clothing.price);
+        await spendStars(manager, userId, clothing.price);
         await manager.insert(CompanionItem, { userId, itemId: clothing.id, qty: 1 });
         return;
       }
       const qty = dto.qty ?? 1;
-      await this.spend(manager, userId, food!.price * qty);
+      await spendStars(manager, userId, food!.price * qty);
       if (owned) await manager.update(CompanionItem, { id: owned.id }, { qty: owned.qty + qty });
       else await manager.insert(CompanionItem, { userId, itemId: food!.id, qty });
     });
@@ -87,9 +88,9 @@ export class CompanionService {
     const pet = petByKind(dto.kind);
     if (!pet) throw new BadRequestException('Loại thú cưng này không có.');
     await this.dataSource.transaction(async (manager) => {
-      const companion = await this.lock(manager, userId);
+      const companion = await lockCompanion(manager, userId);
       if (companion.petKind) throw new ConflictException('Bạn đã có thú cưng rồi.');
-      await this.spend(manager, userId, pet.price);
+      await spendStars(manager, userId, pet.price);
       await manager.update(Companion, { userId }, { petKind: pet.kind, petName: dto.name, petFullness: MAX_FULLNESS, petFullnessAt: new Date() });
     });
     return this.getState(userId);
@@ -100,7 +101,7 @@ export class CompanionService {
     const item = dto.itemId ? clothingById(dto.itemId) : undefined;
     if (dto.itemId && (!item || item.slot !== slot)) throw new BadRequestException('Món đồ này không mặc được ở vị trí đó.');
     await this.dataSource.transaction(async (manager) => {
-      const companion = await this.lock(manager, userId);
+      const companion = await lockCompanion(manager, userId);
       const outfit = { ...companion.outfit };
       if (item) {
         if (!(await manager.exists(CompanionItem, { where: { userId, itemId: item.id } }))) throw new BadRequestException('Bạn chưa mua món này.');
@@ -118,7 +119,7 @@ export class CompanionService {
     if (!food) throw new BadRequestException('Món ăn này không có.');
     if (food.for !== dto.target) throw new BadRequestException(dto.target === 'pet' ? 'Món này không dành cho thú cưng.' : 'Món này không dành cho nhân vật.');
     await this.dataSource.transaction(async (manager) => {
-      const companion = await this.lock(manager, userId);
+      const companion = await lockCompanion(manager, userId);
       if (dto.target === 'pet' && !companion.petKind) throw new BadRequestException('Bạn chưa có thú cưng.');
       const bag = await manager.findOne(CompanionItem, { where: { userId, itemId: food.id } });
       if (!bag || bag.qty < 1) throw new BadRequestException('Bạn chưa có món này, hãy mua ở cửa hàng.');
@@ -133,25 +134,6 @@ export class CompanionService {
       else await manager.delete(CompanionItem, { id: bag.id });
     });
     return this.getState(userId);
-  }
-
-  /** Locks and returns the learner's companion row, which serialises everything else they do here. */
-  private async lock(manager: EntityManager, userId: number): Promise<Companion> {
-    const companion = await manager.findOne(Companion, { where: { userId }, lock: { mode: 'pessimistic_write' } });
-    if (!companion) throw new BadRequestException('Hãy tạo nhân vật trước.');
-    return companion;
-  }
-
-  /** Takes stars off the balance only if there are enough; one statement, so the balance can never go negative. */
-  private async spend(manager: EntityManager, userId: number, cost: number): Promise<void> {
-    const result = await manager
-      .createQueryBuilder()
-      .update(User)
-      .set({ stars: () => '"stars" - :cost' })
-      .where('"id" = :id AND "stars" >= :cost', { id: userId })
-      .setParameter('cost', cost)
-      .execute();
-    if (!result.affected) throw new BadRequestException('Bạn chưa đủ sao. Học thêm để kiếm sao nhé!');
   }
 
   private async view(manager: EntityManager, userId: number, now: Date = new Date()) {

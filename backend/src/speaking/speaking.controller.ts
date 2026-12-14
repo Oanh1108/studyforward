@@ -23,7 +23,16 @@ export class SpeakingController {
   private readonly evaluations = new RateLimit(30, 5 * 60_000, 'Bạn chấm hơi nhiều câu liền. Nghỉ vài phút rồi thử lại nhé.');
   private readonly transcriptions = new RateLimit(30, 5 * 60_000, 'Bạn ghi âm hơi nhiều. Nghỉ vài phút rồi thử lại nhé.');
 
+  private readonly guides = new RateLimit(60, 5 * 60_000, 'Bạn xem gợi ý hơi nhiều. Nghỉ vài phút rồi thử lại nhé.');
+
   constructor(private readonly speakingService: SpeakingService) {}
+
+  @Get('prompts/:id/guide')
+  @UseGuards(JwtAuthGuard)
+  getGuide(@Request() req: any, @Param('id') id: string) {
+    this.guides.take(req.user.id);
+    return this.speakingService.getGuide(id);
+  }
 
   @Get('prompts')
   @UseGuards(JwtAuthGuard)

@@ -93,3 +93,27 @@ export function clearRun(storage: Pick<Storage, 'removeItem'>, owner: string): v
     /* ignore */
   }
 }
+
+const OLD_FLIGHT_KEY = 'sf_focus_session';
+
+/** Carries a flight still going in the old boarding-pass screen over to the shared timer, so no studied minute is lost. */
+export function adoptOldFlight(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, owner: string): void {
+  try {
+    const raw = storage.getItem(OLD_FLIGHT_KEY);
+    if (!raw) return;
+    const old = JSON.parse(raw) as Record<string, unknown>;
+    const run = parseRun({
+      mode: 'flight',
+      label: old.topic,
+      startedAt: old.startTime,
+      durationMs: Number(old.targetMinutes) * 60_000,
+      pausedAt: old.status === 'paused' ? old.pauseTime : null,
+      pausedMs: old.totalPausedMs ?? 0,
+    });
+    // a run already going somewhere else wins: the learner started it later
+    if (run && !loadRun(storage, owner)) saveRun(storage, owner, run);
+    storage.removeItem(OLD_FLIGHT_KEY);
+  } catch {
+    /* unreadable: leave it where it is */
+  }
+}
