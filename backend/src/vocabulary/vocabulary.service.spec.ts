@@ -101,4 +101,24 @@ describe('VocabularyService - Custom Vocabulary Bulk', () => {
     expect(result.success).toBe(true);
     expect(customVocabRepo.remove).toHaveBeenCalled();
   });
+
+  it('a folder says how many of its words are mastered, and counts a new word as an update', async () => {
+    const renamed = new Date('2026-01-01');
+    const added = new Date('2026-03-01');
+    const folders = [{ id: 1, name: 'A', updatedAt: renamed }, { id: 2, name: 'B', updatedAt: renamed }];
+    (service as any).folderRepo.find = vi.fn().mockResolvedValue(folders);
+    (customVocabRepo.createQueryBuilder as any).mockImplementation(() => {
+      const qb: any = {
+        select: () => qb, addSelect: () => qb, where: () => qb, andWhere: () => qb, groupBy: () => qb, setParameter: () => qb,
+        getRawMany: async () => [{ folderId: 1, count: '4', mastered: '3', lastAddedAt: added }, { folderId: null, count: '2', mastered: '0', lastAddedAt: added }],
+      };
+      return qb;
+    });
+
+    const result = await service.getFolders(1);
+
+    expect(result.folders[0]).toMatchObject({ wordCount: 4, masteredCount: 3, updatedAt: added });
+    expect(result.folders[1]).toMatchObject({ wordCount: 0, masteredCount: 0, updatedAt: renamed });
+    expect(result.unassignedCount).toBe(2);
+  });
 });

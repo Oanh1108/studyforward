@@ -25,6 +25,7 @@ import { UserPresence } from '../users/user-presence.entity.js';
 import { CustomVocabulary } from '../vocabulary/custom-vocabulary.entity.js';
 import { VocabularyFolder } from '../vocabulary/vocabulary-folder.entity.js';
 import { VocabularyStudySession } from '../vocabulary/vocabulary-study-session.entity.js';
+import { VideoPractice } from '../video-practice/video-practice.entity.js';
 
 /**
  * Tables that keep a plain `userId` with no foreign key, so the database never removes them
@@ -56,6 +57,7 @@ export const USER_OWNED: EntityTarget<{ userId: number }>[] = [
   CompanionItem,
   Farm,
   StudyGroupMember,
+  VideoPractice,
 ];
 
 /** Removes everything a learner owns, inside the caller's transaction. */

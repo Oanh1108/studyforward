@@ -6,7 +6,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Lock, Mic, Play, RotateCcw, Square, Volume2 } from 'lucide-react';
+import { ArrowRight, Bookmark, Loader2, Lock, Mic, Pencil, Play, RotateCcw, Square, Volume2 } from 'lucide-react';
 import { checkDictation } from '@/lib/landing/dictationCheck';
 import { scoreReading, scoreTone } from '@/lib/speaking/practice';
 import { Key, focusRing, primaryButton, quietButton } from '../dictation/PracticeParts';
@@ -29,6 +29,12 @@ const small = `inline-flex min-h-9 items-center gap-1.5 rounded-xl border border
 
 type Tab = 'read' | 'words' | 'note';
 
+/**
+ * Whether the focused control was reached with Tab rather than the mouse. The browser's own :focus-visible cannot say:
+ * it turns on with the first key pressed. Kept outside the panel, which is made anew for every line.
+ */
+let tabbedTo = false;
+
 interface Props {
   text: string;
   /** Where a note about this sentence is kept. */
@@ -44,11 +50,19 @@ interface Props {
   onStopModel: () => void;
   /** While true the video must stay silent, or the microphone records it instead of the learner. */
   onRecordingChange: (recording: boolean) => void;
-  onMark: (passed: boolean) => void;
+  /** score is left out when the learner judged the reading themselves. */
+  onMark: (passed: boolean, score?: number) => void;
   onNext: () => void;
+  /**
+   * The short layout beside a video: no inner tabs (the note opens next to the sentence), "hard" is a bookmark that
+   * stays on the line, and Space and the arrow keys record and change line.
+   */
+  compact?: { hard: boolean; onToggleHard: () => void; onPrevious: () => void };
+  /** Where the screen already has its own word list, the tab here is left out. */
+  hideWords?: boolean;
 }
 
-export function ShadowingPanel({ text, note, translation, earlier, isLast, modelSeconds, onPlayModel, onStopModel, onRecordingChange, onMark, onNext }: Props) {
+export function ShadowingPanel({ text, note, translation, earlier, isLast, modelSeconds, onPlayModel, onStopModel, onRecordingChange, onMark, onNext, hideWords = false, compact }: Props) {
   const speech = useSpeechCapture('en', true);
   const { isRecording, isTranscribing, finalTranscript, error, recordingUrl } = speech;
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -97,7 +111,8 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
 
   useEffect(() => {
     if (!finalTranscript) return;
-    latest.current.onMark(scoreReading(text, finalTranscript).score >= PASS_SCORE);
+    const { score } = scoreReading(text, finalTranscript);
+    latest.current.onMark(score >= PASS_SCORE, score);
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     nextRef.current?.focus(); // Enter then moves on
   }, [finalTranscript, text]);
@@ -153,10 +168,46 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
     onNext();
   };
 
+  const [noteOpen, setNoteOpen] = useState(false);
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    keys.current = (e) => {
+      if (!compact || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const at = e.target as HTMLElement;
+      // typing, and the row of tabs with its own arrows, keep their keys
+      if (at.closest('input, textarea, select, [contenteditable="true"], [role="tab"], [role="dialog"]')) return;
+      if (e.key === ' ') {
+        // a button reached with the keyboard is pressed by Space as usual; "next" keeps Enter for that
+        if (tabbedTo && at.matches('button, a') && at !== nextRef.current) return;
+        e.preventDefault();
+        if (speech.supported && !isTranscribing) record();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        compact.onPrevious();
+      } else if (e.key === 'ArrowRight' && !isLast) {
+        e.preventDefault();
+        onNext();
+      }
+    };
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') tabbedTo = true;
+      else keys.current(e);
+    };
+    const pointed = () => { tabbedTo = false; };
+    window.addEventListener('keydown', listen);
+    window.addEventListener('pointerdown', pointed);
+    return () => {
+      window.removeEventListener('keydown', listen);
+      window.removeEventListener('pointerdown', pointed);
+    };
+  }, []);
+
   return (
     <>
-      <div role="tablist" aria-label="Câu đang đọc" className="-mt-1 flex shrink-0 gap-4 border-b border-[var(--border)]">
-        {([['read', 'Đọc theo'], ['words', 'Từ vựng'], ['note', 'Ghi chú']] as const).map(([id, name]) => (
+      {!compact && <div role="tablist" aria-label="Câu đang đọc" className="-mt-1 flex shrink-0 gap-4 border-b border-[var(--border)]">
+        {([['read', 'Đọc theo'], ['words', 'Từ vựng'], ['note', 'Ghi chú']] as const).filter(([id]) => !(hideWords && id === 'words')).map(([id, name]) => (
           <button
             key={id}
             type="button"
@@ -171,11 +222,12 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
             {id === 'note' && hasNote && <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" aria-label="đã có ghi chú" />}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div role="tabpanel" aria-label="Đọc theo" hidden={tab !== 'read'} className={tab === 'read' ? 'flex flex-1 flex-col gap-3' : undefined}>
-        <div>
+      <div role={compact ? undefined : 'tabpanel'} aria-label={compact ? undefined : 'Đọc theo'} hidden={tab !== 'read'} className={tab === 'read' ? 'flex flex-1 flex-col gap-3' : undefined}>
+        <div className={compact ? 'flex items-start gap-2' : undefined}>
+        <div className="min-w-0 flex-1">
           {/* once scored, the coloured words below are the sentence */}
           {!result && (
             <p lang="en" className="flex flex-wrap gap-x-1.5 text-2xl font-extrabold leading-snug tracking-tight text-[var(--text-primary)]">
@@ -189,6 +241,16 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
           {translation !== null && <p className="mt-1 min-h-5 text-sm text-[var(--text-secondary)]">{translation ?? ''}</p>}
           {!result && !isRecording && !picked && <p className="mt-1 text-xs text-[var(--text-muted)]">Chưa biết đọc từ nào? Bấm vào từ đó để nghe.</p>}
         </div>
+          {compact && (
+            <button type="button" onClick={() => setNoteOpen((open) => !open)} disabled={isRecording} aria-expanded={noteOpen} aria-label="Ghi chú" title="Ghi chú" className={`${small} shrink-0 disabled:opacity-40`}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              {hasNote && <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" aria-label="đã có ghi chú" />}
+            </button>
+          )}
+        </div>
+        {compact && noteOpen && (
+          <SentenceNote target={note} sentence={text} translation={translation} missedWords={result?.cells.filter((c) => c.status !== 'ok').map((c) => bareWord(c.word))} onHasNote={setHasNote} />
+        )}
 
         {picked && !isRecording && (
           <div aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[var(--brand-light)] px-3 py-2">
@@ -250,7 +312,7 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
             </div>
           </div>
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-2 text-center">
+          <div className={`flex flex-col items-center justify-center gap-3 text-center ${compact ? 'rounded-2xl bg-[var(--bg-subtle)] px-3 py-5' : 'flex-1 py-2'}`}>
             {isTranscribing ? (
               <p role="status" className="flex flex-col items-center gap-3 text-sm font-semibold text-[var(--text-secondary)]">
                 <Loader2 className="h-10 w-10 animate-spin text-[var(--brand)]" aria-hidden="true" />
@@ -299,17 +361,32 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
       )}
       </div>
 
+      {compact && (
+        <p className="hidden shrink-0 items-center justify-center gap-1.5 text-xs text-[var(--text-muted)] lg:[@media(hover:hover)]:flex">
+          <Key>Space</Key> ghi âm <span aria-hidden="true">·</span> <Key>←</Key> <Key>→</Key> đổi câu
+        </p>
+      )}
       <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-3">
-        <button type="button" onClick={() => finish(false)} disabled={busy} className={quietButton}>Câu này khó</button>
-        {result ? (
+        {compact ? (
+          <button type="button" onClick={compact.onToggleHard} aria-pressed={compact.hard} className={`${quietButton} ${compact.hard ? '!border-amber-500/60 !text-amber-800 dark:!text-amber-300' : ''}`}>
+            <Bookmark className={`h-4 w-4 ${compact.hard ? 'fill-current' : ''}`} aria-hidden="true" /> {compact.hard ? 'Đã đánh dấu' : 'Đánh dấu khó'}
+          </button>
+        ) : (
+          <button type="button" onClick={() => finish(false)} disabled={busy} className={quietButton}>Câu này khó</button>
+        )}
+        {result && !(compact && isLast) ? (
           <button ref={nextRef} type="button" onClick={onNext} className={primaryButton}>
-            {isLast ? 'Xem kết quả' : 'Câu tiếp theo'} <Key onBrand>Enter</Key>
+            {compact ? 'Câu tiếp' : isLast ? 'Xem kết quả' : 'Câu tiếp theo'} <Key onBrand>Enter</Key>
           </button>
         ) : failed ? (
           // without a working microphone the learner judges for themselves
           <button type="button" onClick={() => finish(true)} className={primaryButton}>Tự chấm: đọc ổn</button>
         ) : (
-          !isLast && <button type="button" onClick={onNext} disabled={busy} className={quietButton}>Bỏ qua</button>
+          !isLast && (
+            <button type="button" onClick={onNext} disabled={busy} className={quietButton}>
+              {compact ? <>Câu tiếp <ArrowRight className="h-4 w-4" aria-hidden="true" /></> : 'Bỏ qua'}
+            </button>
+          )
         )}
       </div>
     </>

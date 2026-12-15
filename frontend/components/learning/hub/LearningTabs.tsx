@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Video, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, StickyNote, ListChecks, Plane } from 'lucide-react';
+import { Video, Headphones, Mic, MessagesSquare, FolderOpen, LayoutGrid, StickyNote, ListChecks, Plane, Clapperboard } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { SideTab, SideTabs } from './SideTabs';
 
@@ -21,6 +21,7 @@ export const TOOLS_TABS: SideTab[] = [
   { id: 'notes', label: 'Ghi chú', href: '/notes', icon: StickyNote },
   { id: 'todos', label: 'To-do', href: '/todos', icon: ListChecks },
   { id: 'focus', label: 'Tập trung', href: '/flights', icon: Plane },
+  { id: 'entertainment', label: 'Giải trí', href: '/entertainment', icon: Clapperboard },
 ];
 
 /** Sidebar content for each section of the app, keyed by the group returned by getTabGroup. */

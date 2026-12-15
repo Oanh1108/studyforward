@@ -188,3 +188,32 @@ export const FILE_TYPES = [
 export function inTestOrder<T extends { testName: string; part: number; title: string }>(videos: T[]): T[] {
   return byTest(videos).flatMap((g) => [...g.videos].sort((a, b) => a.part - b.part || a.title.localeCompare(b.title, 'vi', { numeric: true })));
 }
+
+/** The question numbers in a title ("Chữa câu 161 - 175" gives "161–175"), for the cover; null when it names none. */
+export function questionRange(title: string): string | null {
+  const found = title.match(/câu\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/i);
+  return found ? (found[2] ? `${found[1]}–${found[2]}` : found[1]) : null;
+}
+
+/** No part and no question numbers: a lesson on a grammar topic, not a test paper. */
+export const isTopic = (v: { part: number; title: string }) => v.part === 0 && !questionRange(v.title);
+
+/** Under its topic's heading a lesson need not repeat the topic: "Mệnh đề quan hệ (Part 2)" reads "Phần 2". */
+export function lessonLabel(title: string, topic: string): string {
+  if (!title.toLowerCase().startsWith(topic.trim().toLowerCase())) return title;
+  const rest = title.slice(topic.trim().length).replace(/^[\s\-–—:·(]+|[\s)]+$/g, '');
+  const part = rest.match(/^(?:part|phần)\s*(\d+)$/i);
+  return part ? `Phần ${part[1]}` : rest || title;
+}
+
+/** For a title that only names question numbers, the part says more: the numbers are already on the cover. */
+export function skillLine(v: { title: string; part: number }): string | null {
+  if (v.part < 1 || v.part > 7 || !/^\s*(chữa\s+)?câu\s*\d{1,3}(\s*[-–—]\s*\d{1,3})?\s*$/i.test(v.title)) return null;
+  return `Part ${v.part}`;
+}
+
+/** "2023 - TEST 3" and "2023 - Test 6" read the same way in a heading; any other name is left as it was typed. */
+export function testHeading(testName: string): string {
+  const found = testName.match(/^\s*(20\d\d)\s*[-–—·]\s*test\s*(\d+)\s*$/i);
+  return found ? `${found[1]} · Test ${found[2]}` : testName;
+}

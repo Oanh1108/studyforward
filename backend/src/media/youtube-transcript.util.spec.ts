@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { YoutubeTranscript } from 'youtube-transcript';
-import { attachWords, fetchViaSupadata, parseWordTimes, groupIntoSegments, toMilliseconds, type RawTranscriptItem } from './youtube-transcript.util.js';
+import { cleanCaptions, attachWords, fetchViaSupadata, parseWordTimes, groupIntoSegments, toMilliseconds, type RawTranscriptItem } from './youtube-transcript.util.js';
 
 const json = (status: number, body: unknown) => ({ status, ok: status >= 200 && status < 300, json: async () => body }) as Response;
 
@@ -108,5 +108,13 @@ describe('word times', () => {
     expect(out[0].words).toEqual([[4.1, 'x']]);
     expect(out[1].words).toEqual([[6.72, 'y']]);
     expect(out[2].words).toBeUndefined();
+  });
+});
+
+describe('cleanCaptions', () => {
+  it('keeps the words of a song written between music notes', () => {
+    const line = (text: string) => ({ text, offset: 0, duration: 1000 });
+    const result = cleanCaptions([line('♪ I found a love for me ♪'), line('♪'), line('[♪ upbeat music ♪]'), line('♫ Darling, just dive right in ♫')]);
+    expect(result.map((item) => item.text)).toEqual(['I found a love for me', 'Darling, just dive right in']);
   });
 });

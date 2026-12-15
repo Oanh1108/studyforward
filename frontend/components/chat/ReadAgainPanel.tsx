@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Headphones, Mic, RotateCcw, Square, Volume2, X } from 'lucide-react';
 import { useSpeechCapture } from '@/components/learning/useSpeechCapture';
+import { useAuth } from '@/lib/authContext';
 import { scoreReading, scoreTone } from '@/lib/speaking/practice';
 
 /**
@@ -12,7 +13,8 @@ import { scoreReading, scoreTone } from '@/lib/speaking/practice';
  */
 export function ReadAgainPanel({ target, onListen, onClose }: { target: string; onListen: (sentence: string) => void; onClose: () => void }) {
   // the server engine writes down what it heard, mistakes included; the sentence is not given to it as a hint
-  const cap = useSpeechCapture('en', false, { engine: 'server' });
+  const { currentLanguage } = useAuth();
+  const cap = useSpeechCapture(currentLanguage, false, { engine: 'server' });
   const result = useMemo(() => (cap.finalTranscript ? scoreReading(target, cap.finalTranscript) : null), [target, cap.finalTranscript]);
   const tone = result ? scoreTone(result.score) : null;
   const busy = cap.isRecording || cap.isTranscribing;

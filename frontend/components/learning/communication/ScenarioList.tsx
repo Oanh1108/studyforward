@@ -2,9 +2,12 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { Briefcase, ChevronRight, MessagesSquare, Coffee, Hand, Hotel, MapPin, Plane, ShoppingBag, UtensilsCrossed } from 'lucide-react';
-import { type Level, type Scenario } from '@/lib/communication/conversation';
+import {
+  Briefcase, ChevronRight, MessagesSquare, Coffee, Hand, Hotel, MapPin, Plane, ShoppingBag, UtensilsCrossed, ShoppingCart, Pill, Stethoscope, Landmark, Package, Scissors, House, Smartphone, TrainFront, CarTaxiFront, BookUser, Luggage, Car, Compass, BellRing, Ticket, IdCard, Users, PhoneCall, CalendarDays, Presentation, Headset, Laptop, Backpack, BookOpen, GraduationCap, Sun, PartyPopper, Palette, Dumbbell, DoorOpen, Clapperboard,
+} from 'lucide-react';
+import { SCENARIO_GROUPS, type Level, type Scenario, type ScenarioGroup } from '@/lib/communication/conversation';
 import { focusRing } from '../dictation/PracticeParts';
+import { useAuth } from '@/lib/authContext';
 
 export const SCENARIO_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   'coffee-shop': Coffee,
@@ -15,24 +18,90 @@ export const SCENARIO_ICONS: Record<string, React.ComponentType<{ className?: st
   meeting: Hand,
   restaurant: UtensilsCrossed,
   directions: MapPin,
+  supermarket: ShoppingCart,
+  pharmacy: Pill,
+  doctor: Stethoscope,
+  bank: Landmark,
+  'post-office': Package,
+  haircut: Scissors,
+  renting: House,
+  'phone-repair': Smartphone,
+  'train-station': TrainFront,
+  taxi: CarTaxiFront,
+  immigration: BookUser,
+  'lost-luggage': Luggage,
+  'car-rental': Car,
+  tour: Compass,
+  'hotel-problem': BellRing,
+  museum: Ticket,
+  'first-day': IdCard,
+  'team-meeting': Users,
+  'work-call': PhoneCall,
+  'time-off': CalendarDays,
+  presentation: Presentation,
+  'complaint-call': Headset,
+  'it-support': Laptop,
+  classmate: Backpack,
+  library: BookOpen,
+  teacher: GraduationCap,
+  weekend: Sun,
+  party: PartyPopper,
+  hobbies: Palette,
+  gym: Dumbbell,
+  neighbor: DoorOpen,
+  movie: Clapperboard,
 };
 
 const SCENARIO_IMAGES: Record<string, string> = {
-  'coffee-shop': '/images/focus/cafe.jpg',
+  'coffee-shop': '/images/communication/coffee-shop.jpg',
   airport: '/images/focus/flight.jpg',
-  hotel: '/images/speaking/travel.jpg',
-  interview: '/images/speaking/work.jpg',
+  hotel: '/images/communication/hotel.jpg',
+  interview: '/images/communication/interview.jpg',
   shopping: '/images/speaking/shopping.jpg',
   meeting: '/images/speaking/intro.jpg',
   restaurant: '/images/speaking/restaurant.jpg',
   directions: '/images/speaking/transport.jpg',
+  supermarket: '/images/communication/supermarket.jpg',
+  pharmacy: '/images/communication/pharmacy.jpg',
+  doctor: '/images/communication/doctor.jpg',
+  bank: '/images/communication/bank.jpg',
+  'post-office': '/images/communication/post-office.jpg',
+  haircut: '/images/communication/haircut.jpg',
+  renting: '/images/communication/renting.jpg',
+  'phone-repair': '/images/communication/phone-repair.jpg',
+  'train-station': '/images/communication/train-station.jpg',
+  taxi: '/images/communication/taxi.jpg',
+  immigration: '/images/communication/immigration.jpg',
+  'lost-luggage': '/images/speaking/travel.jpg',
+  'car-rental': '/images/speaking/transport.jpg',
+  tour: '/images/speaking/weather.jpg',
+  'hotel-problem': '/images/speaking/travel.jpg',
+  museum: '/images/speaking/hobbies.jpg',
+  'first-day': '/images/speaking/work.jpg',
+  'team-meeting': '/images/speaking/work.jpg',
+  'work-call': '/images/speaking/tech.jpg',
+  'time-off': '/images/speaking/daily.jpg',
+  presentation: '/images/speaking/study.jpg',
+  'complaint-call': '/images/speaking/shopping.jpg',
+  'it-support': '/images/speaking/tech.jpg',
+  classmate: '/images/speaking/study.jpg',
+  library: '/images/focus/library.jpg',
+  teacher: '/images/speaking/study.jpg',
+  weekend: '/images/speaking/weather.jpg',
+  party: '/images/speaking/family.jpg',
+  hobbies: '/images/speaking/hobbies.jpg',
+  gym: '/images/speaking/health.jpg',
+  neighbor: '/images/speaking/family.jpg',
+  movie: '/images/speaking/hobbies.jpg',
 };
 
 const FILTERS: ('all' | Level)[] = ['all', 'A2', 'B1', 'B2'];
 
 export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Scenario[]; unfinished: Set<string>; onOpen: (scenario: Scenario) => void }) {
+  const { currentLanguage } = useAuth();
   const [level, setLevel] = useState<'all' | Level>('all');
-  const shown = scenarios.filter((s) => level === 'all' || s.level === level);
+  const [group, setGroup] = useState<'all' | ScenarioGroup>('all');
+  const shown = scenarios.filter((s) => (level === 'all' || s.level === level) && (group === 'all' || s.group === group));
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -55,6 +124,20 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
           ))}
         </div>
       </header>
+
+      <div role="group" aria-label="Lọc theo chủ đề" className="flex flex-wrap gap-2">
+        {(['all', ...Object.keys(SCENARIO_GROUPS)] as ('all' | ScenarioGroup)[]).map((g) => (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={group === g}
+            onClick={() => setGroup(g)}
+            className={`min-h-9 rounded-full border px-4 text-sm font-semibold transition-colors cursor-pointer ${focusRing} ${group === g ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+          >
+            {g === 'all' ? 'Mọi chủ đề' : SCENARIO_GROUPS[g]}
+          </button>
+        ))}
+      </div>
 
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {shown.map((s) => {
@@ -85,7 +168,7 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
                 </div>
 
                 <div className="flex flex-1 flex-col p-4 sm:p-5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{s.tag}</span>
+                  {currentLanguage === 'en' && <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{s.tag}</span>}
                   <span className="mt-1 text-base font-bold text-[var(--text-primary)]">{s.title}</span>
                   <span className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">{s.desc}</span>
                   <span className="mt-auto flex w-full items-center justify-between pt-4 text-sm font-bold text-[var(--brand-text)]">
@@ -100,6 +183,7 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
           );
         })}
       </ul>
+      {shown.length === 0 && <p className="py-10 text-center text-sm text-[var(--text-secondary)]">Chưa có tình huống nào ở trình độ này.</p>}
     </div>
   );
 }

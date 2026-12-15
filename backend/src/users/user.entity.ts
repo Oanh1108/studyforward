@@ -88,6 +88,14 @@ export class User {
   @Column({ type: 'text', nullable: true, default: '' })
   vocabVisibilityConfig: string;
 
+  /** Link of the picture the learner put beside the vocabulary study choices; empty for none. */
+  @Column({ type: 'varchar', length: 2000, nullable: true, default: '' })
+  studyCover: string;
+
+  /** Link of the learner's own picture on the vocabulary folder banner; empty for the built-in look. */
+  @Column({ type: 'varchar', length: 2000, nullable: true, default: '' })
+  vocabBanner: string;
+
   @Column({ type: 'int', default: 7 })
   weeklyTargetDays: number;
 

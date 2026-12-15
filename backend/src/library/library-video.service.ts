@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { CourseLanguage } from '../common/course-language.js';
 import { Repository } from 'typeorm';
 import { LibraryVideo } from './library-video.entity.js';
 import type { LibraryVideoDto } from './library-video.dto.js';
@@ -10,8 +11,8 @@ const YOUTUBE_ID = /^[\w-]{11}$/;
 export class LibraryVideoService {
   constructor(@InjectRepository(LibraryVideo) private readonly videos: Repository<LibraryVideo>) {}
 
-  list() {
-    return this.videos.find({ order: { createdAt: 'ASC' } });
+  list(language: CourseLanguage = 'en') {
+    return this.videos.find({ where: { language }, order: { createdAt: 'ASC' } });
   }
 
   /** Adds the video, or replaces what the admin set for it before. */
@@ -20,6 +21,7 @@ export class LibraryVideoService {
     return this.videos.save(
       this.videos.create({
         id,
+        language: dto.language ?? 'en',
         title: dto.title.trim(),
         series: (dto.series ?? '').trim(),
         level: dto.level,

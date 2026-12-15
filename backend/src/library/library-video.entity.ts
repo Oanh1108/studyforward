@@ -11,6 +11,10 @@ export class LibraryVideo {
   @PrimaryColumn({ type: 'varchar', length: 11 })
   id: string;
 
+  /** The course this belongs to: each language has its own. */
+  @Column({ type: 'varchar', length: 5, default: 'en' })
+  language: string;
+
   @Column({ type: 'varchar', length: 200 })
   title: string;
 

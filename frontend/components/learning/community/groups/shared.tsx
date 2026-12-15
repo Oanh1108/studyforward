@@ -39,7 +39,7 @@ export const deleteQuestion = (id: number, name: string, done: (ok: boolean) => 
 
 export function Chip({ children, warn = false }: { children: React.ReactNode; warn?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${warn ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${warn ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'border-[var(--text-muted)]/30 bg-[var(--bg-muted)] text-[var(--text-secondary)]'}`}>
       {children}
     </span>
   );

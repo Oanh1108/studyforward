@@ -14,8 +14,8 @@ export function VocabHeroIllustration({ className = '' }: { className?: string }
       className={className}
     >
       {/* Soft ambient background blob */}
-      <ellipse cx="132" cy="102" rx="104" ry="72" fill="#DBEAFE" fillOpacity="0.65" />
-      <ellipse cx="145" cy="96" rx="76" ry="54" fill="#EFF6FF" />
+      <ellipse cx="132" cy="102" rx="104" ry="72" fill="#DBEAFE" fillOpacity="0.65" className="dark:fill-[#1E3A5F]/50" />
+      <ellipse cx="145" cy="96" rx="76" ry="54" fill="#EFF6FF" className="dark:fill-[#172C49]/75" />
 
       {/* Floating speech/word bubbles */}
       <g>
@@ -107,7 +107,7 @@ export function VocabEmptyBookIllustration({ className = '' }: { className?: str
       aria-hidden="true"
       className={className}
     >
-      <circle cx="90" cy="72" r="56" fill="#DBEAFE" fillOpacity="0.6" />
+      <circle cx="90" cy="72" r="56" fill="#DBEAFE" fillOpacity="0.6" className="dark:fill-[#1E3A5F]/55" />
       {/* Book cover shadow */}
       <rect x="34" y="48" width="112" height="66" rx="10" fill="#2563EB" />
       {/* Left page */}

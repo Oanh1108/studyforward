@@ -9,6 +9,7 @@ import { UserStats, ActiveTab } from '@/components/learning/types';
 import { IconShield, IconUser } from '@/components/learning/icons';
 import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useSwitchCourse } from '@/components/course/useSwitchCourse';
 
 interface UserMenuProps {
   stats: UserStats;
@@ -25,7 +26,8 @@ export function UserMenu({
   placement = 'header',
   showName = false,
 }: UserMenuProps) {
-  const { user, isAdmin, currentLanguage, switchLanguage } = useAuth();
+  const { user, isAdmin, currentLanguage } = useAuth();
+  const switchCourse = useSwitchCourse();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -65,6 +67,13 @@ export function UserMenu({
 
   return (
     <div className={`relative ${showName ? 'min-w-0 flex-1' : 'shrink-0'}`} ref={dropdownRef}>
+      {/* which course this is, when it is not the English one */}
+      {currentLanguage !== 'en' && (
+        <span data-testid="course-badge" aria-hidden="true" className={`pointer-events-none absolute -top-1 z-10 rounded-md border border-[var(--bg-card)] bg-[var(--brand)] px-1 text-[9px] font-black leading-4 text-[var(--on-brand)] ${showName ? 'left-7' : '-right-2'}`}>
+          {currentLanguage.toUpperCase()}
+        </span>
+      )}
+
       {/* Avatar Trigger Button */}
       <button
         type="button"
@@ -147,7 +156,7 @@ export function UserMenu({
           {/* Language Switcher */}
           <div className="px-1">
             <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
-              Ngôn ngữ đang học
+              Khóa đang học
             </div>
             <div className="grid grid-cols-5 gap-1">
               {LANGUAGE_LIST.map((lang) => {
@@ -159,7 +168,7 @@ export function UserMenu({
                     title={lang.name}
                     aria-label={lang.name}
                     aria-pressed={active}
-                    onClick={() => void switchLanguage(lang.code as SupportedLanguage)}
+                    onClick={() => void switchCourse(lang.code as SupportedLanguage)}
                     className={`py-1.5 rounded-lg text-center text-xs font-extrabold border transition-all cursor-pointer ${
                       active
                         ? 'bg-[var(--brand)] text-[var(--on-brand)] border-[var(--brand)] shadow-xs'

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/lib/authContext';
 import { tutorApi, type TutorMessage, type TutorRequest, type TutorSummary } from '@/lib/tutorApi';
 import type { OutgoingFile } from '@/lib/tutor/files';
 import { plainText } from '@/lib/tutor/markdown';
@@ -10,6 +11,7 @@ const ACTIVE_KEY = 'tutor-chat:active';
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Có lỗi xảy ra. Bạn thử lại nhé.');
 
 export function useTutorChat(open: boolean) {
+  const { currentLanguage } = useAuth();
   const [list, setList] = useState<TutorSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<TutorMessage[]>([]);
@@ -97,7 +99,7 @@ export function useTutorChat(open: boolean) {
     setError('');
     setPartial('');
     try {
-      await tutorApi.chat(request, controller.signal, (event) => {
+      await tutorApi.chat({ ...request, language: currentLanguage }, controller.signal, (event) => {
         if (!current()) return;
         if (event.type === 'start') {
           started = true;
@@ -136,7 +138,7 @@ export function useTutorChat(open: boolean) {
       }
     }
     return { reply, said, refused: !started && !controller.signal.aborted };
-  }, [refresh, select, show]);
+  }, [refresh, select, show, currentLanguage]);
 
   const send = useCallback((text: string, files: OutgoingFile[] = []) => {
     const attachments = files.map((f) => ({ id: '', name: f.name, mimeType: f.mimeType, preview: f.preview }));

@@ -3,6 +3,7 @@ import { upload } from '@vercel/blob/client';
 import { API_BASE } from './apiBase.ts';
 import { getAccessToken } from './authToken.ts';
 import type { LibraryChange } from './listening/library.ts';
+import { getCourseLanguage, withCourse } from './courseLanguage.ts';
 import { AUDIO_TYPES, FILE_TYPES, MAX_AUDIO_BYTES, MAX_FILE_BYTES, isOwnUpload } from './courses/videos.ts';
 
 const UPLOAD_ROUTE = '/api/course-videos/upload';
@@ -98,25 +99,25 @@ async function uploadTo(folder: 'library-audio' | 'library-files', file: File, a
 export type LibraryVideoForm = Omit<LibraryChange, 'id'>;
 
 export const libraryApi = {
-  libraryChanges: () => send<LibraryChange[]>('/library/videos'),
-  saveLibraryVideo: (id: string, form: LibraryVideoForm) => send<LibraryChange>(`/library/videos/${encodeURIComponent(id)}`, 'PUT', form),
+  libraryChanges: () => send<LibraryChange[]>(withCourse('/library/videos')),
+  saveLibraryVideo: (id: string, form: LibraryVideoForm) => send<LibraryChange>(`/library/videos/${encodeURIComponent(id)}`, 'PUT', { ...form, language: getCourseLanguage() }),
   /** Removes the admin's change: an added video disappears, a ready-made one comes back as it was. */
   resetLibraryVideo: (id: string) => send<{ success: boolean }>(`/library/videos/${encodeURIComponent(id)}`, 'DELETE'),
 
-  listeningLessons: () => send<ListeningLesson[]>('/listening-lessons'),
-  createLesson: (form: ListeningLessonForm) => send<ListeningLesson>('/listening-lessons', 'POST', form),
+  listeningLessons: () => send<ListeningLesson[]>(withCourse('/listening-lessons')),
+  createLesson: (form: ListeningLessonForm) => send<ListeningLesson>('/listening-lessons', 'POST', { ...form, language: getCourseLanguage() }),
   updateLesson: (id: number, form: ListeningLessonForm) => send<ListeningLesson>(`/listening-lessons/${id}`, 'PATCH', form),
   removeLesson: (id: number) => send<{ success: boolean }>(`/listening-lessons/${id}`, 'DELETE'),
 
-  adminScenarios: () => send<AdminScenario[]>('/communication/scenarios/admin'),
-  scenarios: () => send<CustomScenario[]>('/communication/scenarios'),
-  createScenario: (form: ScenarioForm) => send<CustomScenario>('/communication/scenarios', 'POST', form),
+  adminScenarios: () => send<AdminScenario[]>(withCourse('/communication/scenarios/admin')),
+  scenarios: () => send<CustomScenario[]>(withCourse('/communication/scenarios')),
+  createScenario: (form: ScenarioForm) => send<CustomScenario>('/communication/scenarios', 'POST', { ...form, language: getCourseLanguage() }),
   updateScenario: (id: string, form: ScenarioForm) => send<CustomScenario>(`/communication/scenarios/${id.replace(/^c-/, '')}`, 'PATCH', form),
   removeScenario: (id: string) => send<{ success: boolean }>(`/communication/scenarios/${id.replace(/^c-/, '')}`, 'DELETE'),
 
   topics: () => send<{ title: string }[]>('/speaking/topics'),
   adminPrompts: (language = 'en') => send<AdminPrompt[]>(`/speaking/admin/prompts?language=${language}`),
-  createPrompt: (form: PromptForm) => send<AdminPrompt>('/speaking/admin/prompts', 'POST', form),
+  createPrompt: (form: PromptForm) => send<AdminPrompt>('/speaking/admin/prompts', 'POST', { ...form, language: getCourseLanguage() }),
   updatePrompt: (id: string, form: PromptForm) => send<AdminPrompt>(`/speaking/admin/prompts/${encodeURIComponent(id)}`, 'PUT', form),
   removePrompt: (id: string) => send<{ success: boolean }>(`/speaking/admin/prompts/${encodeURIComponent(id)}`, 'DELETE'),
 

@@ -7,6 +7,8 @@ export interface VocabularyFolder {
   description?: string | null;
   color: string;
   wordCount: number;
+  /** Words of this folder the learner has mastered. */
+  masteredCount?: number;
   language: SupportedLanguage;
   createdAt: string;
   updatedAt?: string;
@@ -56,6 +58,15 @@ export interface MeaningSuggestion {
   exampleTranslation: string;
   synonyms?: string[];
   antonyms?: string[];
+}
+
+export interface VideoWord {
+  word: string;
+  form: string;
+  level: string;
+  pos: string;
+  definition: string;
+  meaning: string;
 }
 
 export interface SuggestResponse {
@@ -348,6 +359,16 @@ export const myVocabApi = {
   // Words and phrases of one practised sentence, with reading and meaning
   async sentenceVocabulary(sentence: string): Promise<{ items: Array<{ text: string; kind: 'word' | 'phrase'; ipa: string; meaning: string }> }> {
     return requestApi('/api/vocabulary/ai/sentence', { method: 'POST', body: JSON.stringify({ sentence }) });
+  },
+
+  /** Vietnamese for up to 60 subtitle lines, in order. */
+  async translateLines(lines: string[]): Promise<{ translations: string[] }> {
+    return requestApi('/api/vocabulary/ai/translate-lines', { method: 'POST', body: JSON.stringify({ lines }) });
+  },
+
+  /** The words worth learning from a whole video, graded by level. */
+  async videoWords(text: string): Promise<{ words: VideoWord[] }> {
+    return requestApi('/api/vocabulary/ai/video-words', { method: 'POST', body: JSON.stringify({ text: text.slice(0, 12000) }) });
   },
 
   // AI & Dictionary suggestions

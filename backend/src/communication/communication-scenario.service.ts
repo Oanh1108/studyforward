@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { CourseLanguage } from '../common/course-language.js';
 import { Repository } from 'typeorm';
 import { CommunicationScenario } from './communication-scenario.entity.js';
 import type { ScenarioDto } from './communication-scenario.dto.js';
@@ -12,6 +13,7 @@ export const customId = (id: number) => `${CUSTOM_PREFIX}${id}`;
 const trim = (s: string) => s.trim();
 
 const toRow = (dto: ScenarioDto): Partial<CommunicationScenario> => ({
+  ...(dto.language ? { language: dto.language } : {}),
   tag: trim(dto.tag),
   title: trim(dto.title),
   description: trim(dto.description ?? ''),
@@ -39,13 +41,13 @@ const toView = (r: CommunicationScenario) => ({
 export class CommunicationScenarioService {
   constructor(@InjectRepository(CommunicationScenario) private readonly rows: Repository<CommunicationScenario>) {}
 
-  async list() {
-    return (await this.rows.find({ order: { id: 'ASC' } })).map(toView);
+  async list(language: CourseLanguage = 'en') {
+    return (await this.rows.find({ where: { language }, order: { id: 'ASC' } })).map(toView);
   }
 
   /** Every field, the prompt ones included, for the admin's edit form. */
-  adminList() {
-    return this.rows.find({ order: { id: 'ASC' } });
+  adminList(language: CourseLanguage = 'en') {
+    return this.rows.find({ where: { language }, order: { id: 'ASC' } });
   }
 
   async create(dto: ScenarioDto) {

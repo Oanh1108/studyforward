@@ -17,7 +17,8 @@ export interface GroupSummary {
 }
 
 export interface GroupList {
-  groups: (GroupSummary & { status: MemberStatus; waiting: number })[];
+  /** members and studying (names) are filled only for a group the learner is already in. */
+  groups: (GroupSummary & { status: MemberStatus; waiting: number; members: number; studying: string[] })[];
   /** The group the learner is studying in, if not the public room; open is false once it closed or they were removed. */
   active: { groupId: number; name: string; open: boolean } | null;
   callEnabled: boolean;

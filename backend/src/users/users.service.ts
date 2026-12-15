@@ -2,7 +2,7 @@ import { Injectable, ConflictException, NotFoundException } from '@nestjs/common
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { IsBoolean, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Max, Min, MaxLength, Matches } from 'class-validator';
 import { User, UserRole } from './user.entity.js';
 import { UserActivityLog } from './user-activity-log.entity.js';
 import { CustomVocabulary, CustomWordStatus } from '../vocabulary/custom-vocabulary.entity.js';
@@ -45,6 +45,20 @@ export class UpdateUserProfileDto {
   @IsOptional()
   @IsString()
   vocabVisibilityConfig?: string;
+
+  /** An https link, or empty to take the picture away. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  @Matches(/^(https:\/\/\S+)?$/, { message: 'Link ảnh phải bắt đầu bằng https://' })
+  studyCover?: string;
+
+  /** An https link, or empty to take the picture away. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  @Matches(/^(https:\/\/\S+)?$/, { message: 'Link ảnh phải bắt đầu bằng https://' })
+  vocabBanner?: string;
 
   @IsOptional()
   @IsInt()
@@ -159,6 +173,8 @@ export class UsersService {
     if (dto.reminderEnabled !== undefined) user.reminderEnabled = dto.reminderEnabled;
     if (dto.reminderTime !== undefined) user.reminderTime = dto.reminderTime;
     if (dto.vocabVisibilityConfig !== undefined) user.vocabVisibilityConfig = dto.vocabVisibilityConfig;
+    if (dto.studyCover !== undefined) user.studyCover = dto.studyCover;
+    if (dto.vocabBanner !== undefined) user.vocabBanner = dto.vocabBanner;
     if (dto.weeklyTargetDays !== undefined) user.weeklyTargetDays = dto.weeklyTargetDays;
     if (dto.studyPurpose !== undefined) user.studyPurpose = dto.studyPurpose;
 
@@ -175,6 +191,16 @@ export class UsersService {
     await this.repo.update(userId, updatePayload);
     const user = await this.findById(userId);
     return user!;
+  }
+
+  /** Whether today's study goal is done, with today's minutes counted as in getUserStats. */
+  async reachedDailyGoal(userId: number): Promise<boolean> {
+    const user = await this.repo.findOne({ where: { id: userId } });
+    if (!user) return false;
+    const today = dayKey();
+    const log = await this.activityRepo.findOne({ where: { userId, date: today } });
+    const minutes = log ? log.minutes : user.lastActiveDate === today ? user.todayMinutes : 0;
+    return minutes >= (user.dailyGoalMinutes || 25);
   }
 
   async getUserStats(userId: number, language: string = 'en') {
@@ -270,6 +296,8 @@ export class UsersService {
       reminderEnabled: user.reminderEnabled ?? true,
       reminderTime: user.reminderTime || '20:30',
       vocabVisibilityConfig: user.vocabVisibilityConfig || '',
+      studyCover: user.studyCover || '',
+      vocabBanner: user.vocabBanner || '',
       weeklyDays,
     };
   }

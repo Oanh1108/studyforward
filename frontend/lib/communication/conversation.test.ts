@@ -46,6 +46,8 @@ test('a conversation is kept once the learner joins in, and only for that accoun
 });
 
 test('every scenario has three goals', () => {
-  assert.equal(SCENARIOS.length, 8);
+  assert.equal(SCENARIOS.length, 40);
+  assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, SCENARIOS.length);
+  assert.ok(SCENARIOS.every((s) => s.group));
   assert.ok(SCENARIOS.every((s) => s.goals.length === 3));
 });

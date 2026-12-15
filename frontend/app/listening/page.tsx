@@ -5,6 +5,7 @@ import { TOEIC_YEARS_CONFIG, TOEIC_PARTS_INFO, type ToeicYear } from '@/lib/toei
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogoutButton } from "@/components/LogoutButton";
+import { EnglishOnly } from "@/components/course/EnglishOnly";
 import {
   SPACED_REPETITION_PRESET_WORDS,
   analyzeWordStructure,
@@ -470,6 +471,7 @@ export default function ListeningPracticePage() {
         {/* VIEW 1: MÀN HÌNH CHỌN 2 THƯ MỤC (HUB)                     */}
         {/* ========================================================= */}
         {viewMode === "hub" && (
+          <EnglishOnly what="bài nghe chép">
           <div className="space-y-8 animate-fade-up max-w-5xl mx-auto py-2">
             {/* Header */}
             <div className="text-center space-y-2.5">
@@ -567,6 +569,7 @@ export default function ListeningPracticePage() {
               </div>
             </div>
           </div>
+          </EnglishOnly>
         )}
 
         {/* ========================================================= */}

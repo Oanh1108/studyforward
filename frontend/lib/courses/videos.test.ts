@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byTest, emptyForm, formProblem, isOwnUpload, toPayload, coverText, partLabel, inTestOrder } from './videos.ts';
+import { byTest, emptyForm, formProblem, isOwnUpload, toPayload, coverText, partLabel, inTestOrder, questionRange, skillLine, testHeading, lessonLabel } from './videos.ts';
 
 test('says what is still missing', () => {
   const f = emptyForm('ETS 2024 Test 1');
@@ -45,4 +45,30 @@ test('videos stand test by test, then by part, then by question number', () => {
   const v = (testName: string, part: number, title: string) => ({ testName, part, title });
   const out = inTestOrder([v('B', 7, 'Câu 176'), v('A', 2, 'Câu 7'), v('B', 7, 'Câu 2'), v('B', 1, 'Câu 1')]);
   assert.deepEqual(out.map((x) => [x.testName, x.title]), [['B', 'Câu 1'], ['B', 'Câu 2'], ['B', 'Câu 176'], ['A', 'Câu 7']]);
+});
+
+test('the cover shows the question range written in the title', () => {
+  assert.equal(questionRange('Chữa câu 161 - 175'), '161–175');
+  assert.equal(questionRange('Chữa câu 7'), '7');
+  assert.equal(questionRange('Ngữ pháp 2024'), null);
+});
+
+test('a title that only repeats the cover gives way to the part and its skill', () => {
+  assert.equal(skillLine({ title: 'Chữa câu 161 - 175', part: 7 }), 'Part 7');
+  assert.equal(skillLine({ title: 'Mẹo làm câu 1 - 6', part: 1 }), null);
+  assert.equal(skillLine({ title: 'Chữa câu 1 - 6', part: 0 }), null);
+});
+
+test('writes test headings one way and leaves other names alone', () => {
+  assert.equal(testHeading('2023 - TEST 3'), '2023 · Test 3');
+  assert.equal(testHeading('2023 - Test 6'), '2023 · Test 6');
+  assert.equal(testHeading('Mệnh đề quan hệ'), 'Mệnh đề quan hệ');
+  assert.equal(testHeading('ETS 2023 - Test 1'), 'ETS 2023 - Test 1');
+});
+
+test('a lesson does not repeat its topic under the topic heading', () => {
+  assert.equal(lessonLabel('Mệnh đề quan hệ (Part 2)', 'Mệnh đề quan hệ'), 'Phần 2');
+  assert.equal(lessonLabel('Mệnh đề quan hệ - rút gọn', 'Mệnh đề quan hệ'), 'rút gọn');
+  assert.equal(lessonLabel('Mệnh đề quan hệ', 'Mệnh đề quan hệ'), 'Mệnh đề quan hệ');
+  assert.equal(lessonLabel('Câu bị động', 'Thì'), 'Câu bị động');
 });

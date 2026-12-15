@@ -6,6 +6,10 @@ export class ListeningLesson {
   @PrimaryGeneratedColumn()
   id: number;
 
+  /** The course this belongs to: each language has its own. */
+  @Column({ type: 'varchar', length: 5, default: 'en' })
+  language: string;
+
   @Column({ type: 'varchar', length: 200 })
   title: string;
 

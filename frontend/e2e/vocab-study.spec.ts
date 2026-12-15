@@ -35,7 +35,7 @@ async function openStudy(page: Page) {
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   await page.addInitScript(([t, u]) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('accessToken', t); localStorage.setItem('user', u); localStorage.setItem('rememberMe', 'true'); } }, [token, user]);
   await page.goto('/vocabulary/study', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /Bắt đầu buổi học/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Bắt đầu học/ })).toBeEnabled();
   return problems;
 }
 
@@ -48,7 +48,7 @@ test('setup shows the saved words and the four modes', async ({ page }) => {
 
 test('flashcards: flip and rate every card, then see the summary', async ({ page }) => {
   const problems = await openStudy(page);
-  await page.getByRole('button', { name: /Bắt đầu buổi học/ }).click();
+  await page.getByRole('button', { name: /Bắt đầu học/ }).click();
   for (let i = 0; i < WORDS.length; i++) {
     await page.getByRole('button', { name: /Lật thẻ xem đáp án/ }).click();
     await page.getByRole('button', { name: /Dễ/ }).first().click();
@@ -64,7 +64,7 @@ test('flashcards: flip and rate every card, then see the summary', async ({ page
 test('typing: a right answer is accepted for each word', async ({ page }) => {
   const problems = await openStudy(page);
   await page.getByText('Luyện gõ', { exact: true }).first().click();
-  await page.getByRole('button', { name: /Bắt đầu buổi học/ }).click();
+  await page.getByRole('button', { name: /Bắt đầu học/ }).click();
   const input = page.getByPlaceholder(/Nhập từ .* (đúng chính tả|tương ứng)/);
   for (let i = 0; i < WORDS.length; i++) {
     await expect(input).toBeVisible();
@@ -85,7 +85,7 @@ test('typing: a right answer is accepted for each word', async ({ page }) => {
 test('the summary keeps the two columns, with the missed word first on the right', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1536, height: 704 });
   await openStudy(page);
-  await page.getByRole('button', { name: /Bắt đầu buổi học/ }).click();
+  await page.getByRole('button', { name: /Bắt đầu học/ }).click();
   for (let i = 0; i < WORDS.length; i++) {
     await page.getByRole('button', { name: /Lật thẻ xem đáp án/ }).click();
     await page.getByRole('button', { name: i === 2 ? /Chưa nhớ/ : /Dễ/ }).first().click();
@@ -105,7 +105,7 @@ test('the summary keeps the two columns, with the missed word first on the right
 test('while studying, the result so far sits beside the card', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1536, height: 704 });
   await openStudy(page);
-  await page.getByRole('button', { name: /Bắt đầu buổi học/ }).click();
+  await page.getByRole('button', { name: /Bắt đầu học/ }).click();
   const panel = page.getByRole('complementary', { name: 'Kết quả buổi học' });
   const flip = page.getByRole('button', { name: /Lật thẻ xem đáp án/ });
   await expect(panel).toContainText('Từ nào bạn trả lời xong sẽ hiện ở đây.');
@@ -117,4 +117,24 @@ test('while studying, the result so far sits beside the card', async ({ page }, 
   await expect(panel.getByRole('listitem')).toHaveCount(1);
   await expect(panel.getByRole('img', { name: 'Cần ôn' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('study-running.png'), animations: 'disabled' });
+});
+
+test('a session left half way is offered on the dashboard and carries on from there', async ({ page }) => {
+  const problems = await openStudy(page);
+  await page.getByRole('button', { name: /Bắt đầu học/ }).click();
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: /Lật thẻ xem đáp án/ }).click();
+    await page.getByRole('button', { name: /Dễ/ }).first().click();
+  }
+  await expect(page.getByRole('button', { name: /Lật thẻ xem đáp án/ })).toBeVisible();
+  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  const next = page.getByRole('region', { name: 'Việc tiếp theo' });
+  await expect(next).toContainText('Học tiếp phiên từ vựng của bạn');
+  await page.setViewportSize({ width: 1536, height: 704 });
+  await page.screenshot({ path: test.info().outputPath('dash.png'), animations: 'disabled' });
+  await expect(next).not.toContainText('undefined');
+  await next.getByRole('button', { name: /Tiếp tục ôn tập/ }).click();
+  // straight back into the cards, not to the setup screen
+  await expect(page.getByRole('button', { name: /Lật thẻ xem đáp án/ })).toBeVisible();
+  expect(problems).toEqual([]);
 });

@@ -184,7 +184,10 @@ export class VocabularyService implements OnModuleInit {
       .createQueryBuilder('cv')
       .select('cv.folderId', 'folderId')
       .addSelect('COUNT(*)', 'count')
-      .where('cv.userId = :userId', { userId });
+      .addSelect('SUM(CASE WHEN cv.status = :mastered THEN 1 ELSE 0 END)', 'mastered')
+      .addSelect('MAX(cv.createdAt)', 'lastAddedAt')
+      .where('cv.userId = :userId', { userId })
+      .setParameter('mastered', CustomWordStatus.MASTERED);
 
     if (language) {
       countQb.andWhere('cv.language = :language', { language });
@@ -193,20 +196,30 @@ export class VocabularyService implements OnModuleInit {
     const counts = await countQb.groupBy('cv.folderId').getRawMany();
 
     const countMap: Record<string, number> = {};
+    const masteredMap: Record<string, number> = {};
+    const addedMap: Record<string, Date> = {};
     let unassignedCount = 0;
 
     for (const c of counts) {
       if (c.folderId !== null && c.folderId !== undefined) {
         countMap[String(c.folderId)] = Number(c.count);
+        masteredMap[String(c.folderId)] = Number(c.mastered) || 0;
+        if (c.lastAddedAt) addedMap[String(c.folderId)] = new Date(c.lastAddedAt);
       } else {
         unassignedCount += Number(c.count);
       }
     }
 
-    const result = folders.map((f) => ({
-      ...f,
-      wordCount: countMap[String(f.id)] || 0,
-    }));
+    const result = folders.map((f) => {
+      const added = addedMap[String(f.id)];
+      return {
+        ...f,
+        // putting a word in is an update of the folder too, not only renaming it
+        updatedAt: added && !(f.updatedAt >= added) ? added : f.updatedAt,
+        wordCount: countMap[String(f.id)] || 0,
+        masteredCount: masteredMap[String(f.id)] || 0,
+      };
+    });
 
     return {
       folders: result,

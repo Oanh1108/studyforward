@@ -5,11 +5,12 @@ import { isDue, isNew } from "@/lib/vocabulary/srs";
 import React, { useState, useEffect } from "react";
 import { UserStats, Lesson } from "./types";
 import { IconFire, IconStar, IconCards, IconBook } from "./icons";
-import { ArrowRight, ChevronRight, Headphones, MessagesSquare, Mic, Compass, Palette, Plus, Sparkles, Users, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, Headphones, MessagesSquare, Mic, Palette, Plus, Sparkles, Users, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { getLanguageInfo } from "@/lib/languages";
 import { learningPathsApi, LearningPath, LearningPathItem } from "@/lib/learningPathsApi";
-import { myVocabApi, MyVocabularyWord, StudySessionRecord } from "@/lib/myVocabApi";
+import { myVocabApi, MyVocabularyWord } from "@/lib/myVocabApi";
+import { savedProgress, vocabSessionKey } from "@/lib/vocabulary/savedSession";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
 import { holidayStatusText, updateAdminSiteTheme } from "@/lib/holidayThemes2027";
@@ -35,7 +36,7 @@ export function DashboardView({
   onNavigateTab,
   onOpenVocabStudy,
 }: DashboardViewProps) {
-  const { currentLanguage, isAdmin } = useAuth();
+  const { user, currentLanguage, isAdmin } = useAuth();
   const langInfo = getLanguageInfo(currentLanguage);
 
   const [activePath, setActivePath] = useState<LearningPath | null>(null);
@@ -46,11 +47,10 @@ export function DashboardView({
   const [loadingWidgets, setLoadingWidgets] = useState(true);
 
   const [dueWords, setDueWords] = useState<MyVocabularyWord[]>([]);
-  const [overdueWords, setOverdueWords] = useState<MyVocabularyWord[]>([]);
   const [newWordsCount, setNewWordsCount] = useState(0);
   const [futureWords, setFutureWords] = useState<MyVocabularyWord[]>([]);
   const [allWordsCount, setAllWordsCount] = useState(0);
-  const [incompleteSessions, setIncompleteSessions] = useState<StudySessionRecord[]>([]);
+  const [unfinished, setUnfinished] = useState<ReturnType<typeof savedProgress>>(null);
 
   const toggleHolidayTheme = (enable: boolean) => {
     void updateAdminSiteTheme({ mode: enable ? "auto" : "default" }).catch(() => {});
@@ -61,10 +61,9 @@ export function DashboardView({
 
     const loadDashboardData = async () => {
       try {
-        const [paths, wordsData, sessionsData] = await Promise.all([
+        const [paths, wordsData] = await Promise.all([
           learningPathsApi.getMyPaths(),
           myVocabApi.getMyWords({ language: currentLanguage }),
-          myVocabApi.getIncompleteStudySessions(currentLanguage).catch(() => []),
         ]);
 
         if (!isMounted) return;
@@ -93,19 +92,14 @@ export function DashboardView({
         const due = words
           .filter((w) => isDue(w, now))
           .sort((a, b) => new Date(a.nextReviewAt ?? 0).getTime() - new Date(b.nextReviewAt ?? 0).getTime());
-        const overdue = due.filter((w) => new Date(w.nextReviewAt ?? 0).getTime() < now.getTime() - 24 * 60 * 60 * 1000);
         const future = words
           .filter((w) => !isNew(w) && !isDue(w, now) && w.nextReviewAt)
           .sort((a, b) => new Date(a.nextReviewAt!).getTime() - new Date(b.nextReviewAt!).getTime());
         setNewWordsCount(words.filter(isNew).length);
 
-        const uniqueDue = due;
-        const uniqueOverdue = overdue;
-
-        setDueWords(uniqueDue);
-        setOverdueWords(uniqueOverdue);
+        setDueWords(due);
         setFutureWords(future);
-        setIncompleteSessions(sessionsData || []);
+        setUnfinished(savedProgress(localStorage.getItem(vocabSessionKey(user, currentLanguage)), currentLanguage));
       } catch (e) {
         console.warn("Could not load dashboard widgets", e);
       } finally {
@@ -117,7 +111,7 @@ export function DashboardView({
     return () => {
       isMounted = false;
     };
-  }, [currentLanguage]);
+  }, [currentLanguage, user]);
 
   const streak = useCountUp(stats.streakDays);
   const learned = useCountUp(stats.wordsLearned);
@@ -138,64 +132,57 @@ export function DashboardView({
       ? Math.min(100, Math.round((stats.todayMinutes / stats.dailyGoalMinutes) * 100))
       : 0;
 
-  const handleResumeSession = (sessionId: string) => {
-    if (onOpenVocabStudy) onOpenVocabStudy(true, null, sessionId);
+  const handleResume = () => {
+    if (onOpenVocabStudy) onOpenVocabStudy(true);
   };
 
   const handleStudyDueWords = () => onNavigateTab("srs");
+  const english = currentLanguage === "en";
 
-  const modeName = (mode: string) =>
-    ({ flashcard: "Thẻ từ", quiz: "Trắc nghiệm", typing: "Gõ từ", dictation: "Nghe chép" })[mode] ?? "Hỗn hợp";
   const ago = (date: string) => formatDistanceToNow(new Date(date), { addSuffix: true, locale: vi });
 
   type Action = {
     kind: "session" | "due" | "path" | "start" | "choose" | "practise";
-    eyebrow: string;
     title: string;
-    facts?: [string, string][];
     cta: string;
     onClick: () => void;
   };
 
   /** The one thing to do next. Only one is offered, so there is only one filled button on the page. */
   const action: Action = (() => {
-    const session = incompleteSessions[0];
-    if (session) {
+    if (unfinished) {
       return {
         kind: "session",
-        eyebrow: "Phiên ôn tập đang dở",
         title: "Học tiếp phiên từ vựng của bạn",
-        facts: [
-          ["Đã làm", `${session.currentIndex}/${session.deck?.length ?? "?"} từ`],
-          ["Lần cuối", ago(session.updatedAt)],
-        ],
         cta: "Tiếp tục ôn tập",
-        onClick: () => handleResumeSession(session.id),
+        onClick: handleResume,
       };
     }
     if (dueWords.length > 0) {
       return {
         kind: "due",
-        eyebrow: "Đến hạn ghi nhớ",
         title: `${dueWords.length} từ vựng đang chờ bạn ôn lại`,
-        facts: overdueWords.length > 0 ? [["Quá hạn", `${overdueWords.length} từ`]] : undefined,
         cta: "Ôn tập ngay",
         onClick: handleStudyDueWords,
       };
     }
-    if (nextPathItem) {
+    if (english && nextPathItem) {
       return {
         kind: "path",
-        eyebrow: "Bài học tiếp theo",
         title: nextPathItem.item.title,
         cta: pathItemLabel(nextPathItem.item),
         onClick: () => openPathItem(nextPathItem.item),
       };
     }
+    // other courses have no dictation or learning paths: words first, then speaking
+    if (!english) {
+      return allWordsCount === 0
+        ? { kind: "start", title: `Thêm những từ ${langInfo.name} đầu tiên`, cta: "Thêm từ", onClick: () => onNavigateTab("vocabulary") }
+        : { kind: "practise", title: `Luyện nói ${langInfo.name}`, cta: "Luyện nói ngay", onClick: () => onNavigateTab("speaking") };
+    }
     if (allWordsCount === 0) {
       return {
         kind: "start",
-        eyebrow: "Khởi động hôm nay",
         title: "Làm bài nghe chép đầu tiên",
         cta: "Luyện nghe ngay",
         onClick: () => onNavigateTab("dictation"),
@@ -204,7 +191,6 @@ export function DashboardView({
     if (!activePath) {
       return {
         kind: "choose",
-        eyebrow: "Định hướng học tập",
         title: "Chọn lộ trình hợp với mục tiêu của bạn",
         cta: "Xem lộ trình",
         onClick: () => onNavigateTab("paths"),
@@ -212,7 +198,6 @@ export function DashboardView({
     }
     return {
       kind: "practise",
-      eyebrow: "Thực hành phản xạ",
       title: "Luyện nghe chép chính tả",
       cta: "Luyện nghe ngay",
       onClick: () => onNavigateTab("dictation"),
@@ -236,23 +221,16 @@ export function DashboardView({
   const tetMusic = useTetMusicContext();
   const activeHoliday = tetMusic?.activeHoliday ?? null;
   const isTet = activeHoliday?.id === "tet_2027";
-  const tet = activeHoliday;
   const hero = activeHoliday
     ? {
-        card: `relative overflow-hidden xl:min-h-72 rounded-3xl border border-white/25 bg-gradient-to-br from-[var(--hero-a)] via-[var(--hero-b)] to-[var(--hero-c)] p-5 text-white md:px-6 shadow-lg shadow-black/15`,
+        card: `relative overflow-hidden xl:min-h-[204px] xl:flex xl:flex-col xl:justify-center rounded-3xl border border-white/25 bg-gradient-to-br from-[var(--hero-a)] via-[var(--hero-b)] to-[var(--hero-c)] p-4 text-white md:px-6 md:py-4 shadow-lg shadow-black/15`,
         title: "text-white",
-        soft: "text-white/85",
-        eyebrow: "text-[var(--band-ink)]",
-        tag: "bg-white/10 text-[var(--band-ink)]",
         button: `bg-[var(--cta)] text-[var(--on-cta)] shadow-lg shadow-black/25 hover:brightness-105 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`,
         pulse: "bg-white/15",
       }
     : {
-        card: `relative overflow-hidden rounded-3xl border border-[var(--brand)]/20 bg-gradient-to-br from-[var(--bg-card)] via-[var(--bg-card)] to-[var(--brand-light)]/55 p-6 shadow-[var(--shadow-sm)]`,
+        card: `relative overflow-hidden rounded-3xl border border-[var(--brand)]/20 bg-gradient-to-br from-[var(--bg-card)] via-[var(--bg-card)] to-[var(--brand-light)]/55 p-4 md:px-6 md:py-4 shadow-[var(--shadow-sm)]`,
         title: "text-[var(--text-primary)]",
-        soft: "text-[var(--text-secondary)]",
-        eyebrow: "text-[var(--brand-text)]",
-        tag: "bg-[var(--bg-subtle)] text-[var(--brand-text)]",
         button: `btn-primary ${focus}`,
         pulse: "bg-[var(--bg-muted)]",
       };
@@ -263,11 +241,6 @@ export function DashboardView({
     { name: "Điểm kinh nghiệm", value: `${xp.toLocaleString()} XP`, Icon: IconStar, tone: "text-yellow-600 dark:text-yellow-400", badge: "bg-yellow-500/12" },
   ];
 
-  // further down the page: what else is waiting, apart from the main action
-  const others = incompleteSessions.slice(1, 2); // one is enough: the page should fit the screen
-  const pathAfter = action.kind !== "path" ? nextPathItem : null;
-  const row = `flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left hover:bg-[var(--bg-subtle)] ${focus}`;
-
   return (
     <>
     <div className="relative z-10 w-full animate-fade-up pb-20 md:pb-0">
@@ -276,12 +249,14 @@ export function DashboardView({
           <section aria-label="Việc tiếp theo" className={hero.card}>
             {isTet ? (
               <div aria-hidden="true" className="pointer-events-none">
-                <img src="/tet/hero.svg" alt="" width={525} height={288} className="absolute right-0 top-0 hidden xl:block" />
-                <img src="/tet/firecrackers.svg" alt="" width={120} height={120} className="absolute right-[21.5rem] -top-2 hidden xl:block" />
-                <img src="/tet/goat.svg" alt="" width={150} height={150} className="absolute right-1 top-1 h-20 w-20 motion-safe:animate-[tet-bob_3.4s_ease-in-out_infinite] xl:bottom-1 xl:right-[15.5rem] xl:top-auto xl:h-36 xl:w-36" />
+                <img src="/tet/hero.svg" alt="" width={525} height={288} className="absolute right-0 top-0 hidden xl:block xl:h-full xl:w-auto" />
+                <img src="/tet/firecrackers.svg" alt="" width={120} height={120} className="absolute right-[16.5rem] -top-1 hidden h-24 w-24 xl:block" />
+                <img src="/tet/goat.svg" alt="" width={150} height={150} className="absolute right-1 top-1 h-20 w-20 motion-safe:animate-[tet-bob_3.4s_ease-in-out_infinite] xl:bottom-1 xl:right-[11.5rem] xl:top-auto xl:h-28 xl:w-28" />
               </div>
             ) : activeHoliday ? (
-              <HolidayHeroArt holiday={activeHoliday} />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 xl:[&>div]:w-[21rem] [&>div>svg]:h-full [&>div>svg]:w-auto">
+                <HolidayHeroArt holiday={activeHoliday} />
+              </div>
             ) : null}
             {activeHoliday && (isAdmin || (tetMusic?.hasMusic && tetMusic.siteTheme.musicEnabled)) && (
               <div className="relative z-10 mb-2 flex flex-wrap items-center justify-end gap-1.5 xl:absolute xl:right-5 xl:top-4 xl:mb-0">
@@ -325,16 +300,16 @@ export function DashboardView({
                 )}
               </div>
             )}
-            <div className={isTet ? "relative xl:mr-[23rem] 2xl:mr-[27rem]" : activeHoliday ? "relative xl:mr-[22rem] 2xl:mr-[24rem]" : undefined}>
+            <div className={isTet ? "relative xl:mr-[21rem] 2xl:mr-[24rem]" : activeHoliday ? "relative xl:mr-[21rem] 2xl:mr-[22rem]" : undefined}>
               {activeHoliday ? (
-                <div className="mb-3 border-b border-white/15 pb-3 pr-20 xl:pr-0">
-                  <h1 className="text-xl font-extrabold tracking-tight">Chào {stats.name || "bạn"}</h1>
+                <div className="mb-2 border-b border-white/15 pb-2 pr-20 xl:pr-0">
+                  <h1 className="text-lg font-extrabold tracking-tight md:text-xl">Chào {stats.name || "bạn"}</h1>
                   <p className="tet-shine mt-0.5 w-fit text-sm font-extrabold">
                     ✦ {holidayStatusText(activeHoliday, new Date(), tetMusic?.siteTheme.customGreeting)}
                   </p>
                 </div>
               ) : (
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                   <div>
                     <h1 className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">Chào {stats.name || "bạn"}</h1>
                     <p className="text-xs font-semibold text-[var(--text-muted)]">
@@ -367,29 +342,19 @@ export function DashboardView({
                 </div>
               )}
               {loadingWidgets ? (
-                <div aria-busy="true" aria-label="Đang tải" className="animate-pulse space-y-4">
-                  <div className={`h-3 w-32 rounded ${hero.pulse}`} />
-                  <div className={`h-7 w-2/3 rounded ${hero.pulse}`} />
-                  <div className={`h-4 w-1/2 rounded ${hero.pulse}`} />
-                  <div className={`h-11 w-44 rounded-xl ${hero.pulse}`} />
+                <div aria-busy="true" aria-label="Đang tải" className="animate-pulse space-y-3">
+                  <div className={`h-6 w-2/3 rounded ${hero.pulse}`} />
+                  <div className={`h-10 w-44 rounded-xl ${hero.pulse}`} />
                 </div>
               ) : (
                 <>
-                  <div className={`flex flex-wrap items-center gap-2 ${tet ? "" : "justify-between"}`}>
-                    <p className={`text-xs font-extrabold uppercase tracking-wider ${hero.eyebrow}`}>{action.eyebrow}</p>
-                    {action.facts?.map(([name, value]) => (
-                      <p key={name} className={`text-xs ${hero.soft}`}>
-                        {name}: <strong className={hero.title}>{value}</strong>
-                      </p>
-                    ))}
-                  </div>
-                  <h2 className={`mt-3 text-2xl font-extrabold leading-snug tracking-tight md:text-[1.75rem] ${hero.title}`}>{action.title}</h2>
-                  <div className="mt-4">
+                  <h2 className={`mt-1.5 text-xl font-extrabold leading-snug tracking-tight md:text-2xl ${hero.title}`}>{action.title}</h2>
+                  <div className="mt-3">
                     <Sparks className="w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={action.onClick}
-                        className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold sm:w-auto ${hero.button}`}
+                        className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold sm:w-auto ${hero.button}`}
                       >
                         {action.cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -400,30 +365,9 @@ export function DashboardView({
             </div>
           </section>
 
-          {!loadingWidgets && (others.length > 0 || pathAfter) && (
-            <section aria-label="Cũng đang chờ bạn" className={`${card} grid divide-y divide-[var(--border)] overflow-hidden ${others.length && pathAfter ? "sm:grid-cols-2 sm:divide-x sm:divide-y-0" : ""}`}>
-              {others.map((session) => (
-                <button key={session.id} type="button" onClick={() => handleResumeSession(session.id)} className={row}>
-                  <span className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
-                    <strong className="text-[var(--text-primary)]">Phiên {modeName(session.mode).toLowerCase()}</strong> · {session.currentIndex}/{session.deck?.length ?? "?"} từ · {ago(session.updatedAt)}
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                </button>
-              ))}
-              {pathAfter && (
-                <button type="button" onClick={() => openPathItem(pathAfter.item)} className={row}>
-                  <span className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
-                    Bài tiếp theo trong lộ trình: <strong className="text-[var(--text-primary)]">{pathAfter.item.title}</strong>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                </button>
-              )}
-            </section>
-          )}
-
           <section aria-labelledby="shortcuts-title">
             <h2 id="shortcuts-title" className="sr-only">Lối tắt học tập</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className={`grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6`}>
               {SHORTCUTS.map(({ tab, name, hint, Icon, festive }) => (
                 <button
                   key={tab}
@@ -434,31 +378,31 @@ export function DashboardView({
                     e.currentTarget.style.setProperty("--mx", `${e.clientX - box.left}px`);
                     e.currentTarget.style.setProperty("--my", `${e.clientY - box.top}px`);
                   }}
-                  className={`group relative overflow-hidden ${card} flex cursor-pointer items-center gap-3 p-3.5 text-left transition-all hover:shadow-[var(--shadow-md)] motion-safe:hover:-translate-y-1 ${isTet ? `border-t-4 ${festive[0]}` : activeHoliday ? "border-t-4 border-t-[var(--brand)] hover:border-[var(--brand)]" : "hover:border-[var(--brand)]/50"} ${focus}`}>
+                  className={`group relative overflow-hidden ${card} flex cursor-pointer items-center gap-2.5 p-3 text-left transition-all hover:shadow-[var(--shadow-md)] motion-safe:hover:-translate-y-1 lg:flex-col lg:justify-center lg:gap-1.5 lg:px-2 lg:py-2.5 lg:text-center ${isTet ? `border-t-4 ${festive[0]}` : activeHoliday ? "border-t-4 border-t-[var(--brand)] hover:border-[var(--brand)]" : "hover:border-[var(--brand)]/50"} ${focus}`}>
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(160px_circle_at_var(--mx,50%)_var(--my,50%),rgba(251,191,36,0.22),transparent_70%)] opacity-0 transition-opacity group-hover:opacity-100" />
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105 ${isTet ? festive[1] : "bg-[var(--brand-light)] text-[var(--brand-text)]"}`}>
-                    <Icon className="h-5 w-5" />
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105 lg:h-8 lg:w-8 ${isTet ? festive[1] : "bg-[var(--brand-light)] text-[var(--brand-text)]"}`}>
+                    <Icon className="h-4 w-4" />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{name}</span>
-                    <span className="block truncate text-[11px] text-[var(--text-muted)]">{hint}</span>
+                  <span className="min-w-0 lg:w-full">
+                    <span className="block truncate text-sm font-bold text-[var(--text-primary)] lg:text-xs lg:leading-tight">{name}</span>
+                    <span className="block truncate text-[11px] text-[var(--text-muted)] lg:hidden">{hint}</span>
                   </span>
                 </button>
               ))}
             </div>
           </section>
 
-          {isTet ? <TetLuck /> : activeHoliday ? <HolidayStudySpotlight holiday={activeHoliday} onOpenVocab={() => onNavigateTab("vocabulary")} /> : null}
+          {!english ? null : isTet ? <TetLuck /> : activeHoliday ? <HolidayStudySpotlight holiday={activeHoliday} onOpenVocab={() => onNavigateTab("vocabulary")} /> : null}
         </div>
 
         <aside className="space-y-3">
           <RankCard />
-          <section aria-labelledby="goal-title" className={`${card} p-4`}>
+          <section aria-labelledby="goal-title" className={`${card} p-3.5`}>
             <div className="flex items-center justify-between gap-2">
               <h2 id="goal-title" className="text-sm font-extrabold text-[var(--text-primary)]">Mục tiêu hôm nay</h2>
               <button type="button" onClick={() => onNavigateTab("profile")} className={link}>Chỉnh mục tiêu</button>
             </div>
-            <div className="mt-3 flex items-center gap-3.5">
+            <div className="mt-2.5 flex items-center gap-3.5">
               {/* Circular SVG progress ring */}
               <div className="relative flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
                 <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56">
@@ -499,24 +443,7 @@ export function DashboardView({
             </div>
           </section>
 
-          <section aria-labelledby="achievements-title" className={`${card} p-4`}>
-            <h2 id="achievements-title" className="text-sm font-extrabold text-[var(--text-primary)]">Thành tích của bạn</h2>
-            <dl className="mt-2.5 space-y-2">
-              {ACHIEVEMENTS.map(({ name, value, Icon, tone, badge }) => (
-                <div key={name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-subtle)]/70 px-3 py-2 text-sm">
-                  <dt className="flex items-center gap-2.5 text-xs font-semibold text-[var(--text-secondary)]">
-                    <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${badge}`}>
-                      <Icon className={`h-3.5 w-3.5 ${tone}`} />
-                    </span>
-                    {name}
-                  </dt>
-                  <dd className="font-extrabold tabular-nums text-[var(--text-primary)]">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section aria-labelledby="due-title" className={`${card} p-4`}>
+          <section aria-labelledby="due-title" className={`${card} p-3.5`}>
             <div className="flex items-center justify-between gap-2">
               <h2 id="due-title" className="text-sm font-extrabold text-[var(--text-primary)]">Từ vựng cần ôn</h2>
               {!loadingWidgets && (
@@ -545,7 +472,7 @@ export function DashboardView({
                 </div>
               </>
             ) : (
-              <div className="mt-3 flex gap-3">
+              <div className="mt-2.5 flex gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--brand-text)]" aria-hidden="true">
                   <Plus className="h-4 w-4" />
                 </span>
@@ -560,7 +487,7 @@ export function DashboardView({
                   <button
                     type="button"
                     onClick={() => onNavigateTab(newWordsCount > 0 ? "srs" : "vocabulary")}
-                    className={`mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-[var(--brand)]/25 bg-[var(--brand-light)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand)] hover:text-[var(--text-inverse)] cursor-pointer ${focus}`}
+                    className={`mt-2 inline-flex items-center gap-1.5 rounded-xl border border-[var(--brand)]/25 bg-[var(--brand-light)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand)] hover:text-[var(--text-inverse)] cursor-pointer ${focus}`}
                   >
                     {newWordsCount > 0 ? "Học từ mới" : "Thêm từ"}
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -568,6 +495,25 @@ export function DashboardView({
                 </div>
               </div>
             )}
+          </section>
+
+          <section aria-labelledby="achievements-title" className={`${card} p-3.5`}>
+            <h2 id="achievements-title" className="text-sm font-extrabold text-[var(--text-primary)]">Thành tích của bạn</h2>
+            <dl className="mt-2 grid grid-cols-3 gap-2">
+              {ACHIEVEMENTS.map(({ name, value, Icon, tone, badge }) => (
+                <div key={name} className="flex flex-col items-center justify-start rounded-xl bg-[var(--bg-subtle)]/70 px-1.5 py-2 text-center">
+                  <dt className="order-2 mt-1 text-[11px] font-semibold leading-tight text-[var(--text-secondary)]">
+                    {name}
+                  </dt>
+                  <dd className="order-1 flex flex-col items-center gap-1 text-base font-extrabold leading-tight tabular-nums text-[var(--text-primary)]">
+                    <span className={`flex h-6 w-6 items-center justify-center rounded-lg ${badge}`} aria-hidden="true">
+                      <Icon className={`h-3.5 w-3.5 ${tone}`} />
+                    </span>
+                    <span>{value}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
         </aside>
       </div>

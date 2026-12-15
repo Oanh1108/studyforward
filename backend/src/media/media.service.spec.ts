@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   YoutubeTranscript,
   YoutubeTranscriptDisabledError,
+  YoutubeTranscriptNotAvailableError,
   YoutubeTranscriptNotAvailableLanguageError,
   YoutubeTranscriptTooManyRequestError,
 } from 'youtube-transcript';
@@ -101,6 +102,22 @@ describe('MediaService.fetchTranscript', () => {
     const result = await service().fetchTranscript('abc');
     expect(result.segments).toEqual([{ startTime: 0, endTime: 1.5, text: 'From the service.' }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the transcript service when YouTube lists captions but refuses the caption file', async () => {
+    process.env.SUPADATA_API_KEY = 'key';
+    vi.stubGlobal('fetch', vi.fn(async (input: string) =>
+      input.includes('timedtext')
+        ? new Response('Sorry', { status: 429 })
+        : new Response(JSON.stringify({ lang: 'en', content: [{ text: 'Hello there.', offset: 1000, duration: 2000, lang: 'en' }] }), { status: 200 }),
+    ));
+    // what the library does with a 429: it reports the video as having no captions
+    direct.mockImplementation(async (_id, config) => {
+      await config!.fetch!('https://www.youtube.com/api/timedtext?v=abc');
+      throw new YoutubeTranscriptNotAvailableError('abc');
+    });
+    const result = await service().fetchTranscript('abc');
+    expect(result.segments).toEqual([{ startTime: 1, endTime: 3, text: 'Hello there.' }]);
   });
 
   it('does not spend a fallback request on a video that has no captions', async () => {

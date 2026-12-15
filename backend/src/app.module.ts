@@ -25,6 +25,8 @@ import { FarmModule } from './farm/farm.module.js';
 import { CommunicationModule } from './communication/communication.module.js';
 import { LibraryModule } from './library/library.module.js';
 import { StudyGroupsModule } from './study-groups/study-groups.module.js';
+import { VideoPracticeModule } from './video-practice/video-practice.module.js';
+import { NewsModule } from './news/news.module.js';
 import { removeDuplicateVideoLessons } from './database/dedupe.js';
 import { ENTITIES } from './database/entities.js';
 import { connectionFromEnv, type Connection } from './database/connection.js';
@@ -93,6 +95,8 @@ async function removeDuplicatesBeforeSync(connection: Connection) {
     CommunicationModule,
     LibraryModule,
     StudyGroupsModule,
+    VideoPracticeModule,
+    NewsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

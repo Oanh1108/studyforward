@@ -1,20 +1,29 @@
 "use client";
 
-/** The screen before a vocabulary session: the mode first, then which words, with the rest folded away. */
+/** The screen before a vocabulary session: why keep going on one side; on the other the mode, the words, the rest folded away. */
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Check, ChevronDown, Folder, Headphones, Info, Keyboard, Layers, ListChecks, Lock, Play, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Folder, Headphones, Info, Keyboard, Layers, ListChecks, Loader2, Lock, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Select } from '@/components/ui/Select';
+import { VocabHeroIllustration } from './VocabIllustrations';
+import { StudyCover } from './StudyCover';
 import type { VocabularyFolder } from '@/lib/myVocabApi';
-import type { QuizType, StudyMode, StudyScope, WordCountOption } from '@/lib/vocabStudy';
+import type { QuizType, StudyMode, StudyScope, VocabProgress, WordCountOption } from '@/lib/vocabStudy';
 import type { SynonymTestMode } from './StudySessionView';
 
 const MODES = [
-  { key: 'flashcard' as const, Icon: Layers, title: 'Flashcard', desc: 'Lật thẻ xem nghĩa, đánh giá 4 mức nhớ' },
-  { key: 'quiz' as const, Icon: ListChecks, title: 'Trắc nghiệm', desc: 'Chọn 1 trong 4 đáp án đúng' },
-  { key: 'typing' as const, Icon: Keyboard, title: 'Luyện gõ', desc: 'Nhìn nghĩa rồi gõ lại từ' },
-  { key: 'listening' as const, Icon: Headphones, title: 'Nghe & Viết', desc: 'Nghe phát âm và gõ lại đúng chính tả' },
+  { key: 'flashcard' as const, Icon: Layers, title: 'Flashcard', desc: 'Lật thẻ xem nghĩa, đánh giá 4 mức nhớ', tint: 'bg-[#dbeafe] text-[#1d4ed8] dark:bg-[#3b82f6]/20 dark:text-[#93c5fd]' },
+  { key: 'quiz' as const, Icon: ListChecks, title: 'Trắc nghiệm', desc: 'Chọn 1 trong 4 đáp án đúng', tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  { key: 'typing' as const, Icon: Keyboard, title: 'Luyện gõ', desc: 'Nhìn nghĩa rồi gõ lại từ', tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  { key: 'listening' as const, Icon: Headphones, title: 'Nghe & Viết', desc: 'Nghe phát âm và gõ lại đúng chính tả', tint: 'bg-[#ede9fe] text-[#6d28d9] dark:bg-[#8b5cf6]/20 dark:text-[#c4b5fd]' },
+];
+
+/** The parts of the progress bar: exact colours, so they stay apart under every theme. */
+const PROGRESS = [
+  { key: 'mastered' as const, label: 'Đã thuộc', color: '#22a06b' },
+  { key: 'learning' as const, label: 'Đang học', color: '#f59e0b' },
+  { key: 'fresh' as const, label: 'Từ mới', color: '#7cb0e8' },
 ];
 
 const SYNONYM_MODES: { value: SynonymTestMode; label: string }[] = [
@@ -40,6 +49,10 @@ const SCOPES: { value: StudyScope; label: string }[] = [
 const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
 
 export interface StudySetupProps {
+  /** True while the words are still on their way. */
+  loading: boolean;
+  /** Every word of this language, by how well it is known. */
+  progress: VocabProgress;
   languageName: string;
   phoneticsLabel: string;
   audioAvailable: boolean;
@@ -89,8 +102,8 @@ export interface StudySetupProps {
 
 function Disclosure({ id, open, onToggle, summary, action, children }: { id: string; open: boolean; onToggle: () => void; summary: ReactNode; action: ReactNode; children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)]/50">
-      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className={`flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-left text-sm ${ring}`}>
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-sm">
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-4 text-left text-sm ${ring}`}>
         <span className="flex min-w-0 flex-1 items-center gap-2">{summary}</span>
         <span className="flex min-w-0 shrink items-center gap-1.5">
           {action}
@@ -98,7 +111,7 @@ function Disclosure({ id, open, onToggle, summary, action, children }: { id: str
         </span>
       </button>
       {open && (
-        <div id={id} className="space-y-3 border-t border-[var(--border)] p-3">
+        <div id={id} className="space-y-3 border-t border-[var(--border)] px-3 py-2">
           {children}
         </div>
       )}
@@ -130,7 +143,7 @@ function Choices<T extends string>({ label, value, options, onChange }: { label:
 }
 
 export function StudySetup(p: StudySetupProps) {
-  const [foldersOpen, setFoldersOpen] = useState(false);
+  const [foldersOpen, setFoldersOpen] = useState(true);
   const [optionsOpen, setOptionsOpen] = useState(false);
 
   const filled = p.folders.filter((f) => f.wordCount > 0);
@@ -166,10 +179,44 @@ export function StudySetup(p: StudySetupProps) {
     .join(' · ');
 
   const title = MODES.find((m) => m.key === p.mode)?.title;
-  const blocked = p.readyCount === 0 || (p.mode === 'quiz' && !p.quizPossible);
+  const blocked = p.loading || p.readyCount === 0 || (p.mode === 'quiz' && !p.quizPossible);
+  const { total } = p.progress;
+  const known = total ? Math.round((100 * p.progress.mastered) / total) : 0;
+  // why the session cannot start yet, in the order the learner can fix it
+  const missing = total === 0 ? 'Kho từ còn trống. Thêm từ để bắt đầu học.' : picked.length === 0 ? 'Chọn ít nhất một thư mục để bắt đầu.' : 'Chưa có từ nào phù hợp. Hãy chọn thêm thư mục hoặc đổi phạm vi.';
 
   return (
-    <div className="w-full space-y-3 animate-fade-in">
+    <div className="grid w-full gap-4 animate-fade-in lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-6">
+      {/* after the choices on a narrow screen: starting comes first */}
+      <StudyCover className="order-2 flex flex-col items-center gap-3 rounded-3xl border border-[#d6e6fb] bg-gradient-to-b from-[#e6f1ff] to-[#e8f8ee] p-4 text-center dark:border-[var(--border)] dark:from-[#3b82f6]/15 dark:to-[#22a06b]/10 lg:order-1">
+        <h3 className="text-balance text-xl font-black leading-snug tracking-tight text-[var(--text-primary)]">Học mỗi ngày, tiến bộ vượt trội!</h3>
+        <VocabHeroIllustration className="my-auto w-full max-w-[15rem]" />
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-card)] px-4 py-1.5 text-sm font-extrabold text-[var(--brand-text)] shadow-sm">
+          <Sparkles aria-hidden="true" className="h-4 w-4" /> You can do it!
+        </p>
+        <div className="w-full space-y-2 rounded-2xl bg-[var(--bg-card)] p-4 text-left shadow-sm" aria-busy={p.loading}>
+          <p className="flex items-baseline gap-2">
+            <strong className="text-3xl font-black tabular-nums text-[var(--text-primary)]">{p.loading ? '…' : total}</strong>
+            <span className="text-sm font-semibold text-[var(--text-secondary)]">từ vựng {p.languageName}</span>
+          </p>
+          <div role="progressbar" aria-label="Tiến độ học tập" aria-valuenow={known} aria-valuemin={0} aria-valuemax={100} className="flex h-2.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+            {PROGRESS.map(({ key, color }) => (
+              <span key={key} style={{ width: `${total ? (100 * p.progress[key]) / total : 0}%`, backgroundColor: color }} />
+            ))}
+          </div>
+          <ul className="space-y-1">
+            {PROGRESS.map(({ key, label, color }) => (
+              <li key={key} className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
+                <span className="flex-1">{label}</span>
+                <span className="tabular-nums text-[var(--text-primary)]">{p.loading ? '…' : p.progress[key]}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </StudyCover>
+
+      <div className="order-1 flex min-w-0 flex-col gap-2.5 lg:order-2">
       {p.resume && (
         <div className="flex flex-col justify-between gap-3 rounded-2xl bg-[var(--brand-light)] p-4 sm:flex-row sm:items-center">
           <div>
@@ -190,9 +237,9 @@ export function StudySetup(p: StudySetupProps) {
       )}
 
       <section aria-labelledby="study-mode" className="space-y-2">
-        <h3 id="study-mode" className="text-sm font-bold text-[var(--text-secondary)]">Chọn chế độ học</h3>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {MODES.map(({ key, Icon, title: name, desc }) => {
+        <h3 id="study-mode" className="text-sm font-extrabold text-[var(--text-primary)]">Chọn chế độ học</h3>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {MODES.map(({ key, Icon, title: name, desc, tint }) => {
             const reason = key === 'listening' && !p.audioAvailable ? 'Ngôn ngữ này chưa hỗ trợ phát âm' : key === 'quiz' && !p.quizPossible ? 'Cần ít nhất 4 từ trong kho' : null;
             const active = p.mode === key;
             const ModeIcon = reason ? Lock : Icon;
@@ -203,30 +250,34 @@ export function StudySetup(p: StudySetupProps) {
                 onClick={() => p.onMode(key)}
                 disabled={reason !== null}
                 aria-pressed={active}
-                className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-left ${ring} ${
+                className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left transition motion-reduce:transition-none ${ring} ${
                   reason
                     ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--bg-subtle)]'
                     : active
-                    ? 'border-[var(--brand)] bg-[var(--brand-light)]'
-                    : 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--brand)]/50'
+                    ? 'cursor-pointer border-[var(--brand)] bg-[var(--brand-light)] shadow-md'
+                    : 'cursor-pointer border-[var(--border)] bg-[var(--bg-card)] shadow-sm hover:border-[var(--brand)]/50 hover:shadow-md motion-safe:hover:-translate-y-0.5'
                 }`}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-muted)] text-[var(--text-secondary)]">
-                  <ModeIcon className="h-[18px] w-[18px]" />
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${reason ? 'bg-[var(--bg-muted)] text-[var(--text-muted)]' : active ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : tint}`}>
+                  <ModeIcon className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block text-sm font-bold ${reason ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>{name}</span>
                   <span className="block text-xs leading-snug text-[var(--text-secondary)]">{reason ?? desc}</span>
                 </span>
-                {active && !reason && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--brand-text)]" />}
+                {active && !reason && (
+                  <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--text-inverse)]">
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </section>
 
-      {!p.quizPossible && (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-[var(--bg-subtle)] px-4 py-2 text-sm text-[var(--text-secondary)]">
+      {!p.loading && !p.quizPossible && (
+        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-[var(--bg-subtle)] px-4 text-sm text-[var(--text-secondary)]">
           <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
           <p className="min-w-0 flex-1">Thêm vài từ nữa để mở Trắc nghiệm.</p>
           <Link href="/vocabulary" className={`inline-flex min-h-11 items-center rounded-full px-3 font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${ring}`}>
@@ -243,7 +294,7 @@ export function StudySetup(p: StudySetupProps) {
           <>
             <Folder aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
             {picked.slice(0, 3).map((f) => (
-              <span key={f.name} aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.color }} />
+              <span key={f.name} aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full max-sm:hidden" style={{ backgroundColor: f.color }} />
             ))}
             <span className="truncate font-semibold text-[var(--text-primary)]">{pickedLabel}</span>
             <span className="shrink-0 text-[var(--text-secondary)]">· {pickedWords} từ</span>
@@ -262,7 +313,7 @@ export function StudySetup(p: StudySetupProps) {
                 p.onSelectFolders(p.folderQuery ? Array.from(new Set([...p.selectedFolderIds, ...p.shownFolders.map((f) => f.id)])) : p.folders.map((f) => f.id));
                 p.onIncludeUnassigned(true);
               }}
-              className={`min-h-11 rounded-full px-3 font-semibold text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${ring}`}
+              className={`min-h-9 whitespace-nowrap rounded-full px-3 font-semibold text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${ring}`}
             >
               Chọn tất cả
             </button>
@@ -272,7 +323,7 @@ export function StudySetup(p: StudySetupProps) {
                 p.onSelectFolders([]);
                 p.onIncludeUnassigned(false);
               }}
-              className={`min-h-11 rounded-full px-3 font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${ring}`}
+              className={`min-h-9 whitespace-nowrap rounded-full px-3 font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${ring}`}
             >
               Bỏ chọn
             </button>
@@ -296,11 +347,11 @@ export function StudySetup(p: StudySetupProps) {
           <p role="status" className="px-2 text-sm text-[var(--text-secondary)]">Không có thư mục nào khớp &quot;{p.folderQuery}&quot;.</p>
         )}
 
-        <div className="max-h-56 space-y-1 overflow-y-auto">
+        <div className="max-h-28 overflow-y-auto">
           {shownFilled.map((f) => {
             const selected = p.selectedFolderIds.includes(f.id);
             return (
-              <label key={f.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-card)]">
+              <label key={f.id} className="flex min-h-9 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-card)]">
                 <input
                   type="checkbox"
                   checked={selected}
@@ -314,7 +365,7 @@ export function StudySetup(p: StudySetupProps) {
             );
           })}
           {p.unassignedCount > 0 && (
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-card)]">
+            <label className="flex min-h-9 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-card)]">
               <input type="checkbox" checked={p.includeUnassigned} onChange={(e) => p.onIncludeUnassigned(e.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--brand)]" />
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400" />
               <span className="min-w-0 flex-1 truncate">Chưa phân loại</span>
@@ -398,25 +449,28 @@ export function StudySetup(p: StudySetupProps) {
         </div>
       )}
 
-      <div className="flex flex-col items-center gap-3 border-t border-[var(--border)] pt-3 sm:flex-row sm:justify-between">
-        <p className="text-sm text-[var(--text-secondary)]" aria-live="polite">
-          {p.readyCount > 0 ? (
+      <div className="mt-auto flex flex-col items-center gap-3 border-t border-[var(--border)] pt-2.5 sm:flex-row sm:justify-between">
+        <p className="text-center text-base text-[var(--text-secondary)] sm:text-left" aria-live="polite">
+          {p.loading ? (
+            'Đang tải từ vựng…'
+          ) : p.readyCount > 0 ? (
             <>
               <strong className="text-[var(--text-primary)]">{title}</strong> · {p.deckSize} từ
             </>
           ) : (
-            <span className="font-medium text-rose-600 dark:text-rose-400">Chưa có từ nào phù hợp. Hãy chọn thêm thư mục hoặc đổi phạm vi.</span>
+            <span className="text-sm font-medium text-rose-600 dark:text-rose-400">{missing}</span>
           )}
         </p>
         <button
           type="button"
           onClick={p.onStart}
           disabled={blocked}
-          className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--brand)] px-8 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none sm:w-auto ${ring}`}
+          className={`inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--brand)] px-12 text-base font-extrabold text-[var(--text-inverse)] shadow-[0_10px_24px_-8px_var(--brand)] transition hover:brightness-110 motion-safe:hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none motion-reduce:transition-none sm:w-auto ${ring}`}
         >
-          <Play aria-hidden="true" className="h-4 w-4 fill-current" />
-          Bắt đầu buổi học
+          {p.loading ? <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" /> : <Play aria-hidden="true" className="h-5 w-5 fill-current" />}
+          Bắt đầu học
         </button>
+      </div>
       </div>
     </div>
   );

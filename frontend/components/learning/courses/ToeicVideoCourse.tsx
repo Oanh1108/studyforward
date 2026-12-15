@@ -5,7 +5,7 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Compass, Download, Headphones, Globe, ListVideo, Lock, MoreVertical, Loader2, Pencil, Play, Plus, RefreshCw, Search, SlidersHorizontal, Target, Trash2, Users, Video, X } from 'lucide-react';
 import { courseVideosApi } from '@/lib/courseVideosApi';
-import { byTest, inTestOrder, isAutoCover, isOwnUpload, kindOf, partLabel, toContinue, yearOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
+import { byTest, inTestOrder, isAutoCover, isOwnUpload, isTopic, kindOf, partLabel, testHeading, toContinue, yearOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
 import { useAuth } from '@/lib/authContext';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { errorMessage } from '@/lib/errors';
@@ -15,7 +15,10 @@ import { VideoFilters } from './Playlists';
 import { PlaylistAccessModal } from './PlaylistAccessModal';
 import { BulkAccessModal } from './BulkAccessModal';
 import { toast } from '@/lib/toastStore';
-import { ContinueCard, VideoCard } from './VideoCard';
+import { Cover } from './VideoCard';
+import { Select } from '@/components/ui/Select';
+import { ContinueCard, TestCard } from './TestCards';
+import { LengthFiller } from './LengthFiller';
 import { LessonPlayer, type Progress } from './LessonPlayer';
 
 const card = 'rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]';
@@ -24,12 +27,8 @@ const videoInAddress = () => {
   const id = Number(new URLSearchParams(window.location.search).get('video'));
   return Number.isInteger(id) && id > 0 ? id : null;
 };
-/** Prefer real YouTube thumbnail over auto-generated gradient slides when a video has a youtubeId. */
-const thumbOf = (v: CourseVideo) => {
-  if (v.coverUrl && (!v.youtubeId || !isAutoCover(v.coverUrl))) return v.coverUrl;
-  if (v.youtubeId) return `https://img.youtube.com/vi/${v.youtubeId}/maxresdefault.jpg`;
-  return v.coverUrl || '';
-};
+/** The picture the form shows for a video: its saved cover, else the YouTube video's own picture (hq: every video has one). */
+const thumbOf = (v: CourseVideo) => v.coverUrl || (v.youtubeId ? `https://img.youtube.com/vi/${v.youtubeId}/hqdefault.jpg` : '');
 const fallbackThumb = (v: CourseVideo, e: React.SyntheticEvent<HTMLImageElement>) => {
   if (!v.youtubeId) return;
   const hq = `https://img.youtube.com/vi/${v.youtubeId}/hqdefault.jpg`;
@@ -44,12 +43,13 @@ export function ToeicVideoCourse({
   onBackToLevels?: () => void;
   modeSwitcher?: React.ReactNode;
 }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, currentLanguage } = useAuth();
+  const english = currentLanguage === 'en';
   const [videos, setVideos] = useState<CourseVideo[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kind, setKind] = useState<VideoKind>('test');
-  const [part, setPart] = useState<number | 'all'>('all');
+  const [part, setPart] = useState<number | 'all' | 'grammar'>('all');
   const [playlist, setPlaylist] = useState<string | null>(null);
   const [year, setYear] = useState<string | null>(null);
   // null: the grid of videos; else the one playing. It lives in the address, so Back and reload work.
@@ -86,7 +86,10 @@ export function ToeicVideoCourse({
   const inYear = selectedYear === null ? all : all.filter((v) => yearOf(v.testName) === selectedYear);
   const selected = inYear.some((v) => v.testName === playlist) ? playlist : null;
   const inPlaylist = selected === null ? inYear : inYear.filter((v) => v.testName === selected);
-  const byPart = part === 'all' ? inPlaylist : inPlaylist.filter((v) => v.part === part);
+  const parts = [...new Set(inPlaylist.map((v) => v.part).filter((p) => p > 0))].sort((a, b) => a - b);
+  // offered only where there is something else to tell it apart from
+  const hasGrammar = inPlaylist.some(isTopic) && !inPlaylist.every(isTopic);
+  const byPart = part === 'all' ? inPlaylist : inPlaylist.filter((v) => (part === 'grammar' ? isTopic(v) : v.part === part));
   const q = search.trim().toLowerCase();
   const found = q
     ? byPart.filter(
@@ -152,9 +155,13 @@ export function ToeicVideoCourse({
       lastPlayedAt: new Date().toISOString(),
     })) ?? list);
   }, []);
-  const thumbnailOf = (v: CourseVideo) => ({ src: thumbOf(v), onError: (e: React.SyntheticEvent<HTMLImageElement>) => fallbackThumb(v, e) });
+  const thumbnailOf = (v: CourseVideo) => ({ src: thumbOf(v), chosen: !!thumbOf(v), auto: !!v.coverUrl && isAutoCover(v.coverUrl), onError: (e: React.SyntheticEvent<HTMLImageElement>) => fallbackThumb(v, e) });
   // left behind while searching: the results are what was asked for
-  const unfinished = q || viewMode === 'studio' || picking ? [] : toContinue(inYear);
+  // only a video the learner stopped in gets the card on top; otherwise the grid starts at once
+  const unfinished = q || viewMode === 'studio' || picking ? undefined : toContinue(shown, 1)[0];
+  const onLength = useCallback((id: number, durationSeconds: number) => {
+    setVideos((list) => list?.map((v) => (v.id === id ? { ...v, durationSeconds } : v)) ?? list);
+  }, []);
 
   const remove = async () => {
     if (!deleting) return;
@@ -172,16 +179,30 @@ export function ToeicVideoCourse({
     }
   };
 
+  const isLesson = (g: { videos: CourseVideo[] }) => g.videos.every(isTopic);
+  const groups = byTest(shown);
+  // the newest year first; a name without a year goes last
+  const yearRank = (name: string) => Number(yearOf(name)) || 0;
+  const tests = groups.filter((g) => !isLesson(g)).sort((a, b) => yearRank(b.testName) - yearRank(a.testName));
+  const lessons = groups.filter(isLesson);
+
   const addButton = (
     <button type="button" onClick={() => setEditing('new')} className={primaryButton}>
       <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
     </button>
   );
 
-  const adminActions = (v: CourseVideo) =>
+  const adminActions = (v: CourseVideo, onCover = false) =>
     isAdmin && (
       <Menu>
-        <MenuButton aria-label={`Thao tác với ${v.title}`} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}>
+        <MenuButton
+          aria-label={`Thao tác với ${v.title}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full cursor-pointer ${
+            onCover
+              ? 'bg-black/40 text-white hover:bg-black/60 ring-1 ring-white/25'
+              : 'text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
+          } ${focusRing}`}
+        >
           <MoreVertical className="h-4 w-4" aria-hidden="true" />
         </MenuButton>
         <MenuItems anchor="bottom end" className="z-50 w-40 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-lg focus:outline-none">
@@ -252,8 +273,12 @@ export function ToeicVideoCourse({
   return (
     <div className="space-y-4">
       {/* on the list the controls sit on a card with the page's name; beside a playing video they stay bare */}
-      <header className={`flex flex-wrap items-center gap-3 ${watching ? 'justify-between' : `${card} p-3`}`}>
-        {!watching && <h1 className="mr-auto px-2 text-xl font-black tracking-tight text-[var(--text-primary)]">Video bài giảng</h1>}
+      <header className={`flex flex-wrap items-center gap-3 ${watching ? 'justify-between' : `${card} p-2`}`}>
+        {!watching && (
+          <div className="mr-auto flex items-center">
+            <h1 className="px-2 text-xl font-black tracking-tight text-[var(--text-primary)]">Video bài giảng</h1>
+          </div>
+        )}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {watching ? (
             <button
@@ -267,13 +292,43 @@ export function ToeicVideoCourse({
               <span>Quay lại</span>
             </button>
           ) : (
-            all.length > 0 && filters(false)
+            all.length > 0 && (
+              <>
+                {/* one row: the parts are a dropdown, grammar stays a button so it is seen */}
+                {viewMode !== 'studio' && parts.length >= 2 && (
+                  <Select
+                    value={part === 'grammar' ? '' : String(part)}
+                    onChange={(v) => setPart(v === 'all' ? 'all' : Number(v))}
+                    options={[{ value: 'all', label: 'Mọi Part' }, ...parts.map((p) => ({ value: String(p), label: `Part ${p}` }))]}
+                    placeholder="Part"
+                    ariaLabel="Part"
+                    variant="filter"
+                    className="w-32 shrink-0"
+                  />
+                )}
+                {viewMode !== 'studio' && hasGrammar && (
+                  <button
+                    type="button"
+                    aria-pressed={part === 'grammar'}
+                    onClick={() => setPart(part === 'grammar' ? 'all' : 'grammar')}
+                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors ${focusRing} ${
+                      part === 'grammar'
+                        ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--text-inverse)]'
+                        : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--brand)]'
+                    }`}
+                  >
+                    <BookOpen className="h-4 w-4" aria-hidden="true" /> Ngữ pháp
+                  </button>
+                )}
+                {filters(false)}
+              </>
+            )
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!watching && every.length > 0 && (
-            <div className="relative w-full sm:w-52">
+            <div className="relative w-full sm:w-48">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
               <input
                 type="search"
@@ -298,7 +353,7 @@ export function ToeicVideoCourse({
           {modeSwitcher}
           {isAdmin && every.length > 0 && !watching && (
             <Menu>
-              <MenuButton className={`${primaryButton} !min-h-10`}>
+              <MenuButton className={`${quietButton} !min-h-10`}>
                 <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Quản lý
               </MenuButton>
               <MenuItems anchor="bottom end" className="z-50 mt-1 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-lg focus:outline-none">
@@ -350,12 +405,14 @@ export function ToeicVideoCourse({
               </div>
               <div>
                 <h2 className="text-lg font-bold text-[var(--text-primary)]">
-                  Luyện sửa đề TOEIC thực chiến
+                  {english ? 'Luyện sửa đề TOEIC thực chiến' : 'Video bài giảng'}
                 </h2>
                 <p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">
                   {isAdmin
                     ? 'Chưa có video nào — hãy thêm video đầu tiên bằng link YouTube hoặc tải file từ máy.'
-                    : 'Tài khoản của bạn chưa được cấp quyền xem video nào, hoặc kho video đang được cập nhật. Liên hệ quản trị viên để được cấp quyền; trong lúc đó bạn vẫn luyện được các kỹ năng bên dưới.'}
+                    : !english
+                      ? 'Khóa này chưa có video bài giảng. Nội dung sẽ được thêm dần.'
+                      : 'Tài khoản của bạn chưa được cấp quyền xem video nào, hoặc kho video đang được cập nhật. Liên hệ quản trị viên để được cấp quyền; trong lúc đó bạn vẫn luyện được các kỹ năng bên dưới.'}
                 </p>
               </div>
             </div>
@@ -363,7 +420,7 @@ export function ToeicVideoCourse({
             {isAdmin && <div className="shrink-0">{addButton}</div>}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[var(--border)]">
+          {english && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[var(--border)]">
             <Link
               href="/dictation"
               className="group p-4 rounded-2xl bg-[var(--bg-subtle)] hover:bg-indigo-500/10 border border-[var(--border)] hover:border-indigo-400/50 transition-all flex flex-col justify-between gap-3"
@@ -438,7 +495,7 @@ export function ToeicVideoCourse({
                 Làm test ngay <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </Link>
-          </div>
+          </div>}
         </div>
       ) : !watching ? (
         <div className="space-y-4">
@@ -577,23 +634,13 @@ export function ToeicVideoCourse({
               </div>
             ) : (
               <div className="space-y-4">
-                {unfinished.length > 0 && (
-                  <section aria-label="Xem tiếp" className="space-y-2.5">
-                    <div className="flex w-fit items-center gap-2 rounded-xl bg-[var(--bg-card)]/90 px-3 py-1.5">
-                      <Play className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
-                      <h2 className="text-sm font-extrabold text-[var(--text-primary)]">Xem tiếp</h2>
-                    </div>
-                    <ul className="flex snap-x gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 xl:grid-cols-3">
-                      {unfinished.map((v) => <ContinueCard key={v.id} video={v} thumbnail={thumbnailOf(v)} onOpen={() => openVideo(v.id)} />)}
-                    </ul>
-                  </section>
-                )}
+                {unfinished && <ContinueCard video={unfinished} thumbnail={thumbnailOf(unfinished)} onOpen={() => openVideo(unfinished.id)} />}
 
                 {/* Playlist banner when a specific playlist is selected from the left sidebar */}
                 {selected !== null && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <h2 className="text-base font-extrabold text-[var(--text-primary)]">{selected}</h2>
+                      <h2 className="text-base font-extrabold text-[var(--text-primary)]">{testHeading(selected)}</h2>
                       <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
                         đã xem {inPlaylist.filter((v) => v.watched).length}/{inPlaylist.length}
                       </span>
@@ -607,38 +654,39 @@ export function ToeicVideoCourse({
                   </div>
                 )}
 
-                {/* test by test, each under its own name */}
-                {byTest(shown).map(({ testName, videos }) => {
-                  const whole = inYear.filter((v) => v.testName === testName);
-                  return (
-                  <section key={testName} aria-label={testName} className="space-y-2.5">
-                    {/* a chosen playlist is already named by the banner above */}
-                    {selected === null && (
-                      <div className="flex w-fit flex-wrap items-center gap-2.5 rounded-xl bg-[var(--bg-card)]/90 px-3 py-1.5">
-                        {isAdmin && picking && (
-                          <input
-                            type="checkbox"
-                            aria-label={`Chọn đề ${testName}`}
-                            checked={picked.has(testName)}
-                            onChange={(e) => setPicked((old) => { const next = new Set(old); if (e.target.checked) next.add(testName); else next.delete(testName); return next; })}
-                            className="h-4 w-4 cursor-pointer accent-[var(--brand)]"
-                          />
-                        )}
-                        <h2 className="text-sm font-extrabold text-[var(--text-primary)]">{testName}</h2>
-                        <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">đã xem {whole.filter((v) => v.watched).length}/{whole.length}</span>
-                        <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--bg-muted)]">
-                          <span className="block h-full rounded-full bg-[var(--brand)]" style={{ width: `${(100 * whole.filter((v) => v.watched).length) / whole.length}%` }} />
-                        </span>
-                      </div>
-                    )}
-                    <ul className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                      {videos.map((v) => (
-                        <VideoCard key={v.id} video={v} thumbnail={thumbnailOf(v)} onOpen={() => openVideo(v.id)} menu={adminActions(v)} />
-                      ))}
-                    </ul>
-                  </section>
-                  );
-                })}
+                <div className="@container">
+                  {/* dense: a short test fills the gap a longer one leaves at the end of a row */}
+                  <div className="grid grid-flow-row-dense grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 @6xl:grid-cols-5">
+                    {[...tests, ...lessons].map(({ testName, videos }) => {
+                      const whole = inYear.filter((v) => v.testName === testName);
+                      return (
+                        <TestCard
+                          key={testName}
+                          testName={testName}
+                          videos={videos}
+                          seen={whole.filter((v) => v.watched).length}
+                          total={whole.length}
+                          tag={lessons.some((g) => g.testName === testName) ? 'Ngữ pháp' : undefined}
+                          // a chosen playlist is already named by the banner above
+                          heading={selected === null}
+                          check={isAdmin && picking && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Chọn đề ${testName}`}
+                              checked={picked.has(testName)}
+                              onChange={(e) => setPicked((old) => { const next = new Set(old); if (e.target.checked) next.add(testName); else next.delete(testName); return next; })}
+                              className="h-4 w-4 cursor-pointer accent-[var(--brand)]"
+                            />
+                          )}
+                          thumbnailOf={thumbnailOf}
+                          onOpen={openVideo}
+                          menu={(v) => adminActions(v, true)}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+                {isAdmin && <LengthFiller videos={shown} onLength={onLength} />}
               </div>
             )}
         </div>
@@ -704,13 +752,8 @@ export function ToeicVideoCourse({
                     {group.videos.map((v) => (
                       <li key={v.id} className={`flex items-center gap-1 rounded-xl p-1 transition-colors ${v.id === active?.id ? 'bg-[var(--brand-light)]' : 'hover:bg-[var(--bg-subtle)]'}`}>
                         <button type="button" onClick={() => switchVideo(v.id)} aria-current={v.id === active?.id} className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left cursor-pointer ${focusRing}`}>
-                          <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]/80 bg-[var(--bg-muted)]">
-                            {thumbOf(v) ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={thumbOf(v)} alt="" loading="lazy" onError={(e) => fallbackThumb(v, e)} className="h-full w-full object-cover" />
-                            ) : (
-                              <Play className="mx-auto mt-3 h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
-                            )}
+                          <span className="relative block w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]/80">
+                            <Cover video={v} thumbnail={thumbnailOf(v)} mini />
                             {v.watched && (
                               <span className="absolute left-1 top-1 rounded bg-emerald-600 px-1 py-0.5 text-[9px] font-bold text-white">
                                 ✓

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { CourseLanguage } from '../common/course-language.js';
 import { In, Repository } from 'typeorm';
 import { CoursePlaylistAccess, CourseVideo, CourseVideoProgress, CourseVideoWatch, EVERYONE } from './course-video.entity.js';
 import type { CourseVideoDto, ProgressDto } from './course-video.dto.js';
@@ -41,7 +42,7 @@ export function toVideo(dto: CourseVideoDto) {
   const title = dto.title.trim();
   const testName = dto.testName.trim();
   if (!title || !testName) throw new BadRequestException('Tên video và tên đề (hoặc chủ đề) không được để trống.');
-  return { kind: dto.kind ?? 'test', title, testName, part: dto.part, description: dto.description?.trim() ?? '', youtubeId, fileUrl: youtube ? null : fileUrl!, coverUrl };
+  return { ...(dto.language ? { language: dto.language } : {}), kind: dto.kind ?? 'test', title, testName, part: dto.part, description: dto.description?.trim() ?? '', youtubeId, fileUrl: youtube ? null : fileUrl!, coverUrl };
 }
 
 /** Past this share of a video it has been watched: the last seconds are goodbyes. */
@@ -62,9 +63,9 @@ export class CourseVideoService {
   ) {}
 
   /** An admin sees everything; anybody else the public playlists and those granted to them. */
-  async list(userId: number, isAdmin = false) {
+  async list(userId: number, isAdmin = false, language: CourseLanguage = 'en') {
     const [all, watched, allowed, shared, stopped] = await Promise.all([
-      this.videos.find(),
+      this.videos.find({ where: { language } }),
       this.watches.find({ where: { userId } }),
       isAdmin ? null : this.allowedTests(userId),
       this.access.find({ where: { userId: EVERYONE } }),

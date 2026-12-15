@@ -9,6 +9,8 @@ import { VocabularyService } from './vocabulary.service.js';
 import { VocabularyController } from './vocabulary.controller.js';
 import { AiVocabularyService } from './ai-vocabulary.service.js';
 import { SentenceVocabularyService } from './sentence-vocabulary.service.js';
+import { VideoVocabularyService } from './video-vocabulary.service.js';
+import { SubtitleTranslationService } from './subtitle-translation.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
@@ -22,7 +24,7 @@ import { AuthModule } from '../auth/auth.module.js';
     ]),
     AuthModule,
   ],
-  providers: [VocabularyService, AiVocabularyService, SentenceVocabularyService],
+  providers: [VocabularyService, AiVocabularyService, SentenceVocabularyService, VideoVocabularyService, SubtitleTranslationService],
   controllers: [VocabularyController],
   exports: [VocabularyService, AiVocabularyService],
 })

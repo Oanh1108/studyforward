@@ -3,6 +3,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { UserRole } from '../users/user.entity.js';
+import { courseOf } from '../common/course-language.js';
 import { CourseVideoService } from './course-video.service.js';
 import { BulkPlaylistAccessDto, CourseVideoDto, PlaylistAccessDto, ProgressDto, WatchedDto } from './course-video.dto.js';
 
@@ -13,8 +14,8 @@ export class CourseVideoController {
   constructor(private readonly service: CourseVideoService) {}
 
   @Get()
-  list(@Request() req: any) {
-    return this.service.list(req.user?.id ?? req.user?.sub, req.user?.role === UserRole.ADMIN);
+  list(@Request() req: any, @Query('language') language?: string) {
+    return this.service.list(req.user?.id ?? req.user?.sub, req.user?.role === UserRole.ADMIN, courseOf(language));
   }
 
   @Get('access')

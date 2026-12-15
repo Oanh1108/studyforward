@@ -42,7 +42,7 @@ export function VideoFilters({
         options={[{ value: '', label: 'Mọi năm' }, ...years.map((y) => ({ value: y, label: y }))]}
         ariaLabel="Năm"
         variant="filter"
-        className={stacked ? 'w-full' : 'w-32'}
+        className={stacked ? 'w-full' : 'w-32 shrink-0'}
       />
       )}
       <Select
@@ -51,7 +51,7 @@ export function VideoFilters({
         options={[{ value: '', label: `${kind === 'theory' ? 'Tất cả chủ đề' : 'Tất cả đề'} (${inYear.length} video)` }, ...tests]}
         ariaLabel="Danh sách phát"
         variant="filter"
-        className={stacked ? 'w-full' : 'w-56 sm:w-64 max-sm:w-full'}
+        className={stacked ? 'w-full' : 'w-56 max-sm:w-full'}
       />
       {children && <div className={stacked ? '' : 'ml-auto'}>{children}</div>}
     </div>

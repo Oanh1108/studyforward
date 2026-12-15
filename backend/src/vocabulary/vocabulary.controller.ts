@@ -14,8 +14,11 @@ import {
 import { VocabularyService } from './vocabulary.service.js';
 import { CourseType } from './vocabulary.entity.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { DailyGoalGuard } from '../common/daily-goal.guard.js';
 import { RateLimit } from '../common/rate-limit.js';
 import { SentenceVocabularyService } from './sentence-vocabulary.service.js';
+import { MAX_TRANSCRIPT, VideoVocabularyService } from './video-vocabulary.service.js';
+import { MAX_LINE, MAX_LINES, SubtitleTranslationService } from './subtitle-translation.service.js';
 import { CustomWordProgressDto, MarkResultDto, MoveWordDto, ReanalyzeApplyDto, StudyWordDto, CreateFolderDto, CustomWordDto, CustomWordsBulkDto, RenameListDto, UpdateCustomWordDto, UpdateFolderDto } from './vocabulary.dto.js';
 
 /** An Excel import asks in batches of 20, so this covers a file of a couple of thousand rows. */
@@ -26,12 +29,16 @@ const short = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, m
 @Controller('vocabulary')
 export class VocabularyController {
   private readonly aiLimit = new RateLimit(AI_CALLS_PER_WINDOW, AI_WINDOW_MS);
+  // a long video takes several blocks of lines, so subtitles are counted apart from the other AI help
+  private readonly translateLimit = new RateLimit(40, 10 * 60_000, 'Bạn dịch nhiều video liền quá. Thử lại sau vài phút nhé.');
   // every finished session earns XP, which now ranks learners against each other
   private readonly sessionLimit = new RateLimit(20, 5 * 60_000, 'Bạn lưu phiên học quá nhanh. Thử lại sau vài phút nhé.');
 
   constructor(
     private service: VocabularyService,
     private readonly sentences: SentenceVocabularyService,
+    private readonly videos: VideoVocabularyService,
+    private readonly subtitles: SubtitleTranslationService,
   ) {}
 
   // ==========================================
@@ -343,6 +350,26 @@ export class VocabularyController {
     // an answer already known costs nothing, so it does not count against the limit
     if (!this.sentences.cached(sentence)) this.aiLimit.take(req.user?.id ?? req.user?.sub);
     return { items: await this.sentences.analyse(sentence) };
+  }
+
+  // POST /api/vocabulary/ai/translate-lines (auth required): Vietnamese subtitles for a block of lines
+  @UseGuards(JwtAuthGuard, DailyGoalGuard)
+  @Post('ai/translate-lines')
+  async translateLines(@Request() req: any, @Body() body: { lines: string[] }) {
+    const lines = Array.isArray(body?.lines) ? body.lines.map((l) => short(l, MAX_LINE)?.trim() ?? '') : [];
+    if (!lines.length || lines.length > MAX_LINES || lines.some((l) => !l)) throw new BadRequestException(`Mỗi lần dịch từ 1 đến ${MAX_LINES} câu`);
+    if (!this.subtitles.cached(lines)) this.translateLimit.take(req.user?.id ?? req.user?.sub);
+    return { translations: await this.subtitles.translate(lines) };
+  }
+
+  // POST /api/vocabulary/ai/video-words (auth required): graded words from the captions of one video
+  @UseGuards(JwtAuthGuard, DailyGoalGuard)
+  @Post('ai/video-words')
+  async videoWords(@Request() req: any, @Body() body: { text: string }) {
+    const transcript = short(body?.text, MAX_TRANSCRIPT)?.replace(/\s+/g, ' ').trim();
+    if (!transcript) throw new BadRequestException('Thiếu lời thoại của video');
+    if (!this.videos.cached(transcript)) this.aiLimit.take(req.user?.id ?? req.user?.sub);
+    return { words: await this.videos.analyse(transcript) };
   }
 
   // POST /api/vocabulary/ai/enrich-batch (auth required)

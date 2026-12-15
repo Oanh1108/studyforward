@@ -4,8 +4,9 @@ import { Tldraw, getSnapshot, toRichText, createShapeId, type Editor, type TLAss
 import '@tldraw/tldraw/tldraw.css';
 import { BoardApiError, studyBoardsApi } from '@/lib/studyBoardsApi';
 import { STARTER_SHAPES, isTemplateKey, templateStorageKey } from '@/lib/studyBoardTemplates';
-import { ArrowLeft, Save, CheckCircle2, AlertCircle, LayoutGrid, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Save, CheckCircle2, AlertCircle, LayoutGrid, RefreshCw, X } from 'lucide-react';
 import { BoardExportMenu } from './BoardExportMenu';
+import { AddFileButton } from './AddFileButton';
 import { BOARD_IMAGE_TYPES, MAX_PICKED_IMAGE_BYTES, keepImagesOnServer, uploadBoardImage } from './boardImages';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
@@ -223,7 +224,7 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string; onB
             <LayoutGrid className="w-4 h-4" />
           </button>
 
-          {imageNote && <span role="alert" className="max-w-xs text-xs font-bold leading-tight text-rose-500">{imageNote}</span>}
+          <AddFileButton editor={editor} boardId={boardId} onNote={setImageNote} />
 
           <BoardExportMenu editor={editor} name={boardName} />
 
@@ -249,6 +250,14 @@ export function StudyBoardCanvasView({ boardId, onBack }: { boardId: string; onB
       </div>
 
       <div className="flex-1 relative">
+        {imageNote && (
+          <div role="alert" className="absolute left-1/2 top-14 z-[1000] flex w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 items-start gap-2 rounded-xl border border-rose-500/30 bg-[var(--bg-card)] p-3 text-sm font-bold text-rose-500 shadow-lg">
+            <span className="flex-1">{imageNote}</span>
+            <button type="button" onClick={() => setImageNote(null)} aria-label="Đóng thông báo" className="cursor-pointer rounded-lg p-0.5 hover:bg-rose-500/10">
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <Tldraw
           persistenceKey={`studyboard-${boardId}`}
           assets={assets as TLAssetStore}

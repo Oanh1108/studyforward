@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Armchair, ArrowRight, Check, Coffee, Copy, Library, Link2, Loader2, Plane, RefreshCw, Sparkles, TrainFront, UserPlus, Users, X } from 'lucide-react';
+import { Armchair, ArrowRight, Check, Coffee, Copy, Library, Link2, Loader2, Plane, RefreshCw, Sparkles, TrainFront, UserPlus, X } from 'lucide-react';
 import { focusApi, type CabinPassenger } from '@/lib/focusApi';
 import { modeInfo } from '@/lib/focus/modes';
 import { writeSession } from '@/lib/sessionState';
 import { groupByMode } from '@/lib/focus/studyRoom';
 import { useAuth } from '@/lib/authContext';
 import { LearnerCard } from './LearnerCard';
+import { Avatar } from '../leaderboard/Avatar';
 import { QuietRoom } from './QuietRoom';
 import { useCamera } from '../../presence/CameraButton';
 import { useCameras } from './useCameras';
@@ -117,17 +118,14 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
 
   return (
     <div className={`w-full space-y-4 pb-24 ${quiet || single ? 'lg:pb-0' : ''}`}>
-      <header className={`${card} p-5`}>
+      <header className={`${card} !rounded-2xl px-4 py-2.5`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
-              <Users className="h-5 w-5" aria-hidden="true" />
-            </span>
             <div>
-              <h1 className="text-lg font-extrabold text-[var(--text-primary)]">Phòng học chung</h1>
+              <h1 className="text-base font-extrabold text-[var(--text-primary)]">Phòng học chung</h1>
               <p className="flex flex-wrap items-center gap-x-2 text-sm text-[var(--text-muted)]" aria-live="polite">
                 {count > 0 && <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />}
-                <span data-testid="room-count">{learners === null ? 'Đang tìm bạn học cùng...' : count === 0 ? 'Chưa có ai đang học' : me && count === 1 ? 'Bạn đang học một mình' : `${count} bạn đang học`}</span>
+                <span data-testid="room-count">{learners === null ? 'Đang tìm bạn học cùng...' : count === 0 ? 'Chưa có ai đang học, bạn mở đầu nhé' : me && count === 1 ? 'Bạn đang học một mình' : `${count} bạn đang học`}</span>
               </p>
             </div>
           </div>
@@ -140,9 +138,12 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
                 {copied ? 'Đã sao chép link' : 'Mời bạn'}
               </button>
             )}
-            <Link href="/flights" className={`${primaryButton} ${focusRing} inline-flex items-center gap-2`}>
-              {me ? 'Quay lại chỗ ngồi' : 'Vào học cùng'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            {/* with nobody to join, a place is picked from the cards below */}
+            {(count > 0 || me) && (
+              <Link href="/flights" className={`${primaryButton} ${focusRing} inline-flex !min-h-10 items-center gap-2 !px-4 !shadow-none`}>
+                {me ? 'Quay lại chỗ ngồi' : `Vào học cùng ${count} bạn`} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </div>
         {manual && (
@@ -229,17 +230,32 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
       {!me && !quiet && count > 0 && count < ACROSS && (
         // only for someone not studying yet: starting elsewhere would replace the run in progress
         <nav aria-label="Chọn một góc học" className="flex flex-wrap gap-2">
-          {PLACES.map(({ mode }) => (
-            <Link
-              key={mode}
-              href="/flights"
-              onClick={() => writeSession('focus:scene', mode)}
-              className={`${card} ${focusRing} flex items-center gap-2.5 !rounded-2xl p-1.5 pr-4 text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)]`}
-            >
-              <img src={`/images/focus/${mode}.jpg`} alt="" className="h-10 w-14 rounded-xl object-cover" />
-              {modeInfo(mode).name}
-            </Link>
-          ))}
+          {PLACES.map(({ mode }) => {
+            const here = learners?.filter((l) => (l.mode ?? 'flight') === mode) ?? [];
+            return (
+              <Link
+                key={mode}
+                href="/flights"
+                onClick={() => writeSession('focus:scene', mode)}
+                className={`${card} ${focusRing} flex items-center gap-2.5 !rounded-2xl p-1.5 pr-4 hover:border-[var(--brand)]`}
+              >
+                <img src={`/images/focus/${mode}.jpg`} alt="" className="h-10 w-14 rounded-xl object-cover" />
+                <span>
+                  <span className="block text-sm font-bold text-[var(--text-primary)]">{modeInfo(mode).name}</span>
+                  <span className="block text-xs text-[var(--text-muted)]">{here.length ? `${here.length} bạn đang học` : 'Chưa có ai'}</span>
+                </span>
+                {here.length > 0 && (
+                  <span className="flex -space-x-2" aria-hidden="true">
+                    {here.slice(0, 3).map((l) => (
+                      <span key={l.userId} className="flex rounded-full bg-white ring-2 ring-[var(--bg-card)]">
+                        <Avatar name={l.name} src={l.avatar} className="h-7 w-7 text-[11px]" />
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
       )}
 

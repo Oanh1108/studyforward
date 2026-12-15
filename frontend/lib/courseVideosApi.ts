@@ -1,6 +1,7 @@
 import { upload } from '@vercel/blob/client';
 import type { CourseVideo, VideoForm } from './courses/videos';
 import { toPayload } from './courses/videos';
+import { getCourseLanguage, withCourse } from './courseLanguage.ts';
 
 import { API_BASE } from './apiBase.ts';
 import { getAccessToken } from './authToken.ts';
@@ -22,8 +23,8 @@ async function send<T>(path: string, method = 'GET', body?: unknown, keepalive =
 }
 
 export const courseVideosApi = {
-  list: () => send<CourseVideo[]>(''),
-  create: (form: VideoForm) => send<CourseVideo>('', 'POST', toPayload(form)),
+  list: () => send<CourseVideo[]>(withCourse('')),
+  create: (form: VideoForm) => send<CourseVideo>('', 'POST', { ...toPayload(form), language: getCourseLanguage() }),
   update: (id: number, form: VideoForm) => send<CourseVideo>(`/${id}`, 'PATCH', toPayload(form)),
   remove: (id: number) => send<{ success: boolean }>(`/${id}`, 'DELETE'),
   setWatched: (id: number, watched: boolean) => send<{ success: boolean }>(`/${id}/watched`, 'POST', { watched }),

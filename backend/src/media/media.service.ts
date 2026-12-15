@@ -213,9 +213,14 @@ export class MediaService {
     let items: RawTranscriptItem[] | null = null;
     let captionFile = '';
     // the library only hands back whole lines; the file it read also holds the time of every word
+    // The library calls a refused caption file "no captions" (YouTube answers 429 after many requests), so note it here.
+    let refused = false;
     const readCaptionFile: typeof fetch = async (input, init) => {
       const res = await fetch(input, init);
-      if (String(input).includes('timedtext')) captionFile = await res.clone().text().catch(() => '');
+      if (String(input).includes('timedtext')) {
+        refused = res.status === 403 || res.status === 429 || res.status >= 500;
+        captionFile = await res.clone().text().catch(() => '');
+      }
       return res;
     };
     try {
@@ -223,7 +228,7 @@ export class MediaService {
     } catch (error) {
       // Keep the real cause in the server log: the response only carries a short code the page can act on.
       console.error(`[youtube transcript] ${videoId}:`, error instanceof Error ? `${error.constructor.name}: ${error.message}` : error);
-      const problem = describeTranscriptError(error);
+      const problem = describeTranscriptError(refused ? new Error('caption file refused') : error);
       // When YouTube refuses this server (cloud addresses often get refused), ask a transcript service instead.
       // Skipped when the video simply has no captions, so credits are not spent for nothing.
       const apiKey = process.env.SUPADATA_API_KEY;

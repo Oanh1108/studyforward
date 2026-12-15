@@ -135,7 +135,7 @@ export function VideoLibrary({
   const sectionRef = useRef<HTMLElement>(null);
 
   // What an admin added, edited or hid. Until it arrives (or if it cannot be had) the ready-made list shows as it is.
-  const { isAdmin, user } = useAuth();
+  const { isAdmin, user, currentLanguage } = useAuth();
   const [dismissed, setDismissed] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     setDismissed(readResumeDismissed());
@@ -154,7 +154,7 @@ export function VideoLibrary({
     libraryApi.libraryChanges().then(setChanges).catch(() => {});
   }, []);
   useEffect(reload, [reload]);
-  const all = mergeLibrary(LIBRARY, changes);
+  const all = mergeLibrary(currentLanguage === 'en' ? LIBRARY : [], changes);
   const listed = isAdmin ? all : all.filter((v) => !v.hidden);
 
   const act = async (run: () => Promise<unknown>, done: string) => {
