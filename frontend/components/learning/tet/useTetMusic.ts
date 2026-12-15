@@ -19,8 +19,8 @@ const VOLUME_KEY = 'dashboard:tet-music-volume';
 const DEFAULT_VOLUME = 35;
 
 interface YTPlayer {
-  playVideo: () => void;
-  pauseVideo: () => void;
+  playVideo?: () => void;
+  pauseVideo?: () => void;
   setVolume?: (volume: number) => void;
   getPlayerState?: () => number;
   destroy?: () => void;
@@ -201,9 +201,9 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
               playerRef.current = e.target;
               e.target.setVolume?.(volumeRef.current);
               if (shouldPlayRef.current) {
-                e.target.playVideo();
+                e.target.playVideo?.();
               } else {
-                e.target.pauseVideo();
+                e.target.pauseVideo?.();
               }
             },
             onStateChange: (e) => {
@@ -234,9 +234,9 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
     if (p) {
       if (shouldPlay) {
         p.setVolume?.(volumeRef.current);
-        p.playVideo();
+        p.playVideo?.();
       } else {
-        p.pauseVideo();
+        p.pauseVideo?.();
       }
     }
     if (!shouldPlay) return;
@@ -245,7 +245,7 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
       const player = playerRef.current;
       if (player && shouldPlayRef.current && player.getPlayerState?.() !== 1) {
         player.setVolume?.(volumeRef.current);
-        player.playVideo();
+        player.playVideo?.();
       }
     };
     window.addEventListener('pointerdown', unlock, { passive: true });
@@ -268,9 +268,9 @@ export function TetMusicProvider({ children }: { children: React.ReactNode }) {
       if (p) {
         if (next && active) {
           p.setVolume?.(volumeRef.current);
-          p.playVideo();
+          p.playVideo?.();
         } else {
-          p.pauseVideo();
+          p.pauseVideo?.();
         }
       }
       return next;

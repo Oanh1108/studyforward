@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { MessageCircle, PanelLeftClose, PanelLeftOpen, Trophy, Users } from 'lucide-react';
 import { useUnreadMessages } from '@/lib/useUnreadMessages';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { ActiveTab, UserStats } from '@/components/learning/types';
 import { IconHome, IconShield } from '@/components/learning/icons';
 import { LEARNING_TABS, VOCABULARY_TABS, TOOLS_TABS } from '@/components/learning/hub/LearningTabs';
 import { StudyForwardLogo } from '@/components/StudyForwardLogo';
 import { UserMenu } from '@/components/navigation/UserMenu';
+import { DonateDialog } from '@/components/donate/DonateDialog';
 
 interface DesktopSidebarProps {
   activeTab: ActiveTab;
@@ -25,7 +27,9 @@ const ALL_FEATURE_TABS = [...LEARNING_TABS, ...VOCABULARY_TABS, ...TOOLS_TABS];
 /** Fixed collapsible left sidebar for desktop (Notion / Linear style). */
 export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, animateWidth = false, onToggleCollapse }: DesktopSidebarProps) {
   const { isAdmin } = useAuth();
+  const t = useT();
   const unread = useUnreadMessages();
+  const [donating, setDonating] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   // The rail has only icons when collapsed, so a name shows beside the icon on hover and on keyboard focus.
   // It is drawn outside the scrolling list, which would otherwise cut it off.
@@ -65,7 +69,7 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
   return (
     <aside
       ref={asideRef}
-      aria-label="Điều hướng chính"
+      aria-label={t('Điều hướng chính')}
       className={`hidden md:flex sticky top-0 z-40 h-dvh shrink-0 flex-col border-r border-[var(--border)]/70 bg-[var(--bg-card)]/95 backdrop-blur-xl shadow-[1px_0_16px_rgba(15,23,42,0.03)] select-none ${
         animateWidth ? 'transition-[width] duration-200 ' : ''
       }${
@@ -77,57 +81,57 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
         <button
           type="button"
           onClick={onToggleCollapse}
-          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          aria-label={collapsed ? t('Mở rộng thanh bên') : t('Thu gọn thanh bên')}
+          title={collapsed ? t('Mở rộng thanh bên') : t('Thu gọn thanh bên')}
           className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
         >
           {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </button>
       </div>
 
-      <nav aria-label="Menu chính" className={`hide-scrollbar flex-1 overflow-y-auto ${collapsed ? 'space-y-1 px-2 py-2' : 'space-y-1 px-3 py-3'}`}>
+      <nav aria-label={t('Menu chính')} className={`hide-scrollbar flex-1 overflow-y-auto ${collapsed ? 'space-y-1 px-2 py-2' : 'space-y-1 px-3 py-3'}`}>
         <div className="space-y-1">
           <Link
             href="/dashboard"
             onClick={() => onSelectTab('dashboard')}
             aria-current={isDashboard ? 'page' : undefined}
-            {...railTip('Trang chủ')}
+            {...railTip(t('Trang chủ'))}
             className={itemClass(isDashboard)}
           >
             <IconHome className={iconClass(isDashboard)} />
-            {!collapsed && <span>Trang chủ</span>}
+            {!collapsed && <span>{t('Trang chủ')}</span>}
           </Link>
           <Link
             href="/leaderboard"
             onClick={() => onSelectTab('leaderboard')}
             aria-current={activeTab === 'leaderboard' ? 'page' : undefined}
-            {...railTip('Đua top')}
+            {...railTip(t('Đua top'))}
             className={itemClass(activeTab === 'leaderboard')}
           >
             <Trophy className={iconClass(activeTab === 'leaderboard')} />
-            {!collapsed && <span>Đua top</span>}
+            {!collapsed && <span>{t('Đua top')}</span>}
           </Link>
           <Link
             href="/community"
             onClick={() => onSelectTab('community')}
             aria-current={activeTab === 'community' ? 'page' : undefined}
-            {...railTip('Phòng học chung')}
+            {...railTip(t('Phòng học chung'))}
             className={itemClass(activeTab === 'community')}
           >
             <Users className={iconClass(activeTab === 'community')} />
-            {!collapsed && <span>Phòng học chung</span>}
+            {!collapsed && <span>{t('Phòng học chung')}</span>}
           </Link>
           <Link
             href="/messages"
             onClick={() => onSelectTab('messages')}
             aria-current={activeTab === 'messages' ? 'page' : undefined}
-            {...railTip('Tin nhắn')}
+            {...railTip(t('Tin nhắn'))}
             className={itemClass(activeTab === 'messages')}
           >
             <MessageCircle className={iconClass(activeTab === 'messages')} />
-            {!collapsed && <span>Tin nhắn</span>}
+            {!collapsed && <span>{t('Tin nhắn')}</span>}
             {unread > 0 && (
-              <span aria-label={`${unread} tin chưa đọc hoặc lời mời`} className={`${collapsed ? 'absolute right-1 top-0' : 'ml-auto'} flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white`}>{unread > 9 ? '9+' : unread}</span>
+              <span aria-label={t('{n} tin chưa đọc hoặc lời mời', { n: unread })} className={`${collapsed ? 'absolute right-1 top-0' : 'ml-auto'} flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white`}>{unread > 9 ? '9+' : unread}</span>
             )}
           </Link>
           {isAdmin && (
@@ -135,11 +139,11 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
               href="/admin"
               onClick={() => onSelectTab('admin')}
               aria-current={activeTab === 'admin' ? 'page' : undefined}
-              {...railTip('Quản trị')}
+              {...railTip(t('Quản trị'))}
               className={itemClass(activeTab === 'admin')}
             >
               <IconShield className={iconClass(activeTab === 'admin')} />
-              {!collapsed && <span>Quản trị</span>}
+              {!collapsed && <span>{t('Quản trị')}</span>}
             </Link>
           )}
           {ALL_FEATURE_TABS.map(({ id, label, href, icon: Icon }) => {
@@ -150,11 +154,11 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
                 href={href}
                 onClick={() => onSelectTab(id)}
                 aria-current={active ? 'page' : undefined}
-                {...railTip(label)}
+                {...railTip(t(label))}
                 className={itemClass(active)}
               >
                 <Icon className={iconClass(active)} />
-                {!collapsed && <span>{label}</span>}
+                {!collapsed && <span>{t(label)}</span>}
               </Link>
             );
           })}
@@ -162,6 +166,24 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
       </nav>
 
       <div className="p-2.5">
+        <button
+          type="button"
+          onClick={() => setDonating(true)}
+          aria-haspopup="dialog"
+          {...railTip(t('Ủng hộ'))}
+          className={`group mb-2 flex h-10 cursor-pointer items-center justify-center rounded-full text-[13px] font-extrabold text-[var(--text-primary)] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b45309] dark:focus-visible:outline-[#fbbf24] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+            collapsed ? 'mx-auto w-10' : 'w-full gap-1.5 px-3.5'
+          }`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/coffee-cup.svg"
+            alt=""
+            className="h-9 w-9 shrink-0 drop-shadow-[0_2px_3px_rgba(74,44,26,0.4)] transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+          {!collapsed && <span>{t('Ủng hộ')}</span>}
+        </button>
+        <DonateDialog isOpen={donating} onClose={() => setDonating(false)} />
         {collapsed ? (
           <div className="flex flex-col items-center gap-2">
             <UserMenu

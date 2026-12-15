@@ -23,13 +23,13 @@ function getAuthHeader(): Record<string, string> {
 
 export const communicationApi = {
   /** The AI's answer to the conversation so far. Throws an Error whose message can be shown to the learner. */
-  async chat(scenarioId: string, messages: { role: 'user' | 'model'; text: string }[]): Promise<ChatResponse> {
+  async chat(scenarioId: string, messages: { role: 'user' | 'model'; text: string }[], language = 'en'): Promise<ChatResponse> {
     let res: Response;
     try {
       res = await fetch(`${API_BASE}/api/communication/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-        body: JSON.stringify({ scenarioId, messages }),
+        body: JSON.stringify({ scenarioId, messages, language }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {

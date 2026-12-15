@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, Query } from '@nestjs/common';
+import { courseOf } from '../common/course-language.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -13,14 +14,14 @@ export class CommunicationScenarioController {
   constructor(private readonly service: CommunicationScenarioService) {}
 
   @Get()
-  list() {
-    return this.service.list();
+  list(@Query('language') language?: string) {
+    return this.service.list(courseOf(language));
   }
 
   @Get('admin')
   @Roles(UserRole.ADMIN)
-  adminList() {
-    return this.service.adminList();
+  adminList(@Query('language') language?: string) {
+    return this.service.adminList(courseOf(language));
   }
 
   @Post()

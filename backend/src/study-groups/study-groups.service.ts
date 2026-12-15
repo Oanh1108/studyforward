@@ -55,7 +55,7 @@ export class StudyGroupsService {
 
   private async asOwner(groupId: number, userId: number) {
     const group = await this.openGroup({ id: groupId });
-    if (group.ownerId !== userId) throw new ForbiddenException('Chỉ chủ phòng làm được việc này.');
+    if (group.ownerId !== userId) throw new ForbiddenException('Chỉ trưởng nhóm làm được việc này.');
     return group;
   }
 
@@ -96,10 +96,20 @@ export class StudyGroupsService {
     const ownedIds = groups.filter((g) => g.ownerId === userId && isOpen(g)).map((g) => g.id);
     const waiting = ownedIds.length ? await this.members.find({ where: { groupId: In(ownedIds), status: 'pending' } }) : [];
 
+    // only someone already in a group learns how big it is and who is studying there
+    const inside = rows.filter((r) => r.status === 'member').map((r) => r.groupId);
+    const joined = inside.length ? await this.members.find({ where: { groupId: In(inside), status: 'member' } }) : [];
+
     const mine = rows.flatMap((r) => {
       const g = byId.get(r.groupId);
       if (!g || !isOpen(g) || r.status === 'removed') return [];
-      return [{ ...this.view(g, userId), status: r.status, waiting: waiting.filter((w) => w.groupId === g.id).length }];
+      return [{
+        ...this.view(g, userId),
+        status: r.status,
+        waiting: waiting.filter((w) => w.groupId === g.id).length,
+        members: joined.filter((m) => m.groupId === g.id).length,
+        studying: r.status === 'member' ? this.focus.getCabin(userId, undefined, Date.now(), g.id).map((p) => p.name) : [],
+      }];
     });
     const activeRow = rows.find((r) => r.active);
     const activeGroup = activeRow && byId.get(activeRow.groupId);
@@ -126,7 +136,7 @@ export class StudyGroupsService {
   async join(userId: number, code: string) {
     const group = await this.openGroup({ code });
     const row = await this.members.findOne({ where: { groupId: group.id, userId } });
-    if (row?.status === 'removed') throw new ForbiddenException('Chủ phòng chưa cho bạn vào nhóm này.');
+    if (row?.status === 'removed') throw new ForbiddenException('Trưởng nhóm chưa cho bạn vào nhóm này.');
     if (row?.status === 'invited') {
       await this.checkRoom(group.id);
       await this.members.update({ id: row.id }, { status: 'member' });
@@ -217,7 +227,7 @@ export class StudyGroupsService {
   /** Refuses a request, withdraws an invitation or takes a member out. */
   async remove(userId: number, groupId: number, targetId: number) {
     await this.asOwner(groupId, userId);
-    if (targetId === userId) throw new BadRequestException('Chủ phòng không thể tự xóa mình; hãy xóa nhóm.');
+    if (targetId === userId) throw new BadRequestException('Trưởng nhóm không thể tự xóa mình; hãy xóa nhóm.');
     const row = await this.members.findOne({ where: { groupId, userId: targetId } });
     if (!row) return { ok: true };
     await this.members.update({ id: row.id }, { status: 'removed' });
@@ -229,7 +239,7 @@ export class StudyGroupsService {
   /** A member walking out, or an invited person saying no. */
   async leave(userId: number, groupId: number) {
     const group = await this.groups.findOne({ where: { id: groupId } });
-    if (group?.ownerId === userId) throw new BadRequestException('Chủ phòng không thể rời nhóm; hãy xóa nhóm.');
+    if (group?.ownerId === userId) throw new BadRequestException('Trưởng nhóm không thể rời nhóm; hãy xóa nhóm.');
     const row = await this.members.findOne({ where: { groupId, userId } });
     // a removed person must not be able to wipe the record and ask again
     if (!row || row.status === 'removed') return { ok: true };

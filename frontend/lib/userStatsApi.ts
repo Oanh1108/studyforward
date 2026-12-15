@@ -31,6 +31,8 @@ export interface BackendUserStats extends UserStats {
   coverImage?: string;
   hasPassword?: boolean;
   vocabVisibilityConfig?: string;
+  studyCover?: string;
+  vocabBanner?: string;
   weeklyDays: WeeklyDayData[];
 }
 
@@ -63,6 +65,8 @@ export const userStatsApi = {
     reminderEnabled?: boolean;
     reminderTime?: string;
     vocabVisibilityConfig?: string;
+    studyCover?: string;
+    vocabBanner?: string;
     weeklyTargetDays?: number;
     studyPurpose?: string;
   }): Promise<void> {

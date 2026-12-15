@@ -9,6 +9,7 @@ import { errorMessage } from '@/lib/errors';
 import { profileApi } from '@/lib/profileApi';
 import { useAuth } from '@/lib/authContext';
 import { LogoutButton } from '@/components/LogoutButton';
+import { DonateDialog } from '@/components/donate/DonateDialog';
 import {
   Camera,
   Edit3,
@@ -55,6 +56,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
   const [reloadKey, setReloadKey] = useState(0);
   const [activityHistory, setActivityHistory] = useState<ActivityHistoryItem[]>([]);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [donating, setDonating] = useState(false);
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
 
   // Form states
@@ -559,6 +561,16 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
           )}
         </div>
       </div>
+
+      {/* phones have no sidebar, so the way to donate is here */}
+      <button type="button" onClick={() => setDonating(true)} aria-haspopup="dialog" className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-left md:hidden">
+        <span aria-hidden="true" className="text-xl">❤️</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-[var(--text-primary)]">Ủng hộ StudyForward</span>
+          <span className="block text-xs text-[var(--text-muted)]">Quét mã QR, tùy tâm</span>
+        </span>
+      </button>
+      <DonateDialog isOpen={donating} onClose={() => setDonating(false)} />
 
       {/* =========================================================================
           SECTION 2: LEARNING OVERVIEW (4 STAT CARDS)

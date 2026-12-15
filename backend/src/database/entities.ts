@@ -31,6 +31,7 @@ import { Farm } from '../farm/farm.entity.js';
 import { TutorAttachment, TutorConversation } from '../tutor/tutor.entity.js';
 import { DirectMessage, Friendship, MessageFile } from '../messaging/messaging.entity.js';
 import { StudyGroup, StudyGroupMember } from '../study-groups/study-group.entity.js';
+import { VideoPractice } from '../video-practice/video-practice.entity.js';
 
 /**
  * Every table the app owns. The running server and the migration tool both read this list, so a table is added in
@@ -82,4 +83,5 @@ export const ENTITIES = [
   MessageFile,
   StudyGroup,
   StudyGroupMember,
+  VideoPractice,
 ];

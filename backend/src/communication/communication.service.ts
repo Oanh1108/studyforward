@@ -9,6 +9,7 @@ import type { ChatMessageDto, ChatRequestDto, ChatResponseDto } from './communic
 import { SCENARIOS, type Scenario } from './communication.scenarios.js';
 import { CommunicationScenarioService } from './communication-scenario.service.js';
 import { dayKey } from '../common/day.js';
+import { inCourseLanguage, type CourseLanguage } from '../common/course-language.js';
 
 /** How much of the conversation the model is shown. */
 const HISTORY_LIMIT = 20;
@@ -74,7 +75,7 @@ export class CommunicationService {
     const usage = this.countRequest(userId);
     const messages = dto.messages ?? [];
 
-    const parsed = await this.askModel(key, scenario, messages);
+    const parsed = await this.askModel(key, scenario, messages, dto.language);
     const reply = text(parsed?.reply, 1000);
     if (!reply) throw new ServiceUnavailableException('Trợ lý AI chưa trả lời được. Bạn thử gửi lại nhé.');
 
@@ -123,13 +124,13 @@ export class CommunicationService {
     return usage;
   }
 
-  private async askModel(key: string, scenario: Scenario, messages: ChatMessageDto[]): Promise<any> {
+  private async askModel(key: string, scenario: Scenario, messages: ChatMessageDto[], language?: CourseLanguage): Promise<any> {
     try {
       const response = await geminiFetch(key, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt(scenario) }] },
+          systemInstruction: { parts: [{ text: inCourseLanguage(systemPrompt(scenario), language) }] },
           contents: toContents(messages),
           generationConfig: { responseMimeType: 'application/json', temperature: 0.7, maxOutputTokens: 1500 },
         }),

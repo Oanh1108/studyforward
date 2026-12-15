@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { Trophy } from 'lucide-react';
 import { ActiveTab } from '@/components/learning/types';
 import {
@@ -32,6 +33,7 @@ const navItems: { id: ActiveTab | string; label: string; icon: React.ComponentTy
 
 export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps) {
   const { isAdmin } = useAuth();
+  const t = useT();
   const unread = useUnreadMessages();
 
   const currentNavItems = isAdmin
@@ -40,8 +42,8 @@ export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps
 
   return (
     <nav
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-card)]/90 backdrop-blur-xl border-t border-[var(--border)] px-2 py-1 flex items-center justify-around shadow-[0_-8px_20px_rgba(0,0,0,0.06)] overflow-x-auto overflow-y-hidden snap-x"
-      aria-label="Điều hướng chính trên di động"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-card)]/90 backdrop-blur-xl border-t border-[var(--border)] px-1 py-1 flex items-center shadow-[0_-8px_20px_rgba(0,0,0,0.06)]"
+      aria-label={t('Điều hướng chính trên di động')}
     >
       {currentNavItems.map((item) => {
         const Icon = item.icon;
@@ -56,7 +58,7 @@ export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps
             key={item.id}
             href={item.href}
             onClick={() => onSelectTab(targetTab)}
-            className={`flex-shrink-0 snap-center flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all relative ${
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center py-1 rounded-2xl transition-all relative ${
               isActive
                 ? 'text-[var(--brand-text)] font-bold scale-105'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
@@ -65,11 +67,11 @@ export function MobileBottomBar({ activeTab, onSelectTab }: MobileBottomBarProps
             <div className={`p-1 rounded-xl ${isActive ? 'bg-[var(--brand-light)]' : ''}`}>
               <Icon className="w-5 h-5" />
             </div>
-            <span className="text-[10px] tracking-tight mt-0.5">
-              {item.label}
+            <span className="whitespace-nowrap text-[10px] tracking-tight mt-0.5">
+              {t(item.label)}
             </span>
             {item.id === 'messages' && unread > 0 && (
-              <span aria-label={`${unread} tin chưa đọc hoặc lời mời`} className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{unread > 9 ? '9+' : unread}</span>
+              <span aria-label={t('{n} tin chưa đọc hoặc lời mời', { n: unread })} className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{unread > 9 ? '9+' : unread}</span>
             )}
           </Link>
         );

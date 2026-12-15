@@ -19,6 +19,24 @@ export function getWordMeaning(item?: MyVocabularyWord | null): string {
   return typeof val === 'string' ? val.trim() : '';
 }
 
+export interface VocabProgress {
+  total: number;
+  mastered: number;
+  learning: number;
+  fresh: number;
+}
+
+/** Where the words stand: known well, being learnt, or not reviewed yet. */
+export function progressOf(words: readonly Pick<MyVocabularyWord, 'status' | 'stage' | 'lastReviewedAt'>[]): VocabProgress {
+  const count = { total: words.length, mastered: 0, learning: 0, fresh: 0 };
+  for (const w of words) {
+    if (w.status === 'mastered' || (w.stage || 1) >= 4) count.mastered++;
+    else if (w.status === 'new' || (!w.lastReviewedAt && (w.stage || 1) <= 1)) count.fresh++;
+    else count.learning++;
+  }
+  return count;
+}
+
 /** Typed answers are compared ignoring case, outer spaces and repeated spaces. */
 export function normalizeInputString(str: string): string {
   return (str || '').trim().replace(/\s+/g, ' ').toLowerCase();

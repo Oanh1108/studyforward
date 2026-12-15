@@ -1,10 +1,16 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { COURSE_CODES, type CourseLanguage } from '../common/course-language.js';
 
 import { VIDEO_KINDS, type VideoKind } from './course-video.entity.js';
 
 // Every field needs a decorator: the app's ValidationPipe uses `whitelist`, which silently removes any without one.
 
 export class CourseVideoDto {
+  /** The course it is added to; English when left out. */
+  @IsOptional()
+  @IsIn(COURSE_CODES)
+  language?: CourseLanguage;
+
   @IsString()
   @IsNotEmpty({ message: 'Chưa đặt tên video.' })
   @MaxLength(200)

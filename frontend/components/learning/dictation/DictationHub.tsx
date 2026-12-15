@@ -13,6 +13,7 @@ import { PracticeSession } from './PracticeSession';
 import { SummaryPractice } from './SummaryPractice';
 import { focusRing } from './PracticeParts';
 import { ToeicBrowser, type ToeicNav } from './ToeicBrowser';
+import { EnglishOnly } from '@/components/course/EnglishOnly';
 import { usePracticeProgress } from './usePracticeProgress';
 import { useSuppressTetMusic } from '../tet/useTetMusic';
 import type { PracticeSpec } from './types';
@@ -193,10 +194,12 @@ export function DictationHub() {
 
       <div role="tabpanel">
         {section === 'toeic' && (
+          <EnglishOnly what="đề nghe chép">
           <div className="space-y-5">
             {resume && <ResumeCard saved={resume} onContinue={() => carryOn(resume)} onForget={forget} />}
             <ToeicBrowser progress={progress} nav={toeicNav} onNavChange={setToeicNav} onStart={start} toolbar={sourcePill} />
           </div>
+          </EnglishOnly>
         )}
         {section === 'youtube' && (
           <>

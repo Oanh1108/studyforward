@@ -14,6 +14,7 @@ import {
 } from '@/lib/libraryApi';
 import { AUDIO_TYPES, FILE_TYPES } from '@/lib/courses/videos';
 import { toast } from '@/lib/toastStore';
+import { getCourseLanguage } from '@/lib/courseLanguage';
 import { errorMessage } from '@/lib/errors';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Select } from '@/components/ui/Select';
@@ -241,7 +242,7 @@ function ListeningSection() {
 const emptyPrompt: PromptForm = { topic: '', level: 'B1', sentence: '', ipa: '', meaningVi: '', hint: '', audioUrl: '' };
 
 function SpeakingSection() {
-  const load = useCallback(() => libraryApi.adminPrompts('en'), []);
+  const load = useCallback(() => libraryApi.adminPrompts(getCourseLanguage()), []);
   const { items, reload } = useList(load);
   const [topics, setTopics] = useState<string[]>([]);
   const [filter, setFilter] = useState('');

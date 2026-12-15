@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from 'react';
-import { EyeOff, Loader2, Users } from 'lucide-react';
+import { EyeOff, Loader2 } from 'lucide-react';
 import { studyGroupsApi, type GroupList as Listing } from '@/lib/studyGroupsApi';
 import { focusRing } from '../dictation/PracticeParts';
 import { StudyRoomView } from './StudyRoomView';
@@ -88,13 +88,10 @@ export function CommunityView() {
 
   return (
     <div className="w-full space-y-4 pb-24">
-      <header className={`${card} flex flex-wrap items-center justify-between gap-3 p-5`}>
+      <header className={`${card} flex flex-wrap items-center justify-between gap-3 !rounded-2xl px-4 py-2.5`}>
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
-            <Users className="h-5 w-5" aria-hidden="true" />
-          </span>
           <div>
-            <h1 className="text-lg font-extrabold text-[var(--text-primary)]">Phòng học chung</h1>
+            <h1 className="text-base font-extrabold text-[var(--text-primary)]">Phòng học chung</h1>
             <p className="text-sm text-[var(--text-muted)]">Nhóm riêng: chỉ người được duyệt mới vào</p>
           </div>
         </div>

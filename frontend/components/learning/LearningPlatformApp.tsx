@@ -27,6 +27,7 @@ import { MessagesView } from './messages/MessagesView';
 import { loginPath } from '@/lib/focus/invite';
 import { NotesView } from './notes/NotesView';
 import { TodoListView } from './todos/TodoListView';
+import { EntertainmentView } from './entertainment/EntertainmentView';
 import { FocusPlayground } from './focus/FocusPlayground';
 import { LearningTabs, SECTION_NAV } from './hub/LearningTabs';
 import { SideTabs } from './hub/SideTabs';
@@ -67,7 +68,7 @@ const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>>
 const TAB_ROUTES: Partial<Record<ActiveTab, string>> = {
   dashboard: '/dashboard', overview: '/dashboard', paths: '/paths', courses: '/courses', dictation: '/dictation',
   speaking: '/speaking', communication: '/communication', vocabulary: '/vocabulary', study_board: '/study-board',
-  srs: '/vocabulary/srs', notes: '/notes', todos: '/todos', focus: '/flights', profile: '/profile',
+  srs: '/vocabulary/srs', notes: '/notes', todos: '/todos', focus: '/flights', profile: '/profile', entertainment: '/entertainment',
   analytics: '/analytics', admin: '/admin', leaderboard: '/leaderboard', community: '/community', messages: '/messages',
 };
 
@@ -256,6 +257,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard', focusContent }: 
         { id: 'notes', label: 'Ghi chú', href: '/notes' },
         { id: 'todos', label: 'To-do', href: '/todos' },
         { id: 'focus', label: 'Tập trung', href: '/flights' },
+        { id: 'entertainment', label: 'Giải trí', href: '/entertainment' },
       ]
     };
 
@@ -306,7 +308,7 @@ export function LearningPlatformApp({ initialTab = 'dashboard', focusContent }: 
           />
         );
       case 'communication':
-        return <CommunicationView />;
+        return <CommunicationView key={currentLanguage} />;
       case 'courses':
         return <CoursesHub onStartLesson={handleStartLesson} />;
       case 'vocabulary':
@@ -350,6 +352,8 @@ export function LearningPlatformApp({ initialTab = 'dashboard', focusContent }: 
         return <CommunityView />;
       case 'notes':
         return <NotesView onNavigate={goToTab} />;
+      case 'entertainment':
+        return <EntertainmentView />;
       case 'todos':
         return <TodoListView onNavigate={goToTab} />;
       case 'focus':

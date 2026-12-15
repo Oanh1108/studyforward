@@ -40,6 +40,9 @@ test('a private group lets in only who the owner approves, and hides them from t
 
   await a.goto('/community', { waitUntil: 'domcontentloaded' });
   await a.getByRole('button', { name: 'Nhóm của tôi' }).click();
+  // the form is only there once asked for
+  await expect(a.getByRole('form', { name: 'Tạo nhóm học riêng' })).toHaveCount(0);
+  await a.getByRole('button', { name: 'Tạo nhóm mới' }).click();
   const form = a.getByRole('form', { name: 'Tạo nhóm học riêng' });
   await form.getByLabel('Tên nhóm').fill('TOEIC buổi tối');
   // no call keys on the test server, so the call cannot be picked
@@ -76,6 +79,21 @@ test('a private group lets in only who the owner approves, and hides them from t
   await expect(studying).toContainText('Banhoc');
   await a.screenshot({ path: test.info().outputPath('room.png') });
 
+  // the card says how many are in and who is studying, and hands out the link
+  await a.getByRole('button', { name: 'Về danh sách nhóm' }).click();
+  const listed = a.getByRole('listitem').filter({ hasText: 'TOEIC buổi tối' });
+  await expect(listed).toContainText('2 thành viên');
+  await expect(listed).toContainText('Đang học: Banhoc');
+  await a.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await listed.getByRole('button', { name: 'Sao chép link mời' }).click();
+  expect(await a.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await a.setViewportSize({ width: 1536, height: 704 });
+  await a.screenshot({ path: test.info().outputPath('cards.png'), animations: 'disabled' });
+  await a.setViewportSize({ width: 390, height: 780 });
+  await a.screenshot({ path: test.info().outputPath('cards-phone.png'), animations: 'disabled' });
+  await a.setViewportSize({ width: 1280, height: 720 });
+  await listed.getByRole('button', { name: 'Vào nhóm' }).click();
+
   const publicRoom = await (await request.get(`${API}/api/focus/cabin`, { headers: { ...headers, Authorization: `Bearer ${outsider.token}` } })).json();
   expect(publicRoom.map((p: { name: string }) => p.name)).not.toContain('Banhoc');
 
@@ -88,7 +106,7 @@ test('a private group lets in only who the owner approves, and hides them from t
   await a.getByRole('dialog').getByRole('button', { name: 'Xóa', exact: true }).click();
   await expect(studying).toHaveCount(0);
   await b.goto(link, { waitUntil: 'domcontentloaded' });
-  await expect(b.getByText('Chủ phòng chưa cho bạn vào nhóm này.')).toBeVisible();
+  await expect(b.getByText('Trưởng nhóm chưa cho bạn vào nhóm này.')).toBeVisible();
   await b.getByRole('button', { name: 'Nhóm của tôi' }).click();
   await expect(b.getByRole('status').filter({ hasText: 'không ai thấy bạn' })).toBeVisible();
   await b.getByRole('button', { name: 'Hiện ở phòng chung' }).click();
@@ -96,13 +114,17 @@ test('a private group lets in only who the owner approves, and hides them from t
 
   // the owner deletes the group from the list: Cancel keeps it, the red button does not
   await a.getByRole('button', { name: 'Về danh sách nhóm' }).click();
-  const cross = a.getByRole('button', { name: 'Xóa nhóm TOEIC buổi tối' });
+  const cross = a.getByRole('button', { name: 'Tùy chọn nhóm TOEIC buổi tối' });
+  const choose = async () => {
+    await cross.click();
+    await a.getByRole('menuitem', { name: 'Xóa nhóm' }).click();
+  };
   const ask = a.getByRole('dialog', { name: /Xóa nhóm/ });
-  await cross.click();
+  await choose();
   await a.screenshot({ path: test.info().outputPath('confirm.png') });
   await ask.getByRole('button', { name: 'Hủy' }).click();
   await expect(ask).toHaveCount(0);
-  await cross.click();
+  await choose();
   await ask.getByRole('button', { name: 'Xóa nhóm' }).click();
   await expect(cross).toHaveCount(0);
   await expect(a.getByText('Bạn chưa ở nhóm nào')).toBeVisible();

@@ -50,16 +50,16 @@ export function GroupGate({ code, onBack }: { code: string; onBack: () => void }
               {waiting ? <Clock className="h-6 w-6" aria-hidden="true" /> : <UserPlus className="h-6 w-6" aria-hidden="true" />}
             </span>
             <h1 className="text-lg font-extrabold text-[var(--text-primary)]">{preview.name}</h1>
-            <p className="text-sm text-[var(--text-secondary)]">Chủ phòng: <b>{preview.ownerName}</b></p>
+            <p className="text-sm text-[var(--text-secondary)]">Trưởng nhóm: <b>{preview.ownerName}</b></p>
             <p className="flex justify-center gap-1.5">
               <Chip>{kindName(preview.kind)}</Chip>
               <Chip>{mediaName(preview.media)}</Chip>
             </p>
             {preview.status === 'removed' ? (
-              <p className="text-sm text-[var(--text-muted)]">Chủ phòng chưa cho bạn vào nhóm này.</p>
+              <p className="text-sm text-[var(--text-muted)]">Trưởng nhóm chưa cho bạn vào nhóm này.</p>
             ) : waiting ? (
               <>
-                <p role="status" className="text-sm text-[var(--text-muted)]">Đã gửi yêu cầu. Trang sẽ tự vào nhóm khi chủ phòng duyệt.</p>
+                <p role="status" className="text-sm text-[var(--text-muted)]">Đã gửi yêu cầu. Trang sẽ tự vào nhóm khi trưởng nhóm duyệt.</p>
                 <button type="button" onClick={() => void attempt(() => studyGroupsApi.leave(preview.id)).then(load)} className={outline}>Hủy yêu cầu</button>
               </>
             ) : (

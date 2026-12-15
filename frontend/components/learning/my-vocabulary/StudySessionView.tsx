@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { VocabularyFolder, MyVocabularyWord, myVocabApi } from '@/lib/myVocabApi';
 import { speakText, isAudioSupported } from '../speechHelper';
+import { vocabSessionKey } from '@/lib/vocabulary/savedSession';
 import { useAuth } from '@/lib/authContext';
 import { clearSession, readSession, writeSession } from '@/lib/sessionState';
 import {
@@ -10,7 +11,7 @@ import {
   getPrimaryReading,
 } from '@/lib/languages';
 import { isDueForReview } from '@/lib/spacedRepetition';
-import { getWordMeaning, normalizeInputString } from '@/lib/vocabStudy';
+import { getWordMeaning, normalizeInputString, progressOf } from '@/lib/vocabStudy';
 import type { StudyMode, StudyScope, WordCountOption, QuizType } from '@/lib/vocabStudy';
 
 export type { StudyMode, StudyScope, WordCountOption, QuizType };
@@ -118,10 +119,7 @@ export function StudySessionView({
   const langInfo = getLanguageInfo(currentLanguage);
 
   // Storage key for resume
-  const sessionStorageKey = useMemo(() => {
-    const uid = user?.id || (user?.email ? encodeURIComponent(user.email) : 'guest');
-    return `sf_active_vocab_session_${uid}_${currentLanguage}`;
-  }, [user, currentLanguage]);
+  const sessionStorageKey = useMemo(() => vocabSessionKey(user, currentLanguage), [user, currentLanguage]);
 
   // Phase: 'setup' | 'studying' | 'summary'
   const [phase, setPhase] = useState<'setup' | 'studying' | 'summary'>('setup');
@@ -227,7 +225,7 @@ export function StudySessionView({
 
   // Pool fetching
   const [sessionWordPool, setSessionWordPool] = useState<MyVocabularyWord[]>([]);
-  const [, setIsFetchingWords] = useState(false);
+  const [isFetchingWords, setIsFetchingWords] = useState(true);
   const [savedSessionToResume, setSavedSessionToResume] = useState<SavedSessionState | null>(null);
 
   const [folders, setFolders] = useState<VocabularyFolder[]>([]);
@@ -1143,7 +1141,7 @@ export function StudySessionView({
   return (
     <div className={`w-full ${
       // studying and the summary share one full-width frame
-      phase === 'setup' ? 'max-w-3xl my-auto' : 'min-h-[calc(100vh-2rem)] sm:min-h-[85vh] mt-2 sm:mt-6'
+      phase === 'setup' ? 'max-w-6xl my-auto' : 'min-h-[calc(100vh-2rem)] sm:min-h-[85vh] mt-2 sm:mt-6'
     } shrink-0 mx-auto flex flex-col bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden animate-fade-in select-none`}>
         {/* ========================================================
             TOP HEADER BAR (Dedicated, distraction-free)
@@ -1227,12 +1225,14 @@ export function StudySessionView({
         {/* ========================================================
             MODAL BODY
            ======================================================== */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col justify-center">
+        <div className={`p-4 ${phase === 'setup' ? 'sm:px-6 sm:py-3' : 'sm:p-6'} overflow-y-auto flex-1 flex flex-col justify-center`}>
           {/* ========================================================
               PHASE 1: SETUP
              ======================================================== */}
           {phase === 'setup' && (
             <StudySetup
+              loading={isFetchingWords}
+              progress={progressOf(currentPool.filter((w) => !w.language || w.language === currentLanguage))}
               languageName={langInfo.name}
               phoneticsLabel={currentLanguage === 'ja' ? 'Hiện Furigana' : 'Hiện phiên âm'}
               audioAvailable={audioVoiceAvailable}

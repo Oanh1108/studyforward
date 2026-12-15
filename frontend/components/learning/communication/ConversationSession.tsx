@@ -15,6 +15,9 @@ import { currentOwner } from '@/lib/dictation/owner';
 import { errorMessage } from '@/lib/errors';
 import { timeId } from '@/lib/ids';
 import { speakText, stopSpeech } from '../speechHelper';
+import { useAuth } from '@/lib/authContext';
+import { getLanguageInfo, READING_KEY } from '@/lib/languages';
+import { conversationKey } from '@/lib/communication/conversationKey';
 import { useSpeechCapture } from '../useSpeechCapture';
 import { focusRing, primaryButton } from '../dictation/PracticeParts';
 import { SCENARIO_ICONS } from './ScenarioList';
@@ -45,7 +48,11 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   // hands-free talk needs a quick, good ear: the server's first, the model on this device if it cannot
   const handsFree = useRef(false);
   const lastHeard = useRef<string | undefined>(undefined);
-  const speech = useSpeechCapture('en', false, {
+  // the key on the screen is remounted when the course changes, so these hold for the whole talk
+  const { currentLanguage: language } = useAuth();
+  const languageName = getLanguageInfo(language).name;
+  const storeKey = conversationKey(language, scenario.id);
+  const speech = useSpeechCapture(language, false, {
     get engine() {
       return handsFree.current ? ('server' as const) : ('local' as const);
     },
@@ -69,9 +76,9 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   const speak = useCallback(async (text: string, id: string) => {
     stopSpeech();
     setSpeakingId(id);
-    await speakText(text, 'en', voiceRate.current);
+    await speakText(text, language, voiceRate.current);
     setSpeakingId((current) => (current === id ? null : current));
-  }, []);
+  }, [language]);
 
   /** Asks for the AI's turn after `base` (which is empty for the greeting). */
   const ask = useCallback(
@@ -80,7 +87,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
       setError(null);
       setWaiting(true);
       try {
-        const reply = await communicationApi.chat(scenario.id, toApiMessages(base.messages));
+        const reply = await communicationApi.chat(scenario.id, toApiMessages(base.messages), language);
         if (mine !== generation.current) return;
         const id = timeId('ai');
         setConversation(applyReply(base, reply, id, Date.now()));
@@ -94,7 +101,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
         if (mine === generation.current) setWaiting(false);
       }
     },
-    [scenario.id, speak],
+    [scenario.id, speak, language],
   );
 
   // Continue an earlier conversation, or ask for the greeting. Runs once.
@@ -110,10 +117,10 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
     } catch {
       /* defaults */
     }
-    const earlier = loadConversation(window.localStorage, owner(), scenario.id);
+    const earlier = loadConversation(window.localStorage, owner(), storeKey);
     if (earlier) setConversation(earlier);
     else ask(emptyConversation());
-  }, [scenario.id, ask]);
+  }, [storeKey, ask]);
 
   // Leaving the screen silences the AI and drops whatever is still on its way.
   const alive = useRef(true);
@@ -133,8 +140,8 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   }, []);
 
   useEffect(() => {
-    saveConversation(window.localStorage, owner(), scenario.id, conversation);
-  }, [conversation, scenario.id]);
+    saveConversation(window.localStorage, owner(), storeKey, conversation);
+  }, [conversation, storeKey]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -230,7 +237,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
 
   const restart = () => {
     stopSpeech();
-    clearConversation(window.localStorage, owner(), scenario.id);
+    clearConversation(window.localStorage, owner(), storeKey);
     setConversation(emptyConversation());
     setDraft('');
     setTranslated({});
@@ -241,7 +248,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   const saveWord = async (word: Word) => {
     setSaved((s) => ({ ...s, [word.word]: 'saving' }));
     try {
-      await myVocabApi.addMyWord({ word: word.word, meaning: word.meaning, ipa: word.ipa || undefined, language: 'en', notes: `Giao tiếp AI: ${scenario.title}` });
+      await myVocabApi.addMyWord({ word: word.word, meaning: word.meaning, [READING_KEY[language]]: word.ipa || undefined, language, notes: `Giao tiếp AI: ${scenario.title}` });
       setSaved((s) => ({ ...s, [word.word]: 'saved' }));
     } catch {
       setSaved((s) => ({ ...s, [word.word]: 'error' }));
@@ -275,7 +282,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
         onContinue={() => setFinished(false)}
         onRestart={restart}
         onExit={() => {
-          clearConversation(window.localStorage, owner(), scenario.id);
+          clearConversation(window.localStorage, owner(), storeKey);
           onExit();
         }}
       />
@@ -370,7 +377,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 <Icon className="h-6 w-6" />
               </span>
               <p className="text-sm font-bold text-[var(--text-primary)]">{scenario.desc}</p>
-              <p className="text-xs text-[var(--text-secondary)]">Bấm mic để nói, hoặc gõ câu trả lời bằng tiếng Anh. Muốn nói rảnh tay thì bấm Trò chuyện.</p>
+              <p className="text-xs text-[var(--text-secondary)]">Bấm mic để nói, hoặc gõ câu trả lời bằng {languageName.toLowerCase()}. Muốn nói rảnh tay thì bấm Trò chuyện.</p>
             </div>
             {conversation.messages.map((m) => {
               const mine = m.role === 'user';
@@ -485,8 +492,8 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 value={draft}
                 maxLength={MAX_MESSAGE_CHARS}
                 onChange={(e) => setDraft(e.target.value)}
-                aria-label="Câu trả lời của bạn bằng tiếng Anh"
-                placeholder="Nói hoặc gõ bằng tiếng Anh..."
+                aria-label={`Câu trả lời của bạn bằng ${languageName.toLowerCase()}`}
+                placeholder={`Nói hoặc gõ bằng ${languageName.toLowerCase()}...`}
                 className="h-12 min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-4 text-[15px] text-[var(--text-primary)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
               />
               <button type="submit" disabled={!draft.trim() || waiting} aria-label="Gửi" className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--text-inverse)] hover:brightness-95 disabled:opacity-40 ${focusRing}`}>
@@ -542,7 +549,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                       <p className="text-sm text-[var(--text-secondary)]">{w.meaning}</p>
                       {saved[w.word] === 'error' && <p role="alert" className="text-xs text-rose-600">Chưa lưu được.</p>}
                     </div>
-                    <button type="button" onClick={() => speakText(w.word, 'en', 0.9)} aria-label={`Nghe ${w.word}`} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--bg-card)] ${focusRing}`}>
+                    <button type="button" onClick={() => speakText(w.word, language, 0.9)} aria-label={`Nghe ${w.word}`} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--bg-card)] ${focusRing}`}>
                       <Volume2 className="h-4 w-4" />
                     </button>
                     <button

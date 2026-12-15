@@ -29,6 +29,8 @@ const weSpeak = video('BBC The English We Speak');
 const tedEd = video('TED-Ed');
 const ted = video('TED Talks');
 const american = video('Learn American English');
+const sunshine = video('Sunshine English');
+const vietnamToday = video('Vietnam Today');
 
 export const LIBRARY: LibraryVideo[] = [
   conversations('A1', 'I_tRSrPru94', 152, 'How to introduce yourself'),
@@ -88,6 +90,54 @@ export const LIBRARY: LibraryVideo[] = [
   american('B2', 'o6nKsbbDJtE', 505, 'Life as twins'),
   american('B2', '38FRdVLsmI4', 513, 'Life experiences'),
   american('B2', '2waCD4L58dY', 537, 'Gossip and rumours'),
+
+  sunshine('A2', 'jVj0qiiZyhg', 1222, 'Fat wife – Part 1'),
+  sunshine('A2', 'bEcMZwEJXpA', 1227, 'Fat wife – Part 2'),
+  sunshine('A2', '57AUsXDe0XA', 1212, 'Fat wife – Part 3'),
+  sunshine('A2', 'F44lUkc3eXU', 1155, 'Fat wife – Part 4'),
+  sunshine('A2', 'vknfBMIp4Zk', 1225, 'Fat wife – Part 5'),
+  sunshine('A2', 'RkV9ixrI_ao', 1213, 'Fat wife – Part 6'),
+  sunshine('A2', 'E6OM5hIHO2U', 1144, 'Fat wife – Part 7'),
+  sunshine('B1', 'w5us4uEQAt4', 1223, 'Secret billionaire – Part 2'),
+  sunshine('B1', 'Gtrj8pUREUo', 1232, 'Secret billionaire – Part 3'),
+  sunshine('B1', 'xCkpU5-jHGA', 1253, 'Beggar girl – Part 28'),
+
+  vietnamToday('B2', 'w5Bv2s3fqkE', 164, 'Vietnamese banh mi captivates the Middle East'),
+  vietnamToday('B2', 'YAv_-8tDfCE', 119, 'Football empowers women to dream'),
+  vietnamToday('B2', '77kpT2rreUg', 119, 'Wooden supercars take craft village global'),
+  vietnamToday('B2', 'GGBCasPSmqo', 190, 'AI boosts solopreneurship in Vietnam'),
+  vietnamToday('B2', 'pjnQTIG1MmM', 188, 'Vietnam deepens its role in the global AI value chain'),
+  vietnamToday('B2', 'kT4Tvdm96KI', 113, 'The ultimate gateway to natural wonders'),
+  vietnamToday('B2', 'RzmH-pNhexY', 195, 'Hoi An heritage endures amid floods'),
+  vietnamToday('B2', '8MkOT2gvKU8', 406, 'Hanoi promotes pho for UNESCO recognition'),
+  vietnamToday('B2', '6couhDeKo30', 204, 'Nine-spurred chicken: from legend to livelihood'),
+  vietnamToday('B2', 'YzdlW_SGLUc', 121, 'Street food wins over foreign visitors'),
+  vietnamToday('B2', 'nOreCB84Y-o', 96, 'A modern airport to launch in December'),
+  vietnamToday('B2', 'H_3w_OBq4wU', 212, 'The Sound of Vietnam goes to Eurovision Asia'),
+  vietnamToday('B2', 'n3E32id0YKQ', 198, 'Music brings the U.S. Navy closer to Da Nang'),
+  vietnamToday('B2', 'Fujmcy2W3fk', 148, 'The essence of highland smoked meat'),
+  vietnamToday('B2', '4nbR407VtXE', 122, 'Hoi An adapts to the low tourism season'),
+  vietnamToday('B2', 'r3rf9CvYvok', 143, 'Local produce drives agri-tourism'),
+  vietnamToday('B2', 'qhN7cwwKKPw', 56, 'Vietnam Wild Live returns for season 2'),
+  vietnamToday('B2', 'Leq__yE8Kz8', 576, 'The festive tray: soul of Tet'),
+  vietnamToday('B2', '-A4K09SVeCk', 143, 'Music boosts tourism appeal in Da Lat'),
+];
+
+const edSheeran = video('Ed Sheeran');
+const passenger = video('Passenger');
+const coldplay = video('Coldplay');
+const lukasGraham = video('Lukas Graham');
+const wizKhalifa = video('Wiz Khalifa');
+
+/** Songs are kept apart from LIBRARY so they appear only in the entertainment corner, not in the dictation library. */
+export const MUSIC: LibraryVideo[] = [
+  edSheeran('A2', '2Vv-BfVoq4g', 282, 'Perfect'),
+  edSheeran('B1', 'nSDgHBxUbVQ', 274, 'Photograph'),
+  passenger('A2', 'RBumgq5yVrA', 254, 'Let Her Go'),
+  coldplay('A2', 'yKNxeF4KMsY', 272, 'Yellow'),
+  coldplay('A2', 'k4V3Mo61fJM', 294, 'Fix You'),
+  lukasGraham('B1', 'LHCob76kigA', 239, '7 Years'),
+  wizKhalifa('B1', 'RgKAFK5djSk', 237, 'See You Again'),
 ];
 
 /** What an admin changed about the library; the server keeps one row per video id (see the backend's LibraryVideo). */
@@ -143,3 +193,9 @@ export function pickVideos<T extends LibraryVideo = LibraryVideo>(level: Level |
   const longest = Math.max(0, ...groups.map((g) => g.length));
   return Array.from({ length: longest }, (_, i) => groups.flatMap((g) => (g[i] ? [g[i]] : []))).flat();
 }
+
+/** Songs whose usual large thumbnail does not exist on YouTube. `zoom` cuts off the black bars of a film frame. */
+export const COVERS: Record<string, { src: string; zoom?: boolean }> = {
+  '2Vv-BfVoq4g': { src: 'https://i.ytimg.com/vi/2Vv-BfVoq4g/maxres1.jpg', zoom: true },
+  nSDgHBxUbVQ: { src: 'https://i.ytimg.com/vi_webp/nSDgHBxUbVQ/maxresdefault.webp' },
+};

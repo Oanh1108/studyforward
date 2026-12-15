@@ -1,5 +1,8 @@
 export type SupportedLanguage = 'en' | 'th' | 'ko' | 'zh' | 'ja';
 
+/** The field a word's romanised or phonetic reading is saved in, by language. */
+export const READING_KEY = { en: 'ipa', th: 'thaiReading', ko: 'romaja', zh: 'pinyin', ja: 'romaji' } as const;
+
 export interface LanguageInfo {
   code: SupportedLanguage;
   name: string; // Tên hiển thị bằng tiếng Việt: Tiếng Anh, Tiếng Thái...

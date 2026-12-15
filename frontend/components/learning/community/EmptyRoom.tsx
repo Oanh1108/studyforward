@@ -15,18 +15,12 @@ export const PLACES: { mode: FocusMode; Icon: React.ComponentType<{ className?: 
   { mode: 'library', Icon: Library },
 ];
 
-/** The room with nobody in it, and a way straight into a place. */
+/** The room with nobody in it: straight to the places, the header already says it is empty. */
 export function EmptyRoom() {
   return (
     <>
-      <div className={`${card} px-5 py-4`}>
-        <div>
-          <p className="font-bold text-[var(--text-primary)]">Phòng đang vắng</p>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">Hãy là người đầu tiên: bắt đầu học, các bạn khác sẽ thấy bạn ở đây.</p>
-        </div>
-      </div>
-
-      <h2 className="px-1 text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">Chọn một góc để bắt đầu ngay</h2>
+      {/* on its own surface: the page behind is a picture, and words straight on it are hard to read */}
+      <h2 className="w-fit rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 py-1.5 text-sm font-extrabold text-[var(--text-primary)]">Chọn một góc để bắt đầu ngay</h2>
       <ul className="grid gap-4 sm:grid-cols-2">
         {PLACES.map(({ mode, Icon }) => {
           const place = modeInfo(mode);

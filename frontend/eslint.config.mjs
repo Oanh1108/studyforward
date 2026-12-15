@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // MediaPipe's engine, copied from node_modules
     "public/mediapipe/**",
+    "public/pdfjs/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

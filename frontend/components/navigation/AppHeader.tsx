@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { Trophy } from 'lucide-react';
 import { ActiveTab, UserStats } from '@/components/learning/types';
 import {
@@ -40,6 +41,7 @@ export function AppHeader({
   onAvatarClick,
 }: AppHeaderProps) {
   const { isAdmin } = useAuth();
+  const t = useT();
 
   const currentNavItems = isAdmin
     ? [...navItems, { id: 'admin' as ActiveTab, label: 'Quản trị', icon: IconShield, href: '/admin' }]
@@ -56,7 +58,7 @@ export function AppHeader({
 
           {/* CENTER: Horizontal navigation (phones use the bottom bar) */}
           <nav
-            aria-label="Điều hướng chính"
+            aria-label={t('Điều hướng chính')}
             className={`hidden md:flex justify-center items-center min-w-0 ${
               isAdmin ? 'gap-1 lg:gap-2 xl:gap-3.5' : 'gap-1 lg:gap-3 xl:gap-5'
             }`}
@@ -74,8 +76,8 @@ export function AppHeader({
                   key={item.id}
                   href={item.href}
                   onClick={() => onSelectTab(targetTab)}
-                  aria-label={item.label}
-                  title={item.label}
+                  aria-label={t(item.label)}
+                  title={t(item.label)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative flex items-center gap-1.5 px-2.5 py-2 lg:px-3.5 xl:gap-2 xl:px-4 rounded-xl text-[13px] lg:text-sm font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
                     isActive
@@ -84,7 +86,7 @@ export function AppHeader({
                   }`}
                 >
                   <Icon className={`w-4 h-4 xl:w-4.5 xl:h-4.5 shrink-0 ${isActive ? 'text-[var(--brand-text)]' : 'text-[var(--text-muted)]'}`} />
-                  <span className={isActive ? "" : "hidden lg:inline"}>{item.label}</span>
+                  <span className={isActive ? "" : "hidden lg:inline"}>{t(item.label)}</span>
                 </Link>
               );
             })}

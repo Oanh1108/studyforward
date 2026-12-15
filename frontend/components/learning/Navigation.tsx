@@ -17,7 +17,7 @@ export interface NavigationProps {
 export const getTabGroup = (tab: ActiveTab | string) => {
   if (['overview', 'paths', 'courses', 'dictation', 'speaking', 'communication'].includes(tab)) return 'learning';
   if (['vocabulary', 'study_board', 'srs', 'vocabulary_study'].includes(tab)) return 'vocabulary_hub';
-  if (['notes', 'todos', 'focus'].includes(tab)) return 'tools';
+  if (['notes', 'todos', 'focus', 'entertainment'].includes(tab)) return 'tools';
   return tab;
 };
 

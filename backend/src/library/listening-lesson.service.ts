@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { CourseLanguage } from '../common/course-language.js';
 import { Repository } from 'typeorm';
 import { ListeningLesson } from './listening-lesson.entity.js';
 import type { ListeningLessonDto } from './listening-lesson.dto.js';
@@ -10,6 +11,7 @@ function toLesson(dto: ListeningLessonDto): Partial<ListeningLesson> {
   const fileUrl = clean(dto.fileUrl);
   if (fileUrl && !/^https:\/\/\S+$/i.test(fileUrl)) throw new BadRequestException('Link file phải bắt đầu bằng https://');
   return {
+    ...(dto.language ? { language: dto.language } : {}),
     title: clean(dto.title),
     category: clean(dto.category),
     level: dto.level ?? 'B1',
@@ -25,8 +27,8 @@ function toLesson(dto: ListeningLessonDto): Partial<ListeningLesson> {
 export class ListeningLessonService {
   constructor(@InjectRepository(ListeningLesson) private readonly lessons: Repository<ListeningLesson>) {}
 
-  list() {
-    return this.lessons.find({ order: { category: 'ASC', id: 'ASC' } });
+  list(language: CourseLanguage = 'en') {
+    return this.lessons.find({ where: { language }, order: { category: 'ASC', id: 'ASC' } });
   }
 
   create(dto: ListeningLessonDto) {

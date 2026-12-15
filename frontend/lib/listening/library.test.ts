@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, LIBRARY, clock, pickVideos } from './library.ts';
+import { LEVELS, LIBRARY, MUSIC, clock, pickVideos } from './library.ts';
 
 test('every video has a proper, unique id', () => {
   assert.ok(LIBRARY.every((v) => /^[\w-]{11}$/.test(v.id) && v.title && v.seconds > 0));
@@ -35,4 +35,11 @@ test('the admin\'s changes are applied to the ready-made list and added videos c
   assert.equal(merged[2].changed, false);
   assert.deepEqual([merged.at(-1)!.id, merged.at(-1)!.custom], ['abcdefghijk', true]);
   assert.deepEqual(['4:17', '4.07', '257', '', 'abc'].map(parseDuration), [257, 247, 257, 0, 0]);
+});
+
+test('music and library videos all have valid fields and unique ids', () => {
+  const all = [...LIBRARY, ...MUSIC];
+  assert.ok(MUSIC.length > 0);
+  assert.ok(all.every((v) => /^[\w-]{11}$/.test(v.id) && v.title && v.seconds > 0));
+  assert.equal(new Set(all.map((v) => v.id)).size, all.length);
 });

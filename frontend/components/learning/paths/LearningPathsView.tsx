@@ -7,6 +7,7 @@ import { ArrowRight, CheckCircle2, Compass, Layers, MessageCircle, Loader2, Spar
 import { learningPathsApi, LearningPath, LearningPathItem } from '@/lib/learningPathsApi';
 import { COURSE_TEMPLATES, type TemplateSection } from '@/lib/learningPathTemplates';
 import { Skeleton } from '../hub/primitives';
+import { EnglishOnly } from '@/components/course/EnglishOnly';
 import { IconPlus, IconClose, IconBook, IconCheck, IconPlay, IconLock } from '../icons';
 
 const PATH_TEMPLATES: {
@@ -775,6 +776,7 @@ export function LearningPathsView() {
       {loading && paths.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-busy="true"><Skeleton className="h-36" /><Skeleton className="h-36" /></div>
       ) : paths.length === 0 ? (
+        <EnglishOnly what="lộ trình gợi ý">
         <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 md:p-8 space-y-6">
           <div>
             <h3 className="text-lg font-bold text-[var(--text-primary)]">
@@ -834,6 +836,7 @@ export function LearningPathsView() {
             })}
           </div>
         </div>
+        </EnglishOnly>
       ) : (
         <div className="space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

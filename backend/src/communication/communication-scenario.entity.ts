@@ -6,6 +6,10 @@ export class CommunicationScenario {
   @PrimaryGeneratedColumn()
   id: number;
 
+  /** The course this belongs to: each language has its own. */
+  @Column({ type: 'varchar', length: 5, default: 'en' })
+  language: string;
+
   /** English name, shown as the small label on the card ("At the bank"). */
   @Column({ type: 'varchar', length: 100 })
   tag: string;

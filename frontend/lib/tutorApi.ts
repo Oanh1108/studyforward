@@ -39,6 +39,8 @@ export interface TutorRequest {
   files?: { name: string; mimeType: string; data: string }[];
   regenerate?: boolean;
   editIndex?: number;
+  /** The course the learner is in. */
+  language?: string;
 }
 
 const headers = (): Record<string, string> => {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n/useT';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { StudyForwardLogo } from '@/components/StudyForwardLogo';
@@ -26,7 +27,9 @@ const TOGGLE_POS_KEY = 'sf-side-toggle-top';
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
 
 /** Section navigation: a slide-out drawer (edge toggle) or an underlined tab row. */
-export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }: SideTabsProps) {
+export function SideTabs({ title, ariaLabel, tabs: all, activeTab, variant = 'side' }: SideTabsProps) {
+  const t = useT();
+  const tabs = all;
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -106,7 +109,7 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
             const current = toggleTop ?? window.innerHeight / 2 - 24;
             saveTop(clampTop(current + (e.key === 'ArrowUp' ? -24 : 24)));
           }}
-          aria-label={`Mở menu ${title}. Kéo hoặc dùng phím mũi tên lên xuống để đổi vị trí`}
+          aria-label={t('Mở menu {title}. Kéo hoặc dùng phím mũi tên lên xuống để đổi vị trí', { title: t(title) })}
           aria-expanded={open}
           style={toggleTop === null ? { top: '50%', transform: 'translateY(-50%)' } : { top: toggleTop }}
           className={`group fixed left-0 z-40 flex h-12 cursor-grab touch-none items-center gap-0.5 rounded-r-2xl active:cursor-grabbing border border-l-0 border-[var(--border)] bg-[var(--bg-card)] px-0 text-[var(--brand-text)] shadow-[var(--shadow-md)] transition-[padding,background-color] md:pl-2.5 md:pr-1.5 md:hover:pl-3.5 hover:bg-[var(--bg-subtle)] ${focusRing}`}
@@ -126,7 +129,7 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
           data-open={open}
           role="dialog"
           aria-modal="true"
-          aria-label={ariaLabel}
+          aria-label={t(ariaLabel)}
           inert={!open}
           className="sf-drawer fixed left-0 top-0 z-50 flex max-h-dvh w-[min(88vw,320px)] -translate-x-full flex-col overflow-hidden rounded-r-[28px] border border-l-0 border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-lg)] invisible data-[open=true]:visible data-[open=true]:translate-x-0"
         >
@@ -136,15 +139,15 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
               ref={closeRef}
               type="button"
               onClick={close}
-              aria-label="Đóng menu"
+              aria-label={t('Đóng menu')}
               className={`flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focusRing}`}
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
           </div>
 
-          <nav aria-label={ariaLabel} className="overflow-y-auto px-3 py-4">
-            <p className="px-3 pb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{title}</p>
+          <nav aria-label={t(ariaLabel)} className="overflow-y-auto px-3 py-4">
+            <p className="px-3 pb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(title)}</p>
             <div className="flex flex-col gap-1">
               {tabs.map(({ id, label, href, icon: Icon }) => {
                 const active = id === activeTab;
@@ -161,7 +164,7 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
                     }`}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0" />
-                    {label}
+                    {t(label)}
                   </Link>
                 );
               })}
@@ -174,7 +177,7 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
 
   return (
     <div className="relative z-30 w-full border-b border-[var(--border)] bg-[var(--bg-card)]/90 backdrop-blur-xl px-3 sm:px-6 lg:px-8">
-      <nav aria-label={ariaLabel} className="overflow-x-auto hide-scrollbar">
+      <nav aria-label={t(ariaLabel)} className="overflow-x-auto hide-scrollbar">
         <div className="flex min-w-max items-center justify-start md:justify-center gap-1 sm:gap-4">
           {tabs.map(({ id, label, href, icon: Icon }) => {
             const active = id === activeTab;
@@ -191,7 +194,7 @@ export function SideTabs({ title, ariaLabel, tabs, activeTab, variant = 'side' }
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {label}
+                {t(label)}
               </Link>
             );
           })}

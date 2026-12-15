@@ -68,7 +68,7 @@ describe('StudyGroupsService', () => {
     await expect(join(FRIEND, g.code)).resolves.toMatchObject({ status: 'pending' });
     await expect(service.detail(FRIEND, g.id)).rejects.toThrow('chưa được duyệt');
     await expect(service.studyIn(FRIEND, g.id)).rejects.toThrow('chưa được duyệt');
-    await expect(service.approve(FRIEND, g.id, FRIEND)).rejects.toThrow('chủ phòng');
+    await expect(service.approve(FRIEND, g.id, FRIEND)).rejects.toThrow('trưởng nhóm');
     await service.approve(OWNER, g.id, FRIEND);
     await expect(service.detail(FRIEND, g.id)).resolves.toMatchObject({ group: { isOwner: false } });
   });
@@ -96,7 +96,7 @@ describe('StudyGroupsService', () => {
   it('answers an invitation the same for an address with no account', async () => {
     const g = await make();
     await expect(service.invite(OWNER, g.id, 'nobody@example.com')).resolves.toEqual({ ok: true });
-    await expect(service.invite(FRIEND, g.id, 'chi@example.com')).rejects.toThrow('chủ phòng');
+    await expect(service.invite(FRIEND, g.id, 'chi@example.com')).rejects.toThrow('trưởng nhóm');
   });
 
   it('hides a learner studying in the group from the public room, and keeps them hidden when it closes', async () => {
@@ -123,6 +123,16 @@ describe('StudyGroupsService', () => {
     await service.studyIn(FRIEND, null);
     await board(FRIEND);
     expect(focus.getCabin(STRANGER, undefined, now)).toHaveLength(2);
+  });
+
+  it('tells the size and who is studying to members only', async () => {
+    const g = await make();
+    await join(FRIEND, g.code);
+    await service.studyIn(OWNER, g.id);
+    focus.boardCabin({ id: OWNER, name: 'An' }, { mode: 'cafe', targetMinutes: 45, startedAt: Date.now() }, Date.now(), g.id);
+
+    expect((await service.list(OWNER)).groups[0]).toMatchObject({ members: 1, studying: ['An'], waiting: 1 });
+    expect((await service.list(FRIEND)).groups[0]).toMatchObject({ members: 0, studying: [] });
   });
 
   it('closes a one-off room by itself', async () => {

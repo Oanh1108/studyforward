@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogoutButton } from "@/components/LogoutButton";
+import { EnglishOnly } from "@/components/course/EnglishOnly";
 
 const exams = [
   { id: 1, name: "TOEIC Practice Test 1", questions: 200, duration: 120, level: "Trung cấp", attempts: 1250, avgScore: 680 },
@@ -49,6 +50,7 @@ export default function ExamsPage() {
           </p>
         </div>
 
+        <EnglishOnly what="đề thi">
         {/* Filters */}
         <div className="flex gap-2 mb-6 flex-wrap">
           {filters.map((f, i) => (
@@ -101,6 +103,7 @@ export default function ExamsPage() {
             );
           })}
         </div>
+        </EnglishOnly>
       </div>
     </div>
   );

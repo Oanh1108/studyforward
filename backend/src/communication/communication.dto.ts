@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { COURSE_CODES, type CourseLanguage } from '../common/course-language.js';
 
 // Every field needs a decorator: the app's ValidationPipe uses `whitelist`, which silently removes any without one.
 
@@ -17,6 +18,11 @@ export class ChatRequestDto {
   @IsNotEmpty()
   @MaxLength(40)
   scenarioId!: string;
+
+  /** The course the learner is in; English when left out. */
+  @IsOptional()
+  @IsIn(COURSE_CODES)
+  language?: CourseLanguage;
 
   /** The conversation so far, oldest first, ending with the learner's new message (empty to get the greeting). */
   @IsOptional()

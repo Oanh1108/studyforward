@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { StudyForwardLogo } from '@/components/StudyForwardLogo';
 import { LogoutButton } from '@/components/LogoutButton';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 
 import { LanguageSelector } from './LanguageSelector';
 
@@ -21,6 +22,7 @@ interface TopHeaderProps {
 
 export function TopHeader({ stats, onAvatarClick, onNavigateTab }: TopHeaderProps) {
   const { user, isAdmin } = useAuth();
+  const t = useT();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -60,8 +62,8 @@ export function TopHeader({ stats, onAvatarClick, onNavigateTab }: TopHeaderProp
             <button
               onClick={() => setDropdownOpen(!dropdownOpen)}
               className="w-8 h-8 rounded-full border-2 border-indigo-500 overflow-hidden shrink-0 hover:ring-2 hover:ring-indigo-400 transition-all active:scale-95 flex items-center justify-center bg-indigo-600 text-white text-xs font-black"
-              title="Menu tài khoản"
-              aria-label="Menu tài khoản"
+              title={t('Menu tài khoản')}
+              aria-label={t('Menu tài khoản')}
             >
               {stats.avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -83,7 +85,7 @@ export function TopHeader({ stats, onAvatarClick, onNavigateTab }: TopHeaderProp
               href="/login"
               className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-all"
             >
-              Đăng nhập
+              {t('Đăng nhập')}
             </Link>
           )}
 
@@ -98,7 +100,7 @@ export function TopHeader({ stats, onAvatarClick, onNavigateTab }: TopHeaderProp
                   {user.email}
                 </div>
                 <div className="mt-1.5 inline-block text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 uppercase">
-                  Vai trò: {user.role}
+                  {t('Vai trò: {role}', { role: user.role })}
                 </div>
               </div>
 
@@ -112,7 +114,7 @@ export function TopHeader({ stats, onAvatarClick, onNavigateTab }: TopHeaderProp
                     className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 flex items-center gap-2 transition-colors"
                   >
                     <IconShield className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    <span>Khu vực Quản trị</span>
+                    <span>{t('Khu vực Quản trị')}</span>
                   </button>
                 )}
                 <button
@@ -123,10 +125,10 @@ export function TopHeader({ stats, onAvatarClick, onNavigateTab }: TopHeaderProp
                   className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] flex items-center gap-2"
                 >
                   <span>👤</span>
-                  <span>Xem hồ sơ học viên</span>
+                  <span>{t('Xem hồ sơ học viên')}</span>
                 </button>
                 <div className="sm:hidden flex items-center justify-between px-2.5 py-1.5">
-                  <span className="text-xs text-[var(--text-secondary)]">Giao diện</span>
+                  <span className="text-xs text-[var(--text-secondary)]">{t('Giao diện')}</span>
                   <ThemeToggle />
                 </div>
               </div>

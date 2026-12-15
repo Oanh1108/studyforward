@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import { geminiStream } from '../common/gemini.js';
 import { awardStudy } from '../common/award-study.js';
 import { dayKey } from '../common/day.js';
+import { inCourseLanguage, type CourseLanguage } from '../common/course-language.js';
 import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { TutorAttachment, TutorConversation, type TutorAttachmentRef, type TutorMessage } from './tutor.entity.js';
@@ -38,6 +39,8 @@ export interface Turn {
   isNew: boolean;
   /** The learner asked for an answer they already had to be written again. */
   again?: boolean;
+  /** The course this turn was asked in. */
+  language?: CourseLanguage;
 }
 
 export type TutorEvent =
@@ -110,7 +113,7 @@ export class TutorService {
       if (!existing || !messages.length) throw new BadRequestException('Chưa có câu nào để trả lời lại.');
       existing.messages = messages;
       // not saved yet: the old answer stays until the new one has arrived
-      return { conversation: existing, isNew: false, again: messages.length < before };
+      return { conversation: existing, isNew: false, again: messages.length < before, language: dto.language };
     }
 
     const said = (dto.text ?? '').trim();
@@ -149,7 +152,7 @@ export class TutorService {
 
     const attachments = [...kept, ...added];
     conversation.messages = [...messages, { role: 'user', text: said, ...(attachments.length ? { attachments } : {}) }];
-    return { conversation: await this.conversations.save(conversation), isNew: !existing };
+    return { conversation: await this.conversations.save(conversation), isNew: !existing, language: dto.language };
   }
 
   /** Streams the tutor's answer to the last message and saves what was said, even when the learner stops it. */
@@ -172,7 +175,7 @@ export class TutorService {
       const response = await geminiStream(
         process.env.GEMINI_API_KEY!,
         JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
+          systemInstruction: { parts: [{ text: inCourseLanguage(SYSTEM, turn.language) }] },
           contents: toContents(messages, new Map(rows.map((r) => [r.id, r]))),
           generationConfig: { temperature: 0.7, maxOutputTokens: 6000 },
         }),

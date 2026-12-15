@@ -16,6 +16,8 @@ import { ACCEPTED_FILES, MAX_FILES, MAX_TOTAL_BYTES, fileBytes, prepareFile, typ
 import { plainText } from '@/lib/tutor/markdown';
 import { findMistakes } from '@/lib/tutor/mistakes';
 import type { TutorMessage } from '@/lib/tutorApi';
+import { useAuth } from '@/lib/authContext';
+import { getLanguageInfo } from '@/lib/languages';
 
 /** Shown in an empty chat; it is not part of the saved conversation. */
 const GREETING: TutorMessage = {
@@ -28,6 +30,16 @@ const QUICK_PROMPTS = [
   { title: 'Luyện nói', text: 'Let’s practice a daily conversation', Icon: MessagesSquare },
   { title: 'Hỏi từ vựng', text: 'Phân biệt affect và effect giúp mình', Icon: BookOpen },
   { title: 'Mẹo TOEIC', text: 'Mẹo làm nhanh TOEIC Part 5', Icon: Target },
+];
+
+/** What the empty chat says and offers in a course other than English. */
+const greetingIn = (name: string): TutorMessage => ({
+  role: 'model',
+  text: `Chào bạn! Mình là gia sư ${name.toLowerCase()}. Hãy trò chuyện bằng ${name.toLowerCase()}, hoặc hỏi mình về từ vựng và ngữ pháp bằng tiếng Việt nhé.`,
+});
+const promptsIn = (name: string) => [
+  { title: 'Luyện nói', text: `Mình cùng luyện một đoạn hội thoại ${name.toLowerCase()} hằng ngày nhé`, Icon: MessagesSquare },
+  { title: 'Hỏi từ vựng', text: `Dạy mình 5 từ ${name.toLowerCase()} hay dùng nhất`, Icon: BookOpen },
 ];
 
 const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
@@ -52,7 +64,12 @@ export function FloatingChat() {
   const [flipped, setFlipped] = useState<Set<number>>(new Set());
   const [editing, setEditing] = useState<{ index: number; text: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
-  const [speakLang, setSpeakLang] = useState<'en' | 'vi'>('en');
+  const { currentLanguage } = useAuth();
+  const course = getLanguageInfo(currentLanguage);
+  const [saysVietnamese, setSaysVietnamese] = useState(false);
+  const speakLang = saysVietnamese ? 'vi' : currentLanguage;
+  const greeting = currentLanguage === 'en' ? GREETING : greetingIn(course.name);
+  const quickPrompts = currentLanguage === 'en' ? QUICK_PROMPTS : promptsIn(course.name);
   const chat = useTutorChat(open);
   const { messages, busy, partial } = chat;
   // The tutor's last message is sent along as a hint ("furniture" is easier to hear after a question about furniture).
@@ -154,7 +171,7 @@ export function FloatingChat() {
   };
 
   const call = useVoiceCall(speech, callTurn);
-  const lastTutor = [...messages].reverse().find((m) => m.role === 'model') ?? GREETING;
+  const lastTutor = [...messages].reverse().find((m) => m.role === 'model') ?? greeting;
   const lastSaid = call.state === 'speaking' || call.state === 'feedback' ? [...messages].reverse().find((m) => m.role === 'user') : undefined;
   const callMistakes = lastSaid ? findMistakes(lastSaid.text, lastSaid.correction) : null;
   const practiseInCall = (target: string | null) => {
@@ -225,7 +242,7 @@ export function FloatingChat() {
     };
     setReading(index);
     parts.forEach((part, n) => {
-      const locale = part.lang === 'vi' ? 'vi-VN' : 'en-US';
+      const locale = part.lang === 'vi' ? 'vi-VN' : course.ttsLocale;
       const utter = new SpeechSynthesisUtterance(part.text);
       utter.lang = locale;
       const voice = findBestVoice(locale);
@@ -241,7 +258,7 @@ export function FloatingChat() {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     stopReading();
     const utter = new SpeechSynthesisUtterance(sentence);
-    utter.lang = VIETNAMESE.test(sentence) ? 'vi-VN' : 'en-US';
+    utter.lang = VIETNAMESE.test(sentence) ? 'vi-VN' : course.ttsLocale;
     utter.rate = 0.95;
     window.speechSynthesis.speak(utter);
   };
@@ -273,7 +290,7 @@ export function FloatingChat() {
     if (!expanded) setHistory(false);
   };
 
-  const shown = messages.length ? messages : [GREETING];
+  const shown = messages.length ? messages : [greeting];
   const column = expanded ? 'px-[max(0.875rem,calc(50%_-_24rem))]' : 'px-3.5';
   const canSend = !!(text.trim() || files.length);
   const waitingAnswer = !busy && !!chat.activeId && messages.at(-1)?.role === 'user';
@@ -299,7 +316,7 @@ export function FloatingChat() {
             </button>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-extrabold leading-tight">Gia sư AI</div>
-              <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">{chat.list.find((c) => c.id === chat.activeId)?.title ?? 'Hỏi bài hoặc luyện nói tiếng Anh'}</div>
+              <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">{chat.list.find((c) => c.id === chat.activeId)?.title ?? `Hỏi bài hoặc luyện nói ${course.name.toLowerCase()}`}</div>
             </div>
             {/* the open list has its own, larger button for this */}
             {!(history && call.state === 'off') && (
@@ -442,10 +459,10 @@ export function FloatingChat() {
                         </span>
                         <div>
                           <h2 className="text-lg font-extrabold text-[var(--text-primary)]">Hôm nay bạn muốn luyện gì?</h2>
-                          <p className="mt-1 text-xs text-[var(--text-secondary)]">Trò chuyện bằng tiếng Anh, hoặc hỏi về từ vựng, ngữ pháp, TOEIC.</p>
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">Trò chuyện bằng {course.name.toLowerCase()}, hoặc hỏi về từ vựng, ngữ pháp{currentLanguage === 'en' ? ', TOEIC' : ''}.</p>
                         </div>
                         <div className={`grid w-full gap-2 text-left ${expanded ? 'sm:grid-cols-3' : ''}`}>
-                          {QUICK_PROMPTS.map(({ title, text: prompt, Icon }) => (
+                          {quickPrompts.map(({ title, text: prompt, Icon }) => (
                             <button
                               key={prompt}
                               type="button"
@@ -662,13 +679,13 @@ export function FloatingChat() {
                         />
                         <button
                           type="button"
-                          onClick={() => setSpeakLang((l) => (l === 'en' ? 'vi' : 'en'))}
+                          onClick={() => setSaysVietnamese((v) => !v)}
                           disabled={speech.isRecording || speech.isTranscribing}
-                          aria-label={`Ngôn ngữ nói: ${speakLang === 'en' ? 'tiếng Anh (EN)' : 'tiếng Việt (VN)'}. Bấm để đổi`}
-                          title="Bấm để đổi ngôn ngữ bạn nói (tiếng Anh / tiếng Việt)"
-                          className={`h-8 w-8 shrink-0 rounded-full border text-[11px] font-bold transition-colors disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${speakLang === 'en' ? 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--brand)]' : 'border-amber-500/60 text-amber-700 dark:text-amber-300'}`}
+                          aria-label={`Ngôn ngữ nói: ${saysVietnamese ? 'tiếng Việt (VN)' : `${course.name.toLowerCase()} (${currentLanguage.toUpperCase()})`}. Bấm để đổi`}
+                          title={`Bấm để đổi ngôn ngữ bạn nói (${course.name.toLowerCase()} / tiếng Việt)`}
+                          className={`h-8 w-8 shrink-0 rounded-full border text-[11px] font-bold transition-colors disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${!saysVietnamese ? 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--brand)]' : 'border-amber-500/60 text-amber-700 dark:text-amber-300'}`}
                         >
-                          {speakLang === 'en' ? 'EN' : 'VN'}
+                          {saysVietnamese ? 'VN' : currentLanguage.toUpperCase()}
                         </button>
                         <button
                           type="button"
