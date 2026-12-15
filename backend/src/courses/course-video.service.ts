@@ -64,13 +64,21 @@ export class CourseVideoService {
 
   /** An admin sees everything; anybody else the public playlists and those granted to them. */
   async list(userId: number, isAdmin = false, language: CourseLanguage = 'en') {
-    const [all, watched, allowed, shared, stopped] = await Promise.all([
+    const [all, watched, allowed, shared, stopped, everyWatch, everyStop] = await Promise.all([
       this.videos.find({ where: { language } }),
       this.watches.find({ where: { userId } }),
       isAdmin ? null : this.allowedTests(userId),
       this.access.find({ where: { userId: EVERYONE } }),
       this.progress.find({ where: { userId } }),
+      this.watches.find({ select: { videoId: true, userId: true } }),
+      this.progress.find({ select: { videoId: true, userId: true } }),
     ]);
+    // "views": the accounts that have started or finished a video, each counted once
+    const viewers = new Map<number, Set<unknown>>();
+    for (const row of [...everyWatch, ...everyStop]) {
+      if (!viewers.has(row.videoId)) viewers.set(row.videoId, new Set());
+      viewers.get(row.videoId)!.add(row.userId);
+    }
     const left = new Map(stopped.map((p) => [p.videoId, p]));
     const open = new Set(shared.map((r) => r.testName));
     const videos = allowed ? all.filter((v) => allowed.has(v.testName)) : all;
@@ -82,6 +90,7 @@ export class CourseVideoService {
       .map((v) => ({
         ...v,
         watched: seen.has(v.id),
+        viewCount: viewers.get(v.id)?.size ?? 0,
         isPublic: open.has(v.testName),
         durationSeconds: v.durationSeconds ?? left.get(v.id)?.durationSeconds ?? null,
         positionSeconds: left.get(v.id)?.positionSeconds ?? 0,

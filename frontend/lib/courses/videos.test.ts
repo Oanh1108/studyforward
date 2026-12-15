@@ -80,3 +80,11 @@ test('driveFileId reads the file id from Google Drive share links only', async (
   assert.equal(driveFileId('https://example.test/a.mp4'), null);
   assert.equal(driveFileId(null), null);
 });
+
+test('viewsLabel counts like YouTube', async () => {
+  const { viewsLabel } = await import('./videos.ts');
+  assert.equal(viewsLabel(undefined), '0 lượt xem');
+  assert.equal(viewsLabel(982), '982 lượt xem');
+  assert.equal(viewsLabel(1234), '1,2 N lượt xem');
+  assert.equal(viewsLabel(3000), '3 N lượt xem');
+});

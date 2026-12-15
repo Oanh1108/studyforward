@@ -19,7 +19,7 @@ export class StudyGroup {
   name: string;
 
   /** What the share link carries: random, so groups cannot be found by counting up. */
-  @Index({ unique: true })
+  @Index('IDX_study_groups_code', { unique: true })
   @Column({ type: 'varchar', length: 16 })
   code: string;
 
@@ -41,7 +41,7 @@ export class StudyGroup {
 }
 
 @Entity('study_group_members')
-@Unique(['groupId', 'userId'])
+@Unique('UQ_study_group_members', ['groupId', 'userId'])
 export class StudyGroupMember {
   @PrimaryGeneratedColumn()
   id: number;
@@ -49,7 +49,7 @@ export class StudyGroupMember {
   @Column()
   groupId: number;
 
-  @Index()
+  @Index('IDX_study_group_members_user')
   @Column()
   userId: number;
 

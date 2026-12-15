@@ -20,14 +20,14 @@ body {
    * https://colorhunt.co/palette/131b2b2f4a635b91a3cfeae0 (dark). A holiday replaces these (see lib/palette.ts).
    * Text colours are the palette's hues deepened until they clear 4.5:1.
    */
-  --bg-base:        #f4f0e2;
-  --bg-subtle:      #ece7d5;
-  --bg-muted:       #e4dec8;
-  --bg-card:        #fbf9f2;
+  --bg-base:        #d9e1d1;
+  --bg-subtle:      #cbd7c0;
+  --bg-muted:       #bfcdb3;
+  --bg-card:        #f2f5f0;
   --bg-overlay:     rgba(30,50,72,0.04);
 
-  --border:         #ddd6bf;
-  --border-subtle:  #e8e2cd;
+  --border:         #b3c4a5;
+  --border-subtle:  #c4d2b8;
 
   --text-primary:   #1e3248;
   --text-secondary: #46607a;
@@ -231,6 +231,7 @@ body {
 }
 
 /* ===== BASE ===== */
+:root { --paper-wash-1: #b9c9a838; --paper-wash-2: #c9d6c029; --paper-wash-3: #a3b59a2e; }
 *, *::before, *::after { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; overscroll-behavior: none; }
@@ -238,14 +239,38 @@ body { overscroll-behavior: none; }
 
 body {
   font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100vh;
+  /* Paper: three faint colour washes over a soft vertical gradient built from the palette's base colour (so holiday palettes still apply) */
   background:
-    radial-gradient(circle at top left, var(--wash-a), transparent 24%),
-    radial-gradient(circle at bottom right, var(--wash-b), transparent 22%),
-    var(--bg-base);
+    radial-gradient(120% 80% at 15% 10%, var(--paper-wash-1) 0%, transparent 55%) fixed,
+    radial-gradient(100% 75% at 88% 18%, var(--paper-wash-2) 0%, transparent 52%) fixed,
+    radial-gradient(110% 80% at 50% 95%, var(--paper-wash-3) 0%, transparent 58%) fixed,
+    linear-gradient(180deg,
+      var(--paper-top, color-mix(in srgb, var(--bg-base), #f6faf2 45%)) 0%,
+      var(--bg-base) 50%,
+      var(--paper-bottom, color-mix(in srgb, var(--bg-base), #7f9c66 16%)) 100%)
+    fixed;
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
+
+/* Fine paper grain: two staggered dot grids, barely visible */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image:
+    radial-gradient(#3d2e1e8c 0.6px, #0000 0.6px),
+    radial-gradient(#3d2e1e59 0.5px, #0000 0.5px);
+  background-position: 0 0, 13px 13px;
+  background-size: 26px 26px;
+}
+.dark { --paper-wash-1: #40526233; --paper-wash-2: #a0606824; --paper-wash-3: #384c4a2e; --paper-top: color-mix(in srgb, var(--bg-base), #fff 4%); --paper-bottom: color-mix(in srgb, var(--bg-base), #000 18%); }
+.dark body::before { opacity: 0.05; filter: invert(1); }
 
 /* ===== SCROLLBAR ===== */
 ::-webkit-scrollbar { width: 6px; }
