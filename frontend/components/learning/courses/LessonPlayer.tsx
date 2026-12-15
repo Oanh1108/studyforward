@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { courseVideosApi } from '@/lib/courseVideosApi';
-import type { CourseVideo } from '@/lib/courses/videos';
+import { driveFileId, type CourseVideo } from '@/lib/courses/videos';
 import { YouTubePlayer, type YouTubePlayerInstance } from '../listening/YouTubePlayer';
 
 const SAVE_EVERY_SECONDS = 10;
@@ -126,6 +126,20 @@ export function LessonPlayer({
           if (place.current.duration) place.current.position = place.current.duration;
           save();
         }}
+      />
+    );
+  }
+
+  // a Google Drive link is a web page, not a video file: Drive's own player shows it (it cannot keep the place)
+  const drive = driveFileId(video.fileUrl);
+  if (drive) {
+    return (
+      <iframe
+        src={`https://drive.google.com/file/d/${drive}/preview`}
+        title={video.title}
+        allow="autoplay; fullscreen"
+        allowFullScreen
+        className="h-full w-full border-0"
       />
     );
   }

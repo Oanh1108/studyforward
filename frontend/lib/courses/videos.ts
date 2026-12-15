@@ -217,3 +217,10 @@ export function testHeading(testName: string): string {
   const found = testName.match(/^\s*(20\d\d)\s*[-–—·]\s*test\s*(\d+)\s*$/i);
   return found ? `${found[1]} · Test ${found[2]}` : testName;
 }
+
+/** The id of a Google Drive file in a share link (drive.google.com/file/d/ID/view, ...open?id=ID), or null. */
+export function driveFileId(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = /^https:\/\/(?:drive|docs)\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/i.exec(url.trim());
+  return m ? m[1] : null;
+}
