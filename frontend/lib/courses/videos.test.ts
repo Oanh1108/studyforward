@@ -72,3 +72,11 @@ test('a lesson does not repeat its topic under the topic heading', () => {
   assert.equal(lessonLabel('Mệnh đề quan hệ', 'Mệnh đề quan hệ'), 'Mệnh đề quan hệ');
   assert.equal(lessonLabel('Câu bị động', 'Thì'), 'Câu bị động');
 });
+
+test('driveFileId reads the file id from Google Drive share links only', async () => {
+  const { driveFileId } = await import('./videos.ts');
+  assert.equal(driveFileId('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing'), '1AbCdEfGhIjKlMnOp');
+  assert.equal(driveFileId('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp'), '1AbCdEfGhIjKlMnOp');
+  assert.equal(driveFileId('https://example.test/a.mp4'), null);
+  assert.equal(driveFileId(null), null);
+});

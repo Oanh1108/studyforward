@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Info, Loader2, UploadCloud, X } from 'lucide-react';
 import { courseVideosApi } from '@/lib/courseVideosApi';
 import {
-  MAX_UPLOAD_BYTES, VIDEO_TYPES, colorOfCover, colorOfTest, coverText, emptyForm, formOf, formProblem, isAutoCover, isOwnUpload, partLabel, type CourseVideo, type SourceKind, type VideoForm, type VideoKind,
+  MAX_UPLOAD_BYTES, VIDEO_TYPES, colorOfCover, colorOfTest, coverText, driveFileId, emptyForm, formOf, formProblem, isAutoCover, isOwnUpload, partLabel, type CourseVideo, type SourceKind, type VideoForm, type VideoKind,
 } from '@/lib/courses/videos';
 import { Select } from '@/components/ui/Select';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
@@ -232,7 +232,8 @@ export function VideoFormModal({
               <input className={field} value={form.fileUrl} onChange={(e) => set({ fileUrl: e.target.value, durationSeconds: null })} placeholder="https://.../video.mp4" />
             </label>
           )}
-          {form.source !== 'youtube' && /^https:/i.test(form.fileUrl) && (
+          {form.source === 'link' && driveFileId(form.fileUrl) && <p role="status" className="text-xs text-[var(--text-secondary)]">Link Google Drive: người học xem bằng trình phát của Drive. Nhớ đặt quyền chia sẻ là &quot;Bất kỳ ai có đường liên kết&quot;. Trình phát này không nhớ vị trí đang xem.</p>}
+          {form.source !== 'youtube' && !driveFileId(form.fileUrl) && /^https:/i.test(form.fileUrl) && (
             <video key={form.fileUrl} src={form.fileUrl} controls preload="metadata" onLoadedMetadata={(e) => { const length = Math.round(e.currentTarget.duration); if (Number.isFinite(length) && length > 0) set({ durationSeconds: length }); }} className="max-h-32 rounded-xl bg-black" />
           )}
           {form.source === 'upload' &&
