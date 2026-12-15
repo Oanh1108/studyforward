@@ -165,23 +165,26 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
         </div>
       </nav>
 
-      <div className="p-2.5">
+      <div className={`border-t border-[var(--border-subtle)] p-2.5 ${collapsed ? "" : "flex items-center gap-2"}`}>
         <button
           type="button"
           onClick={() => setDonating(true)}
           aria-haspopup="dialog"
           {...railTip(t('Ủng hộ'))}
-          className={`group mb-2 flex h-10 cursor-pointer items-center justify-center rounded-full text-[13px] font-extrabold text-[var(--text-primary)] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b45309] dark:focus-visible:outline-[#fbbf24] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
-            collapsed ? 'mx-auto w-10' : 'w-full gap-1.5 px-3.5'
+          {...(collapsed ? {} : { 'aria-label': t('Ủng hộ'), title: t('Ủng hộ') })}
+          className={`group ${collapsed ? "mb-2" : ""} flex h-10 cursor-pointer items-center justify-center rounded-full text-[13px] font-extrabold text-[var(--text-primary)] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b45309] dark:focus-visible:outline-[#fbbf24] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+            collapsed
+              ? 'mx-auto w-10'
+              : 'order-2 w-10 shrink-0 border border-[var(--border-subtle)] hover:border-[var(--border)] hover:bg-[var(--bg-subtle)]'
           }`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/coffee-cup.svg"
             alt=""
-            className="h-9 w-9 shrink-0 drop-shadow-[0_2px_3px_rgba(74,44,26,0.4)] transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="h-8 w-8 shrink-0 drop-shadow-[0_2px_3px_rgba(74,44,26,0.4)] transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
-          {!collapsed && <span>{t('Ủng hộ')}</span>}
+
         </button>
         <DonateDialog isOpen={donating} onClose={() => setDonating(false)} />
         {collapsed ? (
@@ -194,7 +197,7 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
             />
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
             <UserMenu
               stats={stats}
               placement="sidebar"
