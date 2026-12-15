@@ -323,6 +323,7 @@ export function VideoFormModal({
             <>
               <button type="button" onClick={close} disabled={uploading || saving || coverBusy} className={quietButton}>Hủy</button>
               <button
+                key="next"
                 type="button"
                 disabled={uploading || saving || coverBusy}
                 onClick={() => {
@@ -341,7 +342,7 @@ export function VideoFormModal({
               <button type="button" onClick={() => { setError(null); setStep(1); }} disabled={saving} className={quietButton}>
                 <ArrowLeft className="h-4 w-4" /> Quay lại
               </button>
-              <button type="submit" disabled={uploading || saving || coverBusy} className={primaryButton}>
+              <button key="save" type="submit" disabled={uploading || saving || coverBusy} className={primaryButton}>
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />} Lưu
               </button>
             </>
