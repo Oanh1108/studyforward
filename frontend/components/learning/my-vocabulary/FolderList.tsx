@@ -180,7 +180,7 @@ export function FolderList({
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5 pb-10 animate-fade-up">
       {/* Compact pastel blue & white hero on a solid backing so it stays crisp over the page background */}
-      <header className="relative flex min-h-[190px] flex-col justify-center overflow-hidden rounded-3xl border border-[#CFE3FA] bg-gradient-to-br from-[#EAF3FF] via-[#F7FBFF] to-[#FFFFFF] px-4 py-4 sm:px-6 sm:py-5 shadow-[0_10px_30px_-12px_rgba(37,99,235,0.16)] dark:border-[#243A59] dark:from-[#0F1C30] dark:via-[#122238] dark:to-[#142339] dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.5)]">
+      <header className="relative flex min-h-[190px] flex-col justify-center overflow-hidden rounded-3xl border border-[var(--border)] bg-gradient-to-br from-[var(--bg-card)] via-[var(--bg-card)] to-[var(--bg-subtle)] px-4 py-4 sm:px-6 sm:py-5 shadow-[var(--shadow-sm)]">
         <VocabBannerPicture banner={banner} />
         {/* Subtle ambient pastel shapes inside the hero */}
         <div
@@ -301,7 +301,7 @@ export function FolderList({
       {/* Folder Collection */}
       <section
         aria-label={t('Thư mục')}
-        className="space-y-4 rounded-3xl border border-[#DCEBFA] bg-[#FFFFFF]/[0.96] p-4 sm:p-5 backdrop-blur-md shadow-[0_10px_30px_-14px_rgba(15,23,42,0.1)] dark:border-[#22334D] dark:bg-[#0F1929]/[0.96] dark:shadow-[0_12px_32px_-14px_rgba(0,0,0,0.5)]"
+        className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 shadow-[var(--shadow-sm)]"
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -400,7 +400,7 @@ export function FolderList({
           </div>
         ) : folders.length === 0 ? (
           <div className="space-y-6">
-            <div className="flex flex-col items-center gap-4 rounded-3xl border border-[#CFE3FA] bg-gradient-to-b from-[#EFF6FF] to-[#FFFFFF] p-5 sm:p-6 text-center shadow-[0_4px_16px_-6px_rgba(37,99,235,0.1)] dark:border-[#243A59] dark:from-[#132238] dark:to-[#162338]">
+            <div className="flex flex-col items-center gap-4 rounded-3xl border border-[var(--border)] bg-gradient-to-b from-[var(--bg-subtle)] to-[var(--bg-card)] p-5 sm:p-6 text-center shadow-[var(--shadow-sm)]">
               <VocabEmptyBookIllustration className="h-auto w-28 sm:w-32" />
               <div className="max-w-lg space-y-1.5">
                 <h3 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">

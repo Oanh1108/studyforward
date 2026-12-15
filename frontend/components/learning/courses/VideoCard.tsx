@@ -78,7 +78,7 @@ export function Cover({ video, thumbnail, mini = false, badge = true, short = fa
               {partLabel(video.part, kind)}
             </span>
           )}
-          <span aria-hidden="true" className={`absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-md transition-transform motion-safe:group-hover:scale-110 right-[5cqw] ${short ? 'h-9 w-9' : 'h-10 w-10'}`}>
+          <span aria-hidden="true" className={`absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-md transition-all md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 motion-safe:group-hover:scale-110 right-[4cqw] ${short ? 'h-8 w-8' : 'h-9 w-9'}`}>
             <Play className="ml-0.5 h-4 w-4 fill-current" />
           </span>
         </>

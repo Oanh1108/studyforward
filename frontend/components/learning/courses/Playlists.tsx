@@ -34,7 +34,7 @@ export function VideoFilters({
   }));
 
   return (
-    <div className={stacked ? 'flex shrink-0 flex-col gap-2' : 'flex flex-wrap items-center gap-2'}>
+    <div className={stacked ? `grid shrink-0 gap-2 ${kind === 'test' ? 'grid-cols-[7.5rem_minmax(0,1fr)]' : 'grid-cols-1'}` : 'flex flex-wrap items-center gap-2'}>
       {kind === 'test' && (
       <Select
         value={year ?? ''}

@@ -24,6 +24,7 @@ const label = 'mb-1.5 block text-sm font-bold text-[var(--text-primary)]';
 const SOURCES: { value: SourceKind; label: string }[] = [
   { value: 'youtube', label: 'Link YouTube' },
   { value: 'upload', label: 'Tải file lên' },
+  { value: 'drive', label: 'Link Drive' },
   { value: 'link', label: 'Link file video' },
 ];
 
@@ -198,7 +199,7 @@ export function VideoFormModal({
           </div>
           <div>
             <span className={label}>Nguồn video</span>
-            <div role="group" aria-label="Nguồn video" className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
+            <div role="group" aria-label="Nguồn video" className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
               {SOURCES.map((s) => (
                 <button
                   key={s.value}
@@ -232,7 +233,13 @@ export function VideoFormModal({
               <input className={field} value={form.fileUrl} onChange={(e) => set({ fileUrl: e.target.value, durationSeconds: null })} placeholder="https://.../video.mp4" />
             </label>
           )}
-          {form.source === 'link' && driveFileId(form.fileUrl) && <p role="status" className="text-xs text-[var(--text-secondary)]">Link Google Drive: người học xem bằng trình phát của Drive. Nhớ đặt quyền chia sẻ là &quot;Bất kỳ ai có đường liên kết&quot;. Trình phát này không nhớ vị trí đang xem.</p>}
+          {form.source === 'drive' && (
+            <label className="block">
+              <span className="sr-only">Link Google Drive</span>
+              <input className={field} value={form.fileUrl} onChange={(e) => set({ fileUrl: e.target.value, durationSeconds: null })} placeholder="https://drive.google.com/file/d/.../view" />
+            </label>
+          )}
+          {(form.source === 'link' || form.source === 'drive') && driveFileId(form.fileUrl) && <p role="status" className="text-xs text-[var(--text-secondary)]">Link Google Drive: người học xem bằng trình phát của Drive. Nhớ đặt quyền chia sẻ là &quot;Bất kỳ ai có đường liên kết&quot;. Trình phát này không nhớ vị trí đang xem.</p>}
           {form.source !== 'youtube' && !driveFileId(form.fileUrl) && /^https:/i.test(form.fileUrl) && (
             <video key={form.fileUrl} src={form.fileUrl} controls preload="metadata" onLoadedMetadata={(e) => { const length = Math.round(e.currentTarget.duration); if (Number.isFinite(length) && length > 0) set({ durationSeconds: length }); }} className="max-h-32 rounded-xl bg-black" />
           )}

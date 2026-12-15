@@ -161,24 +161,6 @@ export const HOLIDAYS_2027: HolidayTheme2027[] = [
       roles: { deep: 0, brand: 1, accent: 2, light: 3 },
     },
   },
-  {
-    id: 'christmas_2027',
-    name: 'Giáng Sinh Noel 2027',
-    shortName: 'Noel 2027',
-    date: '2027-12-25',
-    dateLabel: '25/12/2027',
-    emoji: '🎄',
-    description: 'Sắc xanh thông Noel – đỏ rượu vang ấm áp cùng hiệu ứng bông tuyết rơi nhẹ.',
-    defaultGreeting: 'Merry Christmas 2027 · Giáng sinh an lành & ấm áp!',
-    particle: 'snow',
-    particleColors: ['#93c5fd', '#fca5a5', '#cbd5e1'],
-    windowDays: [18, 3],
-    /** Curated Deep Pine Emerald, Festive Gold & Snow palette (avoids muddy green+red RGB mix) */
-    palette: {
-      colors: ['#062e24', '#0f5132', '#fbbf24', '#f8fafc'],
-      roles: { deep: 0, brand: 1, accent: 2, light: 3 },
-    },
-  },
 ];
 
 export interface MusicTrack {

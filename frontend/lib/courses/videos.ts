@@ -22,11 +22,15 @@ export interface CourseVideo {
   /** Where this account stopped; 0 when not started or finished. */
   positionSeconds?: number;
   lastPlayedAt?: string | null;
+  /** How many accounts have started or finished it. */
+  viewCount?: number;
+  /** When an admin added it. */
+  createdAt?: string;
   /** Its playlist is open to every account. */
   isPublic?: boolean;
 }
 
-export type SourceKind = 'youtube' | 'upload' | 'link';
+export type SourceKind = 'youtube' | 'upload' | 'drive' | 'link';
 
 export interface VideoForm {
   kind: VideoKind;
@@ -57,7 +61,7 @@ export const formOf = (v: CourseVideo): VideoForm => ({
   testName: v.testName,
   part: v.part,
   description: v.description,
-  source: v.youtubeId ? 'youtube' : 'link',
+  source: v.youtubeId ? 'youtube' : driveFileId(v.fileUrl) ? 'drive' : 'link',
   youtube: v.youtubeId ? `https://youtu.be/${v.youtubeId}` : '',
   fileUrl: v.fileUrl ?? '',
   coverUrl: v.coverUrl ?? '',
@@ -69,7 +73,8 @@ export function formProblem(form: VideoForm): string | null {
   if (!form.title.trim()) return 'Chưa đặt tên video.';
   if (!form.testName.trim()) return form.kind === 'theory' ? 'Chưa nhập chủ đề.' : 'Chưa nhập tên đề.';
   if (form.source === 'youtube') return form.youtube.trim() ? null : 'Chưa dán link YouTube.';
-  if (!form.fileUrl.trim()) return form.source === 'upload' ? 'Chưa chọn file video.' : 'Chưa dán link file video.';
+  if (!form.fileUrl.trim()) return form.source === 'upload' ? 'Chưa chọn file video.' : form.source === 'drive' ? 'Chưa dán link Google Drive.' : 'Chưa dán link file video.';
+  if (form.source === 'drive') return driveFileId(form.fileUrl) ? null : 'Link Google Drive không đúng. Dạng đúng: https://drive.google.com/file/d/.../view';
   return /^https:\/\//i.test(form.fileUrl.trim()) ? null : 'Link file video phải bắt đầu bằng https://';
 }
 
@@ -223,4 +228,12 @@ export function driveFileId(url: string | null | undefined): string | null {
   if (!url) return null;
   const m = /^https:\/\/(?:drive|docs)\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/i.exec(url.trim());
   return m ? m[1] : null;
+}
+
+/** "0 lượt xem", "982 lượt xem", "1,2 N lượt xem" (N is a thousand, as on YouTube). */
+export function viewsLabel(count: number | undefined): string {
+  const n = count ?? 0;
+  if (n < 1000) return `${n} lượt xem`;
+  const thousands = Math.round(n / 100) / 10;
+  return `${String(thousands).replace('.', ',')} N lượt xem`;
 }

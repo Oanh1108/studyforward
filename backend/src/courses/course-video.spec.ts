@@ -72,6 +72,15 @@ describe('CourseVideoService', () => {
     expect(list.map((v) => [v.id, v.watched])).toEqual([[3, true], [2, false], [1, false]]);
   });
 
+  it('counts each account once for a video it watched or started', async () => {
+    const videos = { find: async () => [row(1, 'Test 1', 1), row(2, 'Test 1', 2)] };
+    const watches = { find: async () => [{ videoId: 1, userId: 5 }, { videoId: 1, userId: 6 }] };
+    const progress = { find: async () => [{ videoId: 1, userId: 6 }, { videoId: 1, userId: 7 }] };
+    const none = { find: async () => [] } as never;
+    const list = await new CourseVideoService(videos as never, watches as never, none, progress as never).list(5, true);
+    expect(list.map((v) => [v.id, v.viewCount])).toEqual([[1, 3], [2, 0]]);
+  });
+
   it('answers not-found for a bad id instead of touching another row', async () => {
     const videos = { findOne: vi.fn(), remove: vi.fn() };
     const service = new CourseVideoService(videos as never, { delete: vi.fn() } as never, {} as never, {} as never);

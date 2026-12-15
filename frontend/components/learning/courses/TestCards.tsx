@@ -2,7 +2,9 @@
 
 import React from 'react';
 import { CheckCircle2, Play } from 'lucide-react';
-import { isStarted, isTopic, kindOf, partLabel, playedShare, progressText, questionRange, testHeading, type CourseVideo } from '@/lib/courses/videos';
+import { formatDistanceToNow } from 'date-fns';
+import { vi } from 'date-fns/locale';
+import { viewsLabel, isStarted, isTopic, kindOf, partLabel, playedShare, progressText, testHeading, type CourseVideo } from '@/lib/courses/videos';
 import { focusRing, primaryButton } from '../dictation/PracticeParts';
 import { Cover, PART_COLORS, type Thumbnail } from './VideoCard';
 
@@ -34,87 +36,62 @@ function ProgressBar({ share, className = '' }: { share: number; className?: str
   );
 }
 
-/** One video: its picture, and under it only what is worth saying. */
-function VideoTile({ video, thumbnail, onOpen, menu }: { video: CourseVideo; thumbnail: Thumbnail; onOpen: () => void; menu?: React.ReactNode }) {
+/** One video, as on YouTube: the picture, then its title, then a line saying which test and part it is. */
+function VideoTile({ video, thumbnail, onOpen, menu, check }: { video: CourseVideo; thumbnail: Thumbnail; onOpen: () => void; menu?: React.ReactNode; check?: React.ReactNode }) {
   const share = playedShare(video);
-  // a cover made by the app (here or in the form) already names it; any other picture needs the title written out
-  const named = thumbnail.auto || (!thumbnail.chosen && (questionRange(video.title) !== null || isTopic(video)));
+  const where = [testHeading(video.testName), video.part > 0 ? partLabel(video.part, kindOf(video)) : isTopic(video) ? 'Ngữ pháp' : ''].filter(Boolean).join(' · ');
   return (
-    <li className="group relative min-w-0">
-      <button type="button" onClick={onOpen} title={video.title} className={`flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl text-left ring-[var(--brand)] transition-shadow hover:shadow-lg hover:ring-2 ${focusRing}`}>
-        <span className="relative block w-full">
+    <li className="group relative min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-2 transition-shadow hover:shadow-lg">
+      <button type="button" onClick={onOpen} title={video.title} className={`flex w-full cursor-pointer flex-col text-left ${focusRing} rounded-xl`}>
+        <span className="relative block w-full overflow-hidden rounded-xl">
           <Cover video={video} thumbnail={thumbnail} />
-          <span aria-hidden="true" className="absolute bottom-2 left-2 rounded-full bg-white px-3 py-0.5 text-xs font-extrabold text-slate-900 opacity-0 transition-opacity group-hover:opacity-100">Xem</span>
+          {isStarted(video) && share !== null && (
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
+              <span className="block h-full bg-[var(--brand)]" style={{ width: `${share * 100}%` }} />
+            </span>
+          )}
         </span>
-        {/* the full title and the part are still read out */}
-        <span className="sr-only">{video.title} {video.part > 0 ? partLabel(video.part, kindOf(video)) : ''}</span>
-        {!named && <span aria-hidden="true" className="line-clamp-2 px-1.5 pt-1 text-xs font-bold leading-snug text-[var(--text-primary)]">{video.title}</span>}
-        {video.watched && (
-          <span className="flex items-center gap-1 px-1.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Đã xem
+        {/* as on YouTube: a round mark, the title, then which test and part, then how far along */}
+        <span className="mt-2.5 flex min-w-0 gap-2.5 px-0.5 pb-0.5">
+          <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-black text-white" style={{ backgroundColor: isTopic(video) ? '#1f7a52' : (PART_COLORS[video.part] ?? PART_COLORS[0])[0] }}>
+            {video.part > 0 ? `P${video.part}` : isTopic(video) ? 'LT' : 'TV'}
           </span>
-        )}
-        {isStarted(video) && (
-          <span className="flex w-full items-center gap-2 px-1.5 py-1">
-            {share !== null && <ProgressBar share={share} className="flex-1" />}
-            <span className="shrink-0 text-xs font-semibold text-[var(--brand-text)]">{progressText(video)}</span>
+          <span className="min-w-0 flex-1 pr-1">
+            <span className="line-clamp-2 block text-[15px] font-bold leading-snug text-[var(--text-primary)]">{video.title}</span>
+            <span className="mt-0.5 block truncate text-xs font-medium text-[var(--text-secondary)]">{where}</span>
+            <span className="block truncate text-xs text-[var(--text-muted)]">{[viewsLabel(video.viewCount), video.createdAt ? formatDistanceToNow(new Date(video.createdAt), { addSuffix: true, locale: vi }) : ""].filter(Boolean).join(" · ")}</span>
+            {video.watched ? (
+              <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Đã xem
+              </span>
+            ) : isStarted(video) ? (
+              <span className="mt-0.5 block text-xs font-semibold text-[var(--brand-text)]">{progressText(video)}</span>
+            ) : null}
           </span>
-        )}
+        </span>
       </button>
+      {check && <div className="absolute left-4 top-4 z-10">{check}</div>}
       {/* out of the way until the picture is pointed at; always there where there is no pointer */}
-      {menu && <div className="absolute right-1.5 top-1.5 z-10 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-open]]:opacity-100">{menu}</div>}
+      {menu && <div className="absolute right-4 top-4 z-10 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-open]]:opacity-100">{menu}</div>}
     </li>
   );
 }
 
-// a test takes as many columns as it has videos, so tests stand side by side and the rows stay full
-const SPAN = ['', '@lg:col-span-2', '@lg:col-span-2 @3xl:col-span-3', '@lg:col-span-2 @3xl:col-span-3 @5xl:col-span-4', '@lg:col-span-2 @3xl:col-span-3 @5xl:col-span-4 @6xl:col-span-5'];
-const COLUMNS = ['', '@lg:grid-cols-2', '@lg:grid-cols-2 @3xl:grid-cols-3', '@lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4', '@lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 @6xl:grid-cols-5'];
-
-/** One test (or one topic) and its videos. Sits in a grid inside an `@container`. */
-export function TestCard({ testName, videos, seen, total, tag, heading, check, thumbnailOf, onOpen, menu }: {
-  testName: string;
+/** Every video side by side in one even grid. Sits inside an `@container`. */
+export function VideoGrid({ videos, check, thumbnailOf, onOpen, menu }: {
   videos: CourseVideo[];
-  /** Counted over every video of the test, not only those left by the filters. */
-  seen: number;
-  total: number;
-  /** Said beside the name when the card is not a test paper. */
-  tag?: string;
-  /** False where the page already names the test above. */
-  heading: boolean;
-  /** The admin's tick box while choosing several tests. */
-  check?: React.ReactNode;
+  /** The admin's tick box while choosing several tests; one per video, for its test. */
+  check?: (v: CourseVideo) => React.ReactNode;
   thumbnailOf: (v: CourseVideo) => Thumbnail;
   onOpen: (id: number) => void;
   menu: (v: CourseVideo) => React.ReactNode;
 }) {
-  const size = Math.min(videos.length, SPAN.length) - 1;
   return (
-    <section aria-label={testName} className={`${card} flex min-w-0 flex-col p-2 ${SPAN[size]}`}>
-      {heading && (
-        <div className="mb-1.5 flex min-h-7 items-center gap-2 px-1">
-          {check}
-          <h2 className="min-w-0 truncate text-sm font-black text-[var(--text-primary)]">{testHeading(testName)}</h2>
-          {tag && <span className="shrink-0 rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">{tag}</span>}
-          {/* only what is worth saying: nothing before a video is watched */}
-          {seen > 0 && (
-            <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs font-bold tabular-nums text-[var(--text-secondary)]">
-              {seen === total ? 'đã xem hết' : `đã xem ${seen}/${total}`}
-              {seen === total ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              ) : (
-                <span aria-hidden="true" className="h-4 w-4 rounded-full" style={{ background: `conic-gradient(var(--brand) ${(100 * seen) / total}%, var(--bg-muted) 0)` }} />
-              )}
-            </span>
-          )}
-        </div>
-      )}
-      <ul className={`grid grid-cols-1 gap-2 ${COLUMNS[size]}`}>
-        {videos.map((v) => (
-          <VideoTile key={v.id} video={v} thumbnail={thumbnailOf(v)} onOpen={() => onOpen(v.id)} menu={menu(v)} />
-        ))}
-      </ul>
-    </section>
+    <ul className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
+      {videos.map((v) => (
+        <VideoTile key={v.id} video={v} thumbnail={thumbnailOf(v)} onOpen={() => onOpen(v.id)} menu={menu(v)} check={check?.(v)} />
+      ))}
+    </ul>
   );
 }
 

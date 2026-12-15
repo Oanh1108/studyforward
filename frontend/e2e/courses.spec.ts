@@ -29,24 +29,16 @@ test('videos are grouped by test, in part order, with the part on the picture', 
   await page.goto('/courses', { waitUntil: 'domcontentloaded' });
 
   await expect(page.getByRole('heading', { level: 1, name: 'Video bài giảng' })).toBeVisible({ timeout: 20_000 });
-  const third = page.getByRole('region', { name: '2023 - TEST 3' });
-  const fourth = page.getByRole('region', { name: '2023 - TEST 4' });
-  // nothing is said about a test nobody has started
-  await expect(third).not.toContainText('đã xem');
-  await expect(fourth).toContainText('đã xem 1/2');
-  await expect(third.getByRole('listitem')).toHaveCount(3);
-  await expect(third.getByRole('listitem').first()).toContainText('Chữa câu 161 - 175');
-  await expect(fourth.getByRole('listitem').first()).toContainText('Chữa câu 1 - 6');
-  await expect(fourth.getByRole('listitem').first()).toContainText('Part 1');
-  // the cover shows the question numbers, and an untouched video says nothing about being unwatched
-  await expect(third.getByRole('listitem').first()).toContainText('161–175');
+  const items = page.getByRole('listitem');
+  await expect(items).toHaveCount(5);
+  // as on YouTube: the picture, then the title and which test and part it is
+  await expect(items.filter({ hasText: '2023 - TEST 4' }).filter({ hasText: 'Chữa câu 1 - 6' })).toContainText('Part 1');
+  await expect(items.filter({ hasText: 'Chữa câu 7 - 31' })).toContainText('Đã xem');
+  // an untouched video says nothing about being unwatched
   await expect(page.getByText('Chưa xem')).toHaveCount(0);
   const next = page.getByRole('region', { name: 'Xem tiếp' });
   await expect(next).toContainText('Chữa câu 176 - 185');
   await expect(next).toContainText('Còn 15 phút');
-  // two short tests share one row
-  const [a, b] = [(await third.boundingBox())!, (await fourth.boundingBox())!];
-  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
   await page.screenshot({ path: testInfo.outputPath('courses.png'), animations: 'disabled' });
 
   // the parts are one dropdown, with each part there is, and it narrows the grid
@@ -54,9 +46,8 @@ test('videos are grouped by test, in part order, with the part on the picture', 
   await part.click();
   await expect(page.getByRole('option')).toHaveText(['Mọi Part', 'Part 1', 'Part 2', 'Part 7']);
   await page.getByRole('option', { name: 'Part 7' }).click();
-  await expect(third.getByRole('listitem')).toHaveCount(3);
-  await expect(fourth).toHaveCount(0);
+  await expect(items).toHaveCount(3);
   await part.click();
   await page.getByRole('option', { name: 'Mọi Part' }).click();
-  await expect(fourth.getByRole('listitem')).toHaveCount(2);
+  await expect(items).toHaveCount(5);
 });

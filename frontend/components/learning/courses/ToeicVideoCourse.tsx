@@ -17,11 +17,13 @@ import { BulkAccessModal } from './BulkAccessModal';
 import { toast } from '@/lib/toastStore';
 import { Cover } from './VideoCard';
 import { Select } from '@/components/ui/Select';
-import { ContinueCard, TestCard } from './TestCards';
+import { ContinueCard, VideoGrid } from './TestCards';
 import { LengthFiller } from './LengthFiller';
 import { LessonPlayer, type Progress } from './LessonPlayer';
 
 const card = 'rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]';
+/** A secondary action that still reads as a button on a busy background. */
+const strongQuiet = '!min-h-10 !text-sm !border-[var(--text-muted)] !bg-[var(--bg-card)] !text-[var(--text-primary)] hover:!bg-[var(--bg-subtle)] disabled:!border-[var(--border)]';
 /** The video named in the address (/courses?video=12), if any. */
 const videoInAddress = () => {
   const id = Number(new URLSearchParams(window.location.search).get('video'));
@@ -273,28 +275,28 @@ export function ToeicVideoCourse({
   return (
     <div className="space-y-4">
       {/* on the list the controls sit on a card with the page's name; beside a playing video they stay bare */}
-      <header className={`flex flex-wrap items-center gap-3 ${watching ? 'justify-between' : `${card} p-2`}`}>
+      <header className={`flex flex-wrap items-center gap-x-3 gap-y-3 ${watching ? 'justify-between' : `${card} p-3`}`}>
         {!watching && (
-          <div className="mr-auto flex items-center">
+          <div className="order-1 flex items-center">
             <h1 className="px-2 text-xl font-black tracking-tight text-[var(--text-primary)]">Video bài giảng</h1>
           </div>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className={`flex min-w-0 items-center gap-2 ${watching ? 'flex-wrap' : 'order-3 w-full'}`}>
           {watching ? (
             <button
               type="button"
               onClick={toGrid}
               aria-label="Quay lại danh sách video"
               title="Quay lại danh sách video"
-              className="-ml-2 inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-bold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] cursor-pointer"
+              className="-ml-2 inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Quay lại</span>
             </button>
           ) : (
             all.length > 0 && (
-              <>
-                {/* one row: the parts are a dropdown, grammar stays a button so it is seen */}
+              <div className="flex w-full min-w-0 items-center gap-2 overflow-x-auto pb-1">
+                {/* one group: the parts are a dropdown, grammar stays a button so it is seen, then the year and the test */}
                 {viewMode !== 'studio' && parts.length >= 2 && (
                   <Select
                     value={part === 'grammar' ? '' : String(part)}
@@ -321,14 +323,22 @@ export function ToeicVideoCourse({
                   </button>
                 )}
                 {filters(false)}
-              </>
+                {viewMode !== 'studio' && (
+                  <span className="ml-auto flex shrink-0 items-center gap-3 pl-2 text-sm font-semibold text-[var(--text-secondary)]">
+                    {(search || selectedYear !== null || selected !== null || part !== 'all') && (
+                      <button type="button" onClick={() => { setSearch(''); setYear(null); setPlaylist(null); setPart('all'); }} className="cursor-pointer rounded-full px-2 py-1 font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)]">Xóa lọc</button>
+                    )}
+                    <span className="tabular-nums">{shown.length} video</span>
+                  </span>
+                )}
+              </div>
             )
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`flex items-center gap-2 ${watching ? 'flex-wrap' : 'order-2 min-w-[16rem] flex-1'}`}>
           {!watching && every.length > 0 && (
-            <div className="relative w-full sm:w-48">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
               <input
                 type="search"
@@ -336,7 +346,7 @@ export function ToeicVideoCourse({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm video, đề..."
                 aria-label="Tìm kiếm video"
-                className="h-10 w-full rounded-full border border-[var(--border)] bg-[var(--bg-card)] pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none"
+                className="h-11 w-full rounded-full border-2 border-[var(--border)] bg-[var(--bg-card)] pl-10 pr-8 text-sm font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none"
               />
               {search && (
                 <button
@@ -655,36 +665,21 @@ export function ToeicVideoCourse({
                 )}
 
                 <div className="@container">
-                  {/* dense: a short test fills the gap a longer one leaves at the end of a row */}
-                  <div className="grid grid-flow-row-dense grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 @6xl:grid-cols-5">
-                    {[...tests, ...lessons].map(({ testName, videos }) => {
-                      const whole = inYear.filter((v) => v.testName === testName);
-                      return (
-                        <TestCard
-                          key={testName}
-                          testName={testName}
-                          videos={videos}
-                          seen={whole.filter((v) => v.watched).length}
-                          total={whole.length}
-                          tag={lessons.some((g) => g.testName === testName) ? 'Ngữ pháp' : undefined}
-                          // a chosen playlist is already named by the banner above
-                          heading={selected === null}
-                          check={isAdmin && picking && (
-                            <input
-                              type="checkbox"
-                              aria-label={`Chọn đề ${testName}`}
-                              checked={picked.has(testName)}
-                              onChange={(e) => setPicked((old) => { const next = new Set(old); if (e.target.checked) next.add(testName); else next.delete(testName); return next; })}
-                              className="h-4 w-4 cursor-pointer accent-[var(--brand)]"
-                            />
-                          )}
-                          thumbnailOf={thumbnailOf}
-                          onOpen={openVideo}
-                          menu={(v) => adminActions(v, true)}
-                        />
-                      );
-                    })}
-                  </div>
+                  <VideoGrid
+                    videos={[...tests, ...lessons].flatMap((g) => g.videos)}
+                    check={(v) => isAdmin && picking ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Chọn đề ${v.testName}`}
+                        checked={picked.has(v.testName)}
+                        onChange={(e) => setPicked((old) => { const next = new Set(old); if (e.target.checked) next.add(v.testName); else next.delete(v.testName); return next; })}
+                        className="h-4 w-4 cursor-pointer accent-[var(--brand)]"
+                      />
+                    ) : null}
+                    thumbnailOf={thumbnailOf}
+                    onOpen={openVideo}
+                    menu={(v) => adminActions(v, true)}
+                  />
                 </div>
                 {isAdmin && <LengthFiller videos={shown} onLength={onLength} />}
               </div>
@@ -702,7 +697,7 @@ export function ToeicVideoCourse({
                   </div>
                 </div>
 
-                <div className="space-y-3">
+                <div className={`${card} space-y-3 p-4`}>
                   <h2 className="text-lg font-extrabold leading-snug text-[var(--text-primary)]">{active.title}</h2>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
@@ -716,13 +711,13 @@ export function ToeicVideoCourse({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" aria-pressed={active.watched} onClick={() => setWatched(active, !active.watched)} className={`${quietButton} !min-h-9 !text-xs ${active.watched ? '!border-emerald-400 !text-emerald-700 dark:!text-emerald-300' : ''}`}>
+                      <button type="button" aria-pressed={active.watched} onClick={() => setWatched(active, !active.watched)} className={`${quietButton} ${strongQuiet} ${active.watched ? '!border-emerald-500 !bg-emerald-500/10 !text-emerald-700 dark:!text-emerald-300' : ''}`}>
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {active.watched ? 'Đã xem' : 'Đánh dấu đã xem'}
                       </button>
-                      <button type="button" disabled={position <= 0} onClick={() => switchVideo(shown[position - 1].id)} className={`${quietButton} !min-h-9 !text-xs`}>
+                      <button type="button" disabled={position <= 0} onClick={() => switchVideo(shown[position - 1].id)} className={`${quietButton} ${strongQuiet}`}>
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Trước
                       </button>
-                      <button type="button" disabled={position >= shown.length - 1} onClick={() => switchVideo(shown[position + 1].id)} className={`${primaryButton} !min-h-9 !text-xs`}>
+                      <button type="button" disabled={position >= shown.length - 1} onClick={() => switchVideo(shown[position + 1].id)} className={`${primaryButton} !min-h-10 !px-5 !text-sm`}>
                         Tiếp theo <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
