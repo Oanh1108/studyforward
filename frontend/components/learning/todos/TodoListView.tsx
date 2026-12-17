@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { todosApi, TodoItem } from '@/lib/todosApi';
+import { useT } from '@/lib/i18n/useT';
 import { ActiveTab } from '../types';
 
 const STORAGE_KEY = 'studyforward:todos-cache';
@@ -174,6 +175,7 @@ export function TodoListView({
 }: {
   onNavigate?: (tab: ActiveTab, params?: Record<string, unknown>) => void;
 }) {
+  const t = useT();
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -325,6 +327,54 @@ export function TodoListView({
     });
   };
 
+  const handleApplyQuickSchedule = async (kind: '20m' | '45m') => {
+    if (submitting) return;
+    const items: Array<{ title: string; note: string; priority: 'low' | 'medium' | 'high' }> =
+      kind === '20m'
+        ? [
+            { title: 'Ôn 15 từ vựng SRS', note: 'Ôn tập nhanh từ vựng đến hạn', priority: 'high' },
+            { title: '1 bài Dictation ngắn', note: 'Nghe và chép lại chính xác từng câu', priority: 'medium' },
+          ]
+        : [
+            { title: 'Ôn tập 20 từ vựng SRS hôm nay', note: 'Duy trì trí nhớ dài hạn với hệ thống lặp lại ngắt quãng', priority: 'high' },
+            { title: 'Luyện nghe chép chính tả 1 bài Dictation', note: 'Tập trung nghe nối âm và giới từ cuối câu', priority: 'medium' },
+            { title: 'Thực hành 15 phút Speaking cùng AI', note: 'Cải thiện phát âm và phản xạ giao tiếp', priority: 'medium' },
+          ];
+    setSubmitting(true);
+    setErrorMsg(null);
+    const due = presetToIso('today');
+    try {
+      const created = await Promise.all(
+        items.map((item) =>
+          todosApi.createTodo({
+            title: item.title,
+            note: item.note,
+            dueDate: due,
+            priority: item.priority,
+          }),
+        ),
+      );
+      updateTodos((prev) => [...created.reverse(), ...prev]);
+    } catch {
+      const nowIso = new Date().toISOString();
+      const fallbacks: TodoItem[] = items.map((item, idx) => ({
+        id: Math.abs(Date.now() + idx * 97),
+        userId: 0,
+        title: item.title,
+        note: item.note,
+        dueDate: due,
+        priority: item.priority,
+        isCompleted: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }));
+      updateTodos((prev) => [...fallbacks.reverse(), ...prev]);
+      setErrorMsg('Chưa đồng bộ được lên máy chủ — đã lưu tạm trên trình duyệt.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const toggleComplete = async (todo: TodoItem) => {
     const nextState = !todo.isCompleted;
     updateTodos((prev) =>
@@ -411,7 +461,7 @@ export function TodoListView({
             </div>
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-[#231F20]">
-                Kế hoạch Học tập
+                {t('Kế hoạch Học tập')}
               </h1>
               <p className="text-xs font-medium text-[#6E5A5D] sm:text-sm">{todayDisplay}</p>
             </div>
@@ -424,7 +474,7 @@ export function TodoListView({
               className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#8C2332] ring-1 ring-[#E8D0D3] shadow-sm transition-colors hover:bg-[#8C2332] hover:text-white hover:ring-[#8C2332] sm:text-sm"
             >
               <Plane className="h-4 w-4" aria-hidden="true" />
-              <span>Chuyến bay tập trung</span>
+              <span>{t('Chuyến bay tập trung')}</span>
             </button>
           )}
         </header>
@@ -473,8 +523,8 @@ export function TodoListView({
                         e.preventDefault();
                       }
                     }}
-                    placeholder="Thêm mục tiêu mới..."
-                    aria-label="Thêm mục tiêu học tập mới"
+                    placeholder={t('Thêm mục tiêu mới...')}
+                    aria-label={t('Thêm mục tiêu mới...')}
                     className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#231F20] placeholder:text-[#A39194] focus:outline-none"
                   />
                 </div>
@@ -491,7 +541,7 @@ export function TodoListView({
                         : 'cursor-pointer bg-[#8C2332] text-white shadow-sm hover:bg-[#761C29]'
                     }`}
                   >
-                    Thêm việc
+                    {t('Thêm việc')}
                   </button>
                 </div>
               </div>
@@ -499,7 +549,7 @@ export function TodoListView({
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#F4EAEB] pt-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-[#8E7A7D]">
-                    Ưu tiên:
+                    {t('Ưu tiên:')}
                   </span>
                   {(['low', 'medium', 'high'] as const).map((p) => {
                     const cfg = PRIORITY_CONFIG[p];
@@ -516,7 +566,7 @@ export function TodoListView({
                             : 'border-[#E8D8DA] bg-[#FAF5F6] text-[#6E5A5D] hover:bg-[#F3E9EA]'
                         }`}
                       >
-                        {cfg.label}
+                        {t(cfg.label)}
                       </button>
                     );
                   })}
@@ -529,10 +579,10 @@ export function TodoListView({
                     aria-label="Chọn hạn hoàn thành"
                     className="cursor-pointer rounded-lg border border-[#E8D8DA] bg-[#FAF5F6] px-2.5 py-1 text-xs font-semibold text-[#524345] focus:border-[#8C2332] focus:outline-none"
                   >
-                    <option value="today">Hôm nay</option>
-                    <option value="tomorrow">Ngày mai</option>
-                    <option value="weekend">Cuối tuần</option>
-                    <option value="none">Không hạn</option>
+                    <option value="today">{t('Hôm nay')}</option>
+                    <option value="tomorrow">{t('Ngày mai')}</option>
+                    <option value="weekend">{t('Cuối tuần')}</option>
+                    <option value="none">{t('Không hạn')}</option>
                   </select>
 
                   <button
@@ -546,7 +596,7 @@ export function TodoListView({
                     }`}
                   >
                     <FileText className="h-3 w-3" aria-hidden="true" />
-                    <span>+ Ghi chú</span>
+                    <span>{t('+ Ghi chú')}</span>
                   </button>
                 </div>
               </div>
@@ -593,7 +643,7 @@ export function TodoListView({
                           : 'text-[#5C494C] hover:text-[#231F20]'
                       }`}
                     >
-                      <span>{tab.label}</span>
+                      <span>{t(tab.label)}</span>
                       <span
                         className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
                           active ? 'bg-[#FCEEEF] text-[#8C2332]' : 'bg-white/60 text-[#6E5A5D]'
@@ -612,7 +662,7 @@ export function TodoListView({
                   onClick={() => void handleClearCompleted()}
                   className="cursor-pointer text-xs font-bold text-[#8C2332] hover:underline"
                 >
-                  Dọn việc đã xong
+                  {t('Dọn việc đã xong')}
                 </button>
               )}
             </div>
@@ -623,20 +673,46 @@ export function TodoListView({
                 Đang tải kế hoạch...
               </div>
             ) : filteredTodos.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#DFC7CA] bg-white/80 p-10 text-center">
-                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FBECEF] text-[#8C2332]">
+              <div className="rounded-2xl border border-dashed border-[#DFC7CA] bg-white/80 px-6 py-10 text-center">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FBECEF] text-[#8C2332]">
                   <Sparkles className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <p className="text-base font-bold text-[#231F20]">
                   {filter === 'completed'
-                    ? 'Chưa có nhiệm vụ nào hoàn thành'
-                    : 'Danh sách việc cần làm đang trống'}
+                    ? t('Chưa có nhiệm vụ nào hoàn thành')
+                    : t('Danh sách việc cần làm đang trống')}
                 </p>
                 <p className="mt-1 text-xs text-[#6E5A5D] sm:text-sm">
                   {filter === 'completed'
                     ? 'Hoàn thành nhiệm vụ ở tab Đang làm để tích lũy tiến độ.'
-                    : 'Nhập mục tiêu ở ô phía trên hoặc chọn nhanh gợi ý ở cột bên phải.'}
+                    : 'Nhập mục tiêu ở ô phía trên hoặc chọn nhanh gói lịch học bên dưới.'}
                 </p>
+                {todos.length === 0 && (
+                  <div className="mx-auto mt-5 grid max-w-lg grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleApplyQuickSchedule('20m')}
+                      className="cursor-pointer rounded-xl border border-rose-100 bg-white/80 p-3 text-left transition-colors hover:border-rose-300 hover:bg-rose-50/40 disabled:opacity-50"
+                    >
+                      <p className="text-xs font-extrabold text-[#8C2332]">Gói 20 phút (Nhẹ nhàng)</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#6E5A5D]">
+                        Ôn 15 từ vựng SRS + 1 bài Dictation ngắn
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleApplyQuickSchedule('45m')}
+                      className="cursor-pointer rounded-xl border border-rose-100 bg-white/80 p-3 text-left transition-colors hover:border-rose-300 hover:bg-rose-50/40 disabled:opacity-50"
+                    >
+                      <p className="text-xs font-extrabold text-[#8C2332]">Gói 45 phút (Tập trung)</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#6E5A5D]">
+                        Ôn 20 từ SRS + 1 bài Dictation + 15p Speaking AI
+                      </p>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -795,7 +871,7 @@ export function TodoListView({
 
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-white/80">
-                    TIẾN ĐỘ HÔM NAY
+                    {t('TIẾN ĐỘ HÔM NAY')}
                   </p>
                   <p className="text-lg font-extrabold tabular-nums leading-snug">
                     {stats.completed}/{stats.total} việc
@@ -804,9 +880,9 @@ export function TodoListView({
                     <Flame className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
                     <span className="tabular-nums">
                       {stats.total === 0
-                        ? 'Bắt đầu bằng 1 mục tiêu nhỏ'
+                        ? t('Bắt đầu bằng 1 mục tiêu nhỏ')
                         : stats.highActive === 0
-                          ? 'Đã xong việc ưu tiên cao'
+                          ? t('Đã xong việc ưu tiên cao')
                           : `Còn ${stats.highActive} việc ưu tiên cao`}
                     </span>
                   </p>
@@ -815,11 +891,11 @@ export function TodoListView({
             </div>
 
             {/* Study Goal Suggestions */}
-            <div className="rounded-2xl border border-[#EFE2E4] bg-white p-5 shadow-sm">
-              <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#6E5A5D]">
-                Gợi ý mục tiêu học tập
+            <div className="rounded-2xl border border-[#EFE2E4] bg-white p-4 shadow-sm">
+              <h2 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-[#6E5A5D]">
+                {t('Gợi ý mục tiêu học tập')}
               </h2>
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {STUDY_TEMPLATES.map((tpl) => {
                   const alreadyAdded = existingTitles.has(tpl.title);
                   const { Icon, bg } = TEMPLATE_ICON_MAP[tpl.iconKey];
@@ -832,7 +908,7 @@ export function TodoListView({
                       aria-label={
                         alreadyAdded ? `Đã thêm: ${tpl.title}` : `Thêm gợi ý: ${tpl.title}`
                       }
-                      className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors ${
+                      className={`flex w-full items-center justify-between gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${
                         alreadyAdded
                           ? 'cursor-default border-[#CBEAD5] bg-[#F4FBF6]'
                           : 'cursor-pointer border-[#F2E7E8] bg-[#FCF9F9] hover:border-[#DFC7CA] hover:bg-[#FAF1F2]'

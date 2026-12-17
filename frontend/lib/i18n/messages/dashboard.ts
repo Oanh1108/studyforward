@@ -63,4 +63,8 @@ export const dashboard: Messages = {
   'Đã ôn xong!': { ko: '복습 완료!', ja: '復習完了！', zh: '复习完成！', th: 'ทบทวนเสร็จแล้ว!' },
   'Học từ mới': { ko: '새 단어 학습', ja: '新しい単語を学ぶ', zh: '学习新词', th: 'เรียนคำใหม่' },
   'Thành tích của bạn': { ko: '나의 성과', ja: 'あなたの成果', zh: '你的成就', th: 'ผลงานของคุณ' },
+  'Đã chuyển sang khóa {lang}': { ko: '{lang} 코스로 전환했어요', ja: '{lang}コースに切り替えました', zh: '已切换到{lang}课程', th: 'เปลี่ยนเป็นคอร์ส{lang}แล้ว' },
+  'Còn {days} ngày đến {name}': { ko: '{name}까지 {days}일 남았습니다', ja: '{name}まであと{days}日', zh: '距离{name}还有 {days} 天', th: 'อีก {days} วันจะถึง{name}' },
+  'Hôm nay · {greeting}': { ko: '오늘 · {greeting}', ja: '今日 · {greeting}', zh: '今天 · {greeting}', th: 'วันนี้ · {greeting}' },
+  'Tết Nguyên Đán Đinh Mùi 2027': { ko: '2027 설날', ja: '2027年旧正月', zh: '2027 农历新年', th: 'ตรุษจีน 2027' },
 };

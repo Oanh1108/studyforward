@@ -18,6 +18,7 @@ import {
 import { studyBoardsApi } from '@/lib/studyBoardsApi';
 import { isTemplateKey, templateStorageKey } from '@/lib/studyBoardTemplates';
 import { Select } from '@/components/ui/Select';
+import { useT } from '@/lib/i18n/useT';
 import { BOARD_FILE_EXTENSION, BoardFileError, readBoardFile } from './boardFile';
 
 interface StudyBoardSummary {
@@ -115,6 +116,7 @@ export function StudyBoardManagerView({
 }: {
   onOpenBoard: (boardId: string) => void;
 }) {
+  const t = useT();
   const [boards, setBoards] = useState<StudyBoardSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -337,7 +339,7 @@ export function StudyBoardManagerView({
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <h1 className="truncate text-[20px] font-bold tracking-tight text-zinc-900">
-              Bảng học từ
+              {t('Bảng học từ')}
             </h1>
             <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-zinc-600">
               {boards.length} bảng
@@ -351,9 +353,9 @@ export function StudyBoardManagerView({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm tên bảng vẽ..."
-                aria-label="Tìm tên bảng vẽ"
-                className="h-9 w-full rounded-xl border border-transparent bg-zinc-100/80 pl-9 pr-8 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-rose-500 focus:bg-white focus:outline-none sm:text-sm"
+                placeholder={t('Tìm tên bảng vẽ...')}
+                aria-label={t('Tìm tên bảng vẽ...')}
+                className="h-9 w-full rounded-xl border border-transparent bg-zinc-100/80 pl-9 pr-8 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-rose-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-100 sm:text-sm"
               />
               {searchQuery && (
                 <button
@@ -383,7 +385,7 @@ export function StudyBoardManagerView({
               className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-60 sm:text-sm"
             >
               {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 text-zinc-500" />}
-              <span>Nhập file</span>
+              <span>{t('Nhập file')}</span>
             </button>
           </div>
         </div>
@@ -408,14 +410,14 @@ export function StudyBoardManagerView({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm tên bảng vẽ..."
             aria-label="Tìm tên bảng vẽ"
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-8 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-rose-500 focus:outline-none"
+            className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-8 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-100"
           />
         </div>
 
         {/* 2. Quick Start Template Strip */}
         <section aria-label="Bắt đầu nhanh từ mẫu" className="space-y-3">
           <h2 className="text-[13px] font-bold uppercase tracking-wider text-zinc-400">
-            Bắt đầu nhanh từ mẫu
+            {t('Bắt đầu nhanh từ mẫu')}
           </h2>
           <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             {QUICK_TEMPLATES.map((tpl) => {
@@ -426,7 +428,7 @@ export function StudyBoardManagerView({
                   type="button"
                   disabled={Boolean(creatingTemplate)}
                   onClick={() => void handleQuickCreateTemplate(tpl)}
-                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white text-left shadow-sm transition-all hover:border-rose-300 hover:shadow-md disabled:opacity-60"
+                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-sm disabled:opacity-60"
                 >
                   <div className="relative h-24 w-full border-b border-zinc-100" style={dotPaperStyle}>
                     {isBusy ? (
@@ -451,13 +453,13 @@ export function StudyBoardManagerView({
         {/* 3. My Boards 3-Column Grid */}
         <section aria-label="Bảng của tôi" className="space-y-3.5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-bold text-zinc-900 sm:text-lg">Bảng của tôi</h2>
+            <h2 className="text-base font-bold text-zinc-900 sm:text-lg">{t('Bảng của tôi')}</h2>
             <Select
               value={sortBy}
               onChange={(val) => setSortBy(val as BoardSort)}
               options={[
-                { value: 'recent', label: 'Mới cập nhật' },
-                { value: 'az', label: 'Tên A → Z' },
+                { value: 'recent', label: t('Mới cập nhật') },
+                { value: 'az', label: t('Tên A–Z') },
               ]}
               ariaLabel="Sắp xếp bảng"
               variant="filter"
@@ -471,7 +473,7 @@ export function StudyBoardManagerView({
                 <Search className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-zinc-900">Không tìm thấy bảng nào</p>
+                <p className="text-sm font-bold text-zinc-900">Không tìm thấy bảng vẽ phù hợp</p>
                 <p className="text-xs text-zinc-500">
                   Không có bảng vẽ nào khớp với &ldquo;{searchQuery.trim()}&rdquo;.
                 </p>
@@ -511,9 +513,9 @@ export function StudyBoardManagerView({
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={preview} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5">
-                          <PenTool className="h-5 w-5 text-zinc-300" aria-hidden="true" />
-                          <span className="text-xs font-medium text-zinc-400">Bảng trống</span>
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-500/80">
+                          <PenTool className="h-5 w-5" aria-hidden="true" />
+                          <span className="text-xs font-medium">{t('Bảng trống')}</span>
                         </div>
                       )}
                     </div>
@@ -537,7 +539,8 @@ export function StudyBoardManagerView({
                             e.stopPropagation();
                             setMenuBoardId(menuOpen ? null : board.id);
                           }}
-                          aria-label={`Tùy chọn bảng ${board.name}`}
+                          aria-label="Tùy chọn bảng"
+                          title="Tùy chọn bảng"
                           aria-haspopup="menu"
                           aria-expanded={menuOpen}
                           className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
@@ -598,16 +601,16 @@ export function StudyBoardManagerView({
                 type="button"
                 onClick={() => setShowCreateModal(true)}
                 aria-label="Tạo bảng mới"
-                className="group flex h-full min-h-[234px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 bg-[#FCFCFC] p-5 text-center transition-colors hover:border-rose-300 hover:bg-rose-50/30"
+                className="group flex h-full min-h-[234px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 bg-[#FCFCFC] p-5 text-center transition-colors hover:border-rose-300 hover:bg-rose-50/40"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500 transition-colors group-hover:bg-rose-50 group-hover:text-rose-600">
                   <Plus className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="text-sm font-bold text-zinc-700 group-hover:text-rose-600">
-                  + Tạo bảng mới
+                  {t('+ Tạo bảng mới')}
                 </span>
                 <span className="text-xs text-zinc-400">
-                  Không gian vẽ tự do & sơ đồ tư duy
+                  {t('Không gian vẽ tự do & sơ đồ tư duy')}
                 </span>
               </button>
             </div>

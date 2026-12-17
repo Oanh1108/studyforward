@@ -8,6 +8,7 @@ import { messagingApi, type Contact, type Overview } from '@/lib/messagingApi';
 import { timeLabel } from '@/lib/messages';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toastStore';
+import { useT } from '@/lib/i18n/useT';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { Avatar } from '../leaderboard/Avatar';
 import { focusRing, primaryButton, quietButton } from '../dictation/PracticeParts';
@@ -64,6 +65,7 @@ function ContactRow({ contact, active, onOpen }: { contact: Contact; active: boo
 
 /** Friends and support on the left, the chosen chat on the right; on a phone one of the two at a time. */
 export function MessagesView() {
+  const t = useT();
   const [data, setData] = useState<Overview | null>(null);
   const [failed, setFailed] = useState('');
   const [openId, setOpenId] = useState<number | null>(0);
@@ -276,7 +278,7 @@ export function MessagesView() {
       <aside aria-label="Danh sách trò chuyện" className={`w-full min-w-0 flex-col border-r border-zinc-100 bg-white lg:flex lg:w-[310px] lg:shrink-0 ${open || inRoom ? 'hidden' : 'flex'}`}>
         {/* Header sạch: tiêu đề Giao lưu + 2 nút icon tròn nhỏ */}
         <div className="flex h-16 shrink-0 items-center justify-between gap-2 px-4">
-          <h1 className="text-xl font-black tracking-tight text-zinc-900">Giao lưu</h1>
+          <h1 className="text-xl font-black tracking-tight text-zinc-900">{t('Giao lưu')}</h1>
           <div className="flex items-center gap-1.5">
             {data?.isAdmin ? (
               <>
@@ -392,7 +394,7 @@ export function MessagesView() {
 
           {!needle && filterTab !== 'unread' && (
             <div>
-              <h2 className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Cộng đồng</h2>
+              <h2 className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">{t('Cộng đồng')}</h2>
               <button
                 type="button"
                 onClick={() => setOpenId(0)}
@@ -415,7 +417,7 @@ export function MessagesView() {
           {section('Tin nhắn trực tiếp', others)}
           {strangers.length > 0 && (
             <div>
-              <h2 className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Người dùng</h2>
+              <h2 className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-zinc-400">{t('Người dùng')}</h2>
               <ul className="space-y-0.5">
                 {strangers.map((p) => (
                   <li key={p.id}>

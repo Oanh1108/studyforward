@@ -182,7 +182,7 @@ export function NewsView({ switcher, note }: { switcher: ReactNode; note: ReactN
           <p role="status" className="flex items-center justify-center gap-2 p-10 text-sm font-semibold text-[var(--text-secondary)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Đang lấy báo mới...</p>
         )
       ) : (
-        <ul aria-label="Bài báo mới" className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        <ul aria-label="Bài báo mới" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {articles.map((a) => (
             <li key={a.id}>
               <button type="button" onClick={() => show({ id: a.id })} className={`${card} group flex h-full w-full cursor-pointer flex-col overflow-hidden !rounded-2xl text-left hover:border-[var(--brand)] ${focusRing}`}>

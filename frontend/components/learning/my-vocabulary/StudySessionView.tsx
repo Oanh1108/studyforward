@@ -1138,11 +1138,61 @@ export function StudySessionView({
   // Audio voice available check
   const audioVoiceAvailable = isAudioSupported(currentLanguage);
 
-  return (
-    <div className={`w-full ${
-      // studying and the summary share one full-width frame
-      phase === 'setup' ? 'max-w-6xl my-auto' : 'min-h-[calc(100vh-2rem)] sm:min-h-[85vh] mt-2 sm:mt-6'
-    } shrink-0 mx-auto flex flex-col bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden animate-fade-in select-none`}>
+  return phase === 'setup' ? (
+    <div className="min-h-screen w-full animate-fade-in select-none">
+      <StudySetup
+        loading={isFetchingWords}
+        progress={progressOf(currentPool.filter((w) => !w.language || w.language === currentLanguage))}
+        languageName={langInfo.name}
+        phoneticsLabel={currentLanguage === 'ja' ? 'Hiện Furigana' : 'Hiện phiên âm'}
+        audioAvailable={audioVoiceAvailable}
+        resume={
+          savedSessionToResume && {
+            position: savedSessionToResume.currentIndex + 1,
+            total: savedSessionToResume.deck.length,
+            mode: savedSessionToResume.mode,
+            onResume: () => resumeSavedSession(savedSessionToResume),
+            onDiscard: discardSavedSession,
+          }
+        }
+        mode={studyMode}
+        onMode={setStudyMode}
+        quizPossible={quizPossible}
+        folders={compatibleFolders}
+        shownFolders={folderList}
+        selectedFolderIds={selectedFolderIds}
+        onSelectFolders={setSelectedFolderIds}
+        includeUnassigned={includeUnassigned}
+        onIncludeUnassigned={setIncludeUnassigned}
+        unassignedCount={unassignedCount}
+        folderQuery={folderQuery}
+        onFolderQuery={setFolderQuery}
+        scope={scope}
+        onScope={setScope}
+        folderWordCount={folderFilteredWords.length}
+        readyCount={validWords.length}
+        deckSize={deckSize}
+        countOptions={countOptions}
+        shownCount={shownCount}
+        onCount={setWordCountSetting}
+        wordsWithoutMeaning={invalidWordsWithoutMeaning.length}
+        isReversed={isReversed}
+        onReversed={setIsReversed}
+        showPhonetics={showPhonetics}
+        onPhonetics={setShowPhonetics}
+        isShuffled={isShuffled}
+        onShuffled={setIsShuffled}
+        quizType={quizType}
+        onQuizType={setQuizType}
+        synonymTestMode={synonymTestMode}
+        onSynonymTestMode={setSynonymTestMode}
+        previewWords={folderFilteredWords}
+        onBack={() => onClose?.()}
+        onStart={() => startSession()}
+      />
+    </div>
+  ) : (
+    <div className="w-full min-h-[calc(100vh-2rem)] sm:min-h-[85vh] mt-2 sm:mt-6 shrink-0 mx-auto flex flex-col bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden animate-fade-in select-none">
         {/* ========================================================
             TOP HEADER BAR (Dedicated, distraction-free)
            ======================================================== */}
@@ -1155,9 +1205,7 @@ export function StudySessionView({
             )}
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
-                {phase === 'setup'
-                  ? `Học từ vựng (${langInfo.name})`
-                  : phase === 'studying'
+                {phase === 'studying'
                   ? `${
                       studyMode === 'flashcard'
                         ? 'Thẻ ghi nhớ Flashcard'
@@ -1225,60 +1273,7 @@ export function StudySessionView({
         {/* ========================================================
             MODAL BODY
            ======================================================== */}
-        <div className={`p-4 ${phase === 'setup' ? 'sm:px-6 sm:py-3' : 'sm:p-6'} overflow-y-auto flex-1 flex flex-col justify-center`}>
-          {/* ========================================================
-              PHASE 1: SETUP
-             ======================================================== */}
-          {phase === 'setup' && (
-            <StudySetup
-              loading={isFetchingWords}
-              progress={progressOf(currentPool.filter((w) => !w.language || w.language === currentLanguage))}
-              languageName={langInfo.name}
-              phoneticsLabel={currentLanguage === 'ja' ? 'Hiện Furigana' : 'Hiện phiên âm'}
-              audioAvailable={audioVoiceAvailable}
-              resume={
-                savedSessionToResume && {
-                  position: savedSessionToResume.currentIndex + 1,
-                  total: savedSessionToResume.deck.length,
-                  mode: savedSessionToResume.mode,
-                  onResume: () => resumeSavedSession(savedSessionToResume),
-                  onDiscard: discardSavedSession,
-                }
-              }
-              mode={studyMode}
-              onMode={setStudyMode}
-              quizPossible={quizPossible}
-              folders={compatibleFolders}
-              shownFolders={folderList}
-              selectedFolderIds={selectedFolderIds}
-              onSelectFolders={setSelectedFolderIds}
-              includeUnassigned={includeUnassigned}
-              onIncludeUnassigned={setIncludeUnassigned}
-              unassignedCount={unassignedCount}
-              folderQuery={folderQuery}
-              onFolderQuery={setFolderQuery}
-              scope={scope}
-              onScope={setScope}
-              folderWordCount={folderFilteredWords.length}
-              readyCount={validWords.length}
-              deckSize={deckSize}
-              countOptions={countOptions}
-              shownCount={shownCount}
-              onCount={setWordCountSetting}
-              wordsWithoutMeaning={invalidWordsWithoutMeaning.length}
-              isReversed={isReversed}
-              onReversed={setIsReversed}
-              showPhonetics={showPhonetics}
-              onPhonetics={setShowPhonetics}
-              isShuffled={isShuffled}
-              onShuffled={setIsShuffled}
-              quizType={quizType}
-              onQuizType={setQuizType}
-              synonymTestMode={synonymTestMode}
-              onSynonymTestMode={setSynonymTestMode}
-              onStart={() => startSession()}
-            />
-          )}
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col justify-center">
 
           {/* ========================================================
               PHASE 2: STUDYING

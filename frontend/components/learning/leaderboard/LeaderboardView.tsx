@@ -18,6 +18,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { daysLeft, leaderboardApi, type Leaderboard, type Period, type Standing } from '@/lib/leaderboardApi';
+import { useT } from '@/lib/i18n/useT';
 import { useTetMusicContext } from '../tet/useTetMusic';
 import { Avatar } from './Avatar';
 
@@ -75,10 +76,12 @@ function GlassPodium({
   top,
   onInvite,
   copied,
+  t,
 }: {
   top: Standing[];
   onInvite: () => void;
   copied: boolean;
+  t: (s: string, vars?: Record<string, string | number>) => string;
 }) {
   return (
     <ol className="mt-6 grid w-full grid-cols-3 items-end gap-2.5 sm:gap-3" aria-label="Bục dẫn đầu">
@@ -104,7 +107,7 @@ function GlassPodium({
                   <Avatar name={who.name} src={who.avatar} className={`relative ${avatarSize}`} />
                 </div>
                 <p className="mt-2 w-full max-w-[110px] truncate text-sm font-extrabold text-white">
-                  {who.isMe ? 'Bạn' : who.name}
+                  {who.isMe ? t('Bạn') : who.name}
                 </p>
                 <p className="text-xs font-bold tabular-nums text-amber-200/90">
                   {who.xp.toLocaleString('vi-VN')} XP
@@ -121,7 +124,7 @@ function GlassPodium({
                   {copied ? <Check className="h-4 w-4 text-emerald-300" /> : '?'}
                 </span>
                 <p className="mt-1.5 text-[11px] font-medium leading-tight text-white/60 group-hover:text-white/90">
-                  {copied ? 'Đã chép link!' : 'Còn trống'}
+                  {copied ? t('Đã chép link!') : t('Còn trống')}
                 </p>
               </button>
             )}
@@ -130,7 +133,7 @@ function GlassPodium({
             >
               <span className="text-xl font-black tabular-nums text-white sm:text-2xl">{place}</span>
               <span className={`mt-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeStyle}`}>
-                {roleLabel}
+                {t(roleLabel)}
               </span>
             </div>
           </li>
@@ -141,6 +144,7 @@ function GlassPodium({
 }
 
 export function LeaderboardView() {
+  const t = useT();
   const holiday = useTetMusicContext()?.activeHoliday ?? null;
   const [period, setPeriod] = useState<Period>('week');
   const [board, setBoard] = useState<Leaderboard | null>(null);
@@ -218,28 +222,28 @@ export function LeaderboardView() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-amber-100 backdrop-blur-md">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              {holiday ? `Giải đấu ${holiday.shortName}` : 'Giải đấu StudyForward'}
+              {holiday ? t('Giải đấu {name}', { name: holiday.shortName }) : t('Giải đấu StudyForward')}
             </span>
             {shown?.endsOn && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs font-semibold text-white/80 backdrop-blur-md">
                 <Clock className="h-3.5 w-3.5 text-white/70" aria-hidden="true" />
-                Còn {daysLeft(shown.endsOn)} ngày
+                {t('Còn {n} ngày', { n: daysLeft(shown.endsOn) })}
               </span>
             )}
           </div>
 
           <div className="mt-6 text-center sm:text-left">
             <h1 className="text-[26px] font-extrabold tracking-tight text-white sm:text-[32px]">
-              {activePeriodMeta.heading}
+              {t(activePeriodMeta.heading)}
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-white/65 sm:text-sm">
-              {activePeriodMeta.desc}
+              {t(activePeriodMeta.desc)}
             </p>
           </div>
         </div>
 
         {!failed && shown ? (
-          <GlassPodium top={shown.top} onInvite={() => void copyInviteLink()} copied={copiedInvite} />
+          <GlassPodium top={shown.top} onInvite={() => void copyInviteLink()} copied={copiedInvite} t={t} />
         ) : (
           <div className="h-44" />
         )}
@@ -252,13 +256,13 @@ export function LeaderboardView() {
       >
         {failed ? (
           <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-12 text-center">
-            <p className="text-sm font-semibold text-zinc-700">Chưa tải được bảng xếp hạng.</p>
+            <p className="text-sm font-semibold text-zinc-700">{t('Chưa tải được bảng xếp hạng.')}</p>
             <button
               type="button"
               onClick={() => load(period)}
               className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-rose-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-rose-700"
             >
-              <RefreshCw className="h-4 w-4" /> Thử lại
+              <RefreshCw className="h-4 w-4" /> {t('Thử lại')}
             </button>
           </div>
         ) : !shown || !me ? (
@@ -271,7 +275,7 @@ export function LeaderboardView() {
             <div className="shrink-0 space-y-4 border-b border-zinc-100 bg-gradient-to-r from-rose-50/70 via-white to-amber-50/40 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-zinc-500">
-                  Bảng xếp hạng & Tiến độ
+                  {t('Bảng xếp hạng & Tiến độ')}
                 </h2>
 
                 <div
@@ -293,7 +297,7 @@ export function LeaderboardView() {
                             : 'text-zinc-600 hover:text-zinc-900'
                         }`}
                       >
-                        {p.label}
+                        {t(p.label)}
                       </button>
                     );
                   })}
@@ -304,7 +308,7 @@ export function LeaderboardView() {
                 <div className="flex min-w-0 flex-1 items-center gap-4">
                   <div className="flex shrink-0 flex-col items-center justify-center rounded-2xl bg-zinc-900 px-3.5 py-2 text-white">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                      Hạng
+                      {t('Hạng')}
                     </span>
                     <span className="text-xl font-black tabular-nums leading-tight">
                       {me.ranked && !me.hidden && me.rank ? me.rank : '–'}
@@ -314,12 +318,12 @@ export function LeaderboardView() {
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-extrabold tabular-nums text-zinc-900">
-                        {me.xp.toLocaleString('vi-VN')} / {DAILY_CAP_XP} XP hôm nay
+                        {t('{xp} / {cap} XP hôm nay', { xp: me.xp.toLocaleString('vi-VN'), cap: DAILY_CAP_XP })}
                       </span>
                       {myStreak > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-800">
                           <Flame className="h-3 w-3 fill-amber-500 text-amber-500" aria-hidden="true" />
-                          Chuỗi {myStreak} ngày
+                          {t('Chuỗi {n} ngày', { n: myStreak })}
                         </span>
                       )}
                     </div>
@@ -333,14 +337,14 @@ export function LeaderboardView() {
 
                     <p className="text-xs font-medium text-zinc-600">
                       {!me.ranked
-                        ? 'Tài khoản quản trị không tham gia xếp hạng.'
+                        ? t('Tài khoản quản trị không tham gia xếp hạng.')
                         : me.hidden
-                          ? 'Bạn đang ẩn tên khỏi bảng xếp hạng công khai.'
+                          ? t('Bạn đang ẩn tên khỏi bảng xếp hạng công khai.')
                           : me.rank === 1
-                            ? 'Đang dẫn đầu — thêm 20 XP để tạo cách biệt an toàn.'
+                            ? t('Đang dẫn đầu — thêm 20 XP để tạo cách biệt an toàn.')
                             : me.next
-                              ? `Chỉ cách ${me.next.name} đúng ${me.next.xp.toLocaleString('vi-VN')} XP`
-                              : 'Hoàn thành 1 bài học để ghi danh lên bảng xếp hạng.'}
+                              ? t('Chỉ cách {name} đúng {xp} XP', { name: me.next.name, xp: me.next.xp.toLocaleString('vi-VN') })
+                              : t('Hoàn thành 1 bài học để ghi danh lên bảng xếp hạng.')}
                     </p>
                   </div>
                 </div>
@@ -349,7 +353,7 @@ export function LeaderboardView() {
                   href="/dictation"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-rose-700"
                 >
-                  Luyện ngay <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  {t('Luyện ngay')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -398,8 +402,8 @@ export function LeaderboardView() {
               ) : (
                 <div className="p-5 sm:p-6">
                   <div className="mb-3.5 flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-zinc-900">Cách tích XP nhanh hôm nay</h3>
-                    <span className="text-xs text-zinc-400">Chưa có người chơi ở hạng 4 trở đi</span>
+                    <h3 className="text-sm font-bold text-zinc-900">{t('Cách tích XP nhanh hôm nay')}</h3>
+                    <span className="text-xs text-zinc-400">{t('Chưa có người chơi ở hạng 4 trở đi')}</span>
                   </div>
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <Link
@@ -412,9 +416,9 @@ export function LeaderboardView() {
                         </span>
                         <div>
                           <p className="text-sm font-bold text-zinc-900 group-hover:text-rose-700">
-                            Chép chính tả
+                            {t('Chép chính tả')}
                           </p>
-                          <p className="text-xs text-zinc-500">Hoàn thành 1 bài nghe</p>
+                          <p className="text-xs text-zinc-500">{t('Hoàn thành 1 bài nghe')}</p>
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-extrabold tabular-nums text-emerald-700">
@@ -432,9 +436,9 @@ export function LeaderboardView() {
                         </span>
                         <div>
                           <p className="text-sm font-bold text-zinc-900 group-hover:text-rose-700">
-                            Shadowing 5 câu
+                            {t('Shadowing 5 câu')}
                           </p>
-                          <p className="text-xs text-zinc-500">Luyện phát âm cùng AI</p>
+                          <p className="text-xs text-zinc-500">{t('Luyện phát âm cùng AI')}</p>
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-extrabold tabular-nums text-emerald-700">
@@ -452,9 +456,9 @@ export function LeaderboardView() {
                         </span>
                         <div>
                           <p className="text-sm font-bold text-zinc-900 group-hover:text-rose-700">
-                            Ôn thẻ Sổ Tay
+                            {t('Ôn thẻ Sổ Tay')}
                           </p>
-                          <p className="text-xs text-zinc-500">Ghi nhớ nhanh kiến thức</p>
+                          <p className="text-xs text-zinc-500">{t('Ghi nhớ nhanh kiến thức')}</p>
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-extrabold tabular-nums text-emerald-700">
@@ -473,13 +477,13 @@ export function LeaderboardView() {
                         </span>
                         <div>
                           <p className="text-sm font-bold text-zinc-900 group-hover:text-rose-700">
-                            {copiedInvite ? 'Đã sao chép link mời!' : 'Mời bạn cùng đua'}
+                            {copiedInvite ? t('Đã sao chép link mời!') : t('Mời bạn cùng đua')}
                           </p>
-                          <p className="text-xs text-zinc-500">Chia sẻ link giải đấu</p>
+                          <p className="text-xs text-zinc-500">{t('Chia sẻ link giải đấu')}</p>
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700">
-                        Cùng đua
+                        {t('Cùng đua')}
                       </span>
                     </button>
                   </div>
@@ -491,7 +495,7 @@ export function LeaderboardView() {
             <div className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-zinc-100 bg-[#FAFAFA] px-5 py-3.5 text-xs text-zinc-600 sm:text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="tabular-nums">
-                  {shown.players} người đang đua · tối đa {DAILY_CAP_XP} XP / ngày
+                  {t('{n} người đang đua · tối đa {cap} XP / ngày', { n: shown.players, cap: DAILY_CAP_XP })}
                 </span>
                 <span aria-hidden="true" className="text-zinc-300">·</span>
                 <button
@@ -499,7 +503,7 @@ export function LeaderboardView() {
                   onClick={() => void copyInviteLink()}
                   className="cursor-pointer font-bold text-rose-600 hover:underline"
                 >
-                  {copiedInvite ? 'Đã chép link mời' : 'Mời bạn đua cùng'}
+                  {copiedInvite ? t('Đã chép link mời') : t('Mời bạn đua cùng')}
                 </button>
               </div>
 
@@ -508,7 +512,7 @@ export function LeaderboardView() {
                   title="Ẩn/hiện tên thật của bạn trên bảng xếp hạng công khai"
                   className="flex cursor-pointer select-none items-center gap-2.5 font-semibold text-zinc-700"
                 >
-                  <span>Hiện tên tôi</span>
+                  <span>{t('Hiện tên tôi')}</span>
                   <button
                     type="button"
                     role="switch"

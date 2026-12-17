@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
 import { getLanguageInfo, type SupportedLanguage } from '@/lib/languages';
+import { translate } from '@/lib/i18n';
 import { toast } from '@/lib/toastStore';
 
 /** Changing language is moving to another course: it opens on that course's home. */
@@ -12,7 +13,9 @@ export function useSwitchCourse() {
   return async (language: SupportedLanguage) => {
     if (language === currentLanguage) return;
     await switchLanguage(language);
-    toast.success(`Đã chuyển sang khóa ${getLanguageInfo(language).name}`);
+    const info = getLanguageInfo(language);
+    const langLabel = language === 'en' ? info.name : info.nativeName;
+    toast.success(translate(language, 'Đã chuyển sang khóa {lang}', { lang: langLabel }));
     router.push('/dashboard');
   };
 }

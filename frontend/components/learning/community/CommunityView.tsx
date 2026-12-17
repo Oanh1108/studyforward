@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { EyeOff, Loader2 } from 'lucide-react';
 import { studyGroupsApi, type GroupList as Listing } from '@/lib/studyGroupsApi';
+import { useT } from '@/lib/i18n/useT';
 import { focusRing } from '../dictation/PracticeParts';
 import { StudyRoomView } from './StudyRoomView';
 import { GroupList } from './groups/GroupList';
@@ -14,6 +15,7 @@ type View = 'public' | 'mine';
 
 /** The study room in its two forms: the public one, open to every learner, and the private groups. */
 export function CommunityView() {
+  const t = useT();
   const [view, setView] = useState<View>('public');
   const [code, setCode] = useState<string | null>(null);
   const [listing, setListing] = useState<Listing | null>(null);
@@ -67,8 +69,8 @@ export function CommunityView() {
   );
   const tabs = (
     <div role="group" aria-label="Kiểu phòng học" className="inline-flex items-center rounded-full bg-zinc-100 p-1">
-      {tab('public', 'Phòng chung')}
-      {tab('mine', 'Nhóm của tôi', invitations)}
+      {tab('public', t('Phòng chung'))}
+      {tab('mine', t('Nhóm của tôi'), invitations)}
     </div>
   );
 
@@ -93,7 +95,7 @@ export function CommunityView() {
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-100 pb-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-black tracking-tight text-zinc-900">Nhóm học riêng</h1>
+            <h1 className="text-2xl font-black tracking-tight text-zinc-900">{t('Nhóm học riêng')}</h1>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-600">
               <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
               {listing?.groups.length ?? 0} nhóm của bạn

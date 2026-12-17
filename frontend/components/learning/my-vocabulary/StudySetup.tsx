@@ -1,70 +1,55 @@
 "use client";
 
-/** The screen before a vocabulary session: why keep going on one side; on the other the mode, the words, the rest folded away. */
-
-import { useState, type ReactNode } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Check, ChevronDown, Folder, Headphones, Info, Keyboard, Layers, ListChecks, Loader2, Lock, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { Select } from '@/components/ui/Select';
-import { VocabHeroIllustration } from './VocabIllustrations';
-import { StudyCover } from './StudyCover';
-import type { VocabularyFolder } from '@/lib/myVocabApi';
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Folder,
+  Loader2,
+  Play,
+  RotateCcw,
+} from 'lucide-react';
+import type { MyVocabularyWord, VocabularyFolder } from '@/lib/myVocabApi';
 import type { QuizType, StudyMode, StudyScope, VocabProgress, WordCountOption } from '@/lib/vocabStudy';
+import { Select } from '@/components/ui/Select';
+import { useT } from '@/lib/i18n/useT';
 import type { SynonymTestMode } from './StudySessionView';
 
-const MODES = [
-  { key: 'flashcard' as const, Icon: Layers, title: 'Flashcard', desc: 'Lật thẻ xem nghĩa, đánh giá 4 mức nhớ', tint: 'bg-[#dbeafe] text-[#1d4ed8] dark:bg-[#3b82f6]/20 dark:text-[#93c5fd]' },
-  { key: 'quiz' as const, Icon: ListChecks, title: 'Trắc nghiệm', desc: 'Chọn 1 trong 4 đáp án đúng', tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
-  { key: 'typing' as const, Icon: Keyboard, title: 'Luyện gõ', desc: 'Nhìn nghĩa rồi gõ lại từ', tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
-  { key: 'listening' as const, Icon: Headphones, title: 'Nghe & Viết', desc: 'Nghe phát âm và gõ lại đúng chính tả', tint: 'bg-[#ede9fe] text-[#6d28d9] dark:bg-[#8b5cf6]/20 dark:text-[#c4b5fd]' },
+const MODES: {
+  key: StudyMode;
+  title: string;
+  desc: string;
+}[] = [
+  { key: 'flashcard', title: 'Flashcard', desc: 'Lật thẻ xem nghĩa, đánh giá 4 mức nhớ' },
+  { key: 'quiz', title: 'Trắc nghiệm', desc: 'Chọn 1 trong 4 đáp án đúng' },
+  { key: 'typing', title: 'Luyện gõ', desc: 'Nhìn nghĩa rồi gõ lại từ' },
+  { key: 'listening', title: 'Nghe & Viết', desc: 'Nghe phát âm và gõ lại đúng chính tả' },
 ];
 
-/** The parts of the progress bar: exact colours, so they stay apart under every theme. */
-const PROGRESS = [
-  { key: 'mastered' as const, label: 'Đã thuộc', color: '#22a06b' },
-  { key: 'learning' as const, label: 'Đang học', color: '#f59e0b' },
-  { key: 'fresh' as const, label: 'Từ mới', color: '#7cb0e8' },
-];
-
-const SYNONYM_MODES: { value: SynonymTestMode; label: string }[] = [
-  { value: 'none', label: 'Không kiểm tra' },
-  { value: 'one', label: 'Nhập một từ' },
-  { value: 'all', label: 'Nhập tất cả từ' },
-];
-
-const QUIZ_TYPES: { value: QuizType; label: string }[] = [
-  { value: 'meaning', label: 'Chọn nghĩa' },
-  { value: 'synonym', label: 'Đồng nghĩa' },
-  { value: 'antonym', label: 'Trái nghĩa' },
-  { value: 'mixed', label: 'Trộn cả 3' },
-];
-
-const SCOPES: { value: StudyScope; label: string }[] = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'new', label: 'Từ mới' },
-  { value: 'learning', label: 'Chưa nhớ' },
-  { value: 'due', label: 'Đến hạn ôn' },
-];
-
-const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9F1239]';
 
 export interface StudySetupProps {
-  /** True while the words are still on their way. */
   loading: boolean;
-  /** Every word of this language, by how well it is known. */
   progress: VocabProgress;
   languageName: string;
   phoneticsLabel: string;
   audioAvailable: boolean;
 
-  /** A session left unfinished, if there is one. */
-  resume: { position: number; total: number; mode: StudyMode; onResume: () => void; onDiscard: () => void } | null;
+  resume: {
+    position: number;
+    total: number;
+    mode: StudyMode;
+    onResume: () => void;
+    onDiscard: () => void;
+  } | null;
 
   mode: StudyMode;
   onMode: (mode: StudyMode) => void;
   quizPossible: boolean;
 
-  /** Every folder of this language, and those the search box lets through (folders with words first). */
   folders: VocabularyFolder[];
   shownFolders: VocabularyFolder[];
   selectedFolderIds: number[];
@@ -77,7 +62,6 @@ export interface StudySetupProps {
 
   scope: StudyScope;
   onScope: (scope: StudyScope) => void;
-  /** Words in the chosen folders before the scope is applied, and after it. */
   folderWordCount: number;
   readyCount: number;
   deckSize: number;
@@ -97,380 +81,531 @@ export interface StudySetupProps {
   synonymTestMode: SynonymTestMode;
   onSynonymTestMode: (value: SynonymTestMode) => void;
 
+  previewWords?: MyVocabularyWord[];
+  onBack?: () => void;
   onStart: () => void;
 }
 
-function Disclosure({ id, open, onToggle, summary, action, children }: { id: string; open: boolean; onToggle: () => void; summary: ReactNode; action: ReactNode; children: ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-sm">
-      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-4 text-left text-sm ${ring}`}>
-        <span className="flex min-w-0 flex-1 items-center gap-2">{summary}</span>
-        <span className="flex min-w-0 shrink items-center gap-1.5">
-          {action}
-          <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform ${open ? 'rotate-180' : ''}`} />
-        </span>
-      </button>
-      {open && (
-        <div id={id} className="space-y-3 border-t border-[var(--border)] px-3 py-2">
-          {children}
+function ModeMiniPreview({ mode }: { mode: StudyMode }) {
+  if (mode === 'flashcard') {
+    return (
+      <div className="relative flex h-24 w-full items-center justify-center">
+        <div className="h-14 w-28 -rotate-6 rounded-xl border border-stone-200 bg-white/80 shadow-xs" />
+        <div className="absolute flex h-14 w-28 rotate-2 items-center justify-between rounded-xl border border-stone-200/90 bg-white px-3 shadow-sm">
+          <span className="text-xs font-extrabold text-[#1F1215]">Word</span>
+          <span className="text-xs font-bold text-[#9F1239]">→</span>
         </div>
-      )}
+      </div>
+    );
+  }
+  if (mode === 'quiz') {
+    return (
+      <div className="flex h-24 w-full flex-col justify-center gap-1.5 px-6">
+        <div className="flex h-4 items-center justify-between rounded-md border border-stone-200/80 bg-white px-2">
+          <span className="h-1.5 w-12 rounded-full bg-stone-200" />
+          <span className="text-[9px] font-bold text-stone-400">A</span>
+        </div>
+        <div className="flex h-4 items-center justify-between rounded-md border border-emerald-300 bg-emerald-50 px-2">
+          <span className="h-1.5 w-14 rounded-full bg-emerald-500/60" />
+          <Check className="h-2.5 w-2.5 text-emerald-600" />
+        </div>
+        <div className="flex h-4 items-center justify-between rounded-md border border-stone-200/80 bg-white px-2">
+          <span className="h-1.5 w-10 rounded-full bg-stone-200" />
+          <span className="text-[9px] font-bold text-stone-400">C</span>
+        </div>
+      </div>
+    );
+  }
+  if (mode === 'typing') {
+    return (
+      <div className="flex h-24 w-full flex-col items-center justify-center gap-2 px-5">
+        <div className="flex h-7 w-full items-center gap-1 rounded-lg border border-stone-300/80 bg-white px-2.5 shadow-2xs">
+          <span className="text-[11px] font-bold text-[#1F1215]">eff</span>
+          <span className="h-3.5 w-0.5 animate-pulse bg-[#9F1239]" />
+        </div>
+        <div className="flex gap-1">
+          {['E', 'F', 'C', 'T'].map((k) => (
+            <span
+              key={k}
+              className="flex h-4 w-5 items-center justify-center rounded border border-stone-200 bg-white text-[9px] font-bold text-stone-500 shadow-2xs"
+            >
+              {k}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-24 w-full items-center justify-center gap-1">
+      {[18, 30, 44, 24, 38, 50, 28, 40, 20].map((h, idx) => (
+        <span
+          key={idx}
+          className={`w-1.5 rounded-full ${idx % 3 === 1 ? 'bg-[#D97706]' : 'bg-[#9F1239]'}`}
+          style={{ height: `${h}%`, opacity: idx % 2 === 0 ? 0.85 : 0.65 }}
+        />
+      ))}
     </div>
   );
 }
 
-function Choices<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
+function SwitchToggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
   return (
-    <div className="space-y-1.5">
-      <p className="text-sm font-semibold text-[var(--text-primary)]">{label}</p>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
-        {options.map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => onChange(item.value)}
-            aria-pressed={value === item.value}
-            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${ring} ${
-              value === item.value ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-    </div>
+    <label className="inline-flex cursor-pointer select-none items-center gap-2.5 text-xs font-semibold text-[#3D2A2E] sm:text-sm">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors ${
+          checked ? 'bg-[#9F1239]' : 'bg-stone-300'
+        } ${focusRing}`}
+      >
+        <span
+          className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        />
+      </button>
+      <span>{label}</span>
+    </label>
   );
 }
 
 export function StudySetup(p: StudySetupProps) {
-  const [foldersOpen, setFoldersOpen] = useState(true);
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const t = useT();
+  const [folderMenuOpen, setFolderMenuOpen] = useState(false);
+  const [cardIndex, setCardIndex] = useState(0);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const filled = p.folders.filter((f) => f.wordCount > 0);
-  const empty = p.folders.filter((f) => !f.wordCount);
-  if (p.unassignedCount === 0) empty.push({ id: -1, name: 'Chưa phân loại' } as VocabularyFolder);
-  const shownFilled = p.shownFolders.filter((f) => f.wordCount > 0);
+  useEffect(() => {
+    if (!folderMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setFolderMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFolderMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [folderMenuOpen]);
 
-  const picked = filled.filter((f) => p.selectedFolderIds.includes(f.id)).map((f) => ({ name: f.name, color: f.color, words: f.wordCount }));
-  if (p.includeUnassigned && p.unassignedCount > 0) picked.push({ name: 'Chưa phân loại', color: '#94a3b8', words: p.unassignedCount });
-  const pickedWords = picked.reduce((sum, f) => sum + f.words, 0);
-  const pickedLabel = picked.length === 0 ? 'Chưa chọn thư mục' : picked.length === 1 ? picked[0].name : `${picked.length} thư mục`;
+  const previewList = useMemo(() => {
+    if (p.previewWords && p.previewWords.length > 0) return p.previewWords;
+    return [];
+  }, [p.previewWords]);
 
-  // An option is offered only when it can change something in this session.
-  const showScope = p.folderWordCount > 1 || p.scope !== 'all';
-  const showCount = p.countOptions.length > 0;
-  const showShuffle = p.deckSize > 1;
-  const showReverse = p.mode !== 'listening';
-  const switches = [
-    ...(showReverse ? [{ title: `Hỏi bằng tiếng Việt`, checked: p.isReversed, set: p.onReversed }] : []),
-    { title: p.phoneticsLabel, checked: p.showPhonetics, set: p.onPhonetics },
-    ...(showShuffle ? [{ title: 'Xáo trộn', checked: p.isShuffled, set: p.onShuffled }] : []),
-  ];
+  useEffect(() => {
+    setCardIndex(0);
+  }, [previewList.length]);
 
-  const preview = [
-    p.mode === 'quiz' ? QUIZ_TYPES.find((t) => t.value === p.quizType)?.label : null,
-    p.mode === 'listening' && p.synonymTestMode !== 'none' ? 'Đồng nghĩa' : null,
-    p.scope !== 'all' ? SCOPES.find((s) => s.value === p.scope)?.label : null,
-    showCount ? `${p.deckSize} từ` : null,
-    showReverse && p.isReversed ? 'Hỏi tiếng Việt' : null,
-    showShuffle && p.isShuffled ? 'Xáo trộn' : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const activeWord = previewList.length > 0 ? previewList[cardIndex % previewList.length] : null;
 
-  const title = MODES.find((m) => m.key === p.mode)?.title;
-  const blocked = p.loading || p.readyCount === 0 || (p.mode === 'quiz' && !p.quizPossible);
-  const { total } = p.progress;
-  const known = total ? Math.round((100 * p.progress.mastered) / total) : 0;
-  // why the session cannot start yet, in the order the learner can fix it
-  const missing = total === 0 ? 'Kho từ còn trống. Thêm từ để bắt đầu học.' : picked.length === 0 ? 'Chọn ít nhất một thư mục để bắt đầu.' : 'Chưa có từ nào phù hợp. Hãy chọn thêm thư mục hoặc đổi phạm vi.';
+  const folderSummary = useMemo(() => {
+    const selected = p.folders.filter((f) => p.selectedFolderIds.includes(f.id));
+    if (selected.length === 1 && !p.includeUnassigned) return selected[0].name;
+    if (selected.length === 0 && p.includeUnassigned) return 'Chưa phân loại';
+    const totalPicked = selected.length + (p.includeUnassigned ? 1 : 0);
+    if (totalPicked === 0) return 'Chưa chọn thư mục';
+    return `${totalPicked} thư mục đã chọn`;
+  }, [p.folders, p.selectedFolderIds, p.includeUnassigned]);
+
+  const heroTitle = useMemo(() => {
+    const selected = p.folders.filter((f) => p.selectedFolderIds.includes(f.id));
+    if (selected.length === 1 && !p.includeUnassigned) return selected[0].name;
+    if (selected.length > 1) return `${selected.length} bộ từ vựng`;
+    if (p.includeUnassigned) return 'Từ chưa phân loại';
+    return 'Học từ vựng';
+  }, [p.folders, p.selectedFolderIds, p.includeUnassigned]);
+
+  const wordStats = useMemo(() => {
+    if (previewList.length > 0) {
+      const mastered = previewList.filter((w) => w.status === 'mastered').length;
+      const learning = previewList.filter((w) => w.status === 'learning').length;
+      const fresh = previewList.filter((w) => w.status === 'new').length;
+      return { mastered, learning, fresh };
+    }
+    return {
+      mastered: p.progress.mastered,
+      learning: p.progress.learning,
+      fresh: p.progress.fresh,
+    };
+  }, [previewList, p.progress]);
+
+  const toggleFolder = (id: number) => {
+    if (p.selectedFolderIds.includes(id)) {
+      p.onSelectFolders(p.selectedFolderIds.filter((x) => x !== id));
+    } else {
+      p.onSelectFolders([...p.selectedFolderIds, id]);
+    }
+  };
+
+  const selectAllFolders = () => {
+    p.onSelectFolders(p.folders.filter((f) => f.wordCount > 0).map((f) => f.id));
+    if (p.unassignedCount > 0) p.onIncludeUnassigned(true);
+  };
+
+  const clearAllFolders = () => {
+    p.onSelectFolders([]);
+    p.onIncludeUnassigned(false);
+  };
+
+  const activeModeMeta = MODES.find((m) => m.key === p.mode) ?? MODES[0];
+  const estimatedMinutes = Math.max(1, Math.round(p.deckSize * 0.5));
+  const onlyUnmastered = p.scope !== 'all';
 
   return (
-    <div className="grid w-full gap-4 animate-fade-in lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-6">
-      {/* after the choices on a narrow screen: starting comes first */}
-      <StudyCover className="order-2 flex flex-col items-center gap-3 rounded-3xl border border-[#d6e6fb] bg-gradient-to-b from-[#e6f1ff] to-[#e8f8ee] p-4 text-center dark:border-[var(--border)] dark:from-[#3b82f6]/15 dark:to-[#22a06b]/10 lg:order-1">
-        <h3 className="text-balance text-xl font-black leading-snug tracking-tight text-[var(--text-primary)]">Học mỗi ngày, tiến bộ vượt trội!</h3>
-        <VocabHeroIllustration className="my-auto w-full max-w-[15rem]" />
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-card)] px-4 py-1.5 text-sm font-extrabold text-[var(--brand-text)] shadow-sm">
-          <Sparkles aria-hidden="true" className="h-4 w-4" /> You can do it!
-        </p>
-        <div className="w-full space-y-2 rounded-2xl bg-[var(--bg-card)] p-4 text-left shadow-sm" aria-busy={p.loading}>
-          <p className="flex items-baseline gap-2">
-            <strong className="text-3xl font-black tabular-nums text-[var(--text-primary)]">{p.loading ? '…' : total}</strong>
-            <span className="text-sm font-semibold text-[var(--text-secondary)]">từ vựng {p.languageName}</span>
-          </p>
-          <div role="progressbar" aria-label="Tiến độ học tập" aria-valuenow={known} aria-valuemin={0} aria-valuemax={100} className="flex h-2.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
-            {PROGRESS.map(({ key, color }) => (
-              <span key={key} style={{ width: `${total ? (100 * p.progress[key]) / total : 0}%`, backgroundColor: color }} />
-            ))}
-          </div>
-          <ul className="space-y-1">
-            {PROGRESS.map(({ key, label, color }) => (
-              <li key={key} className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
-                <span className="flex-1">{label}</span>
-                <span className="tabular-nums text-[var(--text-primary)]">{p.loading ? '…' : p.progress[key]}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </StudyCover>
-
-      <div className="order-1 flex min-w-0 flex-col gap-2.5 lg:order-2">
-      {p.resume && (
-        <div className="flex flex-col justify-between gap-3 rounded-2xl bg-[var(--brand-light)] p-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-sm font-bold text-[var(--brand-text)]">Bạn có phiên học chưa hoàn thành</p>
-            <p className="text-sm text-[var(--text-secondary)]">
-              Đang học câu {p.resume.position} / {p.resume.total} ({MODES.find((m) => m.key === p.resume?.mode)?.title})
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={p.resume.onResume} className={`min-h-11 rounded-full bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] hover:brightness-95 ${ring}`}>
-              Tiếp tục học
+    <div className="min-h-screen w-full rounded-3xl bg-[#FAF5F0] px-4 py-5 sm:px-8 sm:py-6">
+      <div className="mx-auto flex max-w-6xl flex-col gap-5">
+        {/* 1. Top Utility Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {p.onBack ? (
+            <button
+              type="button"
+              onClick={p.onBack}
+              className={`inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-[#5C4448] transition-colors hover:text-[#9F1239] ${focusRing}`}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>{t('Quay lại Từ vựng')}</span>
             </button>
-            <button type="button" onClick={p.resume.onDiscard} className={`min-h-11 rounded-full px-4 text-sm font-semibold text-[var(--text-secondary)] hover:text-rose-600 ${ring}`}>
-              Bỏ qua
+          ) : (
+            <Link
+              href="/vocabulary"
+              className={`inline-flex items-center gap-1.5 text-sm font-semibold text-[#5C4448] transition-colors hover:text-[#9F1239] ${focusRing}`}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>{t('Quay lại Từ vựng')}</span>
+            </Link>
+          )}
+
+          {/* Folder Selector Pill + Multi-Select Popover */}
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setFolderMenuOpen((v) => !v)}
+              aria-expanded={folderMenuOpen}
+              className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-stone-200/80 bg-[#FFFDFB] px-4 text-xs font-bold text-[#1F1215] shadow-xs transition-colors hover:border-[#9F1239]/40 sm:text-sm ${focusRing}`}
+            >
+              <Folder className="h-4 w-4 text-[#9F1239]" aria-hidden="true" />
+              <span className="max-w-[200px] truncate">{folderSummary}</span>
+              <ChevronDown
+                className={`h-4 w-4 text-stone-400 transition-transform ${folderMenuOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
             </button>
+
+            {folderMenuOpen && (
+              <div
+                role="dialog"
+                aria-label="Chọn bộ thư mục"
+                className="absolute right-0 top-12 z-40 w-80 overflow-hidden rounded-2xl border border-stone-200 bg-[#FFFDFB] p-3 shadow-xl"
+              >
+                <div className="mb-2 flex items-center justify-between border-b border-stone-100 pb-2 text-xs">
+                  <span className="font-bold text-[#1F1215]">Chọn thư mục học</span>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={selectAllFolders}
+                      className="cursor-pointer font-bold text-[#9F1239] hover:underline"
+                    >
+                      Chọn hết
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearAllFolders}
+                      className="cursor-pointer font-semibold text-stone-500 hover:text-stone-800"
+                    >
+                      Bỏ chọn
+                    </button>
+                  </div>
+                </div>
+
+                <ul className="max-h-56 space-y-1 overflow-y-auto pr-1">
+                  {p.folders.map((f) => {
+                    const checked = p.selectedFolderIds.includes(f.id);
+                    return (
+                      <li key={f.id}>
+                        <button
+                          type="button"
+                          onClick={() => toggleFolder(f.id)}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors ${
+                            checked ? 'bg-rose-50/80 text-[#9F1239]' : 'text-[#1F1215] hover:bg-stone-100/70'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                checked ? 'border-[#9F1239] bg-[#9F1239] text-white' : 'border-stone-300 bg-white'
+                              }`}
+                            >
+                              {checked && <Check className="h-3 w-3" />}
+                            </span>
+                            <span className="truncate font-semibold">{f.name}</span>
+                          </span>
+                          <span className="shrink-0 tabular-nums text-stone-500">{f.wordCount} từ</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {p.unassignedCount > 0 && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => p.onIncludeUnassigned(!p.includeUnassigned)}
+                        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors ${
+                          p.includeUnassigned
+                            ? 'bg-rose-50/80 text-[#9F1239]'
+                            : 'text-[#1F1215] hover:bg-stone-100/70'
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                              p.includeUnassigned
+                                ? 'border-[#9F1239] bg-[#9F1239] text-white'
+                                : 'border-stone-300 bg-white'
+                            }`}
+                          >
+                            {p.includeUnassigned && <Check className="h-3 w-3" />}
+                          </span>
+                          <span className="truncate font-semibold">Từ chưa phân loại</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-stone-500">
+                          {p.unassignedCount} từ
+                        </span>
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
-      )}
 
-      <section aria-labelledby="study-mode" className="space-y-2">
-        <h3 id="study-mode" className="text-sm font-extrabold text-[var(--text-primary)]">Chọn chế độ học</h3>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {MODES.map(({ key, Icon, title: name, desc, tint }) => {
-            const reason = key === 'listening' && !p.audioAvailable ? 'Ngôn ngữ này chưa hỗ trợ phát âm' : key === 'quiz' && !p.quizPossible ? 'Cần ít nhất 4 từ trong kho' : null;
-            const active = p.mode === key;
-            const ModeIcon = reason ? Lock : Icon;
+        {/* Resume unfinished session banner if any */}
+        {p.resume && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D97706]/25 bg-[#FEF3C7]/45 px-4 py-2.5 text-xs">
+            <span className="font-semibold text-[#78350F]">
+              Bạn còn buổi học dở ở câu {p.resume.position}/{p.resume.total}.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={p.resume.onDiscard}
+                className="cursor-pointer rounded-lg px-2.5 py-1 font-semibold text-[#78350F] hover:bg-amber-200/50"
+              >
+                Bỏ qua
+              </button>
+              <button
+                type="button"
+                onClick={p.resume.onResume}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#9F1239] px-3 py-1 font-bold text-white hover:bg-[#881337]"
+              >
+                <RotateCcw className="h-3 w-3" /> Tiếp tục học
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 2. Hero Bento: Folder Title & Interactive Fanned Index-Card Stack */}
+        <section className="relative overflow-hidden rounded-3xl border border-[#8B1A2B]/10 bg-[#F3EAE3] px-6 py-7 sm:px-9 sm:py-8">
+          {/* Subtle apricot blossom glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#FDE68A]/25 blur-3xl"
+          />
+
+          <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+            {/* Left: Title + Status Pills */}
+            <div className="space-y-4 lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-full border border-stone-200/70 bg-[#FFFDFB] px-3 py-1 text-xs font-bold text-[#5C4448] shadow-2xs">
+                <span className="h-2 w-2 rounded-full bg-[#9F1239]" aria-hidden="true" />
+                <span>Học từ vựng · {p.languageName}</span>
+              </div>
+
+              <h1 className="font-serif text-[32px] font-bold leading-tight tracking-tight text-[#1F1215] sm:text-[38px]">
+                {heroTitle}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-2 rounded-full border border-stone-200/80 bg-[#FFFDFB] px-3.5 py-1.5 text-xs font-semibold text-[#3D2A2E]">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                  {t('Đã thuộc')} <strong className="tabular-nums">{wordStats.mastered}</strong>
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-1.5 text-xs font-semibold text-[#92400E]">
+                  <span className="h-2 w-2 rounded-full bg-[#D97706]" aria-hidden="true" />
+                  {t('Đang học')} <strong className="tabular-nums">{wordStats.learning}</strong>
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-stone-200/80 bg-[#FFFDFB] px-3.5 py-1.5 text-xs font-semibold text-[#3D2A2E]">
+                  <span className="h-2 w-2 rounded-full bg-stone-300" aria-hidden="true" />
+                  {t('Từ mới')} <strong className="tabular-nums">{wordStats.fresh}</strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Right: Fanned Stack of 3 Index Cards (Interactive Preview) */}
+            <div className="flex items-center justify-center lg:col-span-5 lg:justify-end">
+              <button
+                type="button"
+                onClick={() => previewList.length > 1 && setCardIndex((i) => (i + 1) % previewList.length)}
+                aria-label="Bấm để xem trước thẻ từ tiếp theo"
+                title={previewList.length > 1 ? 'Bấm để lướt xem từ tiếp theo' : undefined}
+                className={`group relative h-48 w-full max-w-[330px] text-left ${
+                  previewList.length > 1 ? 'cursor-pointer' : 'cursor-default'
+                } ${focusRing}`}
+              >
+                {/* Back Card 1 */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 -rotate-6 rounded-2xl border border-stone-200/80 bg-[#FFFDFB]/80 shadow-sm transition-transform duration-300 group-hover:-rotate-8"
+                />
+                {/* Back Card 2 */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 rotate-4 rounded-2xl border border-stone-200/90 bg-[#FFFDFB]/95 shadow-sm transition-transform duration-300 group-hover:rotate-6"
+                />
+                {/* Front Ruled Index Card */}
+                <div
+                  className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-stone-200/90 bg-[#FFFDFB] p-5 shadow-md"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(transparent, transparent 27px, rgba(159, 18, 57, 0.06) 28px)',
+                  }}
+                >
+                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                    <span>
+                      {previewList.length > 0
+                        ? `Thẻ ${(cardIndex % previewList.length) + 1} / ${previewList.length}`
+                        : 'Xem trước thẻ'}
+                    </span>
+                    {previewList.length > 1 && (
+                      <span className="text-[#9F1239] opacity-80 group-hover:opacity-100">
+                        Bấm để lật →
+                      </span>
+                    )}
+                  </div>
+
+                  {p.loading ? (
+                    <div className="flex flex-1 items-center justify-center">
+                      <Loader2 className="h-5 w-5 animate-spin text-[#9F1239]" />
+                    </div>
+                  ) : activeWord ? (
+                    <div className="my-auto space-y-1">
+                      <p className="truncate text-2xl font-extrabold tracking-tight text-[#1F1215]">
+                        {activeWord.word}
+                      </p>
+                      {(activeWord.ipa || activeWord.reading) && (
+                        <p className="text-xs font-medium text-[#9F1239]">
+                          {activeWord.ipa || activeWord.reading}
+                        </p>
+                      )}
+                      <p className="line-clamp-2 pt-1 text-sm font-semibold text-[#5C4448]">
+                        {activeWord.meaning || 'Chưa có nghĩa tiếng Việt'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="my-auto text-sm font-medium text-stone-400">
+                      Chưa có từ vựng trong lựa chọn hiện tại.
+                    </div>
+                  )}
+
+                  <div className="h-1 w-10 rounded-full bg-[#FDE68A]" aria-hidden="true" />
+                </div>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. 4 Study Modes Grid with Mini UI Previews */}
+        <section aria-label="Chọn chế độ học" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {MODES.map((m) => {
+            const selected = p.mode === m.key;
+            const disabled = m.key === 'quiz' && !p.quizPossible;
             return (
               <button
-                key={key}
+                key={m.key}
                 type="button"
-                onClick={() => p.onMode(key)}
-                disabled={reason !== null}
-                aria-pressed={active}
-                className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left transition motion-reduce:transition-none ${ring} ${
-                  reason
-                    ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--bg-subtle)]'
-                    : active
-                    ? 'cursor-pointer border-[var(--brand)] bg-[var(--brand-light)] shadow-md'
-                    : 'cursor-pointer border-[var(--border)] bg-[var(--bg-card)] shadow-sm hover:border-[var(--brand)]/50 hover:shadow-md motion-safe:hover:-translate-y-0.5'
-                }`}
+                disabled={disabled}
+                onClick={() => p.onMode(m.key)}
+                aria-pressed={selected}
+                className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-[#FFFDFB] text-left shadow-xs transition-all ${
+                  disabled
+                    ? 'cursor-not-allowed border-stone-200/60 opacity-50'
+                    : selected
+                      ? 'cursor-pointer border-[#9F1239] ring-1 ring-[#9F1239] shadow-md'
+                      : 'cursor-pointer border-stone-200/80 hover:border-[#9F1239]/40 hover:shadow-sm'
+                } ${focusRing}`}
               >
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${reason ? 'bg-[var(--bg-muted)] text-[var(--text-muted)]' : active ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : tint}`}>
-                  <ModeIcon className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className={`block text-sm font-bold ${reason ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}`}>{name}</span>
-                  <span className="block text-xs leading-snug text-[var(--text-secondary)]">{reason ?? desc}</span>
-                </span>
-                {active && !reason && (
-                  <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--text-inverse)]">
-                    <Check className="h-3.5 w-3.5" />
-                  </span>
-                )}
+                <div className="relative w-full border-b border-stone-200/60 bg-[#F7F1EB]">
+                  <ModeMiniPreview mode={m.key} />
+                  {selected && (
+                    <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#9F1239] text-white shadow-xs">
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-4">
+                  <p className="text-sm font-extrabold text-[#1F1215]">{t(m.title)}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#6E5A5D]">{m.desc}</p>
+                </div>
               </button>
             );
           })}
-        </div>
-      </section>
+        </section>
 
-      {!p.loading && !p.quizPossible && (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-[var(--bg-subtle)] px-4 text-sm text-[var(--text-secondary)]">
-          <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <p className="min-w-0 flex-1">Thêm vài từ nữa để mở Trắc nghiệm.</p>
-          <Link href="/vocabulary" className={`inline-flex min-h-11 items-center rounded-full px-3 font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${ring}`}>
-            Thêm từ
-          </Link>
-        </div>
-      )}
-
-      <Disclosure
-        id="study-folder-list"
-        open={foldersOpen}
-        onToggle={() => setFoldersOpen((v) => !v)}
-        summary={
-          <>
-            <Folder aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
-            {picked.slice(0, 3).map((f) => (
-              <span key={f.name} aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full max-sm:hidden" style={{ backgroundColor: f.color }} />
-            ))}
-            <span className="truncate font-semibold text-[var(--text-primary)]">{pickedLabel}</span>
-            <span className="shrink-0 text-[var(--text-secondary)]">· {pickedWords} từ</span>
-          </>
-        }
-        action={<span className="font-bold text-[var(--brand-text)]">Đổi thư mục</span>}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold text-[var(--text-secondary)]">
-            Đã chọn {picked.length}/{filled.length + (p.unassignedCount > 0 ? 1 : 0)} thư mục có từ
-          </p>
-          <div className="flex items-center text-sm">
-            <button
-              type="button"
-              onClick={() => {
-                p.onSelectFolders(p.folderQuery ? Array.from(new Set([...p.selectedFolderIds, ...p.shownFolders.map((f) => f.id)])) : p.folders.map((f) => f.id));
-                p.onIncludeUnassigned(true);
-              }}
-              className={`min-h-9 whitespace-nowrap rounded-full px-3 font-semibold text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${ring}`}
-            >
-              Chọn tất cả
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                p.onSelectFolders([]);
-                p.onIncludeUnassigned(false);
-              }}
-              className={`min-h-9 whitespace-nowrap rounded-full px-3 font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${ring}`}
-            >
-              Bỏ chọn
-            </button>
-          </div>
-        </div>
-
-        {filled.length > 3 && (
-          <div className="relative">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              value={p.folderQuery}
-              onChange={(e) => p.onFolderQuery(e.target.value)}
-              placeholder="Tìm thư mục..."
-              aria-label="Tìm thư mục"
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-card)] pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
+        {/* 4. Floating Session Bar */}
+        <footer className="flex flex-col justify-between gap-4 rounded-3xl border border-stone-200/80 bg-[#FFFFFF] px-6 py-4 shadow-sm lg:flex-row lg:items-center">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <SwitchToggle
+              checked={p.isShuffled}
+              onChange={p.onShuffled}
+              label={t('Xáo trộn thứ tự')}
+            />
+            <SwitchToggle
+              checked={onlyUnmastered}
+              onChange={(next) => p.onScope(next ? 'learning' : 'all')}
+              label={t('Chỉ ôn từ chưa thuộc')}
+            />
+            <Select
+              value={p.shownCount}
+              onChange={(val) => p.onCount(val as WordCountOption)}
+              options={[
+                { value: 'all', label: `Tất cả từ (${p.readyCount})` },
+                ...p.countOptions.map((opt) => ({ value: opt, label: `${opt} từ` })),
+              ]}
+              ariaLabel="Số từ muốn học"
+              variant="filter"
+              className="w-40 shrink-0 [&>button]:!h-9 [&>button]:!min-h-9 [&>button]:!rounded-xl [&>button]:!border [&>button]:!border-stone-200 [&>button]:!bg-[#FAF5F0] [&>button]:!text-xs [&>button]:!font-bold [&>button]:!text-[#1F1215] sm:[&>button]:!text-sm"
             />
           </div>
-        )}
-        {p.folderQuery && shownFilled.length === 0 && (
-          <p role="status" className="px-2 text-sm text-[var(--text-secondary)]">Không có thư mục nào khớp &quot;{p.folderQuery}&quot;.</p>
-        )}
 
-        <div className="max-h-28 overflow-y-auto">
-          {shownFilled.map((f) => {
-            const selected = p.selectedFolderIds.includes(f.id);
-            return (
-              <label key={f.id} className="flex min-h-9 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-card)]">
-                <input
-                  type="checkbox"
-                  checked={selected}
-                  onChange={() => p.onSelectFolders(selected ? p.selectedFolderIds.filter((id) => id !== f.id) : [...p.selectedFolderIds, f.id])}
-                  className="h-4 w-4 shrink-0 accent-[var(--brand)]"
-                />
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.color }} />
-                <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                <span className="shrink-0 text-xs tabular-nums text-[var(--text-secondary)]">{f.wordCount} từ</span>
-              </label>
-            );
-          })}
-          {p.unassignedCount > 0 && (
-            <label className="flex min-h-9 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-card)]">
-              <input type="checkbox" checked={p.includeUnassigned} onChange={(e) => p.onIncludeUnassigned(e.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--brand)]" />
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400" />
-              <span className="min-w-0 flex-1 truncate">Chưa phân loại</span>
-              <span className="shrink-0 text-xs tabular-nums text-[var(--text-secondary)]">{p.unassignedCount} từ</span>
-            </label>
-          )}
-        </div>
-
-        {empty.length > 0 && (
-          <p className="px-3 text-xs text-[var(--text-secondary)]">
-            {empty.length} thư mục chưa có từ ({empty.map((f) => f.name).join(', ')})
-          </p>
-        )}
-      </Disclosure>
-
-      <Disclosure
-        id="study-options"
-        open={optionsOpen}
-        onToggle={() => setOptionsOpen((v) => !v)}
-        summary={
-          <>
-            <SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
-            <span className="whitespace-nowrap font-bold text-[var(--text-primary)]">Tuỳ chọn thêm</span>
-          </>
-        }
-        action={<span className="truncate text-xs text-[var(--text-secondary)]">{preview}</span>}
-      >
-        {p.mode === 'quiz' && (
-          <>
-            <Choices label="Loại câu hỏi" value={p.quizType} options={QUIZ_TYPES} onChange={p.onQuizType} />
-            {(p.quizType === 'synonym' || p.quizType === 'antonym') && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                Từ không có {p.quizType === 'synonym' ? 'đồng nghĩa' : 'trái nghĩa'} sẽ tự động chuyển sang câu hỏi chọn nghĩa.
-              </p>
-            )}
-          </>
-        )}
-        {p.mode === 'listening' && <Choices label="Kiểm tra từ đồng nghĩa" value={p.synonymTestMode} options={SYNONYM_MODES} onChange={p.onSynonymTestMode} />}
-
-        {(showScope || showCount) && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {showScope && (
-              <div className="space-y-1.5">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">Phạm vi từ</p>
-                <Select value={p.scope} onChange={(value) => p.onScope(value as StudyScope)} options={SCOPES} ariaLabel="Phạm vi từ" variant="filter" />
-              </div>
-            )}
-            {showCount && (
-              <div className="space-y-1.5">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">Số từ trong buổi</p>
-                <Select
-                  value={p.shownCount}
-                  onChange={(value) => p.onCount(value as WordCountOption)}
-                  options={[...p.countOptions.map((n) => ({ value: n, label: `${n} từ` })), { value: 'all', label: `Tất cả (${p.readyCount} từ)` }]}
-                  ariaLabel="Số từ trong buổi"
-                  variant="filter"
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          {switches.map(({ title: name, checked, set }) => (
-            <button key={name} type="button" role="switch" aria-checked={checked} onClick={() => set(!checked)} className={`flex min-h-11 items-center gap-2.5 rounded-full text-sm font-semibold text-[var(--text-primary)] ${ring}`}>
-              <span aria-hidden="true" className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${checked ? 'bg-[var(--brand)]' : 'bg-[var(--border)]'}`}>
-                <span className={`h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />
-              </span>
-              {name}
+          <div className="flex flex-wrap items-center justify-end gap-4">
+            <button
+              type="button"
+              disabled={p.deckSize === 0 || p.loading}
+              onClick={p.onStart}
+              className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#9F1239] px-6 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#881337] disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 ${focusRing}`}
+            >
+              <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+              <span>{t('Bắt đầu học')}</span>
             </button>
-          ))}
-        </div>
-      </Disclosure>
-
-      {p.wordsWithoutMeaning > 0 && (
-        <div className="flex items-start gap-2.5 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            <strong>{p.wordsWithoutMeaning} từ chưa có nghĩa tiếng Việt</strong> đã được loại khỏi buổi học. Bạn có thể bổ sung nghĩa trong danh sách từ vựng.
-          </p>
-        </div>
-      )}
-
-      <div className="mt-auto flex flex-col items-center gap-3 border-t border-[var(--border)] pt-2.5 sm:flex-row sm:justify-between">
-        <p className="text-center text-base text-[var(--text-secondary)] sm:text-left" aria-live="polite">
-          {p.loading ? (
-            'Đang tải từ vựng…'
-          ) : p.readyCount > 0 ? (
-            <>
-              <strong className="text-[var(--text-primary)]">{title}</strong> · {p.deckSize} từ
-            </>
-          ) : (
-            <span className="text-sm font-medium text-rose-600 dark:text-rose-400">{missing}</span>
-          )}
-        </p>
-        <button
-          type="button"
-          onClick={p.onStart}
-          disabled={blocked}
-          className={`inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--brand)] px-12 text-base font-extrabold text-[var(--text-inverse)] shadow-[0_10px_24px_-8px_var(--brand)] transition hover:brightness-110 motion-safe:hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none motion-reduce:transition-none sm:w-auto ${ring}`}
-        >
-          {p.loading ? <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" /> : <Play aria-hidden="true" className="h-5 w-5 fill-current" />}
-          Bắt đầu học
-        </button>
-      </div>
+          </div>
+        </footer>
       </div>
     </div>
   );
