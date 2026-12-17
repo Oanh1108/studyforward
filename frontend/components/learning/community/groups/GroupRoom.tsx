@@ -41,23 +41,23 @@ function InviteBox({ group, onInvited, inCall = false }: { group: GroupDetail['g
   };
 
   return (
-    <section aria-label="Mời vào nhóm" className={`${inCall ? 'px-2' : `${card} p-4`} space-y-2`}>
-      <h3 className="text-sm font-extrabold text-[var(--text-primary)]">Mời vào nhóm</h3>
+    <section aria-label="Mời vào nhóm" className={`${inCall ? 'px-2' : 'p-4'} space-y-2.5`}>
+      <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500">Mời vào nhóm</h3>
       <div className="flex gap-2">
-        <input readOnly value={link} aria-label="Link mời" onFocus={(e) => e.currentTarget.select()} className={field} />
-        <button type="button" onClick={() => void copy()} className={outline}>
-          {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+        <input readOnly value={link} aria-label="Link mời" onFocus={(e) => e.currentTarget.select()} className="w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-rose-400" />
+        <button type="button" onClick={() => void copy()} className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-bold text-zinc-700 hover:bg-zinc-100">
+          {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
           {copied ? 'Đã chép' : 'Sao chép'}
         </button>
       </div>
-      <p className="text-xs text-[var(--text-muted)]">Ai mở link cũng chỉ xin vào được, trưởng nhóm duyệt mới vào.</p>
+      <p className="text-xs text-zinc-500">Ai mở link cũng chỉ xin vào được, trưởng nhóm duyệt mới vào.</p>
       {group.isOwner && (
         <form onSubmit={send} className="flex gap-2">
-          <input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} placeholder="Email của bạn học" aria-label="Email người được mời" className={field} />
-          <button type="submit" className={solid}>Gửi mời</button>
+          <input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} placeholder="Email của bạn học" aria-label="Email người được mời" className="w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-rose-400" />
+          <button type="submit" className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-xl bg-zinc-900 px-3 text-xs font-bold text-white hover:bg-zinc-800">Gửi mời</button>
         </form>
       )}
-      {sent && <p role="status" className="text-xs text-[var(--brand-text)]">Nếu email này có tài khoản, lời mời đã hiện trong mục Nhóm của tôi của họ.</p>}
+      {sent && <p role="status" className="text-xs text-rose-600">Nếu email này có tài khoản, lời mời đã hiện trong mục Nhóm của tôi của họ.</p>}
     </section>
   );
 }
@@ -65,7 +65,7 @@ function InviteBox({ group, onInvited, inCall = false }: { group: GroupDetail['g
 /** `onCall`: given inside the call's own panel, so without a second frame, with who is on the line listed first. */
 function People({ detail, onChanged, onCall }: { detail: GroupDetail; onChanged: () => void; onCall?: OnCall[] }) {
   const inCall = onCall !== undefined;
-  const box = inCall ? 'px-2' : `${card} p-4`;
+  const box = inCall ? 'px-2' : 'p-4';
   const { id, isOwner } = detail.group;
   const act = (action: () => Promise<unknown>) => void attempt(action).then(onChanged);
   const [question, setQuestion] = useState<Question | null>(null);
@@ -136,10 +136,10 @@ function Settings({ detail, onChanged, onClosed }: { detail: GroupDetail; onChan
   const change = (next: { media?: GroupMedia; meetLink?: string }) => void attempt(() => studyGroupsApi.update(id, next)).then(onChanged);
 
   return (
-    <section aria-label="Cài đặt nhóm" className={`${card} space-y-2 p-4`}>
-      <label className="block text-xs font-bold text-[var(--text-secondary)]">
+    <section aria-label="Cài đặt nhóm" className="space-y-3 p-4">
+      <label className="block text-xs font-extrabold uppercase tracking-wider text-zinc-500">
         Hình thức học
-        <select value={media} onChange={(e) => change({ media: e.target.value as GroupMedia })} className={`${field} mt-1`}>
+        <select value={media} onChange={(e) => change({ media: e.target.value as GroupMedia })} className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-800 outline-none focus:border-rose-400">
           {MEDIA.map((m) => (
             <option key={m.value} value={m.value} disabled={m.value === 'call' && !detail.callEnabled}>{m.label}</option>
           ))}
@@ -147,13 +147,13 @@ function Settings({ detail, onChanged, onClosed }: { detail: GroupDetail; onChan
       </label>
       {media === 'meet' && (
         <form onSubmit={(e) => { e.preventDefault(); change({ meetLink: link }); }} className="flex gap-2">
-          <input value={link} onChange={(e) => setLink(e.target.value)} aria-label="Link Google Meet" placeholder="https://meet.google.com/..." className={field} />
-          <button type="submit" className={outline}>Lưu</button>
+          <input value={link} onChange={(e) => setLink(e.target.value)} aria-label="Link Google Meet" placeholder="https://meet.google.com/..." className="w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 outline-none focus:border-rose-400" />
+          <button type="submit" className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-xl border border-zinc-200 bg-white px-3 text-xs font-bold text-zinc-700 hover:bg-zinc-100">Lưu</button>
         </form>
       )}
-      <div className="border-t border-[var(--border)] pt-2">
-        <button type="button" onClick={() => setAsking(true)} className={danger}>
-          Xóa nhóm
+      <div className="pt-1">
+        <button type="button" onClick={() => setAsking(true)} className="inline-flex cursor-pointer items-center rounded-xl px-2 py-1.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50">
+          Xóa nhóm này
         </button>
       </div>
       {asking && <ConfirmDialog {...deleteQuestion(id, name, (ok) => ok && onClosed())} onClose={() => setAsking(false)} />}
@@ -191,28 +191,30 @@ export function GroupRoom({ detail, onBack, onChanged }: { detail: GroupDetail; 
   ) : undefined;
 
   return (
-    <div className="space-y-4">
-      <header className={`${card} flex flex-wrap items-center gap-3 p-4`}>
-        <button type="button" onClick={onBack} aria-label="Về danh sách nhóm" title="Về danh sách nhóm" className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${focusRing}`}>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center gap-3 border-b border-zinc-100 pb-4">
+        <button type="button" onClick={onBack} aria-label="Về danh sách nhóm" title="Về danh sách nhóm" className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900 ${focusRing}`}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-extrabold text-[var(--text-primary)]">{group.name}</h1>
-          <p className="text-xs font-semibold text-[var(--text-muted)]">
+          <h1 className="truncate text-xl font-black tracking-tight text-zinc-900">{group.name}</h1>
+          <p className="text-xs font-semibold text-zinc-500">
             {kindName(group.kind)} · {mediaName(group.media)} · {learners.length} đang học
           </p>
         </div>
-        {studyingHere && <button type="button" onClick={() => void goPublic()} className={outline}>Chuyển sang phòng chung</button>}
+        {studyingHere && <button type="button" onClick={() => void goPublic()} className="inline-flex h-9 cursor-pointer items-center rounded-full border border-zinc-200 bg-white px-4 text-xs font-bold text-zinc-700 hover:bg-zinc-50">Chuyển sang phòng chung</button>}
         <button
           type="button"
           onClick={() => void study()}
-          className={group.media === 'quiet' ? `${primaryButton} ${focusRing} inline-flex items-center gap-2` : `${outline} inline-flex items-center gap-2`}
+          className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
+            group.media === 'quiet' ? 'bg-zinc-900 text-white hover:bg-zinc-800' : 'border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
+          } ${focusRing}`}
         >
-          <Play className="h-4 w-4" aria-hidden="true" /> {studyingHere ? 'Học tiếp trong nhóm' : group.media === 'quiet' ? 'Vào học trong nhóm' : 'Chọn góc học'}
+          <Play className="h-3.5 w-3.5" aria-hidden="true" /> {studyingHere ? 'Học tiếp trong nhóm' : group.media === 'quiet' ? 'Vào học trong nhóm' : 'Chọn góc học'}
         </button>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-4">
           {group.media === 'call' && (
             <CallRoom
@@ -265,13 +267,15 @@ export function GroupRoom({ detail, onBack, onChanged }: { detail: GroupDetail; 
           )}
         </div>
 
-        <aside className="space-y-3">
+        <aside className="divide-y divide-zinc-200/80 overflow-hidden rounded-3xl border border-zinc-200/80 bg-zinc-50/50">
           <InviteBox group={group} onInvited={onChanged} />
           <People detail={detail} onChanged={onChanged} />
           {group.isOwner ? (
             <Settings key={`${group.media}:${group.meetLink}`} detail={detail} onChanged={onChanged} onClosed={onBack} />
           ) : (
-            <button type="button" onClick={() => setLeaving(true)} className={danger}>Rời nhóm</button>
+            <div className="p-4">
+              <button type="button" onClick={() => setLeaving(true)} className="inline-flex cursor-pointer items-center rounded-xl px-2 py-1.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50">Rời nhóm</button>
+            </div>
           )}
         </aside>
       </div>

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Headphones, MonitorPlay, Play, Sparkles, X } from 'lucide-react';
+import { Headphones, Mic, MonitorPlay, Play, X } from 'lucide-react';
+import { toeicYears } from '@/lib/dictation/toeic';
+import { Select } from '@/components/ui/Select';
 import { clearResume, loadResume, type ResumablePractice } from '@/lib/dictation/session';
 import { clearJump, lessonSentence, pendingJump } from '@/lib/dictation/noteJump';
 import { currentOwner } from '@/lib/dictation/owner';
@@ -19,11 +21,11 @@ import { useSuppressTetMusic } from '../tet/useTetMusic';
 import type { PracticeSpec } from './types';
 
 type Section = 'toeic' | 'youtube' | 'summary';
-type PracticeMode = 'dictation' | 'summary';
+type PracticeMode = 'dictation' | 'shadowing';
 
 const MODES: { id: PracticeMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'dictation', label: 'Nghe chép', icon: Headphones },
-  { id: 'summary', label: 'Nghe & Tóm tắt', icon: Sparkles },
+  { id: 'dictation', label: 'Chép chính tả', icon: Headphones },
+  { id: 'shadowing', label: 'Shadowing', icon: Mic },
 ];
 
 const DICTATION_SOURCES: { id: 'toeic' | 'youtube'; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -61,16 +63,16 @@ export function DictationHub() {
   useState(() => typeof window !== 'undefined' && claimTabPractice(window.localStorage, window.sessionStorage));
   // Where the user is (tab, test, running session) is kept per browser tab, so a reload brings the page back as it was.
   const [section, setSection, sectionRestored] = useSessionState<Section>('dictation:section', 'toeic', sanitizeSection);
-  const [lastDictationSource, setLastDictationSource] = useState<'toeic' | 'youtube'>('toeic');
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>('dictation');
   const [session, setSession, sessionRestored] = useSessionState<ActivePractice | null>('dictation:session', null, sanitizeActivePractice);
-  const [toeicNav, setToeicNav, navRestored] = useSessionState<ToeicNav>('dictation:toeic-nav', { testId: null, part: 1 }, sanitizeToeicNav);
+  const years = toeicYears();
+  const [toeicNav, setToeicNav, navRestored] = useSessionState<ToeicNav>('dictation:toeic-nav', { testId: null, part: 1, year: years[0]?.year }, sanitizeToeicNav);
   const [youtubePracticing, setYoutubePracticing] = useState(false);
-  const mode: PracticeMode = section === 'summary' ? 'summary' : 'dictation';
+  const activeYear = toeicNav.year ?? years[0]?.year;
   // Inside a test the page title and source tabs make way for the test itself.
   const insideTest = (section === 'toeic' && toeicNav.testId !== null) || (section === 'youtube' && youtubePracticing);
 
   const chooseSection = (next: Section) => {
-    if (next === 'toeic' || next === 'youtube') setLastDictationSource(next);
     setSection(next);
   };
   const { progress, record } = usePracticeProgress();
@@ -131,83 +133,92 @@ export function DictationHub() {
     setResume(null);
   };
 
-  // the list of tests or videos shares one frame with the heading above it, which also keeps it readable over the background
-  const framed = !insideTest && (section === 'toeic' || section === 'youtube');
-
-  // which list of lessons: a choice inside 'Nghe chép', so it sits with the list it filters, below the page tabs
-  const sourcePill = mode === 'dictation' ? (
-    <div role="tablist" aria-label="Nguồn bài nghe chép" className="inline-flex gap-1 rounded-full bg-[var(--bg-subtle)] p-1">
-      {DICTATION_SOURCES.map(({ id, label, icon: Icon }) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={section === id}
-          onClick={() => chooseSection(id)}
-          className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
-            section === id ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Icon className="h-3.5 w-3.5" /> {label}
-        </button>
-      ))}
-    </div>
-  ) : null;
-
   return (
-    // the bottom padding keeps the last row clear of the floating chat button
     <div className="pb-24 animate-fade-up">
-      <div className={framed ? 'space-y-5 rounded-2xl bg-[var(--bg-card)]/75 p-5 backdrop-blur-sm' : 'space-y-4'}>
-      {!insideTest && (
-      <header className={`flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between ${framed ? 'border-b border-[var(--border)]' : 'rounded-2xl bg-[var(--bg-card)]/75 px-5 py-3 backdrop-blur-sm'}`}>
-        <div className={framed ? 'pb-3' : ''}>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            Luyện nghe
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {mode === 'summary'
-              ? 'Nghe trọn đoạn hội thoại rồi tóm tắt lại ý chính bằng tiếng Việt hoặc tiếng Anh.'
-              : 'Chép chính tả hoặc nói theo, từng câu một.'}
-          </p>
-        </div>
-          <div role="tablist" aria-label="Chế độ luyện nghe" className="inline-flex max-w-full shrink-0 gap-6 self-start overflow-x-auto hide-scrollbar sm:self-end">
-            {MODES.map(({ id, label, icon: Icon }) => {
-              const active = mode === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => chooseSection(id === 'summary' ? 'summary' : lastDictationSource)}
-                  className={`inline-flex min-h-10 shrink-0 items-center gap-2 border-b-2 px-1 text-sm font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${
-                    active ? 'border-[var(--brand)] text-[var(--brand-text)]' : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" /> {label}
-                </button>
-              );
-            })}
-          </div>
-      </header>
-      )}
+      <div className="space-y-6">
+        {!insideTest && (
+          <header className="flex min-h-10 flex-wrap items-center justify-between gap-4">
+            {/* Cụm trái: Tiêu đề + Khay chuyển chế độ Chép chính tả / Shadowing */}
+            <div className="flex flex-wrap items-center gap-4">
+              <h1 className="text-2xl font-bold tracking-tight text-[#231F20]">Luyện nghe</h1>
+              <div role="tablist" aria-label="Chế độ luyện nghe" className="inline-flex h-10 items-center rounded-xl border border-[#E5CFD2] bg-[#EFE3E5]/80 p-1">
+                {MODES.map(({ id, label, icon: Icon }) => {
+                  const active = practiceMode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setPracticeMode(id);
+                        if (section === 'summary') chooseSection('toeic');
+                      }}
+                      className={`inline-flex h-full cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-all ${focusRing} ${
+                        active ? 'bg-white text-[#8C2332] shadow-sm' : 'text-[#524345] hover:text-[#231F20]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" /> {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-      <div role="tabpanel">
-        {section === 'toeic' && (
-          <EnglishOnly what="đề nghe chép">
-          <div className="space-y-5">
-            {resume && <ResumeCard saved={resume} onContinue={() => carryOn(resume)} onForget={forget} />}
-            <ToeicBrowser progress={progress} nav={toeicNav} onNavChange={setToeicNav} onStart={start} toolbar={sourcePill} />
-          </div>
-          </EnglishOnly>
+            {/* Cụm phải: Nguồn Đề TOEIC / YouTube + Dropdown năm */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div role="tablist" aria-label="Nguồn bài luyện nghe" className="inline-flex h-10 items-center rounded-xl border border-[#DFC7CA] bg-[#EAD6D8] p-1">
+                {DICTATION_SOURCES.map(({ id, label, icon: Icon }) => {
+                  const active = section === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => chooseSection(id)}
+                      className={`inline-flex h-full cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-all ${focusRing} ${
+                        active ? 'bg-[#8C2332] text-white shadow-xs' : 'text-[#524345] hover:text-[#231F20]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" /> {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {section === 'toeic' && years.length > 1 && (
+                <Select
+                  value={activeYear ?? ''}
+                  onChange={(val) => setToeicNav({ ...toeicNav, year: Number(val) })}
+                  options={years.map((y) => ({ value: y.year, label: `Năm ${y.year}` }))}
+                  ariaLabel="Năm"
+                  variant="filter"
+                  className="min-w-[120px] whitespace-nowrap [&>button]:!h-10 [&>button]:!min-h-10 [&>button]:!min-w-[120px] [&>button]:!whitespace-nowrap [&>button]:!rounded-xl [&>button]:!border-[#DFC7CA] [&>button]:!bg-[#EAD6D8] [&>button]:!text-[#231F20]"
+                />
+              )}
+            </div>
+          </header>
         )}
-        {section === 'youtube' && (
-          <>
-            <YouTubeLesson onPracticingChange={setYoutubePracticing} toolbar={sourcePill} />
-          </>
-        )}
-        {section === 'summary' && <SummaryPractice />}
-      </div>
+
+        <div role="tabpanel">
+          {section === 'toeic' && (
+            <EnglishOnly what="đề nghe chép">
+              <div className="space-y-5">
+                {resume && <ResumeCard saved={resume} onContinue={() => carryOn(resume)} onForget={forget} />}
+                <ToeicBrowser
+                  progress={progress}
+                  nav={toeicNav}
+                  onNavChange={setToeicNav}
+                  onStart={start}
+                  practiceType={practiceMode}
+                  onPracticeTypeChange={setPracticeMode}
+                />
+              </div>
+            </EnglishOnly>
+          )}
+          {section === 'youtube' && <YouTubeLesson initialMode={practiceMode} onPracticingChange={setYoutubePracticing} />}
+          {section === 'summary' && <SummaryPractice />}
+        </div>
       </div>
     </div>
   );

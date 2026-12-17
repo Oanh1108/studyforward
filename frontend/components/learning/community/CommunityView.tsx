@@ -57,14 +57,16 @@ export function CommunityView() {
       type="button"
       onClick={() => { if (value === 'public') { setCode(null); window.history.replaceState(null, '', '/community'); } setView(value); void load(); }}
       aria-pressed={view === value}
-      className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-bold ${view === value ? 'bg-[var(--brand)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'} ${focusRing}`}
+      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all sm:text-sm ${
+        view === value ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+      } ${focusRing}`}
     >
       {label}
-      {count > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-[11px] text-white">{count}</span>}
+      {count > 0 && <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{count}</span>}
     </button>
   );
   const tabs = (
-    <div role="group" aria-label="Kiểu phòng học" className="flex rounded-full border border-[var(--border)] p-1">
+    <div role="group" aria-label="Kiểu phòng học" className="inline-flex items-center rounded-full bg-zinc-100 p-1">
       {tab('public', 'Phòng chung')}
       {tab('mine', 'Nhóm của tôi', invitations)}
     </div>
@@ -84,22 +86,28 @@ export function CommunityView() {
 
   if (view === 'public') return <StudyRoomView tabs={tabs} banner={banner} />;
 
-  if (code) return <div className="w-full pb-24"><GroupGate key={code} code={code} onBack={() => open(null)} /></div>;
+  if (code) return <div className="w-full rounded-3xl bg-white p-4 pb-24 sm:p-6"><GroupGate key={code} code={code} onBack={() => open(null)} /></div>;
 
   return (
-    <div className="w-full space-y-4 pb-24">
-      <header className={`${card} flex flex-wrap items-center justify-between gap-3 !rounded-2xl px-4 py-2.5`}>
-        <div className="flex items-center gap-3">
-          <div>
-            <h1 className="text-base font-extrabold text-[var(--text-primary)]">Phòng học chung</h1>
-            <p className="text-sm text-[var(--text-muted)]">Nhóm riêng: chỉ người được duyệt mới vào</p>
+    <div className="w-full space-y-6 rounded-3xl border border-zinc-200/70 bg-white p-5 pb-24 shadow-2xs sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-100 pb-5">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-black tracking-tight text-zinc-900">Nhóm học riêng</h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-600">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+              {listing?.groups.length ?? 0} nhóm của bạn
+            </span>
           </div>
+          <p className="text-sm text-zinc-500">Không gian học riêng tư cùng bạn bè — chỉ người được duyệt mới vào.</p>
         </div>
-        {tabs}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {tabs}
+        </div>
       </header>
       {banner}
-      {failed && <p role="alert" className={`${card} p-4 text-sm text-red-600 dark:text-red-300`}>Không tải được danh sách nhóm. Trang sẽ tự thử lại.</p>}
-      {!listing && !failed && <div className="flex justify-center py-10 text-[var(--text-muted)]"><Loader2 className="h-6 w-6 animate-spin" aria-label="Đang tải" /></div>}
+      {failed && <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-600">Không tải được danh sách nhóm. Trang sẽ tự thử lại.</p>}
+      {!listing && !failed && <div className="flex justify-center py-10 text-zinc-400"><Loader2 className="h-6 w-6 animate-spin" aria-label="Đang tải" /></div>}
       {listing && <GroupList listing={listing} onOpen={open} onChanged={() => void load()} />}
     </div>
   );

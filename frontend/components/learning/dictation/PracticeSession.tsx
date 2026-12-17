@@ -115,17 +115,17 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
     stop();
   }, [stop]);
 
-  // Auto-loop current sentence in Shadowing mode when enabled
+  // Auto-loop current sentence when Repeat is enabled
   useEffect(() => {
     const prev = wasPlayingRef.current;
     wasPlayingRef.current = isPlaying;
-    if (prev && !isPlaying && loopShadow && practiceMode === 'shadowing' && !manualStopRef.current && !finished && segment) {
+    if (prev && !isPlaying && loopShadow && !manualStopRef.current && !finished && segment) {
       const timer = setTimeout(() => {
         if (!manualStopRef.current) playSegment();
       }, 700);
       return () => clearTimeout(timer);
     }
-  }, [isPlaying, loopShadow, practiceMode, finished, segment, playSegment]);
+  }, [isPlaying, loopShadow, finished, segment, playSegment]);
 
   // Play each sentence as soon as it comes up, and put the cursor in the answer box.
   useEffect(() => {
@@ -225,6 +225,18 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
       if (practiceMode === 'dictation') (result ? next : check)();
     },
     onReplay: playSegment,
+    onHint: () => {
+      if (practiceMode === 'dictation' && !result && !hint.done) {
+        hint.ask();
+        inputRef.current?.focus();
+      }
+    },
+    onPrev: () => {
+      if (index > 0) goTo(index - 1);
+    },
+    onNext: () => {
+      if (index < queue.length - 1) goTo(index + 1);
+    },
   });
 
   // Start two lines tall and grow with what is typed, instead of leaving a big empty box
@@ -239,10 +251,11 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
 
   if (finished) {
     const marked = outcomes.filter((o) => queue.some((s) => s.id === o.segmentId));
+    const partOnlySubtitle = spec.subtitle?.replace(/\s*·\s*Câu\s+\d+.*$/i, '').trim();
     return (
       <PracticeSummary
         title={spec.title}
-        subtitle={spec.subtitle}
+        subtitle={partOnlySubtitle}
         queue={queue}
         outcomes={outcomes}
         selfRated={marked.length > 0 && marked.every((o) => o.selfRated)}
@@ -305,18 +318,18 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
               </button>
             </div>
           </PracticeHeader>
-          <ProgressTrack scores={queue.map((s) => outcomes.find((o) => o.segmentId === s.id)?.score)} current={index} />
+          <ProgressTrack scores={queue.map((s) => outcomes.find((o) => o.segmentId === s.id)?.score)} current={index} onSelect={goTo} />
         </div>
 
-        {/* wide screens: listen and do on the left, what came of it on the right, so nothing has to be scrolled to */}
-        {/* wide screens: listen and do on the left, what came of it on the right, so nothing has to be scrolled to */}
-        <div className="mt-4 border-t border-[var(--border)] lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
+        {/* Cân đối 12 cột: 7 cột trái / 5 cột phải */}
+        <div className="mt-4 border-t border-[var(--border)] md:grid md:grid-cols-12">
+        <div className="flex flex-col justify-between md:col-span-7">
         {/* Listen */}
-        <div className="px-5 pt-4 md:px-8 lg:col-start-1 lg:row-start-1">
+        <div className="px-5 pt-4 md:px-7">
           {notice && <p role="status" className="mb-2 text-xs text-amber-600 dark:text-amber-400">{notice}</p>}
 
           <div
-            className="relative flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2.5 shadow-[var(--shadow-sm)] md:gap-4 md:px-4"
+            className="relative flex items-center gap-3 rounded-2xl border border-[#E5C6CA] bg-white px-3 py-2.5 shadow-2xs md:gap-4 md:px-4"
             onKeyDown={(e) => e.key === 'Escape' && (speedOpen || volumeOpen) && (e.stopPropagation(), setSpeedOpen(false), setVolumeOpen(false))}
           >
             <button
@@ -325,11 +338,19 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
               onClick={() => (isPlaying ? stopAudio() : playSegment())}
               disabled={micOn}
               aria-label={isPlaying ? 'Dừng phát' : 'Nghe câu này'}
-              title="Nghe lại (Ctrl)"
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--brand-light)] ${focusRing}`}
+              title="Nghe lại (Tab)"
+              className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#8C2332] text-white transition-transform hover:scale-[1.03] disabled:opacity-40 ${focusRing}`}
             >
-              {isPlaying ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
+              {isPlaying ? <Pause className="h-4 w-4 fill-current" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
             </button>
+
+            {isPlaying && (
+              <span aria-hidden="true" className="hidden h-4 shrink-0 items-end gap-0.5 sm:inline-flex">
+                <span className="w-0.5 animate-pulse rounded-full bg-[#8C2332]" style={{ height: '55%' }} />
+                <span className="w-0.5 animate-pulse rounded-full bg-[#8C2332] [animation-delay:150ms]" style={{ height: '100%' }} />
+                <span className="w-0.5 animate-pulse rounded-full bg-[#8C2332] [animation-delay:300ms]" style={{ height: '70%' }} />
+              </span>
+            )}
 
             <div
               role="slider"
@@ -377,19 +398,37 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
               {duration > 0 && <span className="hidden sm:inline"> / {formatTime(duration)}</span>}
             </span>
 
-            {/* repeating is part of listening, so it sits with the sample */}
-            {practiceMode === 'shadowing' && (
-              <button
-                type="button"
-                onClick={() => setLoopShadow((v) => !v)}
-                aria-pressed={loopShadow}
-                aria-label="Lặp câu"
-                title={loopShadow ? 'Đang lặp câu' : 'Lặp câu'}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${loopShadow ? 'bg-[var(--brand-light)] text-[var(--brand-text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'} ${focusRing}`}
-              >
-                <Repeat className="h-[18px] w-[18px]" />
-              </button>
-            )}
+            {/* Nút lặp câu cho cả Chép chính tả và Shadowing */}
+            <button
+              type="button"
+              onClick={() => setLoopShadow((v) => !v)}
+              aria-pressed={loopShadow}
+              aria-label="Lặp lại câu"
+              title={loopShadow ? 'Đang bật lặp lại câu' : 'Tự động lặp lại câu'}
+              className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${loopShadow ? 'bg-[var(--brand-light)] text-[var(--brand-text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'} ${focusRing}`}
+            >
+              <Repeat className="h-[18px] w-[18px]" />
+            </button>
+
+            {/* Nút đổi tốc độ nhanh */}
+            <div className="hidden shrink-0 items-center gap-0.5 rounded-full bg-[var(--bg-subtle)] p-0.5 sm:flex" role="group" aria-label="Tốc độ phát">
+              {SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={speed === s}
+                  onClick={() => {
+                    setSpeed(s);
+                    setRate(s);
+                  }}
+                  className={`cursor-pointer rounded-full px-2 py-1 text-[11px] font-bold tabular-nums transition-colors ${focusRing} ${
+                    speed === s ? 'bg-white text-[#9E2A3B] shadow-2xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {s === 1 ? '1.0x' : `${s}x`}
+                </button>
+              ))}
+            </div>
 
             <div className="relative hidden shrink-0 sm:block">
               <button
@@ -469,88 +508,127 @@ export function PracticeSession({ spec, onExit, onItemsDone }: PracticeSessionPr
         </div>
 
         {practiceMode === 'shadowing' ? (
-          <ShadowingPanel
-            key={segment.id}
-            segment={segment}
-            note={noteFor(segment.id)}
-            translation={segment.translation ?? translation}
-            onRetryTranslation={retryTranslation}
-            onScore={recordShadowScore}
-            earlier={outcomes.find((o) => o.segmentId === segment.id)}
-            onRecordingChange={changeMic}
-            onNext={advanceShadow}
-            onPrev={() => goTo(index - 1)}
-            canPrev={index > 0}
-            isLast={index >= queue.length - 1}
-            stopAudio={stopAudio}
-            onPlaySample={playSegment}
-            samplePlaying={isPlaying}
-          />
+          <div className="md:col-span-12 lg:grid lg:grid-cols-[7fr_5fr] lg:grid-rows-[auto_auto_1fr]">
+            <ShadowingPanel
+              key={segment.id}
+              segment={segment}
+              note={noteFor(segment.id)}
+              translation={segment.translation ?? translation}
+              onRetryTranslation={retryTranslation}
+              onScore={recordShadowScore}
+              earlier={outcomes.find((o) => o.segmentId === segment.id)}
+              onRecordingChange={changeMic}
+              onNext={advanceShadow}
+              onPrev={() => goTo(index - 1)}
+              canPrev={index > 0}
+              isLast={index >= queue.length - 1}
+              stopAudio={stopAudio}
+              onPlaySample={playSegment}
+              samplePlaying={isPlaying}
+            />
+          </div>
         ) : (
         /* Write */
         <>
-        <div className="px-5 pt-4 md:px-8 lg:col-start-1 lg:row-start-2">
-          {!result && (
-          <div>
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <label htmlFor="dictation-input" className="text-sm font-semibold text-[var(--text-primary)]">Gõ lại câu bạn nghe được</label>
-              <span className="text-xs tabular-nums text-[var(--text-muted)]">{words} từ</span>
+        <div className="px-5 pt-4 md:px-7">
+          {!result ? (
+            <div>
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                <label htmlFor="dictation-input" className="text-sm font-semibold text-[#231F20]">Gõ lại câu bạn nghe được</label>
+                <span className="text-xs tabular-nums text-zinc-500">{words} từ</span>
+              </div>
+              <CheckedTextarea
+                id="dictation-input"
+                inputRef={inputRef}
+                value={input}
+                onChange={setInput}
+                target={segment.text}
+                disabled={!!result}
+                rows={2}
+                box="px-4 py-2 text-base leading-6"
+                wrapper="min-h-[56px] max-h-36"
+                placeholder="Gõ những gì bạn nghe được..."
+              />
+              {hint.line}
             </div>
-            <CheckedTextarea
-              id="dictation-input"
-              inputRef={inputRef}
-              value={input}
-              onChange={setInput}
-              target={segment.text}
-              disabled={!!result}
-              rows={2}
-              box="px-4 py-3 text-xl leading-9"
-              wrapper="min-h-24 max-h-56"
-              placeholder="Gõ những gì bạn nghe được..."
-            />
-            {hint.line}
-          </div>
-          )}
-        </div>
-
-        <div className={`px-5 py-4 md:px-8 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:border-l lg:border-[var(--border)] ${result ? '' : 'max-lg:hidden'}`}>
-          {result ? (
-            <ResultView plain echo note={noteFor(segment.id)} result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />
           ) : (
-            <p className="flex h-full min-h-32 items-center justify-center text-center text-sm text-[var(--text-muted)]">Kết quả, từ vựng và nghĩa tiếng Việt sẽ hiện ở đây sau khi bạn bấm Kiểm tra.</p>
+            <div className="rounded-xl border border-[#EFE4E4] bg-[#FCF6F7] px-4 py-2.5 text-sm text-[#231F20]">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Câu bạn đã gõ</p>
+              <p className="mt-0.5 font-medium">{input.trim() || <span className="italic text-zinc-400">(Chưa gõ)</span>}</p>
+            </div>
           )}
         </div>
 
-          <div data-testid="practice-actions" className={`flex flex-wrap items-center justify-between gap-2 ${actionsCell}`}>
+          <div data-testid="practice-actions" className="flex flex-wrap items-center justify-between gap-2 px-5 pt-3 md:px-7">
             <div className="flex items-center gap-2 max-sm:contents">
-              <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Đoạn trước" title="Đoạn trước" className={`${quietButton} !px-3`}>
+              <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Đoạn trước" title="Đoạn trước" className={`${quietButton} !min-h-10 !px-3`}>
                 <ChevronLeft className="h-4 w-4" />
               </button>
             </div>
             <div className="ml-auto flex items-center gap-2 max-sm:contents">
               {result ? (
                 <>
-                  <button type="button" onClick={retypeSentence} className={quietButton}>Gõ lại</button>
-                  <button type="button" onClick={next} className={`${primaryButton} max-sm:w-full`}>
+                  <button type="button" onClick={retypeSentence} className={`${quietButton} !min-h-10`}>Gõ lại</button>
+                  <button type="button" onClick={next} className={`${primaryButton} !min-h-10 max-sm:w-full`}>
                     {index < queue.length - 1 ? 'Đoạn tiếp theo' : 'Xem kết quả'}
                   </button>
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={() => { hint.ask(); inputRef.current?.focus(); }} disabled={hint.done} className={quietButton}>
+                  <button type="button" onClick={() => { hint.ask(); inputRef.current?.focus(); }} disabled={hint.done} className={`${quietButton} !min-h-10`}>
                     <Lightbulb className="h-4 w-4" /> {hint.label}
                   </button>
-                  <button type="button" onClick={() => check(true)} className={`${quietButton} !border-transparent`}>
+                  <button type="button" onClick={() => check(true)} className={`${quietButton} !min-h-10 !border-transparent`}>
                     <Eye className="h-4 w-4" /> Xem đáp án
                   </button>
-                  <button type="button" onClick={() => check()} disabled={!input.trim()} className={`${primaryButton} max-sm:w-full`}>
+                  <button type="button" onClick={() => check()} disabled={!input.trim()} className={`${primaryButton} !min-h-10 max-sm:w-full`}>
                     Kiểm tra
                   </button>
                 </>
               )}
             </div>
           </div>
+
+          {/* Khối Note phím tắt nổi bật */}
+          <div className="px-5 pb-5 pt-4 md:px-7">
+            <div className="rounded-2xl border border-[#E5C6CA] bg-gradient-to-br from-[#FBF0F2] to-[#F7E5E8] p-3.5">
+              <div className="mb-2.5 flex items-center gap-2">
+                <span className="rounded-md bg-[#8C2332] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                  NOTE · PHÍM TẮT
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 text-xs text-[#231F20] sm:grid-cols-2">
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded-md border border-[#DFC7CA] bg-white px-2 py-0.5 font-sans text-[11px] font-bold text-[#8C2332] shadow-2xs">Tab</kbd>
+                  <span>Nghe lại</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded-md border border-[#DFC7CA] bg-white px-2 py-0.5 font-sans text-[11px] font-bold text-[#8C2332] shadow-2xs">Enter</kbd>
+                  <span>Kiểm tra / Tiếp theo</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded-md border border-[#DFC7CA] bg-white px-2 py-0.5 font-sans text-[11px] font-bold text-[#8C2332] shadow-2xs">Ctrl + H</kbd>
+                  <span>Gợi ý từ</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded-md border border-[#DFC7CA] bg-white px-2 py-0.5 font-sans text-[11px] font-bold text-[#8C2332] shadow-2xs">Alt + ←/→</kbd>
+                  <span>Chuyển đoạn</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </>
+        )}
+        </div>
+
+        {practiceMode !== 'shadowing' && (
+          <div className={`px-5 py-4 md:col-span-5 md:border-l md:border-[var(--border)] md:px-6 ${result ? '' : 'max-md:hidden'}`}>
+            {result ? (
+              <ResultView plain echo note={noteFor(segment.id)} result={result} typed={input} translation={segment.translation ?? translation} onRetryTranslation={retryTranslation} />
+            ) : (
+              <p className="flex h-full min-h-32 items-center justify-center text-center text-sm text-[var(--text-muted)]">Kết quả, từ vựng và nghĩa tiếng Việt sẽ hiện ở đây sau khi bạn bấm Kiểm tra.</p>
+            )}
+          </div>
         )}
         </div>
       </section>

@@ -16,11 +16,11 @@ export const FOCUS_MODES = ['flight', 'train', 'cafe', 'library', 'free'] as con
 export type FocusMode = (typeof FOCUS_MODES)[number];
 /** The seats of each place, as the app draws them. */
 const SEATS: Record<FocusMode, string[]> = {
-  flight: ['12A', '12C', '12D', '12F', '14A', '14C', '14D', '14F', '15A', '15C', '15D', '15F'],
-  train: ['T1A', 'T1B', 'T1C', 'T1D', 'T2A', 'T2B', 'T2C', 'T2D', 'T3A', 'T3B', 'T3C', 'T3D'],
-  cafe: ['B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07', 'B08'],
-  library: ['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10'],
-  free: ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08'],
+  flight: ['12A', '12C', '12D', '12F', '14A', '14C', '14D', '14F', '15A', '15C', '15D', '15F', '16A', '16C', '16D', '16F', '17A', '17F'],
+  train: ['T1A', 'T1B', 'T1C', 'T1D', 'T2A', 'T2B', 'T2C', 'T2D', 'T3A', 'T3B', 'T3C', 'T3D', 'T4A', 'T4B', 'T4C', 'T4D', 'T5A', 'T5B'],
+  cafe: ['B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07', 'B08', 'B09', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15', 'B16', 'B17', 'B18'],
+  library: ['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15', 'D16', 'D17', 'D18'],
+  free: ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'F15', 'F16', 'F17', 'F18'],
 };
 const modeOf = (v: unknown): FocusMode => (FOCUS_MODES as readonly unknown[]).includes(v) ? (v as FocusMode) : 'flight';
 const minutes = (v: unknown, max: number) => Math.min(Math.max(Math.round(Number(v) || 0), 0), max);

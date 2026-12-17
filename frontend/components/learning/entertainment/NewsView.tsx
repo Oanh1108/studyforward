@@ -24,8 +24,25 @@ const sanitizeOpen = (raw: unknown): Open | undefined => {
 
 const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString('vi-VN') : '');
 
+/** Cover thumbnail for an article; hides itself cleanly if the remote image fails to load. */
+function CoverImage({ src, className, zoomOnHover }: { src?: string; className: string; zoomOnHover?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return null;
+  return (
+    <div className={`overflow-hidden bg-[var(--bg-subtle)] ${className}`}>
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        onError={() => setBroken(true)}
+        className={`h-full w-full object-cover ${zoomOnHover ? 'transition-transform duration-300 group-hover:scale-[1.02]' : ''}`}
+      />
+    </div>
+  );
+}
+
 /** Paragraphs to read: tap a word for its meaning, or ask for a paragraph in Vietnamese. */
-function Reader({ title, meta, paragraphs, credit, onBack }: { title: string; meta: string; paragraphs: string[]; credit?: ReactNode; onBack: () => void }) {
+function Reader({ title, meta, image, paragraphs, credit, onBack }: { title: string; meta: string; image?: string; paragraphs: string[]; credit?: ReactNode; onBack: () => void }) {
   const [picked, setPicked] = useState<{ word: string; sentence: string; at: string } | null>(null);
   const [vietnamese, setVietnamese] = useState<Record<number, { text?: string; error?: string }>>({});
 
@@ -51,6 +68,7 @@ function Reader({ title, meta, paragraphs, credit, onBack }: { title: string; me
           {credit}
           <p className="text-xs font-semibold text-[var(--text-secondary)]">Bấm vào một từ để tra nghĩa và lưu lại.</p>
         </header>
+        <CoverImage src={image} className="aspect-[16/9] w-full rounded-xl" />
         {paragraphs.map((paragraph, i) => {
           const vi = vietnamese[i];
           return (
@@ -125,6 +143,7 @@ export function NewsView({ switcher, note }: { switcher: ReactNode; note: ReactN
         key={article.id}
         title={article.title}
         meta={[article.author, day(article.date), `${readMinutes(article.paragraphs)} phút đọc`].filter(Boolean).join(' · ')}
+        image={article.image}
         paragraphs={article.paragraphs}
         credit={
           // the licence asks for the author, the source, a link back and its name
@@ -166,15 +185,18 @@ export function NewsView({ switcher, note }: { switcher: ReactNode; note: ReactN
         <ul aria-label="Bài báo mới" className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {articles.map((a) => (
             <li key={a.id}>
-              <button type="button" onClick={() => show({ id: a.id })} className={`${card} flex h-full w-full cursor-pointer flex-col gap-2 !rounded-2xl p-4 text-left hover:border-[var(--brand)] ${focusRing}`}>
-                {a.topics.length > 0 && (
-                  <span className="flex flex-wrap gap-1">
-                    {a.topics.map((t) => <span key={t} className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">{t}</span>)}
-                  </span>
-                )}
-                <span lang="en" className="text-base font-extrabold leading-snug text-[var(--text-primary)]">{a.title}</span>
-                {a.summary && <span lang="en" className="line-clamp-3 text-sm text-[var(--text-secondary)]">{a.summary}</span>}
-                <span className="mt-auto text-xs font-semibold text-[var(--text-muted)]">{[a.author, day(a.date), `${readMinutes(a.paragraphs)} phút đọc`].filter(Boolean).join(' · ')}</span>
+              <button type="button" onClick={() => show({ id: a.id })} className={`${card} group flex h-full w-full cursor-pointer flex-col overflow-hidden !rounded-2xl text-left hover:border-[var(--brand)] ${focusRing}`}>
+                <CoverImage src={a.image} className="aspect-[16/9] w-full shrink-0" zoomOnHover />
+                <div className="flex flex-1 flex-col gap-2 p-4">
+                  {a.topics.length > 0 && (
+                    <span className="flex flex-wrap gap-1">
+                      {a.topics.map((t) => <span key={t} className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)]">{t}</span>)}
+                    </span>
+                  )}
+                  <span lang="en" className="text-base font-extrabold leading-snug text-[var(--text-primary)]">{a.title}</span>
+                  {a.summary && <span lang="en" className="line-clamp-3 text-sm text-[var(--text-secondary)]">{a.summary}</span>}
+                  <span className="mt-auto text-xs font-semibold text-[var(--text-muted)]">{[a.author, day(a.date), `${readMinutes(a.paragraphs)} phút đọc`].filter(Boolean).join(' · ')}</span>
+                </div>
               </button>
             </li>
           ))}

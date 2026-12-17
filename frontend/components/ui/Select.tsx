@@ -17,7 +17,9 @@ export interface SelectProps<T extends string | number = string | number> {
   placeholder?: string;
   ariaLabel?: string;
   /** 'filter' is the roomy dropdown used for list filters: taller trigger, the chosen item shown as a tinted row. */
-  variant?: 'default' | 'filter';
+  variant?: 'default' | 'filter' | 'quiet';
+  /** A filter variant that is narrowing the list: tinted so it reads as on. */
+  active?: boolean;
 }
 
 export function Select<T extends string | number = string | number>({
@@ -29,9 +31,11 @@ export function Select<T extends string | number = string | number>({
   placeholder = 'Chọn một giá trị...',
   ariaLabel,
   variant = 'default',
+  active = false,
 }: SelectProps<T>) {
   const selectedOption = options.find((opt) => opt.value === value);
-  const filter = variant === 'filter';
+  const quiet = variant === 'quiet';
+  const filter = variant !== 'default';
 
   return (
     <Listbox value={value} onChange={onChange} disabled={disabled}>
@@ -39,8 +43,14 @@ export function Select<T extends string | number = string | number>({
         <Listbox.Button
           aria-label={ariaLabel}
           className={
-            filter
-              ? `group flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--brand)]/15 data-[open]:border-[var(--brand)] ${
+            quiet
+              ? `group inline-flex h-9 w-full items-center justify-between gap-1.5 rounded-full px-3 text-left text-sm transition-colors hover:bg-[var(--bg-subtle)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--brand)]/15 data-[open]:bg-[var(--bg-subtle)] ${
+                  active ? 'font-bold text-[var(--brand-text)]' : 'font-semibold text-[var(--text-secondary)]'
+                } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`
+              : filter
+              ? `group flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-4 text-left text-sm transition-colors hover:border-[var(--brand)] focus:outline-none ${
+                  active ? 'border-[var(--brand)] bg-[var(--brand-light)] font-bold text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] font-semibold text-[var(--text-primary)]'
+                }  focus-visible:ring-4 focus-visible:ring-[var(--brand)]/15 data-[open]:border-[var(--brand)] ${
                   disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
                 }`
               : `relative w-full cursor-default rounded-lg bg-[var(--bg-card)] py-2 pl-3 pr-10 text-left border border-[var(--border)] shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm min-h-[36px] transition-colors ${
@@ -52,7 +62,7 @@ export function Select<T extends string | number = string | number>({
             {selectedOption ? selectedOption.label : placeholder}
           </span>
           {filter ? (
-            <ChevronDown className="h-4 w-4 shrink-0 text-[var(--brand)] transition-transform group-data-[open]:rotate-180" aria-hidden="true" />
+            <ChevronDown className={`h-4 w-4 shrink-0 transition-transform group-data-[open]:rotate-180 ${quiet ? 'text-[var(--text-muted)]' : 'text-[var(--brand)]'}`} aria-hidden="true" />
           ) : (
             <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
               <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />

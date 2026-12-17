@@ -30,28 +30,30 @@ export function VideoFilters({
   const inYear = year === null ? videos : videos.filter((v) => yearOf(v.testName) === year);
   const tests = byTest(inYear).map((g) => ({
     value: g.testName,
-    label: `${g.testName}${g.videos[0]?.isPublic ? ' · công khai' : ''}`,
+    label: g.testName,
   }));
 
   return (
-    <div className={stacked ? `grid shrink-0 gap-2 ${kind === 'test' ? 'grid-cols-[7.5rem_minmax(0,1fr)]' : 'grid-cols-1'}` : 'flex flex-wrap items-center gap-2'}>
+    <div className={stacked ? `grid shrink-0 gap-2 ${kind === 'test' ? 'grid-cols-[7.5rem_minmax(0,1fr)]' : 'grid-cols-1'}` : 'flex items-center gap-2'}>
       {kind === 'test' && (
       <Select
         value={year ?? ''}
         onChange={(v) => onYear(v ? String(v) : null)}
         options={[{ value: '', label: 'Mọi năm' }, ...years.map((y) => ({ value: y, label: y }))]}
         ariaLabel="Năm"
-        variant="filter"
-        className={stacked ? 'w-full' : 'w-32 shrink-0'}
+        active={year !== null}
+        variant={stacked ? 'filter' : 'quiet'}
+        className={stacked ? 'w-full' : 'w-auto shrink-0 [&_button]:!h-9 [&_button]:!rounded-full [&_button]:!border [&_button]:!border-[var(--border)]/80 [&_button]:!bg-[var(--bg-card)]/90 [&_button]:!px-3.5 [&_button]:!shadow-2xs'}
       />
       )}
       <Select
         value={selected ?? ''}
         onChange={(v) => onSelect(v ? String(v) : null)}
-        options={[{ value: '', label: `${kind === 'theory' ? 'Tất cả chủ đề' : 'Tất cả đề'} (${inYear.length} video)` }, ...tests]}
+        options={[{ value: '', label: kind === 'theory' ? 'Tất cả chủ đề' : 'Tất cả đề' }, ...tests]}
         ariaLabel="Danh sách phát"
-        variant="filter"
-        className={stacked ? 'w-full' : 'w-56 max-sm:w-full'}
+        active={selected !== null}
+        variant={stacked ? 'filter' : 'quiet'}
+        className={stacked ? 'w-full' : 'w-auto max-w-[13rem] shrink-0 [&_button]:!h-9 [&_button]:!rounded-full [&_button]:!border [&_button]:!border-[var(--border)]/80 [&_button]:!bg-[var(--bg-card)]/90 [&_button]:!px-3.5 [&_button]:!shadow-2xs'}
       />
       {children && <div className={stacked ? '' : 'ml-auto'}>{children}</div>}
     </div>

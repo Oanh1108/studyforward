@@ -1,3 +1,5 @@
+import { STICKERS as SHARED_STICKERS } from '../stickers.ts';
+
 /** What travels between the browsers of one call for its chat. Nothing of it is stored. */
 export type ChatPacket =
   | { type: 'chat'; id: string; text?: string; sticker?: StickerKey }
@@ -9,18 +11,11 @@ export type ChatPacket =
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉'];
 /** The faces offered while writing. */
 export const EMOJIS = ['😀', '😄', '😂', '🥰', '😍', '😎', '🤔', '😅', '😢', '😭', '😡', '😴', '👍', '👎', '👏', '🙏', '💪', '👋', '❤️', '🔥', '🎉', '✨', '💯', '📚'];
-/** Stickers: a large face with a few words. Only the key travels. */
-export const STICKERS = {
-  cheer: { art: '💪', label: 'Cố lên!' },
-  great: { art: '🎉', label: 'Tuyệt vời' },
-  thanks: { art: '🙏', label: 'Cảm ơn nhé' },
-  hello: { art: '👋', label: 'Chào cả nhà' },
-  study: { art: '📚', label: 'Học thôi' },
-  break: { art: '☕', label: 'Nghỉ tí' },
-  ask: { art: '🤔', label: 'Cho mình hỏi' },
-  sleepy: { art: '😴', label: 'Buồn ngủ quá' },
-};
-export type StickerKey = keyof typeof STICKERS;
+/** Stickers: the same pictures as the messages. Only the id travels. */
+export type StickerKey = (typeof SHARED_STICKERS)[number]['id'];
+export const STICKERS: Record<StickerKey, { src: string; label: string }> = Object.fromEntries(
+  SHARED_STICKERS.map((s) => [s.id, { src: s.src, label: s.label }]),
+) as Record<StickerKey, { src: string; label: string }>;
 
 export const CHAT_TOPIC = 'chat';
 export const CHAT_MAX = 500;

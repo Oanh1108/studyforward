@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodedSize, looksLike, mayMessage, pairKey, preview } from './messaging.rules.js';
+import { decodedSize, looksLike, mayMessage, pairKey, preview, STRANGER_LIMIT, strangerMayWrite, validSticker } from './messaging.rules.js';
 
 const b64 = (bytes: number[] | string) => Buffer.from(bytes as string).toString('base64');
 
@@ -14,6 +14,18 @@ describe('messaging rules', () => {
     expect(mayMessage(false, false, true)).toBe(true);
     expect(mayMessage(false, true, false)).toBe(true);
     expect(mayMessage(true, false, false)).toBe(true);
+  });
+
+  it('a stranger may write a few messages in a row, then waits for an answer', () => {
+    expect(strangerMayWrite(0)).toBe(true);
+    expect(strangerMayWrite(STRANGER_LIMIT - 1)).toBe(true);
+    expect(strangerMayWrite(STRANGER_LIMIT)).toBe(false);
+  });
+
+  it('a sticker must be one we have; other text passes', () => {
+    expect(validSticker('sticker:party')).toBe(true);
+    expect(validSticker('sticker:nope')).toBe(false);
+    expect(validSticker('chào bạn')).toBe(true);
   });
 
   it('a file must be what its type says', () => {
@@ -33,5 +45,6 @@ describe('messaging rules', () => {
     expect(preview('', 'a.png', 'image/png')).toBe('Đã gửi một ảnh');
     expect(preview('', 'bai.pdf', 'application/pdf')).toBe('Đã gửi tệp bai.pdf');
     expect(preview('  chào\n bạn ', 'a.png', 'image/png')).toBe('chào bạn');
+    expect(preview('sticker:party', null, null)).toBe('Đã gửi một nhãn dán');
   });
 });

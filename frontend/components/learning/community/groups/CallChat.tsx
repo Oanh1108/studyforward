@@ -194,10 +194,7 @@ export function ChatPanel({ messages, myId, allowed, isOwner, onSend, onReact, o
               )}
               <div className={`mt-0.5 flex max-w-full items-center gap-1 ${m.mine ? 'flex-row-reverse' : ''}`}>
                 {m.sticker ? (
-                  <div className="flex w-28 flex-col items-center gap-1 rounded-2xl border border-white/30 bg-white/10 px-2 py-3 text-center">
-                    <span className="text-5xl leading-none" aria-hidden="true">{STICKERS[m.sticker].art}</span>
-                    <span className="text-xs font-bold">{STICKERS[m.sticker].label}</span>
-                  </div>
+                  <img src={STICKERS[m.sticker].src} alt={`Sticker: ${STICKERS[m.sticker].label}`} width={128} height={128} loading="lazy" draggable={false} className="h-32 w-auto max-w-[12rem] select-none object-contain" />
                 ) : (
                   <p className={`min-w-0 whitespace-pre-wrap break-words rounded-2xl border px-3 py-1.5 text-sm text-[#e3e3e3] ${m.mine ? 'border-[#8ab4f8]/80 bg-[#8ab4f8]/20' : 'border-white/30 bg-white/10'}`}>{m.text}</p>
                 )}
@@ -235,11 +232,10 @@ export function ChatPanel({ messages, myId, allowed, isOwner, onSend, onReact, o
         </div>
       )}
       {!closed && tray === 'sticker' && (
-        <div role="group" aria-label="Chọn sticker" className="grid grid-cols-4 gap-1 rounded-2xl border border-white/30 bg-[#2d2e30] p-2">
+        <div role="group" aria-label="Chọn sticker" className="grid max-h-64 grid-cols-3 gap-1 overflow-y-auto rounded-2xl border border-white/30 bg-[#2d2e30] p-2">
           {(Object.keys(STICKERS) as StickerKey[]).map((key) => (
-            <button key={key} type="button" onClick={() => void stick(key)} aria-label={`Gửi sticker ${STICKERS[key].label}`} className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl px-1 py-2 hover:bg-white/10 ${focusRing}`}>
-              <span className="text-3xl leading-none" aria-hidden="true">{STICKERS[key].art}</span>
-              <span className="text-center text-[11px] leading-tight">{STICKERS[key].label}</span>
+            <button key={key} type="button" onClick={() => void stick(key)} aria-label={`Gửi sticker ${STICKERS[key].label}`} className={`flex cursor-pointer items-center justify-center rounded-xl p-1.5 hover:bg-white/10 ${focusRing}`}>
+              <img src={STICKERS[key].src} alt="" width={96} height={96} loading="lazy" draggable={false} className="h-16 w-full object-contain" />
             </button>
           ))}
         </div>

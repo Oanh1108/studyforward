@@ -75,6 +75,18 @@ export const studyBoardsApi = {
     return (await res.json()).url;
   },
 
+  async renameBoard(id: string, name: string) {
+    const res = await ensureOk(
+      await fetch(`${API_BASE}/api/study-boards/${id}/name`, {
+        method: 'PUT',
+        headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      }),
+      'Failed to rename board',
+    );
+    return res.json();
+  },
+
   async deleteBoard(id: string) {
     const res = await ensureOk(await fetch(`${API_BASE}/api/study-boards/${id}`, { method: 'DELETE', headers: getAuthHeader() }), 'Failed to delete board');
     return res.text();

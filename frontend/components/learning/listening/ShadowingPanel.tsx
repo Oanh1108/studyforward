@@ -320,15 +320,25 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
               </p>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={record}
-                  disabled={!speech.supported}
-                  aria-label={isRecording ? 'Dừng ghi âm' : 'Bắt đầu ghi âm'}
-                  className={`flex h-20 w-20 items-center justify-center rounded-full text-white ring-8 disabled:opacity-40 ${focusRing} ${isRecording ? 'bg-rose-600 ring-rose-500/15' : 'bg-[var(--brand)] ring-[var(--brand)]/10 hover:brightness-95'}`}
-                >
-                  {isRecording ? <Square className="h-6 w-6 fill-current" /> : <Mic className="h-8 w-8" />}
-                </button>
+                <div className="relative flex items-center justify-center">
+                  {isRecording && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 animate-ping rounded-full bg-rose-500/30"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={record}
+                    disabled={!speech.supported}
+                    aria-label={isRecording ? 'Dừng ghi âm' : 'Bắt đầu ghi âm'}
+                    className={`relative flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-white ring-8 transition-all duration-200 hover:scale-105 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100 ${focusRing} ${
+                      isRecording ? 'bg-rose-600 ring-rose-500/20' : 'bg-[var(--brand)] ring-[var(--brand)]/10 hover:brightness-105'
+                    }`}
+                  >
+                    {isRecording ? <Square className="h-6 w-6 fill-current" /> : <Mic className="h-8 w-8" />}
+                  </button>
+                </div>
                 {isRecording && (
                   // moves with the voice, so a silent microphone is noticed at once
                   <span aria-hidden="true" className="flex h-8 items-center gap-1">
@@ -372,7 +382,22 @@ export function ShadowingPanel({ text, note, translation, earlier, isLast, model
             <Bookmark className={`h-4 w-4 ${compact.hard ? 'fill-current' : ''}`} aria-hidden="true" /> {compact.hard ? 'Đã đánh dấu' : 'Đánh dấu khó'}
           </button>
         ) : (
-          <button type="button" onClick={() => finish(false)} disabled={busy} className={quietButton}>Câu này khó</button>
+          <button
+            type="button"
+            onClick={() => finish(false)}
+            disabled={busy}
+            className={`${quietButton} ${
+              earlier !== undefined && earlier < 100
+                ? '!border-amber-400 !bg-amber-50/80 !text-amber-800'
+                : ''
+            }`}
+          >
+            <Bookmark
+              className={`h-4 w-4 ${earlier !== undefined && earlier < 100 ? 'fill-current text-amber-600' : ''}`}
+              aria-hidden="true"
+            />
+            <span>Câu này khó</span>
+          </button>
         )}
         {result && !(compact && isLast) ? (
           <button ref={nextRef} type="button" onClick={onNext} className={primaryButton}>

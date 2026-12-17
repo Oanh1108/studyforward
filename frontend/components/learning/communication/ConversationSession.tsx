@@ -51,6 +51,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   // the key on the screen is remounted when the course changes, so these hold for the whole talk
   const { currentLanguage: language } = useAuth();
   const languageName = getLanguageInfo(language).name;
+  const languagePhrase = languageName.replace(/^Tiếng\s+/i, 'tiếng ');
   const storeKey = conversationKey(language, scenario.id);
   const speech = useSpeechCapture(language, false, {
     get engine() {
@@ -184,6 +185,12 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
       inputRef.current?.focus();
     }
   }, [speech.finalTranscript]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [conversation.messages.length, waiting]);
 
   useEffect(() => {
     if (!optionsOpen) return;
@@ -377,7 +384,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 <Icon className="h-6 w-6" />
               </span>
               <p className="text-sm font-bold text-[var(--text-primary)]">{scenario.desc}</p>
-              <p className="text-xs text-[var(--text-secondary)]">Bấm mic để nói, hoặc gõ câu trả lời bằng {languageName.toLowerCase()}. Muốn nói rảnh tay thì bấm Trò chuyện.</p>
+              <p className="text-xs text-[var(--text-secondary)]">Bấm mic để nói, hoặc gõ câu trả lời bằng {languagePhrase}. Muốn nói rảnh tay thì bấm Trò chuyện.</p>
             </div>
             {conversation.messages.map((m) => {
               const mine = m.role === 'user';
@@ -396,12 +403,12 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                     <p className="break-words">{m.text}</p>
                     {!mine && translated[m.id] && m.textVi && <p className="mt-2 border-t border-[var(--border)] pt-2 text-sm text-[var(--text-secondary)]">{m.textVi}</p>}
                     {!mine && (
-                      <div className="mt-2 flex gap-3 text-xs font-semibold">
-                        <button type="button" onClick={() => speak(m.text, m.id)} className={`inline-flex min-h-7 items-center gap-1 rounded-full text-[var(--brand-text)] ${focusRing}`}>
+                      <div className="mt-2 flex gap-4 text-xs font-semibold">
+                        <button type="button" onClick={() => speak(m.text, m.id)} className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full text-[var(--brand-text)] transition-colors hover:text-rose-600 ${focusRing}`}>
                           <Volume2 className={`h-3.5 w-3.5 ${speakingId === m.id ? 'animate-pulse' : ''}`} /> {speakingId === m.id ? 'Đang đọc' : 'Nghe'}
                         </button>
                         {m.textVi && (
-                          <button type="button" aria-pressed={!!translated[m.id]} onClick={() => setTranslated((t) => ({ ...t, [m.id]: !t[m.id] }))} className={`inline-flex min-h-7 items-center gap-1 rounded-full text-[var(--text-secondary)] ${focusRing}`}>
+                          <button type="button" aria-pressed={!!translated[m.id]} onClick={() => setTranslated((t) => ({ ...t, [m.id]: !t[m.id] }))} className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full text-[var(--text-secondary)] transition-colors hover:text-rose-600 ${focusRing}`}>
                             <Languages className="h-3.5 w-3.5" /> {translated[m.id] ? 'Ẩn nghĩa' : 'Dịch nghĩa'}
                           </button>
                         )}
@@ -483,7 +490,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 disabled={!speech.supported || speech.isTranscribing}
                 aria-label={speech.isRecording ? 'Dừng ghi âm' : 'Nói bằng micro'}
                 title={speech.supported ? undefined : 'Trình duyệt này không ghi âm được'}
-                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${focusRing} ${speech.isRecording ? 'animate-pulse bg-rose-600 text-white' : 'bg-[var(--brand)] text-[var(--text-inverse)] shadow-md hover:brightness-95'}`}
+                className={`flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-default disabled:opacity-40 ${focusRing} ${speech.isRecording ? 'animate-pulse bg-rose-600 text-white' : 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'}`}
               >
                 {speech.isRecording ? <Square className="h-5 w-5 fill-current" /> : <Mic className="h-6 w-6" />}
               </button>
@@ -492,11 +499,21 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 value={draft}
                 maxLength={MAX_MESSAGE_CHARS}
                 onChange={(e) => setDraft(e.target.value)}
-                aria-label={`Câu trả lời của bạn bằng ${languageName.toLowerCase()}`}
-                placeholder={`Nói hoặc gõ bằng ${languageName.toLowerCase()}...`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.shiftKey || e.nativeEvent.isComposing)) {
+                    e.preventDefault();
+                  }
+                }}
+                aria-label={`Câu trả lời của bạn bằng ${languagePhrase}`}
+                placeholder={`Nói hoặc gõ bằng ${languagePhrase}...`}
                 className="h-12 min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-4 text-[15px] text-[var(--text-primary)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
               />
-              <button type="submit" disabled={!draft.trim() || waiting} aria-label="Gửi" className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--text-inverse)] hover:brightness-95 disabled:opacity-40 ${focusRing}`}>
+              <button
+                type="submit"
+                disabled={!draft.trim() || waiting}
+                aria-label="Gửi"
+                className={`flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-default disabled:opacity-40 ${focusRing}`}
+              >
                 <Send className="h-5 w-5" />
               </button>
               <button
@@ -505,9 +522,9 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 disabled={!speech.supported}
                 aria-label="Trò chuyện bằng giọng nói"
                 title="Nói chuyện rảnh tay với AI"
-                className={`flex h-12 shrink-0 items-center gap-2 rounded-full border border-[var(--brand)] px-4 text-sm font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)] disabled:opacity-40 ${focusRing}`}
+                className={`flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-default disabled:opacity-40 ${focusRing}`}
               >
-                <AudioLines className="h-5 w-5" aria-hidden="true" /> <span className="hidden sm:inline">Trò chuyện</span>
+                <AudioLines className="h-5 w-5" aria-hidden="true" />
               </button>
             </form>
             </>
@@ -556,8 +573,9 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                       type="button"
                       onClick={() => saveWord(w)}
                       disabled={saved[w.word] === 'saving' || saved[w.word] === 'saved'}
-                      aria-label={saved[w.word] === 'saved' ? `Đã lưu ${w.word}` : `Lưu ${w.word} vào sổ từ`}
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-[var(--bg-card)] ${focusRing} ${saved[w.word] === 'saved' ? 'text-emerald-600' : 'text-[var(--text-secondary)]'}`}
+                      aria-label={saved[w.word] === 'saved' ? `Đã lưu ${w.word}` : `Lưu ${w.word} vào Sổ tay`}
+                      title={saved[w.word] === 'saved' ? 'Đã lưu vào Sổ tay' : 'Lưu vào Sổ tay'}
+                      className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-card)] disabled:cursor-default ${focusRing} ${saved[w.word] === 'saved' ? 'text-emerald-600' : 'text-[var(--text-secondary)]'}`}
                     >
                       {saved[w.word] === 'saving' ? <Loader2 className="h-4 w-4 animate-spin" /> : saved[w.word] === 'saved' ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
                     </button>

@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
-import { MAX_TEXT, MESSAGE_FILE_TYPES } from './messaging.rules.js';
+import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import { MAX_PINNED_TEXT, MAX_ROOM_TEXT, MAX_TEXT, MESSAGE_FILE_TYPES, REACTION_EMOJI } from './messaging.rules.js';
 
 // Every field needs a decorator: the app's ValidationPipe uses `whitelist`, which silently removes any without one.
 
@@ -15,10 +15,28 @@ export class SendMessageDto {
   @IsOptional() @IsString() @MaxLength(MAX_TEXT) text?: string;
 
   @IsOptional() @ValidateNested() @Type(() => MessageFileDto) file?: MessageFileDto;
+
+  @IsOptional() @IsInt() @Min(1) replyToId?: number;
 }
 
 export class FriendRequestDto {
   @IsEmail({}, { message: 'Email chưa đúng.' }) @MaxLength(200) email!: string;
+}
+
+export class RoomMessageDto {
+  @IsOptional() @IsString() @MaxLength(MAX_ROOM_TEXT, { message: 'Tin nhắn tối đa 500 ký tự.' }) text?: string;
+
+  @IsOptional() @ValidateNested() @Type(() => MessageFileDto) file?: MessageFileDto;
+
+  @IsOptional() @IsInt() @Min(1) replyToId?: number;
+}
+
+export class ReactionDto {
+  @IsString() @IsIn(REACTION_EMOJI, { message: 'Biểu tượng này chưa dùng được.' }) emoji!: string;
+}
+
+export class PinDto {
+  @IsString() @IsNotEmpty({ message: 'Tin ghim đang trống.' }) @MaxLength(MAX_PINNED_TEXT, { message: 'Tin ghim tối đa 500 ký tự.' }) text!: string;
 }
 
 export class AnnouncementDto {

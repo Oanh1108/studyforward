@@ -38,6 +38,29 @@ export default function LoginPage() {
     warmBackend();
   }, []);
 
+  // Offer the browser's saved accounts: picking one fills the email AND its own password together,
+  // so the two can never come from different accounts. Passwords stay in the browser's manager.
+  useEffect(() => {
+    const cm = typeof navigator !== "undefined" ? navigator.credentials : undefined;
+    if (!cm || typeof window === "undefined" || !("PasswordCredential" in window)) return;
+    let cancelled = false;
+    const options = { password: true, mediation: "optional" } as unknown as CredentialRequestOptions;
+    cm.get(options)
+      .then((cred) => {
+        const saved = cred as (Credential & { password?: string }) | null;
+        if (cancelled || !saved || saved.type !== "password") return;
+        setEmail(saved.id);
+        setPassword(saved.password ?? "");
+        setFieldErrors({});
+      })
+      .catch(() => {
+        /* no saved account or the chooser was dismissed: type it by hand */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
@@ -100,6 +123,18 @@ export default function LoginPage() {
         setGeneralError(result.error || "Email hoặc mật khẩu không chính xác.");
         setIsSubmitting(false);
         return;
+      }
+
+      // Save this email + password pair in the browser so the next visit can fill both together
+      try {
+        const Ctor = (window as unknown as {
+          PasswordCredential?: new (data: { id: string; password: string }) => Credential;
+        }).PasswordCredential;
+        if (Ctor && navigator.credentials) {
+          await navigator.credentials.store(new Ctor({ id: email.trim(), password }));
+        }
+      } catch {
+        /* the browser declined to save: login still succeeded */
       }
 
       // Success -> navigate to destination

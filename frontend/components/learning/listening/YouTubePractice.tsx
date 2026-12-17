@@ -13,6 +13,7 @@ import { YouTubePlayer, type YouTubePlayerInstance } from './YouTubePlayer';
 import { ShadowingPanel } from './ShadowingPanel';
 import { useStudyClock } from '../useStudyClock';
 import { WeakSentences } from './WeakSentences';
+import { ConfirmDialog } from '../community/groups/ConfirmDialog';
 import { noteSeconds } from '@/lib/dictation/noteJump';
 import { type Split } from '@/lib/listening/split';
 
@@ -103,6 +104,7 @@ export function YouTubePractice({
   const recording = useRef(false);
   // Things set once in a while live in a panel, so the bar keeps only what is pressed all the time.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!settingsOpen) return;
@@ -231,7 +233,17 @@ export function YouTubePractice({
     } else if (player && autoPlay) {
       playSegment();
     } else {
-      pause();
+      if (player && segment) {
+        if (playKickRef.current) {
+          clearTimeout(playKickRef.current);
+          playKickRef.current = null;
+        }
+        watch.current = { inside: false, stopped: false, sawPause: false };
+        player.seekTo(segment.startTime, true);
+        player.pauseVideo();
+      } else {
+        pause();
+      }
     }
     if (type === 'dictation') inputRef.current?.focus();
     // only when the sentence changes or the player becomes ready
@@ -316,7 +328,13 @@ export function YouTubePractice({
         )}
         {type === 'dictation' && <WeakSentences segments={segments} results={results} onOne={onRetype} onAll={onRetypeAll} />}
         {answered > 0 && !(isLast && checked) && (
-          <button type="button" onClick={onFinish} aria-label={`Kết thúc và xem kết quả (${answered} câu đã làm)`} title={`${answered} câu đã làm`} className={`${quietButton} !min-h-9 shrink-0 !px-3`}>
+          <button
+            type="button"
+            onClick={() => (answered < queue.length ? setConfirmFinish(true) : onFinish())}
+            aria-label={`Kết thúc và xem kết quả (${answered} câu đã làm)`}
+            title={`${answered} câu đã làm`}
+            className={`shrink-0 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold text-zinc-600 transition-colors hover:bg-rose-50 hover:text-rose-600 ${focusRing}`}
+          >
             Kết thúc
           </button>
         )}
@@ -326,7 +344,9 @@ export function YouTubePractice({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,min(62%,calc((100dvh-17.5rem)*16/9)))_minmax(0,1fr)]">
         <div className="min-w-0 space-y-3">
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-black">
-            <YouTubePlayer videoId={videoId} onReady={handleReady} onError={(code) => setPlayerError(PLAYER_ERRORS[code] ?? 'Trình phát YouTube báo lỗi.')} />
+            <div className="absolute inset-0">
+              <YouTubePlayer videoId={videoId} onReady={handleReady} onError={(code) => setPlayerError(PLAYER_ERRORS[code] ?? 'Trình phát YouTube báo lỗi.')} />
+            </div>
             {!started && !playerError && (
               <button
                 type="button"
@@ -396,7 +416,7 @@ export function YouTubePractice({
                 disabled={position === 0}
                 aria-label="Câu trước"
                 title="Câu trước (phím ←)"
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-transparent text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -416,13 +436,42 @@ export function YouTubePractice({
                 disabled={isLast}
                 aria-label="Câu sau"
                 title="Câu sau (phím →)"
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-transparent text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
+            <p className="hidden text-xs text-slate-400 xl:block">
+              {type === 'dictation' && !checked ? 'Enter: Kiểm tra • Tab: Nghe lại' : 'Enter: Câu tiếp theo • Tab: Nghe lại'}
+            </p>
+
             <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Tốc độ phát nhanh"
+                className="hidden items-center gap-0.5 rounded-xl bg-[var(--bg-subtle)]/70 p-0.5 sm:inline-flex"
+              >
+                {SPEEDS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={speed === s}
+                    onClick={() => {
+                      setSpeed(s);
+                      player?.setPlaybackRate(s);
+                      backToAnswer();
+                    }}
+                    className={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums transition-colors ${focusRing} ${
+                      speed === s
+                        ? 'bg-white text-rose-600 shadow-2xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {s}x
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -430,10 +479,10 @@ export function YouTubePractice({
                 aria-label="Tùy chỉnh"
                 title="Tùy chỉnh"
                 onClick={() => setSettingsOpen((v) => !v)}
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${focusRing} ${
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${focusRing} ${
                   settingsOpen
-                    ? 'border-[var(--brand)]/35 bg-[var(--brand-light)] text-[var(--brand-text)]'
-                    : 'border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--brand-light)] text-[var(--brand-text)]'
+                    : 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Settings className="h-4 w-4" aria-hidden="true" />
@@ -461,31 +510,6 @@ export function YouTubePractice({
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)]/80 bg-[var(--bg-subtle)]/55 px-3 py-1.5">
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">Tốc độ phát</span>
-                <div role="group" aria-label="Tốc độ phát" className="flex flex-1 items-center justify-end gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
-                  {SPEEDS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      aria-pressed={speed === s}
-                      onClick={() => {
-                        setSpeed(s);
-                        player?.setPlaybackRate(s);
-                        backToAnswer();
-                      }}
-                      className={`min-h-8 rounded-lg px-2.5 text-xs font-bold tabular-nums transition-all ${focusRing} ${
-                        speed === s
-                          ? 'bg-[var(--brand-light)] text-[var(--brand-text)] shadow-xs ring-1 ring-[var(--brand)]/25'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {s}x
-                    </button>
-                  ))}
-                </div>
                 </div>
 
                 <div className="space-y-2">
@@ -548,7 +572,7 @@ export function YouTubePractice({
                   </div>
                 ) : checked ? (
                   <div className="min-h-0 flex-1 overflow-y-auto">
-                    <ResultView key={index} plain note={{ type: 'video', id: videoId, name: title, at: seconds[index] }} result={compareWords(segment.text, input)} typed={input} translation={translation} onRetryTranslation={retry} />
+                    <ResultView key={index} plain echo note={{ type: 'video', id: videoId, name: title, at: seconds[index] }} result={compareWords(segment.text, input)} typed={input} translation={translation} onRetryTranslation={retry} />
                   </div>
                 ) : (
                   <div className="flex min-h-0 flex-1 flex-col">
@@ -577,30 +601,40 @@ export function YouTubePractice({
                             playSegment();
                           });
                         }}
-                        className={quietButton}
+                        className={`${quietButton} !border-0 bg-transparent`}
                       >
                         <RotateCcw className="h-4 w-4" /> Gõ lại câu này
                       </button>
                       <button type="button" onClick={next} className={primaryButton}>
-                        {isLast ? 'Xem kết quả' : 'Câu tiếp theo'} <Key onBrand>Enter</Key>
+                        {isLast ? 'Xem kết quả' : 'Câu tiếp theo'}
                       </button>
                     </>
                   ) : (
                     <>
-                      <button type="button" onClick={() => { hint.ask(); inputRef.current?.focus(); }} disabled={hint.done} className={quietButton}>
+                      <button type="button" onClick={() => { hint.ask(); inputRef.current?.focus(); }} disabled={hint.done} className={`${quietButton} !border-0 bg-transparent`}>
                         <Lightbulb className="h-4 w-4" /> {hint.label}
                       </button>
                       <button
                         type="button"
                         onClick={() => check(true)}
-                        aria-label="Xem đáp án"
-                        title="Xem đáp án"
-                        className={`${quietButton} !w-11 !px-0`}
+                        aria-label="Hiện/ẩn đáp án"
+                        title="Hiện/ẩn đáp án"
+                        className={`${quietButton} !border-0 bg-transparent !px-3.5`}
                       >
                         <Eye className="h-4 w-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">Đáp án</span>
                       </button>
-                      <button type="button" onClick={() => check()} disabled={!input.trim()} className={primaryButton}>
-                        Kiểm tra <Key onBrand>Enter</Key>
+                      <button
+                        type="button"
+                        onClick={() => check()}
+                        disabled={!input.trim()}
+                        className={`inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-bold transition-colors ${focusRing} ${
+                          input.trim()
+                            ? 'cursor-pointer bg-rose-600 text-white shadow-[0_8px_20px_-8px_var(--brand)] hover:bg-rose-700'
+                            : 'cursor-not-allowed bg-slate-100 text-slate-400'
+                        }`}
+                      >
+                        Kiểm tra
                       </button>
                     </>
                   )}
@@ -610,6 +644,18 @@ export function YouTubePractice({
           </section>
         </div>
       </div>
+      {confirmFinish && (
+        <ConfirmDialog
+          title="Kết thúc bài luyện?"
+          message={`Bạn đã làm ${answered}/${queue.length} câu. Xem tổng kết ngay bây giờ?`}
+          confirmLabel="Xem kết quả"
+          action={async () => {
+            setConfirmFinish(false);
+            onFinish();
+          }}
+          onClose={() => setConfirmFinish(false)}
+        />
+      )}
     </div>
   );
 }

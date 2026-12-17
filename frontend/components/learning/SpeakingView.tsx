@@ -239,16 +239,20 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
             {LEVELS.map((l) => {
               const cnt = countOf(topic, l);
               const selected = level === l;
+              const empty = cnt === 0 && !selected;
               return (
                 <button
                   key={l}
                   type="button"
                   aria-pressed={selected}
+                  title={empty ? 'Chưa có câu hỏi ở trình độ này' : undefined}
                   onClick={() => set({ level: l })}
-                  className={`h-8 rounded-full px-3 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
                     selected
-                      ? 'bg-[var(--brand)] text-[var(--on-brand)] shadow-xs'
-                      : `text-[var(--text-primary)] hover:bg-[var(--bg-card)] ${cnt === 0 ? 'opacity-45' : ''}`
+                      ? 'cursor-pointer bg-[var(--brand)] text-[var(--on-brand)] shadow-xs'
+                      : empty
+                        ? 'cursor-not-allowed text-[var(--text-primary)] opacity-45'
+                        : 'cursor-pointer text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
                   }`}
                 >
                   {l}
@@ -257,27 +261,30 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
             })}
           </div>
 
-          <div role="group" aria-label="Số câu mỗi lượt" className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md sm:ml-auto">
-            {COUNTS.map((n) => {
-              const disabled = n !== 5 && available < n;
-              const selected = choice.count === n && !disabled;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  disabled={disabled}
-                  aria-pressed={selected}
-                  onClick={() => set({ count: n })}
-                  className={`h-8 rounded-full px-3 text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-                    selected
-                      ? 'bg-[var(--brand)] text-[var(--on-brand)] shadow-xs'
-                      : 'text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
-                  }`}
-                >
-                  {n} câu
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2 sm:ml-auto">
+            <span className="text-xs font-semibold text-zinc-400">Số câu:</span>
+            <div role="group" aria-label="Số câu mỗi lượt" className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md">
+              {COUNTS.map((n) => {
+                const disabled = n !== 5 && available < n;
+                const selected = choice.count === n && !disabled;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={selected}
+                    onClick={() => set({ count: n })}
+                    className={`h-8 rounded-full px-3 text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+                      selected
+                        ? 'bg-[var(--brand)] text-[var(--on-brand)] shadow-xs'
+                        : 'text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
+                    }`}
+                  >
+                    {n} câu
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -324,7 +331,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {(() => {
             const base = showAllTopics ? topics : topics.slice(0, 12);
             const visible = showAllTopics || base.includes(topic) ? base : [...base.slice(0, 11), topic];

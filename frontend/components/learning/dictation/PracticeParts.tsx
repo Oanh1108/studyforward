@@ -49,24 +49,51 @@ const MAX_MARKS = 24;
 /** The buttons of a two-column practice card: held at the foot of the left column, so they are always in one place. */
 export const actionsCell = 'px-5 pb-5 pt-4 md:px-8 md:pb-6 lg:sticky lg:bottom-0 lg:col-start-1 lg:row-start-3 lg:self-end lg:rounded-bl-[28px] lg:bg-[var(--bg-card)]';
 
-export function ProgressTrack({ scores, current }: { scores: (number | undefined)[]; current: number }) {
+export function ProgressTrack({
+  scores,
+  current,
+  onSelect,
+}: {
+  scores: (number | undefined)[];
+  current: number;
+  onSelect?: (index: number) => void;
+}) {
   const tone = (score: number | undefined, i: number) =>
     // the one being done is only tinted: full colour means done
-    score === undefined ? (i === current ? 'bg-[var(--brand)]/35' : 'bg-[var(--border)]') : score >= 100 ? 'bg-emerald-500' : 'bg-amber-400';
+    score === undefined ? (i === current ? 'bg-[#8C2332]/35' : 'bg-[#EFE4E4]') : score >= 100 ? 'bg-[#15803D]' : 'bg-amber-400';
 
   if (scores.length <= MAX_MARKS) {
     return (
       <ol className="flex gap-1.5" aria-label="Tiến độ bài luyện">
         {scores.map((score, i) => (
-          <li key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${tone(score, i)} ${i === current ? 'ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-[var(--bg-card)]' : ''}`} aria-current={i === current ? 'step' : undefined} />
+          <li key={i} className="flex-1">
+            {onSelect ? (
+              <button
+                type="button"
+                onClick={() => onSelect(i)}
+                aria-label={`Chuyển sang đoạn ${i + 1}`}
+                aria-current={i === current ? 'step' : undefined}
+                className={`block h-1.5 w-full cursor-pointer rounded-full transition-colors duration-300 ${tone(score, i)} ${
+                  i === current ? 'ring-2 ring-[#8C2332] ring-offset-2 ring-offset-white' : 'hover:opacity-80'
+                } ${focusRing}`}
+              />
+            ) : (
+              <span
+                className={`block h-1.5 w-full rounded-full transition-colors duration-300 ${tone(score, i)} ${
+                  i === current ? 'ring-2 ring-[#8C2332] ring-offset-2 ring-offset-white' : ''
+                }`}
+                aria-current={i === current ? 'step' : undefined}
+              />
+            )}
+          </li>
         ))}
       </ol>
     );
   }
   const answered = scores.filter((s) => s !== undefined).length;
   return (
-    <div role="progressbar" aria-label="Tiến độ bài luyện" aria-valuemin={0} aria-valuemax={scores.length} aria-valuenow={answered} className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
-      <div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${(answered / scores.length) * 100}%` }} />
+    <div role="progressbar" aria-label="Tiến độ bài luyện" aria-valuemin={0} aria-valuemax={scores.length} aria-valuenow={answered} className="h-1.5 overflow-hidden rounded-full bg-[#EFE4E4]">
+      <div className="h-full rounded-full bg-[#8C2332] transition-all" style={{ width: `${(answered / scores.length) * 100}%` }} />
     </div>
   );
 }
@@ -190,7 +217,7 @@ export function ResultView({
           {perfect ? 'Chính xác hoàn toàn!' : revealed ? 'Đáp án' : result.score === 100 ? `Đủ các từ, nhưng bạn ${spoken ? 'đọc' : 'gõ'} thừa ${result.extra.length} từ` : `Bạn ${spoken ? 'đọc' : 'nghe'} đúng ${result.score}% số từ`}
         </p>
 
-        <p className="flex flex-wrap gap-x-0.5 text-base leading-7">
+        <div className="flex flex-wrap gap-1.5">
           {explained.words.map((word, i) => (
             <button
               type="button"
@@ -203,14 +230,14 @@ export function ResultView({
                 void study.study(bare);
               }}
               title="Bấm để nghe"
-              className={`cursor-pointer rounded px-0.5 hover:bg-[var(--brand-light)] ${focusRing} ${
+              className={`cursor-pointer rounded-lg px-2 py-1 text-sm font-semibold transition-colors ${focusRing} ${
                 revealed
-                  ? 'text-[var(--text-primary)]'
+                  ? 'bg-zinc-100 text-zinc-900 hover:bg-[#F8E7E9]'
                   : word.status === 'wrong'
-                    ? 'font-semibold text-rose-600 underline decoration-rose-400 decoration-2 underline-offset-4 dark:text-rose-300'
+                    ? 'bg-rose-50 text-rose-700 line-through decoration-rose-500 decoration-2'
                     : word.status === 'correct'
-                      ? 'text-emerald-700 dark:text-emerald-300'
-                      : 'bg-amber-100 font-semibold text-amber-800 underline decoration-amber-500 decoration-2 underline-offset-4 dark:bg-amber-500/15 dark:text-amber-300'
+                      ? 'bg-[#E6F4EC] text-[#146C32] hover:brightness-95'
+                      : 'bg-[#FDF1D6] text-[#9A5B00] hover:brightness-95'
               }`}
             >
               {word.text}
@@ -218,18 +245,22 @@ export function ResultView({
               {!revealed && word.status === 'missing' && <span className="sr-only"> ({spoken ? 'chưa nghe rõ' : 'chưa gõ'})</span>}
             </button>
           ))}
-        </p>
+        </div>
         {!revealed && !perfect && (
-          <p className="text-xs text-[var(--text-muted)]">
-            <span className="font-semibold text-emerald-700 dark:text-emerald-300">Xanh</span> đúng
-            {explained.mistakes.length > 0 && <> · <span className="font-semibold text-rose-600 dark:text-rose-300">Đỏ</span> {spoken ? 'đọc khác' : 'gõ sai'}</>}
-            {missed && <> · <span className="font-semibold text-amber-700 dark:text-amber-300">Cam</span> {spoken ? 'chưa nghe rõ' : 'chưa gõ'}</>}
-          </p>
-        )}
-
-        {echo && typed.trim() && (
-          <p className="text-sm text-[var(--text-secondary)]">
-            {spoken ? 'Máy nghe được' : 'Bạn đã gõ'}: <span className="font-medium text-[var(--text-primary)]">{typed.trim()}</span>
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+            <span className="font-semibold text-emerald-700">Xanh đúng</span>
+            {explained.mistakes.length > 0 && (
+              <>
+                <span aria-hidden="true">•</span>
+                <span className="font-semibold text-rose-600">Đỏ {spoken ? 'đọc khác' : 'gõ sai'}</span>
+              </>
+            )}
+            {missed && (
+              <>
+                <span aria-hidden="true">•</span>
+                <span className="font-semibold text-amber-700">Cam {spoken ? 'chưa nghe rõ' : 'chưa gõ'}</span>
+              </>
+            )}
           </p>
         )}
 
@@ -253,14 +284,26 @@ export function ResultView({
           </ul>
         )}
         {!revealed && explained.extra.length > 0 && (
-          <p className="text-sm text-[var(--text-secondary)]">
-            {spoken ? 'Đọc thừa' : 'Gõ thừa'}:{' '}
+          <div className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--text-secondary)]">
+            <span>{spoken ? 'Đọc thừa' : 'Gõ thừa'}:</span>
             {explained.extra.map((w, i) => (
-              <span key={i} className="mr-1.5 inline-block rounded-md bg-amber-100 px-1.5 font-medium text-amber-800 line-through dark:bg-amber-500/15 dark:text-amber-300">
+              <span
+                key={i}
+                className="inline-block rounded bg-rose-50 px-1.5 py-0.5 text-sm font-medium text-rose-600 line-through"
+              >
                 {w}
               </span>
             ))}
-          </p>
+          </div>
+        )}
+
+        {echo && typed.trim() && (
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-3.5 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              {spoken ? 'Máy nghe được' : 'Câu bạn đã gõ'}
+            </p>
+            <p className="mt-1 text-sm font-medium text-zinc-800">{typed.trim()}</p>
+          </div>
         )}
 
         </>

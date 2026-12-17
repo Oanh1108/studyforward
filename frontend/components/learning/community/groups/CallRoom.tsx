@@ -130,10 +130,24 @@ export function CallRoom({ groupId, code, name, info, people, waiting, ownerId, 
   // leaving the page hangs up, also while still connecting
   const attempt = useRef(0);
   // the call opens over the whole window; the learner may shrink it back into the page
-  const [full, setFull] = useState(true);
+  const [full, setFull] = useState(false);
   const [panel, setPanel] = useState<'info' | 'people' | 'chat' | null>(null);
+  const [prefMic, setPrefMic] = useState(false);
+  const [prefCam, setPrefCam] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
   const covering = state === 'in' && full;
+
+  useEffect(() => {
+    if (state !== 'in') {
+      setElapsedSec(0);
+      return;
+    }
+    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [state]);
+
+  const elapsedLabel = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`;
 
   useEffect(() => {
     if (!covering) return;
@@ -167,7 +181,6 @@ export function CallRoom({ groupId, code, name, info, people, waiting, ownerId, 
   const join = async () => {
     const mine = ++attempt.current;
     setState('joining');
-    setFull(true);
     setPanel(null);
     chat.reset();
     setError(null);
@@ -191,6 +204,8 @@ export function CallRoom({ groupId, code, name, info, people, waiting, ownerId, 
       if (mine !== attempt.current) return void next.disconnect();
       // the silent stills camera would fight the call for the same device
       stopCamera();
+      if (prefMic) await next.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+      if (prefCam) await next.localParticipant.setCameraEnabled(true).catch(() => {});
       current.current = next;
       setRoom({ room: next, kit });
       setState('in');
@@ -223,15 +238,67 @@ export function CallRoom({ groupId, code, name, info, people, waiting, ownerId, 
 
   if (state !== 'in' || !room) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-8 text-center">
-        <Video className="h-8 w-8 text-[var(--brand-text)]" aria-hidden="true" />
-        <p className="text-sm text-[var(--text-secondary)]">Vào cuộc gọi của nhóm. Mic và camera đang tắt cho đến khi bạn bật.</p>
-        <button type="button" onClick={() => void join()} disabled={state === 'joining'} className={`${primaryButton} ${focusRing} inline-flex items-center gap-2`}>
-          {state === 'joining' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {state === 'joining' ? 'Đang kết nối...' : 'Vào cuộc gọi'}
-        </button>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{error}</p>}
-        {note && <p className="w-full border-t border-[var(--border)] pt-3 text-xs text-[var(--text-muted)]">{note}</p>}
+      <div className="flex min-h-[420px] flex-col justify-between overflow-hidden rounded-3xl bg-zinc-950 p-5 text-white shadow-sm">
+        {/* Thanh trạng thái trên cùng */}
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/10 px-3 py-1 text-xs font-semibold text-white/85 backdrop-blur-md">
+            <span className="h-2 w-2 rounded-full bg-zinc-400" aria-hidden="true" />
+            Chế độ chờ
+          </span>
+          <span className="text-xs font-semibold tabular-nums text-white/50">00:00</span>
+        </div>
+
+        {/* Khu vực chờ ở giữa */}
+        <div className="mx-auto my-8 flex max-w-md flex-col items-center gap-3 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-rose-400">
+            <Video className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <h2 className="text-base font-extrabold text-white">Sẵn sàng vào cuộc gọi nhóm</h2>
+          <p className="text-xs leading-relaxed text-white/60">
+            Mic và camera được tắt mặc định. Bạn có thể bật trước bên dưới hoặc điều chỉnh sau khi vào phòng.
+          </p>
+          {error && <p role="alert" className="text-xs font-semibold text-rose-400">{error}</p>}
+          {note && <p className="mt-1 text-xs text-white/45">{note}</p>}
+        </div>
+
+        {/* Thanh điều khiển kính mờ nổi ở đáy */}
+        <div className="flex justify-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 p-1.5 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setPrefMic((v) => !v)}
+              aria-pressed={prefMic}
+              aria-label={prefMic ? 'Tắt mic' : 'Bật mic'}
+              title={prefMic ? 'Tắt mic' : 'Bật mic'}
+              className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                prefMic ? 'bg-white/20 text-white' : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
+              } ${focusRing}`}
+            >
+              {prefMic ? <Mic className="h-4 w-4" aria-hidden="true" /> : <MicOff className="h-4 w-4" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPrefCam((v) => !v)}
+              aria-pressed={prefCam}
+              aria-label={prefCam ? 'Tắt camera' : 'Bật camera'}
+              title={prefCam ? 'Tắt camera' : 'Bật camera'}
+              className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                prefCam ? 'bg-white/20 text-white' : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
+              } ${focusRing}`}
+            >
+              {prefCam ? <Video className="h-4 w-4" aria-hidden="true" /> : <VideoOff className="h-4 w-4" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void join()}
+              disabled={state === 'joining'}
+              className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-xs font-bold text-zinc-950 transition-colors hover:bg-white/90 disabled:opacity-50 ${focusRing}`}
+            >
+              {state === 'joining' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+              <span>{state === 'joining' ? 'Đang kết nối...' : 'Vào cuộc gọi'}</span>
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -282,17 +349,86 @@ export function CallRoom({ groupId, code, name, info, people, waiting, ownerId, 
 
   if (!full) {
     return (
-      <div className="space-y-3 rounded-2xl bg-[#202124] p-3">
-        <div className="relative h-[24rem]">{pictures}{invite}</div>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {controls}
-          <button type="button" onClick={() => { setPanel('chat'); setFull(true); }} aria-label={chatLabel} title="Tin nhắn" className={icon}>
-            <MessageSquare className="h-5 w-5" aria-hidden="true" />
-            {unreadDot}
-          </button>
-          <button type="button" onClick={() => setFull(true)} aria-label="Mở toàn màn hình" title="Mở toàn màn hình" className={icon}>
-            <Maximize2 className="h-5 w-5" aria-hidden="true" />
-          </button>
+      <div className="flex min-h-[420px] flex-col justify-between gap-4 overflow-hidden rounded-3xl bg-zinc-950 p-4 text-white shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+            Đang trong cuộc gọi
+          </span>
+          <span className="text-xs font-bold tabular-nums text-white/75">{elapsedLabel}</span>
+        </div>
+
+        <div className="relative min-h-[260px] flex-1">{pictures}{invite}</div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 p-1.5 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => void toggle('mic')}
+              aria-pressed={me.isMicrophoneEnabled}
+              aria-label={me.isMicrophoneEnabled ? 'Tắt mic' : 'Bật mic'}
+              title={me.isMicrophoneEnabled ? 'Tắt mic' : 'Bật mic'}
+              className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                me.isMicrophoneEnabled ? 'bg-white/20 text-white' : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
+              } ${focusRing}`}
+            >
+              {me.isMicrophoneEnabled ? <Mic className="h-4 w-4" aria-hidden="true" /> : <MicOff className="h-4 w-4" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void toggle('camera')}
+              aria-pressed={me.isCameraEnabled}
+              aria-label={me.isCameraEnabled ? 'Tắt camera' : 'Bật camera'}
+              title={me.isCameraEnabled ? 'Tắt camera' : 'Bật camera'}
+              className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                me.isCameraEnabled ? 'bg-white/20 text-white' : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
+              } ${focusRing}`}
+            >
+              {me.isCameraEnabled ? <Video className="h-4 w-4" aria-hidden="true" /> : <VideoOff className="h-4 w-4" aria-hidden="true" />}
+            </button>
+            {canPresent && (
+              <button
+                type="button"
+                onClick={() => void toggle('screen')}
+                aria-pressed={me.isScreenShareEnabled}
+                aria-label={me.isScreenShareEnabled ? 'Dừng trình bày' : 'Trình bày màn hình'}
+                title={me.isScreenShareEnabled ? 'Dừng trình bày' : 'Trình bày màn hình'}
+                className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                  me.isScreenShareEnabled ? 'bg-sky-400 text-zinc-950' : 'bg-white/15 text-white hover:bg-white/25'
+                } ${focusRing}`}
+              >
+                <MonitorUp className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { setPanel('chat'); setFull(true); }}
+              aria-label={chatLabel}
+              title="Tin nhắn"
+              className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 ${focusRing}`}
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              {unreadDot}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFull(true)}
+              aria-label="Mở toàn màn hình"
+              title="Mở toàn màn hình"
+              className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 ${focusRing}`}
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={hangUp}
+              aria-label="Rời phòng"
+              className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-rose-600 px-4 text-xs font-bold text-white transition-colors hover:bg-rose-700 ${focusRing}`}
+            >
+              <Phone className="h-3.5 w-3.5 rotate-[135deg] fill-current" aria-hidden="true" />
+              <span>Rời phòng</span>
+            </button>
+          </div>
         </div>
         {alert}
       </div>

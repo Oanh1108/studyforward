@@ -41,13 +41,11 @@ test('videos are grouped by test, in part order, with the part on the picture', 
   await expect(next).toContainText('Còn 15 phút');
   await page.screenshot({ path: testInfo.outputPath('courses.png'), animations: 'disabled' });
 
-  // the parts are one dropdown, with each part there is, and it narrows the grid
-  const part = page.getByRole('button', { name: 'Part', exact: true });
-  await part.click();
-  await expect(page.getByRole('option')).toHaveText(['Mọi Part', 'Part 1', 'Part 2', 'Part 7']);
-  await page.getByRole('option', { name: 'Part 7' }).click();
+  // the parts are quiet tabs, one per part there is, and each narrows the grid
+  const parts = page.getByRole('group', { name: 'Part' });
+  await expect(parts.getByRole('button')).toHaveText(['Tất cả', 'Part 1', 'Part 2', 'Part 7']);
+  await parts.getByRole('button', { name: 'Part 7' }).click();
   await expect(items).toHaveCount(3);
-  await part.click();
-  await page.getByRole('option', { name: 'Mọi Part' }).click();
+  await parts.getByRole('button', { name: 'Tất cả' }).click();
   await expect(items).toHaveCount(5);
 });

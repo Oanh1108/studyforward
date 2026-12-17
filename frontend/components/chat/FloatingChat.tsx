@@ -290,6 +290,7 @@ export function FloatingChat() {
     if (!expanded) setHistory(false);
   };
 
+  const coursePhrase = course.name.replace(/^Tiếng\s+/i, 'tiếng ');
   const shown = messages.length ? messages : [greeting];
   const column = expanded ? 'px-[max(0.875rem,calc(50%_-_24rem))]' : 'px-3.5';
   const canSend = !!(text.trim() || files.length);
@@ -311,12 +312,12 @@ export function FloatingChat() {
         >
           {/* Header */}
           <header className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--bg-card)] px-4 py-2.5 text-[var(--text-primary)]">
-            <button type="button" onClick={() => setHistory((v) => !v)} title="Lịch sử trò chuyện" aria-label="Lịch sử trò chuyện" aria-expanded={history} className={headerButton}>
+            <button type="button" onClick={() => setHistory((v) => !v)} title="Đóng/mở thanh lịch sử" aria-label="Đóng/mở thanh lịch sử" aria-expanded={history} className={headerButton}>
               <PanelLeft className="h-4 w-4" aria-hidden />
             </button>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-extrabold leading-tight">Gia sư AI</div>
-              <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">{chat.list.find((c) => c.id === chat.activeId)?.title ?? `Hỏi bài hoặc luyện nói ${course.name.toLowerCase()}`}</div>
+              <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">{chat.list.find((c) => c.id === chat.activeId)?.title ?? `Hỏi bài hoặc luyện nói ${coursePhrase}`}</div>
             </div>
             {/* the open list has its own, larger button for this */}
             {!(history && call.state === 'off') && (
@@ -324,10 +325,10 @@ export function FloatingChat() {
                 <SquarePen className="h-4 w-4" aria-hidden />
               </button>
             )}
-            <button type="button" onClick={toggleExpanded} title={expanded ? 'Thu nhỏ' : 'Phóng to'} aria-label={expanded ? 'Thu nhỏ' : 'Phóng to'} aria-pressed={expanded} className={headerButton}>
+            <button type="button" onClick={toggleExpanded} title="Phóng to / Thu gọn cửa sổ" aria-label={expanded ? 'Thu nhỏ' : 'Phóng to'} aria-pressed={expanded} className={headerButton}>
               {expanded ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
             </button>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Đóng" className={headerButton}>
+            <button type="button" onClick={() => setOpen(false)} title="Đóng" aria-label="Đóng" className={headerButton}>
               <X className="h-4 w-4" />
             </button>
           </header>
@@ -454,12 +455,13 @@ export function FloatingChat() {
                   >
                     {fresh ? (
                       <div className="flex flex-col items-center gap-3 text-center">
-                        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
-                          <Bot className="h-6 w-6" aria-hidden />
+                        <span className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-[var(--brand-light)] text-[var(--brand-text)] ring-4 ring-[var(--bg-card)] shadow-md">
+                          <video src="/tutor-avatar.mp4" poster="/tutor-avatar.jpg" autoPlay loop muted playsInline aria-hidden="true" className="h-full w-full object-cover motion-reduce:hidden" />
+                          <Bot className="hidden h-8 w-8 motion-reduce:block" aria-hidden />
                         </span>
                         <div>
                           <h2 className="text-lg font-extrabold text-[var(--text-primary)]">Hôm nay bạn muốn luyện gì?</h2>
-                          <p className="mt-1 text-xs text-[var(--text-secondary)]">Trò chuyện bằng {course.name.toLowerCase()}, hoặc hỏi về từ vựng, ngữ pháp{currentLanguage === 'en' ? ', TOEIC' : ''}.</p>
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">Trò chuyện bằng {coursePhrase}, hoặc hỏi về từ vựng, ngữ pháp{currentLanguage === 'en' ? ', TOEIC' : ''}.</p>
                         </div>
                         <div className={`grid w-full gap-2 text-left ${expanded ? 'sm:grid-cols-3' : ''}`}>
                           {quickPrompts.map(({ title, text: prompt, Icon }) => (
@@ -467,7 +469,7 @@ export function FloatingChat() {
                               key={prompt}
                               type="button"
                               onClick={() => void sendText(prompt)}
-                              className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border text-left border-[var(--border)] bg-[var(--bg-card)] p-3 transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${expanded ? 'sm:flex-col' : ''}`}
+                              className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border text-left border-[var(--border)] bg-[var(--bg-card)] p-3 transition-colors hover:border-rose-300 hover:bg-rose-50/70 focus-visible:outline-2 focus-visible:outline-[var(--brand)] dark:hover:bg-[var(--brand-light)] ${expanded ? 'sm:flex-col' : ''}`}
                             >
                               <Icon className="h-5 w-5 shrink-0 text-[var(--brand-text)]" aria-hidden />
                               <span className="min-w-0">
@@ -513,9 +515,7 @@ export function FloatingChat() {
                             (m.text || m.role === 'model') && (
                               <div className={`flex items-end gap-2 ${m.role === 'user' ? 'max-w-[88%] flex-row-reverse' : 'max-w-[94%] flex-row'}`}>
                                 {m.role === 'model' && (
-                                  <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]">
-                                    <Bot className="h-3.5 w-3.5" aria-hidden />
-                                  </span>
+                                  <img src="/tutor-avatar.jpg" alt="" aria-hidden="true" className="mb-0.5 h-7 w-7 shrink-0 rounded-full bg-[var(--brand-light)] object-cover" />
                                 )}
                                 <div className={`min-w-0 rounded-2xl px-3.5 py-2.5 shadow-xs ${m.role === 'user' ? 'whitespace-pre-wrap break-words rounded-br-sm bg-[var(--brand)] text-sm leading-relaxed text-[var(--on-brand)]' : 'rounded-bl-sm border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)]'}`}>
                                   {m.role === 'user' ? m.text : <ChatMarkdown text={m.text} />}
@@ -584,9 +584,7 @@ export function FloatingChat() {
 
                     {busy && (
                       <div className="flex items-end gap-2" data-testid="tutor-answering">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]">
-                          <Bot className="h-3.5 w-3.5" aria-hidden />
-                        </span>
+                        <img src="/tutor-avatar.jpg" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 rounded-full bg-[var(--brand-light)] object-cover" />
                         <div className="min-w-0 max-w-[88%] rounded-2xl rounded-bl-sm border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 text-[var(--text-primary)]">
                           {partial ? (
                             <ChatMarkdown text={partial} />
@@ -652,7 +650,7 @@ export function FloatingChat() {
                       )}
                       <div className="flex items-end gap-1">
                         <input ref={fileRef} type="file" multiple accept={ACCEPTED_FILES} className="hidden" data-testid="chat-files" onChange={(e) => { void attach(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
-                        <button type="button" onClick={() => fileRef.current?.click()} aria-label="Đính kèm ảnh hoặc tệp" title="Đính kèm ảnh, PDF hoặc tệp văn bản" className={`${round} text-[var(--brand-text)] hover:bg-[var(--brand-light)]`}>
+                        <button type="button" onClick={() => fileRef.current?.click()} aria-label="Đính kèm tệp" title="Đính kèm tệp" className={`${round} text-[var(--brand-text)] hover:bg-[var(--brand-light)]`}>
                           <Paperclip className="h-4 w-4" />
                         </button>
                         <textarea
@@ -681,8 +679,8 @@ export function FloatingChat() {
                           type="button"
                           onClick={() => setSaysVietnamese((v) => !v)}
                           disabled={speech.isRecording || speech.isTranscribing}
-                          aria-label={`Ngôn ngữ nói: ${saysVietnamese ? 'tiếng Việt (VN)' : `${course.name.toLowerCase()} (${currentLanguage.toUpperCase()})`}. Bấm để đổi`}
-                          title={`Bấm để đổi ngôn ngữ bạn nói (${course.name.toLowerCase()} / tiếng Việt)`}
+                          aria-label={`Ngôn ngữ trả lời: ${saysVietnamese ? 'Tiếng Việt (VN)' : `${course.name} (${currentLanguage.toUpperCase()})`}. Bấm để đổi`}
+                          title={saysVietnamese ? 'Ngôn ngữ trả lời: Tiếng Việt (bấm để đổi)' : `Ngôn ngữ trả lời: ${course.name} (bấm để đổi)`}
                           className={`h-8 w-8 shrink-0 rounded-full border text-[11px] font-bold transition-colors disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${!saysVietnamese ? 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--brand)]' : 'border-amber-500/60 text-amber-700 dark:text-amber-300'}`}
                         >
                           {saysVietnamese ? 'VN' : currentLanguage.toUpperCase()}
@@ -692,7 +690,7 @@ export function FloatingChat() {
                           onClick={speech.toggle}
                           disabled={!speech.supported || speech.isTranscribing || practice !== null}
                           aria-label={speech.isRecording ? 'Dừng ghi âm' : 'Nói bằng micro'}
-                          title={speech.supported ? 'Nói thành chữ' : 'Trình duyệt này không ghi âm được'}
+                          title={speech.supported ? 'Nhập bằng giọng nói' : 'Trình duyệt này không ghi âm được'}
                           className={`${round} ${speech.isRecording ? 'animate-pulse bg-rose-600 text-white' : 'text-[var(--brand-text)] hover:bg-[var(--brand-light)]'}`}
                         >
                           {speech.isRecording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
@@ -703,7 +701,7 @@ export function FloatingChat() {
                             <Square className="h-3.5 w-3.5 fill-current" />
                           </button>
                         ) : !canSend && call.canCall ? (
-                          <button key="voice" type="button" onClick={call.start} disabled={practice !== null || speech.isRecording} aria-label="Trò chuyện bằng giọng nói" title="Trò chuyện bằng giọng nói với gia sư" className={solid}>
+                          <button key="voice" type="button" onClick={call.start} disabled={practice !== null || speech.isRecording} aria-label="Bắt đầu trò chuyện giọng nói trực tiếp" title="Bắt đầu trò chuyện giọng nói trực tiếp" className={solid}>
                             <AudioLines className="h-4 w-4" aria-hidden />
                           </button>
                         ) : (
@@ -732,8 +730,16 @@ export function FloatingChat() {
             title="Gia sư AI"
             className="group relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[var(--brand)] to-[var(--brand-hover)] text-[var(--on-brand)] shadow-[0_12px_28px_-6px_rgba(0,0,0,0.35)] ring-4 ring-[var(--bg-card)] transition-all duration-200 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
           >
-            {open ? <X className="h-6 w-6" /> : <Bot className="h-6 w-6 transition-transform group-hover:scale-110" />}
-            {!open && <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-[var(--bg-card)] bg-emerald-400" />}
+            <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full">
+              {open ? (
+                <X className="h-6 w-6" />
+              ) : (
+                // the tutor's animated face; muted and looping so it never makes a sound, and it stays still for anyone who asks for less motion
+                <video src="/tutor-avatar.mp4" autoPlay loop muted playsInline preload="auto" aria-hidden="true" className="h-full w-full object-cover motion-reduce:hidden" />
+              )}
+              {!open && <Bot className="hidden h-6 w-6 motion-reduce:block" aria-hidden="true" />}
+            </span>
+            {!open && <span className="absolute right-0 top-0 z-10 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-white" />}
           </button>
         </div>
       )}

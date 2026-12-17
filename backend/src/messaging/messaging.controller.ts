@@ -4,7 +4,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { RateLimit } from '../common/rate-limit.js';
 import { UserRole } from '../users/user.entity.js';
-import { AnnouncementDto, FriendRequestDto, SendMessageDto } from './messaging.dto.js';
+import { AnnouncementDto, FriendRequestDto, PinDto, ReactionDto, RoomMessageDto, SendMessageDto } from './messaging.dto.js';
 import { MessagingService } from './messaging.service.js';
 
 const cursor = (value?: string) => {
@@ -16,6 +16,10 @@ const cursor = (value?: string) => {
 @UseGuards(JwtAuthGuard)
 export class MessagingController {
   private readonly sends = new RateLimit(60, 60_000, 'Bạn gửi hơi nhanh. Đợi một chút nhé.');
+  private readonly reacts = new RateLimit(60, 60_000, 'Bạn thả biểu tượng hơi nhanh. Đợi một chút nhé.');
+  private readonly pings = new RateLimit(150, 60_000, 'Chậm lại một chút nhé.');
+  private readonly says = new RateLimit(20, 60_000, 'Bạn nhắn hơi nhanh. Đợi một chút nhé.');
+  private readonly searches = new RateLimit(60, 60_000, 'Bạn tìm hơi nhanh. Đợi một chút nhé.');
   private readonly invites = new RateLimit(20, 60 * 60_000, 'Bạn đã mời khá nhiều người. Thử lại sau nhé.');
 
   constructor(private readonly messaging: MessagingService) {}
@@ -23,6 +27,41 @@ export class MessagingController {
   @Get()
   overview(@Request() req: any) {
     return this.messaging.overview(req.user.id);
+  }
+
+  @Get('people')
+  people(@Request() req: any, @Query('q') q?: string) {
+    this.searches.take(req.user.id);
+    return this.messaging.people(req.user.id, (q ?? '').slice(0, 60));
+  }
+
+  @Get('room')
+  room(@Request() req: any, @Query('before') before?: string, @Query('after') after?: string, @Query('from') from?: string) {
+    return this.messaging.roomMessages(req.user.id, { before: cursor(before), after: cursor(after), from: cursor(from) });
+  }
+
+  @Post('room/typing')
+  typingInRoom(@Request() req: any) {
+    this.pings.take(req.user.id);
+    return this.messaging.pingRoom(req.user.id);
+  }
+
+  @Post('threads/:userId/typing')
+  typingInThread(@Request() req: any, @Param('userId', ParseIntPipe) userId: number) {
+    this.pings.take(req.user.id);
+    return this.messaging.pingThread(req.user.id, userId);
+  }
+
+  @Post('room/:id/react')
+  react(@Request() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: ReactionDto) {
+    this.reacts.take(req.user.id);
+    return this.messaging.react(req.user.id, id, body.emoji);
+  }
+
+  @Post('room')
+  say(@Request() req: any, @Body() body: RoomMessageDto) {
+    this.says.take(req.user.id);
+    return this.messaging.say(req.user.id, body);
   }
 
   @Get('counts')
@@ -34,6 +73,12 @@ export class MessagingController {
   requestFriend(@Request() req: any, @Body() body: FriendRequestDto) {
     this.invites.take(req.user.id);
     return this.messaging.requestFriend(req.user.id, body.email);
+  }
+
+  @Post('friends/:userId')
+  requestFriendById(@Request() req: any, @Param('userId', ParseIntPipe) userId: number) {
+    this.invites.take(req.user.id);
+    return this.messaging.requestFriendById(req.user.id, userId);
   }
 
   @Post('requests/:id/accept')
@@ -80,6 +125,21 @@ export class MessagingAdminController {
   private readonly announcements = new RateLimit(5, 60 * 60_000, 'Đã gửi nhiều thông báo trong một giờ. Thử lại sau.');
 
   constructor(private readonly messaging: MessagingService) {}
+
+  @Post('room/pin')
+  pin(@Request() req: any, @Body() body: PinDto) {
+    return this.messaging.pin(req.user.id, body.text);
+  }
+
+  @Delete('room/pin')
+  unpin() {
+    return this.messaging.unpin();
+  }
+
+  @Delete('room/:id')
+  removeFromRoom(@Param('id', ParseIntPipe) id: number) {
+    return this.messaging.removeRoomMessage(id);
+  }
 
   @Get('reports')
   reports() {

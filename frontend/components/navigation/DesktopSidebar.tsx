@@ -22,7 +22,7 @@ interface DesktopSidebarProps {
   onToggleCollapse: () => void;
 }
 
-const ALL_FEATURE_TABS = [...LEARNING_TABS, ...VOCABULARY_TABS, ...TOOLS_TABS];
+const MAIN_FEATURE_TABS = [...LEARNING_TABS, ...VOCABULARY_TABS];
 
 /** Fixed collapsible left sidebar for desktop (Notion / Linear style). */
 export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, animateWidth = false, onToggleCollapse }: DesktopSidebarProps) {
@@ -37,6 +37,7 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
   const railTip = (label: string) =>
     collapsed
       ? {
+          title: label,
           'aria-label': label,
           onMouseEnter: show(label),
           onFocus: show(label),
@@ -89,8 +90,8 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
         </button>
       </div>
 
-      <nav aria-label={t('Menu chính')} className={`hide-scrollbar flex-1 overflow-y-auto ${collapsed ? 'space-y-1 px-2 py-2' : 'space-y-1 px-3 py-3'}`}>
-        <div className="space-y-1">
+      <nav aria-label={t('Menu chính')} className={`hide-scrollbar flex-1 overflow-y-auto ${collapsed ? 'space-y-1.5 px-2 py-2.5' : 'space-y-1.5 px-3 py-3'}`}>
+        <div className={collapsed ? 'space-y-1.5' : 'space-y-1'}>
           <Link
             href="/dashboard"
             onClick={() => onSelectTab('dashboard')}
@@ -125,11 +126,11 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
             href="/messages"
             onClick={() => onSelectTab('messages')}
             aria-current={activeTab === 'messages' ? 'page' : undefined}
-            {...railTip(t('Tin nhắn'))}
+            {...railTip(t('Giao lưu'))}
             className={itemClass(activeTab === 'messages')}
           >
             <MessageCircle className={iconClass(activeTab === 'messages')} />
-            {!collapsed && <span>{t('Tin nhắn')}</span>}
+            {!collapsed && <span>{t('Giao lưu')}</span>}
             {unread > 0 && (
               <span aria-label={t('{n} tin chưa đọc hoặc lời mời', { n: unread })} className={`${collapsed ? 'absolute right-1 top-0' : 'ml-auto'} flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white`}>{unread > 9 ? '9+' : unread}</span>
             )}
@@ -146,7 +147,25 @@ export function DesktopSidebar({ activeTab, onSelectTab, stats, collapsed, anima
               {!collapsed && <span>{t('Quản trị')}</span>}
             </Link>
           )}
-          {ALL_FEATURE_TABS.map(({ id, label, href, icon: Icon }) => {
+          <div className={collapsed ? 'mx-auto my-2.5 h-px w-6 bg-slate-200/80' : 'my-2.5 h-px w-full bg-slate-200/80'} aria-hidden="true" />
+          {MAIN_FEATURE_TABS.map(({ id, label, href, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <Link
+                key={id}
+                href={href}
+                onClick={() => onSelectTab(id)}
+                aria-current={active ? 'page' : undefined}
+                {...railTip(t(label))}
+                className={itemClass(active)}
+              >
+                <Icon className={iconClass(active)} />
+                {!collapsed && <span>{t(label)}</span>}
+              </Link>
+            );
+          })}
+          <div className={collapsed ? 'mx-auto my-2.5 h-px w-6 bg-slate-200/80' : 'my-2.5 h-px w-full bg-slate-200/80'} aria-hidden="true" />
+          {TOOLS_TABS.map(({ id, label, href, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <Link

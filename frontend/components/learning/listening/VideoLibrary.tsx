@@ -221,7 +221,7 @@ export function VideoLibrary({
               </span>
             )}
             {progress?.state === 'new' && (
-              <span data-testid="saved-mark" className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white shadow">
+              <span data-testid="saved-mark" className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-sm">
                 <Bookmark className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 <span className="sr-only">Đã lưu, chưa luyện</span>
               </span>
@@ -232,11 +232,12 @@ export function VideoLibrary({
                 <span className="sr-only">Đang học dở, {progress.done}/{progress.total} câu</span>
               </span>
             )}
-            {video.seconds > 0 && <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">{clock(video.seconds)}</span>}
-            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1">
-              <span className={`rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] font-extrabold shadow-sm ${LEVEL_TAG[video.level]}`}>{video.level}</span>
-              {video.hidden && <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-white">Đang ẩn</span>}
-            </span>
+            {video.seconds > 0 && <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">{clock(video.seconds)}</span>}
+            {video.hidden && (
+              <span className="absolute left-2 top-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                Đang ẩn
+              </span>
+            )}
             {busy && (
               <span role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/60 text-xs font-bold text-white">
                 <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> Đang tải bài...
@@ -244,15 +245,19 @@ export function VideoLibrary({
             )}
           </span>
           <span className="flex flex-1 flex-col gap-1.5 p-3">
-            <span className="line-clamp-2 text-sm font-bold text-[var(--text-primary)]">{video.title}</span>
+            <span className="flex items-start gap-2">
+              <span className={`mt-0.5 shrink-0 rounded-md border border-zinc-200/80 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-extrabold leading-none ${LEVEL_TAG[video.level]}`}>
+                {video.level}
+              </span>
+              <span className="line-clamp-2 min-w-0 flex-1 text-sm font-bold text-[var(--text-primary)]">{video.title}</span>
+            </span>
             <span className="sr-only">{video.series}</span>
             {progress?.state === 'done' && <span aria-hidden="true" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Đã học xong</span>}
             {progress?.state === 'running' && <span aria-hidden="true" className="text-xs font-semibold text-[var(--brand-text)]">{progress.done}/{progress.total} câu</span>}
-            {progress?.state === 'new' && <span aria-hidden="true" className="text-xs text-[var(--text-muted)]">Đã lưu</span>}
           </span>
         </button>
         {isAdmin && (
-          <span className="absolute left-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100">
+          <span className="absolute bottom-2 left-2 flex gap-1 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100">
             <AdminBtn label="Sửa" onClick={() => setForm({ video })} disabled={workingOn}><Pencil className="h-3.5 w-3.5" /></AdminBtn>
             <AdminBtn label={video.hidden ? 'Hiện lại' : 'Ẩn khỏi người học'} onClick={() => toggleHidden(video)} disabled={workingOn}>{video.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}</AdminBtn>
             {video.changed && <AdminBtn label="Khôi phục bản gốc" onClick={() => act(() => libraryApi.resetLibraryVideo(video.id), 'Đã khôi phục bản gốc.')} disabled={workingOn}><RotateCcw className="h-3.5 w-3.5" /></AdminBtn>}
@@ -299,7 +304,17 @@ export function VideoLibrary({
         {toolbar}
         <div role="group" aria-label="Trình độ và danh sách đã lưu" className="flex flex-wrap gap-2">
           {(['all', ...LEVELS] as const).map((l) => (
-            <button key={l} type="button" aria-pressed={level === l} onClick={() => { setLevel(l); setChannel('all'); setPage(1); }} className={`min-h-9 rounded-full border px-3.5 text-xs font-bold ${focusRing} ${level === l ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--brand)]'}`}>
+            <button
+              key={l}
+              type="button"
+              aria-pressed={level === l}
+              onClick={() => { setLevel(l); setChannel('all'); setPage(1); }}
+              className={`min-h-9 cursor-pointer rounded-full border px-3.5 text-xs font-bold transition-colors ${focusRing} ${
+                level === l
+                  ? 'border-rose-500 bg-rose-50 text-rose-700 shadow-2xs'
+                  : 'border-[#E5CFD2] bg-white text-[#524345] hover:border-rose-300 hover:text-rose-700'
+              }`}
+            >
               {l === 'all' ? 'Tất cả' : l}
             </button>
           ))}
@@ -307,34 +322,18 @@ export function VideoLibrary({
             type="button"
             aria-pressed={level === 'saved'}
             onClick={() => { setLevel('saved'); setChannel('all'); setPage(1); }}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold ${focusRing} ${level === 'saved' ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--brand)]'}`}
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors ${focusRing} ${
+              level === 'saved'
+                ? 'border-rose-500 bg-rose-50 text-rose-700 shadow-2xs'
+                : 'border-[#E5CFD2] bg-white text-[#524345] hover:border-rose-300 hover:text-rose-700'
+            }`}
           >
-            <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+            <Bookmark className={`h-3.5 w-3.5 ${level === 'saved' ? 'fill-current' : ''}`} aria-hidden="true" />
             Đã lưu ({savedLessons.length})
           </button>
         </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          {level !== 'saved' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span id="practice-kind-label" className="text-xs font-bold text-[var(--text-primary)] [text-shadow:0_1px_8px_var(--bg-card)]">Mở video để</span>
-              <div role="group" aria-labelledby="practice-kind-label" className="flex rounded-full bg-[var(--bg-subtle)] p-1">
-                {PRACTICE.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={practiceType === id}
-                    onClick={() => onPracticeTypeChange(id)}
-                    className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
-                      practiceType === id ? 'bg-[var(--brand-light)] text-[var(--brand-text)] ring-1 ring-[var(--brand)]/40' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" /> {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           {isAdmin ? (
             <Menu as="div" className="relative">
               <Menu.Button ref={createButtonRef} className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--brand)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand-light)] cursor-pointer ${focusRing}`}>

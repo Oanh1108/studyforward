@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Compass, Download, Headphones, Globe, ListVideo, Lock, MoreVertical, Loader2, Pencil, Play, Plus, RefreshCw, Search, SlidersHorizontal, Target, Trash2, Users, Video, X } from 'lucide-react';
@@ -63,6 +63,20 @@ export function ToeicVideoCourse({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkAccount, setBulkAccount] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onSlash = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!searchInputRef.current) return;
+      e.preventDefault();
+      searchInputRef.current.focus();
+    };
+    window.addEventListener('keydown', onSlash);
+    return () => window.removeEventListener('keydown', onSlash);
+  }, []);
   const [editing, setEditing] = useState<CourseVideo | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CourseVideo | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
@@ -275,10 +289,10 @@ export function ToeicVideoCourse({
   return (
     <div className="space-y-4">
       {/* on the list the controls sit on a card with the page's name; beside a playing video they stay bare */}
-      <header className={`flex flex-wrap items-center gap-x-3 gap-y-3 ${watching ? 'justify-between' : `${card} p-3`}`}>
+      <header className={`flex flex-wrap items-center gap-x-3 gap-y-3 ${watching ? 'justify-between' : 'py-1'}`}>
         {!watching && (
-          <div className="order-1 flex items-center">
-            <h1 className="px-2 text-xl font-black tracking-tight text-[var(--text-primary)]">Video bài giảng</h1>
+          <div className="order-1 flex items-baseline gap-3">
+            <h1 className="px-1 text-xl font-black tracking-tight text-[var(--text-primary)] sm:text-2xl">Video bài giảng</h1>
           </div>
         )}
         <div className={`flex min-w-0 items-center gap-2 ${watching ? 'flex-wrap' : 'order-3 w-full'}`}>
@@ -295,104 +309,107 @@ export function ToeicVideoCourse({
             </button>
           ) : (
             all.length > 0 && (
-              <div className="flex w-full min-w-0 items-center gap-2 overflow-x-auto pb-1">
-                {/* one group: the parts are a dropdown, grammar stays a button so it is seen, then the year and the test */}
-                {viewMode !== 'studio' && parts.length >= 2 && (
-                  <Select
-                    value={part === 'grammar' ? '' : String(part)}
-                    onChange={(v) => setPart(v === 'all' ? 'all' : Number(v))}
-                    options={[{ value: 'all', label: 'Mọi Part' }, ...parts.map((p) => ({ value: String(p), label: `Part ${p}` }))]}
-                    placeholder="Part"
-                    ariaLabel="Part"
-                    variant="filter"
-                    className="w-32 shrink-0"
-                  />
+              <div className="flex w-full min-w-0 items-center gap-2 overflow-x-auto pb-0.5">
+                {viewMode !== 'studio' && (parts.length >= 2 || hasGrammar) && (
+                  <div role="group" aria-label="Part" className="flex shrink-0 items-center gap-1.5">
+                    {[
+                      { key: 'all' as const, label: 'Tất cả' },
+                      ...(parts.length >= 2 ? parts.map((p) => ({ key: p, label: `Part ${p}` })) : []),
+                      ...(hasGrammar ? [{ key: 'grammar' as const, label: 'Ngữ pháp' }] : []),
+                    ].map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        aria-pressed={part === t.key}
+                        onClick={() => setPart(part === t.key ? 'all' : t.key)}
+                        className={`h-9 shrink-0 cursor-pointer rounded-full border px-3.5 text-sm transition-all ${focusRing} ${
+                          part === t.key
+                            ? 'border-transparent bg-[var(--brand)] font-bold text-[var(--on-brand)] shadow-sm'
+                            : 'border-[var(--border)]/80 bg-[var(--bg-card)]/90 font-semibold text-[var(--text-secondary)] shadow-2xs hover:border-[var(--brand)]/35 hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
                 )}
-                {viewMode !== 'studio' && hasGrammar && (
-                  <button
-                    type="button"
-                    aria-pressed={part === 'grammar'}
-                    onClick={() => setPart(part === 'grammar' ? 'all' : 'grammar')}
-                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors ${focusRing} ${
-                      part === 'grammar'
-                        ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--text-inverse)]'
-                        : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--brand)]'
-                    }`}
-                  >
-                    <BookOpen className="h-4 w-4" aria-hidden="true" /> Ngữ pháp
-                  </button>
-                )}
-                {filters(false)}
-                {viewMode !== 'studio' && (
-                  <span className="ml-auto flex shrink-0 items-center gap-3 pl-2 text-sm font-semibold text-[var(--text-secondary)]">
-                    {(search || selectedYear !== null || selected !== null || part !== 'all') && (
-                      <button type="button" onClick={() => { setSearch(''); setYear(null); setPlaylist(null); setPart('all'); }} className="cursor-pointer rounded-full px-2 py-1 font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)]">Xóa lọc</button>
-                    )}
-                    <span className="tabular-nums">{shown.length} video</span>
-                  </span>
-                )}
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  {viewMode !== 'studio' && (search || selectedYear !== null || selected !== null || part !== 'all') && (
+                    <button type="button" onClick={() => { setSearch(''); setYear(null); setPlaylist(null); setPart('all'); }} className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)]">
+                      <X className="h-3.5 w-3.5" aria-hidden="true" /> Xóa lọc
+                    </button>
+                  )}
+                  {every.length > 0 && (
+                    <div className="relative w-60 sm:w-72 lg:w-80">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+                      <input
+                        ref={searchInputRef}
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Tìm video, bộ đề hoặc ngữ pháp..."
+                        aria-label="Tìm kiếm video"
+                        className="h-9 w-full truncate rounded-full border border-[var(--border)]/80 bg-[var(--bg-card)]/90 pl-9 pr-8 text-sm font-medium text-[var(--text-primary)] shadow-2xs placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none"
+                      />
+                      {search && (
+                        <button
+                          type="button"
+                          onClick={() => setSearch('')}
+                          aria-label="Xóa tìm kiếm"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {filters(false)}
+                  {isAdmin && every.length > 0 && (
+                    <Menu>
+                      <MenuButton
+                        aria-label="Quản lý"
+                        title="Quản lý"
+                        className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border)]/80 bg-[var(--bg-card)]/90 text-[var(--text-secondary)] shadow-2xs transition-all hover:border-[var(--brand)]/35 hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] ${focusRing}`}
+                      >
+                        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </MenuButton>
+                      <MenuItems anchor="bottom end" className="z-50 mt-1 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-lg focus:outline-none">
+                        <MenuItem>
+                          <button type="button" onClick={() => setEditing('new')} className={`${menuItem} text-[var(--text-primary)]`}>
+                            <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
+                          </button>
+                        </MenuItem>
+                        <MenuItem>
+                          <button type="button" onClick={() => setViewMode(viewMode === 'studio' ? 'browse' : 'studio')} className={`${menuItem} text-[var(--text-primary)]`}>
+                            <ListVideo className="h-4 w-4" aria-hidden="true" /> {viewMode === 'studio' ? 'Thoát Studio' : 'Studio'}
+                          </button>
+                        </MenuItem>
+                        {viewMode === 'browse' && (
+                          <MenuItem>
+                            <button type="button" onClick={() => { setPicking((on) => !on); setPicked(new Set()); }} className={`${menuItem} text-[var(--text-primary)]`}>
+                              <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong cấp quyền' : 'Cấp quyền'}
+                            </button>
+                          </MenuItem>
+                        )}
+                      </MenuItems>
+                    </Menu>
+                  )}
+                </div>
               </div>
             )
           )}
         </div>
 
-        <div className={`flex items-center gap-2 ${watching ? 'flex-wrap' : 'order-2 min-w-[16rem] flex-1'}`}>
-          {!watching && every.length > 0 && (
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm video, đề..."
-                aria-label="Tìm kiếm video"
-                className="h-11 w-full rounded-full border-2 border-[var(--border)] bg-[var(--bg-card)] pl-10 pr-8 text-sm font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:outline-none"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  aria-label="Xóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          )}
-          {modeSwitcher}
-          {isAdmin && every.length > 0 && !watching && (
-            <Menu>
-              <MenuButton className={`${quietButton} !min-h-10`}>
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Quản lý
-              </MenuButton>
-              <MenuItems anchor="bottom end" className="z-50 mt-1 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-lg focus:outline-none">
-                <MenuItem>
-                  <button type="button" onClick={() => setEditing('new')} className={`${menuItem} text-[var(--text-primary)]`}>
-                    <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
-                  </button>
-                </MenuItem>
-                <MenuItem>
-                  <button type="button" onClick={() => setViewMode(viewMode === 'studio' ? 'browse' : 'studio')} className={`${menuItem} text-[var(--text-primary)]`}>
-                    <ListVideo className="h-4 w-4" aria-hidden="true" /> {viewMode === 'studio' ? 'Thoát Studio' : 'Studio'}
-                  </button>
-                </MenuItem>
-                {viewMode === 'browse' && (
-                  <MenuItem>
-                    <button type="button" onClick={() => { setPicking((on) => !on); setPicked(new Set()); }} className={`${menuItem} text-[var(--text-primary)]`}>
-                      <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong cấp quyền' : 'Cấp quyền'}
-                    </button>
-                  </MenuItem>
-                )}
-              </MenuItems>
-            </Menu>
-          )}
-          {isAdmin && every.length > 0 && watching && (
-            <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} !min-h-10`}>
-              <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
-            </button>
-          )}
-        </div>
+        {(modeSwitcher || (isAdmin && every.length > 0 && watching)) && (
+          <div className={`flex items-center gap-2 ${watching ? 'flex-wrap' : 'order-2 ml-auto justify-end'}`}>
+            {modeSwitcher}
+            {isAdmin && every.length > 0 && watching && (
+              <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} !min-h-10`}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {error && <p role="alert" className="rounded-2xl bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">{error}</p>}

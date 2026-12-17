@@ -8,9 +8,9 @@ import { coverFromLink } from '@/lib/courses/coverLink';
 import { userStatsApi } from '@/lib/userStatsApi';
 import { useT } from '@/lib/i18n/useT';
 
-const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]';
-const pill = `inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold ${ring}`;
-const quiet = `${pill} border border-[#D5E3F3] bg-[#FFFFFF]/90 text-[#334155] hover:bg-[#FFFFFF] dark:border-[#2A3F5D] dark:bg-[#162338]/90 dark:text-[#E2E8F0] dark:hover:bg-[#162338]`;
+const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C2332]';
+const pill = `inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors ${ring}`;
+const quiet = `${pill} border border-slate-200/70 bg-white/75 backdrop-blur-xs text-slate-600 hover:bg-white hover:text-slate-900 dark:border-[#2A3F5D] dark:bg-[#162338]/80 dark:text-[#E2E8F0] dark:hover:bg-[#162338]`;
 
 export function useVocabBanner() {
   const [picture, setPicture] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export function VocabBannerControls({ banner }: { banner: Banner }) {
         )}
         <div className="flex items-center justify-end gap-1.5">
           <button type="button" onClick={close} className={quiet}>{t('Hủy')}</button>
-          <button type="submit" disabled={trying || !link.trim()} className={`${pill} bg-[#2563EB] text-[#FFFFFF] hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-40`}>
+          <button type="submit" disabled={trying || !link.trim()} className={`${pill} bg-[#8C2332] text-white hover:bg-[#761C29] disabled:cursor-not-allowed disabled:opacity-40`}>
             {trying && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
             {trying ? t('Đang thử ảnh…') : t('Dùng ảnh này')}
           </button>
@@ -134,7 +134,7 @@ export function VocabBannerControls({ banner }: { banner: Banner }) {
       {(banner.broken || problem) && (
         <p role="alert" className="rounded-full bg-[#FEF2F2] px-3 py-1 text-xs font-semibold text-[#B91C1C]">{problem ?? t('Ảnh bạn chọn không tải được nữa.')}</p>
       )}
-      <button type="button" onClick={() => setEditing(true)} className={quiet}>
+      <button type="button" onClick={() => setEditing(true)} title={t('Đổi ảnh minh họa banner')} className={quiet}>
         <ImagePlus aria-hidden="true" className="h-3.5 w-3.5" /> {t('Đổi ảnh')}
       </button>
       {banner.picture && (

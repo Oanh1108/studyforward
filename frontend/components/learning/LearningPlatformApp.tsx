@@ -60,7 +60,7 @@ const PAGE_LABELS: Partial<Record<ActiveTab, { group?: string; title: string }>>
   analytics: { title: 'Tiến độ' },
   leaderboard: { title: 'Đua top' },
   community: { title: 'Phòng học chung' },
-  messages: { title: 'Tin nhắn' },
+  messages: { title: 'Giao lưu' },
   admin: { title: 'Quản trị' },
   profile: { title: 'Hồ sơ cá nhân' },
 };

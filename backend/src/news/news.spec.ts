@@ -29,8 +29,19 @@ describe('the news feed', () => {
         date: '2026-12-14T06:00:48.000Z',
         topics: ['Bolivia'],
         summary: 'In short.',
+        image: '',
         paragraphs: ['First one & only.', 'A heading', 'It’s here now.'],
       },
+    ]);
+  });
+
+  it('extracts https cover images from article HTML or media tags', () => {
+    const withHtmlImg = item('https://globalvoices.org/1/', `<img src="https://globalvoices.org/cover.webp"/>${body}`);
+    const withMediaTag = item('https://globalvoices.org/2/').replace('</item>', '<media:content url="https://globalvoices.org/thumb.webp" medium="image"/></item>');
+    const parsed = parseFeed(`<rss><channel>${withHtmlImg}${withMediaTag}</channel></rss>`);
+    expect(parsed.map((a) => a.image)).toEqual([
+      'https://globalvoices.org/cover.webp',
+      'https://globalvoices.org/thumb.webp',
     ]);
   });
 });

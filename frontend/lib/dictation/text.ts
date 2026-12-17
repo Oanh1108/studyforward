@@ -61,7 +61,7 @@ export function canonicalWords(text: string): string[] {
     .replace(/\be[\s-]?mail\b/g, 'email')
     .replace(/\bweb[\s-]?site\b/g, 'website')
     .replace(/\bok\b/g, 'okay')
-    .replace(/[^a-z0-9\s]/g, ' ');
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ');
 
   const tokens = s.split(/\s+/).filter(Boolean);
   const out: string[] = [];

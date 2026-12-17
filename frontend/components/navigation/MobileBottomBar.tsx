@@ -26,7 +26,7 @@ const navItems: { id: ActiveTab | string; label: string; icon: React.ComponentTy
   { id: 'dashboard', label: 'Trang chủ', icon: IconHome, href: '/dashboard' },
   { id: 'vocabulary_hub', label: 'Từ vựng', icon: IconCards, href: '/vocabulary' },
   { id: 'tools', label: 'Công cụ', icon: IconPlay, href: '/notes' },
-  { id: 'messages', label: 'Tin nhắn', icon: MessageCircle, href: '/messages' },
+  { id: 'messages', label: 'Giao lưu', icon: MessageCircle, href: '/messages' },
   { id: 'analytics', label: 'Tiến độ', icon: IconFire, href: '/analytics' },
   { id: 'leaderboard', label: 'Đua top', icon: Trophy, href: '/leaderboard' },
 ];

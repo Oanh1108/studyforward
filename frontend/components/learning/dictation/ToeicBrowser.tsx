@@ -1,20 +1,28 @@
 "use client";
 
 import React, { useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Headphones, ListChecks, Mic } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Headphones, ListChecks, Mic, Play } from 'lucide-react';
 import { PART_INFO, partsOf, toeicYears, type DictationItem, type ToeicPart, type ToeicTest } from '@/lib/dictation/toeic';
 import { progressKey, specForItem, specForPart } from '@/lib/dictation/toeic/practice';
 import { PASS_SCORE, summarize, type ProgressMap } from '@/lib/dictation/progress';
-import { Select } from '@/components/ui/Select';
 import type { PracticeSpec } from './types';
 
-/** Parts offered for practice; Parts 3 and 4 are hidden for now. */
 const SHOWN_PARTS: ToeicPart[] = [1, 2];
-const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A3B]';
 
 const shownItemsOf = (test: ToeicTest) => test.items.filter((i) => SHOWN_PARTS.includes(i.part));
 
-function Meter({ value, label }: { value: number; label: string }) {
+function Meter({
+  value,
+  label,
+  tone = 'idle',
+}: {
+  value: number;
+  label: string;
+  tone?: 'idle' | 'active' | 'done';
+}) {
+  const height = tone === 'active' ? 'h-2' : 'h-1.5';
+  const fill = tone === 'done' ? 'bg-emerald-600' : tone === 'active' ? 'bg-rose-600' : 'bg-slate-200';
   return (
     <div
       role="progressbar"
@@ -22,49 +30,54 @@ function Meter({ value, label }: { value: number; label: string }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label}
-      className="h-2 w-full overflow-hidden rounded-full bg-[var(--border)]"
+      className={`${height} w-full overflow-hidden rounded-full bg-slate-200/70`}
     >
-      <div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${value}%` }} />
+      <div className={`h-full rounded-full transition-all ${fill}`} style={{ width: `${value}%` }} />
     </div>
   );
 }
 
-function ScoreBadge({ best }: { best?: number }) {
-  if (best === undefined) return null;
-  const tone =
-    best >= 85
-      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-      : best >= 60
-      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-      : 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
+function SoundBars() {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${tone}`}>
-      {best >= 85 && <Check className="h-3 w-3" />}
-      {best}%
+    <span aria-hidden="true" className="inline-flex h-3.5 items-end gap-0.5">
+      <span className="w-0.5 animate-pulse rounded-full bg-[#8C2332]" style={{ height: '60%' }} />
+      <span className="w-0.5 animate-pulse rounded-full bg-[#8C2332] [animation-delay:150ms]" style={{ height: '100%' }} />
+      <span className="w-0.5 animate-pulse rounded-full bg-[#8C2332] [animation-delay:300ms]" style={{ height: '75%' }} />
     </span>
   );
 }
 
-function ItemRow({ item, best, onStart }: { item: DictationItem; best?: number; onStart: () => void }) {
+function ItemPill({ item, best, onStart }: { item: DictationItem; best?: number; onStart: () => void }) {
+  const done = best !== undefined && best >= PASS_SCORE;
+  const active = best !== undefined && best < PASS_SCORE;
+
   return (
     <li>
       <button
         type="button"
         onClick={onStart}
-        className={`flex h-full min-h-12 w-full flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2 py-2 transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] ${focusRing}`}
+        className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full py-2.5 px-3 text-xs font-bold transition-all ${focusRing} ${
+          done
+            ? 'bg-[#DCF2E4] text-[#146C32] hover:brightness-95'
+            : active
+              ? 'bg-[#F8DADF] text-[#8C2332] hover:bg-[#F3C8CF]'
+              : 'bg-[#F8F1F2] text-[#524345] hover:bg-[#EFE2E4] hover:text-[#8C2332]'
+        }`}
       >
-        <span className="whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">{item.label}</span>
-        <ScoreBadge best={best} />
+        {active && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#8C2332]" aria-hidden="true" />}
+        <span className="whitespace-nowrap">{item.label}</span>
+        {done && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        {active && best !== undefined && (
+          <span className="text-[11px] font-extrabold tabular-nums opacity-85">{best}%</span>
+        )}
       </button>
     </li>
   );
 }
 
-/** Where the browser is: the list of tests (testId null) or inside one test. Kept by the parent so it survives a practice session. */
 export interface ToeicNav {
   testId: string | null;
   part: ToeicPart;
-  /** The year chosen on the list of tests. */
   year?: number;
 }
 
@@ -73,23 +86,23 @@ export function ToeicBrowser({
   nav,
   onNavChange,
   onStart,
-  toolbar,
+  practiceType: controlledType,
+  onPracticeTypeChange,
 }: {
   progress: ProgressMap;
   nav: ToeicNav;
   onNavChange: (nav: ToeicNav) => void;
   onStart: (spec: PracticeSpec) => void;
-  /** Shown beside the year: what else decides which tests are listed. */
+  practiceType?: 'dictation' | 'shadowing';
+  onPracticeTypeChange?: (type: 'dictation' | 'shadowing') => void;
   toolbar?: React.ReactNode;
 }) {
   const years = toeicYears();
   const test = nav.testId ? years.flatMap((y) => y.tests).find((t) => t.id === nav.testId) : undefined;
-  const [year, setYearState] = useState(years.find((y) => y.tests.some((t) => t.id === nav.testId))?.year ?? nav.year ?? years[0]?.year);
-  const [practiceType, setPracticeType] = useState<'dictation' | 'shadowing'>('dictation');
-  const setYear = (y: number) => {
-    setYearState(y);
-    onNavChange({ ...nav, year: y });
-  };
+  const year = years.find((y) => y.tests.some((t) => t.id === nav.testId))?.year ?? nav.year ?? years[0]?.year;
+  const [localType, setLocalType] = useState<'dictation' | 'shadowing'>('dictation');
+  const practiceType = controlledType ?? localType;
+  const setPracticeType = onPracticeTypeChange ?? setLocalType;
   const tests = years.find((y) => y.year === year)?.tests ?? [];
 
   const open = (id: string) => {
@@ -97,129 +110,190 @@ export function ToeicBrowser({
     window.scrollTo({ top: 0 });
   };
 
-  // ---------- Page 1: choose a test ----------
+  // ---------- Trang 1: Lưới thẻ bài tập Test 1 – Test 10 ----------
   if (!test) {
-    if (tests.length === 0) return <p className="text-sm text-[var(--text-secondary)]">Chưa có đề TOEIC nào.</p>;
+    if (tests.length === 0) return <p className="text-sm text-zinc-500">Chưa có đề TOEIC nào.</p>;
 
     const testSummaries = tests.map((t) => {
       const items = shownItemsOf(t);
       const s = summarize(progress, items.map((i) => progressKey(t, i)));
-      const sentences = items.reduce((n, i) => n + i.segments.length, 0);
-      return { t, items, s, sentences };
+      const nextItem = items.find((i) => {
+        const entry = progress[progressKey(t, i)];
+        return !entry || entry.best < PASS_SCORE;
+      });
+      return { t, items, s, nextItem };
     });
+
+    const totalPractised = testSummaries.reduce((acc, x) => acc + x.s.practised, 0);
+    const totalItems = testSummaries.reduce((acc, x) => acc + x.s.total, 0);
+    const doneTestsCount = testSummaries.filter((x) => x.s.total > 0 && x.s.passed === x.s.total).length;
+    const activeTestsCount = testSummaries.filter((x) => x.s.practised > 0 && !(x.s.total > 0 && x.s.passed === x.s.total)).length;
+    const rawOverallPct = totalItems > 0 ? (totalPractised / totalItems) * 100 : 0;
+    const overallPct = Math.round(rawOverallPct);
+    const overallPctLabel =
+      totalPractised === 0 ? '0%' : rawOverallPct < 1 ? `${rawOverallPct.toFixed(1)}%` : `${overallPct}%`;
+    const overallBarValue = totalPractised > 0 ? Math.max(2, rawOverallPct) : 0;
+
     return (
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Chọn một đề</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Một đề hoàn thành khi mọi câu đạt từ {PASS_SCORE}%.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-stretch gap-3">
-            {toolbar}
-            {years.length > 1 && (
-              <Select
-                value={year ?? ''}
-                onChange={(val) => setYear(Number(val))}
-                options={years.map((y) => ({ value: y.year, label: `Năm ${y.year}` }))}
-                ariaLabel="Năm"
-                variant="filter"
-                className="w-40"
-              />
-            )}
-          </div>
-        </div>
-
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {testSummaries.map(({ t, items, s, sentences }) => {
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          {testSummaries.map(({ t, s, nextItem }) => {
             const pct = Math.round((s.practised / Math.max(1, s.total)) * 100);
             const isDone = s.total > 0 && s.passed === s.total;
-            // everything tried, some of it still under the mark
-            const needsReview = !isDone && s.total > 0 && s.practised === s.total;
             const isActive = s.practised > 0 && !isDone;
+            const tone = isDone ? 'done' : isActive ? 'active' : 'idle';
 
             return (
               <li key={t.id}>
-                <button
-                  type="button"
+                <div
                   onClick={() => open(t.id)}
-                  className={`group flex h-full w-full flex-col gap-2 rounded-xl border px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:bg-[var(--brand-light)]/50 ${
-                    isActive
-                      ? 'border-[var(--brand)] bg-[var(--brand-light)]/45 shadow-xs'
-                      : isDone
-                        ? 'border-emerald-500/60 bg-emerald-500/[0.08]'
-                        : 'border-[var(--border)] bg-[var(--bg-card)]'
-                  } ${focusRing}`}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      open(t.id);
+                    }
+                  }}
+                  className={`group relative flex h-full min-h-[10.5rem] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-md ${focusRing} ${
+                    isActive ? 'border-[#9E2A3B]/25 ring-1 ring-[#9E2A3B]/15' : 'border-[#EFE4E4]/80'
+                  }`}
                 >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-3">
-                      {isDone && (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                          <Check className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                      )}
-                      <span>
-                        <span className="block text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
-                          Test {t.test}
-                        </span>
-                        <span className="block text-xs text-[var(--text-secondary)]">
-                          {items.length} câu · {sentences} đoạn
-                        </span>
-                      </span>
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-text)]" aria-hidden="true" />
-                  </span>
+                  <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-[#FAF3F3]" />
 
-                  {s.practised > 0 && (
-                    <span className="mt-auto block space-y-2">
-                      <span className="flex items-center justify-between gap-2">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            isDone ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-[var(--brand-light)] text-[var(--brand-text)]'
-                          }`}
-                        >
-                          {isDone ? 'Hoàn thành' : needsReview ? `Còn ${s.total - s.passed} câu dưới ${PASS_SCORE}%` : 'Đang luyện'}
-                        </span>
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${s.averageBest >= PASS_SCORE ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
-                          TB {s.averageBest}%
-                        </span>
+                  <div className="relative flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-lg font-extrabold tracking-tight text-[#231F20]">Test {t.test}</h2>
+                        {isActive && <SoundBars />}
+                      </div>
+                      <p className="mt-0.5 text-xs font-medium text-zinc-400">
+                        ETS {year} • {s.total} câu
+                      </p>
+                    </div>
+                    {isDone ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#DCF2E4] px-2.5 py-0.5 text-[11px] font-bold text-[#146C32]">
+                        <Check className="h-3 w-3" aria-hidden="true" /> Hoàn thành
                       </span>
-                      <Meter value={pct} label={`Tiến độ Test ${t.test}`} />
-                      <span className="block text-xs text-[var(--text-secondary)]">Đã luyện {s.practised}/{s.total}</span>
-                    </span>
-                  )}
-                </button>
+                    ) : isActive ? (
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-[#F8DADF] px-2.5 py-0.5 text-[11px] font-bold text-[#8C2332]">
+                        Đang luyện
+                      </span>
+                    ) : (
+                      <span className="inline-flex shrink-0 items-center rounded-full border border-[#E3D4D6] bg-[#EDE2E3] px-2.5 py-0.5 text-[11px] font-semibold text-[#524345]">
+                        Chưa luyện
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative mt-6 space-y-2.5">
+                    <Meter value={pct} label={`Tiến độ Test ${t.test}`} tone={tone} />
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold tabular-nums text-zinc-500">
+                        {isDone ? '100%' : `${s.practised}/${s.total}`}
+                      </span>
+                      {isActive && nextItem ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onStart({ ...specForItem(t, nextItem), initialMode: practiceType });
+                          }}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full font-bold text-[#8C2332] hover:underline ${focusRing}`}
+                        >
+                          Tiếp tục {nextItem.label} <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      ) : !isDone ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-rose-600 opacity-0 transition-opacity group-hover:opacity-100">
+                          Bắt đầu <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
               </li>
             );
           })}
         </ul>
+
+        {/* Thống kê tổng quan gọn nhẹ */}
+        <section
+          aria-label="Tổng quan tiến độ luyện nghe"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#EFE4E4] bg-white/90 px-5 py-3.5 shadow-2xs"
+        >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+            <div>
+              <span className="text-zinc-500">Tổng số câu đã luyện: </span>
+              <strong className="font-extrabold tabular-nums text-[#231F20]">
+                {totalPractised}/{totalItems} câu
+              </strong>
+              <span className="ml-1.5 font-semibold tabular-nums text-rose-600">({overallPctLabel})</span>
+            </div>
+            <div>
+              <span className="text-zinc-500">Đang luyện: </span>
+              <strong className="font-extrabold tabular-nums text-[#8C2332]">{activeTestsCount} đề</strong>
+            </div>
+            <div>
+              <span className="text-zinc-500">Hoàn thành: </span>
+              <strong className="font-extrabold tabular-nums text-[#146C32]">
+                {doneTestsCount}/{tests.length} đề
+              </strong>
+            </div>
+          </div>
+          <div className="w-full sm:w-44">
+            <Meter value={overallBarValue} label="Tiến độ tổng thể" tone={overallPct === 100 ? 'done' : totalPractised > 0 ? 'active' : 'idle'} />
+          </div>
+        </section>
       </div>
     );
   }
 
-  // ---------- Page 2: every part of one test, one under the other ----------
+  // ---------- Trang 2: Chi tiết đề (ETS 2026 · Test X) ----------
   const shownItems = shownItemsOf(test);
   const shownParts = partsOf(test).filter((p) => SHOWN_PARTS.includes(p));
-  const partStats = (p: ToeicPart) => summarize(progress, test.items.filter((i) => i.part === p).map((i) => progressKey(test, i)));
+  const partStats = (p: ToeicPart) =>
+    summarize(
+      progress,
+      test.items.filter((i) => i.part === p).map((i) => progressKey(test, i)),
+    );
+  const nextItem =
+    shownItems.find((i) => {
+      const entry = progress[progressKey(test, i)];
+      return !entry || entry.best < PASS_SCORE;
+    }) ?? shownItems[0];
 
   return (
-    <div className="space-y-5 rounded-2xl bg-[var(--bg-card)]/75 p-5 backdrop-blur-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <button type="button" onClick={() => onNavChange({ testId: null, part: 1, year })} aria-label="Tất cả đề" title="Tất cả đề" className="-ml-2 mt-0.5 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:text-[var(--brand-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+    <div className="space-y-5">
+      {/* Breadcrumb & Tiêu đề */}
+      <div className="space-y-2">
+        <nav aria-label="Đường dẫn" className="flex items-center gap-2 text-xs font-semibold text-[#524345]">
+          <button
+            type="button"
+            onClick={() => onNavChange({ testId: null, part: 1, year })}
+            className={`cursor-pointer hover:text-[#8C2332] ${focusRing}`}
+          >
+            Luyện nghe
           </button>
+          <span>/</span>
+          <span className="text-[#231F20]">{test.title}</span>
+        </nav>
 
-          <section aria-label="Tổng quan đề">
-            <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">{test.title}</h2>
-            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-              {shownItems.length} câu · {shownItems.reduce((n, i) => n + i.segments.length, 0)} đoạn để chép · giọng đọc gốc của đề
-            </p>
-          </section>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onNavChange({ testId: null, part: 1, year })}
+            aria-label="Quay lại danh sách đề"
+            className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-transparent text-[#231F20] transition-colors hover:bg-[#F3E4E6]/60 ${focusRing}`}
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <h2 className="text-2xl font-extrabold tracking-tight text-[#231F20]">{test.title}</h2>
         </div>
+      </div>
 
-        <div role="group" aria-label="Kiểu luyện tập TOEIC" className="inline-flex h-12 rounded-full bg-[var(--border)] p-1">
+      {/* Hàng điều khiển */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Chế độ luyện tập" className="inline-flex h-10 items-center rounded-xl border border-[#DFC7CA] bg-[#EAD6D8] p-1">
           {(
             [
               { id: 'dictation', label: 'Chép chính tả', icon: Headphones },
@@ -231,48 +305,68 @@ export function ToeicBrowser({
               type="button"
               aria-pressed={practiceType === id}
               onClick={() => setPracticeType(id)}
-              className={`inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors cursor-pointer ${focusRing} ${
-                practiceType === id
-                  ? 'bg-[var(--bg-card)] text-[var(--brand-text)] shadow-sm'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              className={`inline-flex h-full cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-all ${focusRing} ${
+                practiceType === id ? 'bg-white text-[#8C2332] shadow-xs' : 'text-[#524345] hover:text-[#231F20]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" /> {label}
             </button>
           ))}
         </div>
+
+        {nextItem && (
+          <button
+            type="button"
+            onClick={() => onStart({ ...specForItem(test, nextItem), initialMode: practiceType })}
+            className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-[#8C2332] to-[#B03244] px-5 text-sm font-bold text-white shadow-sm transition-all hover:brightness-110 ${focusRing}`}
+          >
+            <span>Tiếp tục luyện tập</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
+      {/* Tiến độ từng Part + danh sách câu dạng viên thuốc tròn */}
       {shownParts.map((p) => {
         const stats = partStats(p);
+        const pct = Math.round((stats.practised / Math.max(1, stats.total)) * 100);
         return (
-          <section key={p} aria-labelledby={`part-title-${p}`} className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 id={`part-title-${p}`} className="text-lg font-extrabold text-[var(--text-primary)]">
-                  {PART_INFO[p].title} <span className="text-sm font-semibold text-[var(--text-secondary)]">{PART_INFO[p].subtitle}</span>
-                </h3>
-                <p className="text-sm tabular-nums text-[var(--text-secondary)]">
-                  Đã luyện {stats.practised}/{stats.total} câu
-                  {stats.practised > 0 && ` · TB ${stats.averageBest}%`}
-                </p>
+          <section key={p} aria-labelledby={`part-title-${p}`} className="space-y-3.5 rounded-2xl bg-gradient-to-br from-white via-white to-[#FDF6F7] p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8C2332] to-[#B03244] text-sm font-black text-white shadow-xs">
+                  P{p}
+                </span>
+                <div>
+                  <h3 id={`part-title-${p}`} className="text-base font-extrabold text-[#231F20]">
+                    {PART_INFO[p].title}{' '}
+                    <span className="text-xs font-semibold text-zinc-500">{PART_INFO[p].subtitle}</span>
+                  </h3>
+                  <p className="text-xs font-semibold tabular-nums text-zinc-500">
+                    Đã luyện {stats.practised}/{stats.total} câu
+                    {stats.practised > 0 && ` · TB ${stats.averageBest}%`}
+                  </p>
+                </div>
               </div>
-              {/* outlined: with one on every part, a filled button would not point anywhere */}
               <button
                 type="button"
                 onClick={() => onStart({ ...specForPart(test, p), initialMode: practiceType })}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--brand)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--brand-text)] transition-colors hover:bg-[var(--brand-light)] cursor-pointer ${focusRing}`}
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#F8E7E9] px-4 text-xs font-bold text-[#8C2332] transition-colors hover:bg-[#8C2332] hover:text-white ${focusRing}`}
               >
-                <ListChecks className="h-4 w-4" /> Luyện cả {PART_INFO[p].title}
+                <ListChecks className="h-3.5 w-3.5" /> Luyện cả {PART_INFO[p].title}
               </button>
             </div>
-            {/* an empty track reads as a disabled line: the bar appears with the first item practised */}
-            {stats.practised > 0 && <Meter value={Math.round((stats.practised / Math.max(1, stats.total)) * 100)} label={`Tiến độ ${PART_INFO[p].title}`} />}
-            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8 xl:grid-cols-10">
+            <Meter value={pct} label={`Tiến độ ${PART_INFO[p].title}`} tone={stats.passed === stats.total && stats.total > 0 ? 'done' : stats.practised > 0 ? 'active' : 'idle'} />
+            <ul className="grid grid-cols-3 gap-2 pt-1 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
               {shownItems
                 .filter((i) => i.part === p)
                 .map((item) => (
-                  <ItemRow key={item.id} item={item} best={progress[progressKey(test, item)]?.best} onStart={() => onStart({ ...specForItem(test, item), initialMode: practiceType })} />
+                  <ItemPill
+                    key={item.id}
+                    item={item}
+                    best={progress[progressKey(test, item)]?.best}
+                    onStart={() => onStart({ ...specForItem(test, item), initialMode: practiceType })}
+                  />
                 ))}
             </ul>
           </section>

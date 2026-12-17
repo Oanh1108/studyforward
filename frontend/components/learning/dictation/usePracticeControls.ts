@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { translateToVietnamese } from '@/lib/dictation/translate';
 
-export const SPEEDS = [0.5, 0.75, 1];
+export const SPEEDS = [0.75, 1, 1.25];
 const SPEED_KEY = 'dictation:speed';
 
 /** The chosen playback speed, remembered in this browser. */
@@ -34,19 +34,21 @@ export function usePracticeKeys({
   enabled,
   onEnter,
   onReplay,
+  onHint,
   onPrev,
   onNext,
 }: {
   enabled: boolean;
   onEnter: () => void;
   onReplay: () => void;
+  onHint?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
 }) {
   const ctrlAlone = useRef(false);
-  const handlers = useRef({ onEnter, onReplay, onPrev, onNext });
+  const handlers = useRef({ onEnter, onReplay, onHint, onPrev, onNext });
   useEffect(() => {
-    handlers.current = { onEnter, onReplay, onPrev, onNext };
+    handlers.current = { onEnter, onReplay, onHint, onPrev, onNext };
   });
 
   useEffect(() => {
@@ -59,6 +61,40 @@ export function usePracticeKeys({
       ctrlAlone.current = false;
       const target = e.target as HTMLElement | null;
       const inField = target?.tagName === 'TEXTAREA' || target === document.body;
+
+      // Tab hoặc Ctrl + Space: Phát / Nghe lại câu hiện tại
+      if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        handlers.current.onReplay();
+        return;
+      }
+      if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        handlers.current.onReplay();
+        return;
+      }
+
+      // Ctrl + H: Mở gợi ý 1 từ tiếp theo
+      if ((e.key === 'h' || e.key === 'H') && e.ctrlKey && !e.altKey && !e.metaKey && handlers.current.onHint) {
+        e.preventDefault();
+        handlers.current.onHint();
+        return;
+      }
+
+      // Alt + ArrowLeft / ArrowRight: Chuyển lùi/tiến giữa các đoạn
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === 'ArrowLeft' && handlers.current.onPrev) {
+          e.preventDefault();
+          handlers.current.onPrev();
+          return;
+        }
+        if (e.key === 'ArrowRight' && handlers.current.onNext) {
+          e.preventDefault();
+          handlers.current.onNext();
+          return;
+        }
+      }
+
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && inField) {
         e.preventDefault();
         handlers.current.onEnter();

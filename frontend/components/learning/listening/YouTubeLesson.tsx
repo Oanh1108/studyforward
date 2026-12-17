@@ -37,6 +37,9 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
   const update = useCallback((patch: Partial<SavedYouTubeLesson> | ((l: SavedYouTubeLesson) => Partial<SavedYouTubeLesson>)) => {
     setLesson((l) => ({ ...l, ...(typeof patch === 'function' ? patch(l) : patch) }));
   }, []);
+  useEffect(() => {
+    update({ practiceType: initialMode });
+  }, [initialMode, update]);
   const { practiceType, videoUrl, videoId, rawTranscript, segments, source, split, lessonTitle, mode, queue, position, results, answers } = lesson;
   const title = lessonTitle.trim() || DEFAULT_TITLE;
 
@@ -102,7 +105,9 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     const saved = sanitizeYouTubeLesson(readSession(LESSON_STORAGE_KEY), initialMode);
-    if (saved) setLesson(saved);
+    if (saved) {
+      setLesson(saved.mode === 'setup' ? { ...saved, practiceType: initialMode } : saved);
+    }
     setRestored(true);
     // only on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,7 +167,8 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
     const noted = noteAt === undefined ? null : sentenceForNote(captions, preferredSplit(), noteAt);
     const chosen = noted?.split ?? preferredSplit();
     const list = noted?.segments ?? splitSegments(captions, chosen);
-    const run = progressKey(id, chosen, noted ? 'dictation' : practiceType);
+    const activeType = noted ? 'dictation' : initialMode;
+    const run = progressKey(id, chosen, activeType);
     const earlier = loadRun(window.localStorage, owner(), run, list.length);
     // the noted sentence is to be typed again
     if (noted) delete earlier[noted.index];
@@ -177,7 +183,7 @@ export function YouTubeLesson({ initialMode = 'dictation', onPracticingChange, t
       position: noted?.index ?? resumePosition(earlier, list.length),
       results: earlier,
       answers: loadAnswers(window.localStorage, owner(), run, earlier),
-      ...(noted && { practiceType: 'dictation' as const }),
+      practiceType: activeType,
     });
   };
 

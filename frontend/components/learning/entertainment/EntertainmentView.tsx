@@ -168,6 +168,14 @@ function Cinema({ adminPreview }: { adminPreview: boolean }) {
           {t.label}
         </button>
       ))}
+      <a
+        href="/entertainment/farm-25d"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`inline-flex min-h-9 items-center rounded-full px-4 text-sm font-extrabold text-[var(--text-secondary)] hover:text-[var(--text-primary)] ${focusRing}`}
+      >
+        Nông trại 2.5D
+      </a>
     </div>
   );
   const note = adminPreview && <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">Bạn là quản trị viên nên vào được ngay. Người học khác chỉ vào được khi đạt mục tiêu ngày.</p>;

@@ -176,7 +176,6 @@ export const SCENE_VIDEOS: Record<Exclude<FocusMode, 'free'>, readonly SceneVide
     { id: 'W-Vocu2y9jo', label: 'Thư viện 15 phút 4', minutes: 15 },
     { id: '_NcvBiyxJRg', label: 'Thư viện 15 phút 5', minutes: 15 },
     { id: 'dlUncddQUNQ', label: 'Thư viện 15 phút 6', minutes: 15 },
-    { id: '2Tu_slHIyt8', label: 'Thư viện 25 phút 1', minutes: 25 },
     { id: 'Gr7p9dgRVCU', label: 'Thư viện 25 phút 2', minutes: 25 },
     { id: 'bZ0zkU1OePg', label: 'Thư viện 25 phút 3', minutes: 25 },
     { id: 'lM8obEYJ0Gk', label: 'Thư viện 25 phút 4', minutes: 25 },
