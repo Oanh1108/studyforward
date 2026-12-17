@@ -179,36 +179,36 @@ export function SentenceNote({
         // Enter starts a new line here; it must not move on to the next sentence, nor Ctrl replay the video
         onKeyDown={(e) => e.stopPropagation()}
         onKeyUp={(e) => e.stopPropagation()}
-        rows={5}
+        rows={7}
         maxLength={10000}
         placeholder={placeholder}
-        className="w-full resize-none rounded-2xl border border-transparent bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none"
+        className="min-h-[170px] w-full resize-none rounded-2xl border border-transparent bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none"
       />
-      <p role="status" className="flex min-h-5 items-center gap-1.5 text-xs text-[var(--text-muted)]">
-        {state === 'loading' || state === 'saving' ? (
-          <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {state === 'saving' ? 'Đang lưu...' : 'Đang tải...'}</>
-        ) : state === 'saved' ? (
-          <><Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Đã lưu, xem lại được ở trang Ghi chú.</>
-        ) : state === 'unloaded' ? (
-          <>
-            <span className="font-semibold text-rose-600">Chưa tải được ghi chú.</span>
-            <button
-              type="button"
-              onClick={() => {
-                setState('loading');
-                setAttempt((n) => n + 1);
-              }}
-              className="font-bold text-[var(--brand)] underline"
-            >
-              Thử lại
-            </button>
-          </>
-        ) : state === 'failed' ? (
-          <span className="font-semibold text-rose-600">Chưa lưu được. Kiểm tra mạng rồi bấm vào ô và bấm ra ngoài để thử lại.</span>
-        ) : (
-          'Tự lưu khi bạn bấm ra ngoài hoặc sang câu khác.'
-        )}
-      </p>
+      {state !== 'ready' && (
+        <p role="status" className="flex min-h-5 items-center gap-1.5 text-xs text-[var(--text-muted)]">
+          {state === 'loading' || state === 'saving' ? (
+            <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {state === 'saving' ? 'Đang lưu...' : 'Đang tải...'}</>
+          ) : state === 'saved' ? (
+            <><Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Đã lưu, xem lại được ở trang Ghi chú.</>
+          ) : state === 'unloaded' ? (
+            <>
+              <span className="font-semibold text-rose-600">Chưa tải được ghi chú.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setState('loading');
+                  setAttempt((n) => n + 1);
+                }}
+                className="font-bold text-[var(--brand)] underline"
+              >
+                Thử lại
+              </button>
+            </>
+          ) : state === 'failed' ? (
+            <span className="font-semibold text-rose-600">Chưa lưu được. Kiểm tra mạng rồi bấm vào ô và bấm ra ngoài để thử lại.</span>
+          ) : null}
+        </p>
+      )}
 
       {noted.length > 0 && (
         <section aria-label="Nghe lại từ đã ghi" className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3">

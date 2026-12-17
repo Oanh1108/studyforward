@@ -6,7 +6,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { toast } from '@/lib/toastStore';
 
 // Where donations go. public/donate-qr.png encodes this same account, so change both together.
-const ACCOUNT = { bank: 'TPBank', owner: 'DO KIEU OANH', number: '22910082004', shown: '2291 0082 004' };
+const ACCOUNT = { bank: 'TPBank', owner: 'DO KIEU OANH', number: '06775149999', shown: '0677 5149 999' };
 
 /** A bank QR code and the account to type by hand. The money goes straight to the bank; the app records nothing. */
 export function DonateDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {

@@ -18,7 +18,7 @@ import { PlacementTestResult } from '../placement-test/placement-test-result.ent
 import { SpeakingHistory } from '../speaking/speaking-history.entity.js';
 import { TodoItem } from '../todos/todo.entity.js';
 import { TutorAttachment, TutorConversation } from '../tutor/tutor.entity.js';
-import { DirectMessage, Friendship, MessageFile } from '../messaging/messaging.entity.js';
+import { CommunityMessage, CommunityReaction, DirectMessage, Friendship, MessageFile } from '../messaging/messaging.entity.js';
 import { StudyGroup, StudyGroupMember } from '../study-groups/study-group.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
 import { UserPresence } from '../users/user-presence.entity.js';
@@ -80,6 +80,8 @@ export async function purgeUserData(manager: EntityManager, userId: number): Pro
   // friendships and messages name two accounts: either side leaving removes them
   await manager.delete(Friendship, { requesterId: userId });
   await manager.delete(Friendship, { addresseeId: userId });
+  await manager.delete(CommunityReaction, { userId });
+  await manager.delete(CommunityMessage, { userId });
   await manager.delete(DirectMessage, { senderId: userId });
   await manager.delete(DirectMessage, { recipientId: userId });
   await manager.delete(MessageFile, { senderId: userId });

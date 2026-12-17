@@ -46,6 +46,8 @@ button.fs-pill:hover { color: var(--fs-text); border-color: var(--fs-accent); }
 .fs-focus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 310px); align-items: start; gap: 18px; }
 /* while studying, the picture and the column beside it end on the same line */
 .fs-focus.fs-running { align-items: stretch; }
+/* choosing a place: the setup card is as tall as the picture, whatever it holds */
+.fs-focus.fs-setup { align-items: stretch; }
 .fs-running > :first-child { display: flex; flex-direction: column; }
 .fs-running > :first-child > .fs-stage { flex: 1 0 auto; max-height: none; }
 .fs-running > :last-child > .fs-hud:last-child { flex: 1; justify-content: flex-start; }

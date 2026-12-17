@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Check, Pencil, SquarePen, Trash2, X } from 'lucide-react';
+import { Check, MessageSquare, Pencil, SquarePen, Trash2, X } from 'lucide-react';
 import type { TutorSummary } from '@/lib/tutorApi';
 
 const icon = 'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]';
@@ -42,7 +42,14 @@ export function ChatSidebar({
         <SquarePen className="h-3.5 w-3.5" aria-hidden /> Cuộc trò chuyện mới
       </button>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {!list.length && <p className="px-2 py-3 text-xs text-[var(--text-muted)]">Các cuộc trò chuyện của bạn sẽ được lưu ở đây.</p>}
+        {!list.length && (
+          <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+            <MessageSquare className="h-6 w-6 text-[var(--text-muted)]/60" aria-hidden />
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+              Các cuộc trò chuyện của bạn sẽ được lưu ở đây.
+            </p>
+          </div>
+        )}
         {groups.map((g) => (
           <div key={g.name} className="mb-2">
             <p className="px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{g.name}</p>

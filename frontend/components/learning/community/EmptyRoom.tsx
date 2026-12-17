@@ -6,8 +6,6 @@ import { modeInfo, type FocusMode } from '@/lib/focus/modes';
 import { writeSession } from '@/lib/sessionState';
 import { focusRing } from '../dictation/PracticeParts';
 
-const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)]';
-
 export const PLACES: { mode: FocusMode; Icon: React.ComponentType<{ className?: string }> }[] = [
   { mode: 'flight', Icon: Plane },
   { mode: 'train', Icon: TrainFront },
@@ -15,39 +13,90 @@ export const PLACES: { mode: FocusMode; Icon: React.ComponentType<{ className?: 
   { mode: 'library', Icon: Library },
 ];
 
-/** The room with nobody in it: straight to the places, the header already says it is empty. */
+const SECONDARY_PLACES = PLACES.filter((p) => p.mode !== 'library');
+
+/** The room with nobody in it: Bento Full-Bleed layout inspired by LifeAt & App Store Today. */
 export function EmptyRoom() {
+  const hero = modeInfo('library');
+
   return (
-    <>
-      {/* on its own surface: the page behind is a picture, and words straight on it are hard to read */}
-      <h2 className="w-fit rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 py-1.5 text-sm font-extrabold text-[var(--text-primary)]">Chọn một góc để bắt đầu ngay</h2>
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {PLACES.map(({ mode, Icon }) => {
+    <div className="space-y-4">
+      {/* Hero Bento Card: Thư viện đêm */}
+      <Link
+        href="/flights"
+        onClick={() => writeSession('focus:scene', 'library')}
+        className={`group relative flex min-h-[280px] w-full flex-col justify-between overflow-hidden rounded-3xl p-6 text-white shadow-sm transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl ${focusRing}`}
+      >
+        <img
+          src="/images/focus/library.jpg"
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/15"
+        />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-xs font-semibold text-white/95 backdrop-blur-md">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+            Nổi bật · Gợi ý {hero.suggested}
+          </span>
+        </div>
+
+        <div className="relative z-10 mt-12 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="max-w-xl space-y-1.5">
+            <h2 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{hero.name}</h2>
+            <p className="text-sm leading-relaxed text-white/85">{hero.blurb}</p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-white px-5 py-2.5 text-sm font-bold text-zinc-900 shadow-lg transition-transform group-hover:scale-[1.02] sm:self-end">
+            Bắt đầu học <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </span>
+        </div>
+      </Link>
+
+      {/* Lưới 3 thẻ không gian bên dưới */}
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {SECONDARY_PLACES.map(({ mode, Icon }) => {
           const place = modeInfo(mode);
           return (
             <li key={mode}>
               <Link
                 href="/flights"
-                // the playground opens on the place last chosen
                 onClick={() => writeSession('focus:scene', mode)}
-                className={`${card} ${focusRing} group flex h-full flex-col overflow-hidden transition-colors hover:border-[var(--brand)] md:flex-row`}
+                className={`group relative flex min-h-[240px] flex-col justify-between overflow-hidden rounded-3xl p-5 text-white shadow-sm transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl ${focusRing}`}
               >
-                <img src={`/images/focus/${mode}.jpg`} alt="" className="h-32 w-full object-cover md:h-auto md:min-h-36 md:w-[44%]" />
-                <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 p-4">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {place.suggested}
+                <img
+                  src={`/images/focus/${mode}.jpg`}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/15"
+                />
+
+                <div className="relative z-10 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-md">
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {place.suggested}
                   </span>
-                  <span className="text-base font-extrabold text-[var(--text-primary)]">{place.name}</span>
-                  <span className="text-xs leading-relaxed text-[var(--text-secondary)]">{place.blurb}</span>
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--brand-text)]">
+                </div>
+
+                <div className="relative z-10 mt-8 space-y-3">
+                  <div>
+                    <h3 className="text-lg font-extrabold tracking-tight text-white">{place.name}</h3>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/80">{place.blurb}</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-zinc-900 backdrop-blur-md transition-all group-hover:bg-white">
                     Bắt đầu học <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </span>
-                </span>
+                </div>
               </Link>
             </li>
           );
         })}
       </ul>
-    </>
+    </div>
   );
 }

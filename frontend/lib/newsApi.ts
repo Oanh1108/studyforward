@@ -9,6 +9,7 @@ export interface NewsArticle {
   date: string;
   topics: string[];
   summary: string;
+  image?: string;
   paragraphs: string[];
 }
 

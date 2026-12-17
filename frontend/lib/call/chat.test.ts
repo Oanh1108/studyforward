@@ -9,7 +9,7 @@ test('a chat message survives the trip, trimmed and capped', () => {
 });
 
 test('stickers and reactions travel by their own names only', () => {
-  assert.deepEqual(readPacket(writePacket({ type: 'chat', id: 'a-3', sticker: 'cheer' })), { type: 'chat', id: 'a-3', sticker: 'cheer' });
+  assert.deepEqual(readPacket(writePacket({ type: 'chat', id: 'a-3', sticker: 'quyet-thang' })), { type: 'chat', id: 'a-3', sticker: 'quyet-thang' });
   assert.deepEqual(readPacket(writePacket({ type: 'react', mid: '2:a-1', emoji: '👍', on: true })), { type: 'react', mid: '2:a-1', emoji: '👍', on: true });
 });
 

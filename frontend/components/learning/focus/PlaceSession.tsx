@@ -24,11 +24,11 @@ const SCENE_IMAGES: Record<FocusMode, string> = {
 };
 
 const PLACE_SEATS: Record<FocusMode, string[]> = {
-  flight: ['12A', '12C', '12D', '12F', '14A', '14C', '14D', '14F', '15A', '15C', '15D', '15F'],
-  train: ['T1A', 'T1B', 'T1C', 'T1D', 'T2A', 'T2B', 'T2C', 'T2D', 'T3A', 'T3B', 'T3C', 'T3D'],
-  cafe: ['B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07', 'B08'],
-  library: ['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10'],
-  free: ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08'],
+  flight: ['12A', '12C', '12D', '12F', '14A', '14C', '14D', '14F', '15A', '15C', '15D', '15F', '16A', '16C', '16D', '16F', '17A', '17F'],
+  train: ['T1A', 'T1B', 'T1C', 'T1D', 'T2A', 'T2B', 'T2C', 'T2D', 'T3A', 'T3B', 'T3C', 'T3D', 'T4A', 'T4B', 'T4C', 'T4D', 'T5A', 'T5B'],
+  cafe: ['B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07', 'B08', 'B09', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15', 'B16', 'B17', 'B18'],
+  library: ['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15', 'D16', 'D17', 'D18'],
+  free: ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F09', 'F10', 'F11', 'F12', 'F13', 'F14', 'F15', 'F16', 'F17', 'F18'],
 };
 
 const COPY: Record<FocusMode, { title: string; sound: string; start: string; ask: string; prompt: string; doneBlurb: string; seatTitle: string }> = {
@@ -106,6 +106,51 @@ function PlaceSeatGrid({
   const seats = PLACE_SEATS[mode];
   const bySeat = new Map(passengers.map((p) => [p.seat.toUpperCase(), p]));
 
+function SeatArt({
+  state,
+  compact,
+}: {
+  state: 'me' | 'taken' | 'empty';
+  compact?: boolean;
+}) {
+  const fill =
+    state === 'me'
+      ? '#fbbf24'
+      : state === 'taken'
+        ? 'rgba(16, 185, 129, 0.26)'
+        : 'var(--fs-panel-2)';
+  const cushion =
+    state === 'me'
+      ? '#f59e0b'
+      : state === 'taken'
+        ? 'rgba(16, 185, 129, 0.42)'
+        : 'rgba(255, 255, 255, 0.06)';
+  const stroke =
+    state === 'me'
+      ? '#d97706'
+      : state === 'taken'
+        ? 'rgba(52, 211, 153, 0.7)'
+        : 'var(--fs-border)';
+
+  return (
+    <svg
+      viewBox="0 0 44 44"
+      aria-hidden="true"
+      className={`${compact ? 'h-9 w-9' : 'h-12 w-12'} shrink-0 transition-transform group-hover:scale-105`}
+    >
+      {/* Chân ghế */}
+      <path d="M12 34 L12 40 M32 34 L32 40" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" />
+      {/* Tựa lưng ghế */}
+      <rect x="10" y="5" width="24" height="20" rx="5" fill={fill} stroke={stroke} strokeWidth="1.8" />
+      {/* Tay vịn hai bên */}
+      <rect x="6" y="18" width="5" height="13" rx="2.5" fill={fill} stroke={stroke} strokeWidth="1.6" />
+      <rect x="33" y="18" width="5" height="13" rx="2.5" fill={fill} stroke={stroke} strokeWidth="1.6" />
+      {/* Đệm ngồi */}
+      <rect x="9" y="25" width="26" height="9" rx="3.5" fill={cushion} stroke={stroke} strokeWidth="1.8" />
+    </svg>
+  );
+}
+
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--fs-muted)]">
@@ -120,6 +165,7 @@ function PlaceSeatGrid({
           const isMe = occ ? Boolean(occ.isMe) : code === selectedSeat;
           const taken = Boolean(occ && !occ.isMe);
           const disabled = readonly || taken;
+          const seatState = isMe ? 'me' : taken ? 'taken' : 'empty';
           return (
             <button
               key={code}
@@ -133,40 +179,47 @@ function PlaceSeatGrid({
                     : `Chỗ ${code} · Trống`
               }
               onClick={() => !disabled && onSelect?.(code)}
-              className={`relative flex ${compact ? 'h-9' : 'h-11'} flex-col items-center justify-center rounded-xl border text-[11px] font-extrabold transition-all ${
+              className={`group relative flex ${compact ? 'h-10' : 'h-13'} flex-col items-center justify-center rounded-xl transition-all ${
                 isMe
-                  ? 'border-amber-400 bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                  ? 'text-slate-950 drop-shadow-[0_0_10px_rgba(251,191,36,0.35)]'
                   : taken
-                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 cursor-not-allowed'
-                    : 'border-[var(--fs-border)] bg-[var(--fs-panel-2)] text-[var(--fs-text)] hover:border-[var(--fs-accent)] cursor-pointer'
+                    ? 'cursor-not-allowed text-emerald-200'
+                    : 'cursor-pointer text-[var(--fs-text)] hover:text-[var(--fs-accent)]'
               }`}
             >
-              {taken && occ ? (
-                <>
-                  <span className="text-[10px] font-black leading-none">{initialsOf(occ.name)}</span>
-                  <span className="mt-0.5 text-[9px] opacity-75">{code}</span>
-                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-400" />
-                </>
-              ) : isMe ? (
-                <>
-                  <span className="text-[10px] font-black leading-none">Bạn</span>
-                  <span className="mt-0.5 text-[9px] opacity-75">{code}</span>
-                </>
-              ) : (
-                <span>{code}</span>
-              )}
+              <SeatArt state={seatState} compact={compact} />
+              <span className="pointer-events-none absolute inset-x-0 top-[22%] flex flex-col items-center justify-center leading-none">
+                {taken && occ ? (
+                  <>
+                    <span className="text-[9px] font-black">{initialsOf(occ.name)}</span>
+                    <span className="mt-0.5 text-[8px] opacity-80">{code}</span>
+                  </>
+                ) : isMe ? (
+                  <>
+                    <span className="text-[9px] font-black">Bạn</span>
+                    <span className="mt-0.5 text-[8px] font-bold opacity-85">{code}</span>
+                  </>
+                ) : (
+                  <span className="mt-1 text-[10px] font-extrabold">{code}</span>
+                )}
+              </span>
+              {taken && <span className="absolute right-1 top-0.5 h-2 w-2 rounded-full bg-emerald-400" />}
             </button>
           );
         })}
       </div>
       <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--fs-muted)]" aria-label="Chú thích màu ghế">
-        {[
-          ['Ghế của bạn', 'border-amber-400 bg-amber-400'],
-          ['Người khác', 'border-emerald-400/50 bg-emerald-500/20'],
-          ['Còn trống', 'border-[var(--fs-border)] bg-[var(--fs-panel-2)]'],
-        ].map(([name, swatch]) => (
-          <li key={name} className="inline-flex items-center gap-1.5">
-            <span className={`h-3 w-3 rounded border ${swatch}`} aria-hidden="true" />
+        {(
+          [
+            ['Ghế của bạn', 'me'],
+            ['Người khác', 'taken'],
+            ['Còn trống', 'empty'],
+          ] as const
+        ).map(([name, state]) => (
+          <li key={name} className="inline-flex items-center gap-1">
+            <span className="inline-flex h-4 w-4 items-center justify-center [&>svg]:!h-4 [&>svg]:!w-4" aria-hidden="true">
+              <SeatArt state={state} compact />
+            </span>
             {name}
           </li>
         ))}
@@ -605,16 +658,16 @@ export function PlaceSession({ mode, onBack }: { mode: FocusMode; onBack: () => 
     return (
       <div className={shellClass}>
         {topbar}
-        <div className="fs-focus">
+        <div className="fs-focus fs-setup">
           <SceneStage mode={mode} progress={0} paused />
           <div className="fs-hud">
             <div className="fs-hud-top">
               <div className="fs-label">{copy.ask}</div>
-              <div className="fs-chips !gap-1.5" role="group" aria-label="Thời gian học">
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Thời gian học">
                 {DURATIONS.map((m) => (
-                  <button key={m} type="button" className="fs-chip !px-2.5 !py-1 !text-xs" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} phút</button>
+                  <button key={m} type="button" className="fs-chip !px-2.5 !py-1 !text-xs !min-h-9 text-center" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} phút</button>
                 ))}
-                <label className="inline-flex items-center gap-1 rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] px-2.5 py-1 text-xs font-bold text-[var(--fs-muted)]">
+                <label className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full border border-[var(--fs-border)] bg-[var(--fs-panel-2)] px-2.5 py-1 text-xs font-bold text-[var(--fs-muted)]">
                   <span>Khác:</span>
                   <input
                     type="number"

@@ -29,7 +29,7 @@ import { StudyBoard } from '../study-boards/study-board.entity.js';
 import { Companion, CompanionItem } from '../companion/companion.entity.js';
 import { Farm } from '../farm/farm.entity.js';
 import { TutorAttachment, TutorConversation } from '../tutor/tutor.entity.js';
-import { DirectMessage, Friendship, MessageFile } from '../messaging/messaging.entity.js';
+import { CommunityMessage, CommunityReaction, DirectMessage, Friendship, MessageFile } from '../messaging/messaging.entity.js';
 import { StudyGroup, StudyGroupMember } from '../study-groups/study-group.entity.js';
 import { VideoPractice } from '../video-practice/video-practice.entity.js';
 
@@ -80,6 +80,8 @@ export const ENTITIES = [
   TutorAttachment,
   Friendship,
   DirectMessage,
+  CommunityMessage,
+  CommunityReaction,
   MessageFile,
   StudyGroup,
   StudyGroupMember,

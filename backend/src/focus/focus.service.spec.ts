@@ -59,9 +59,9 @@ describe('FocusService.boardCabin', () => {
     expect(join(service, 1, { mode: 'free' }).seat).toBe('F01');
     expect(join(service, 2, { mode: 'free' }).seat).toBe('F02');
     expect(join(service, 2, { mode: 'free' }).seat).toBe('F02');
-    for (let id = 3; id <= 10; id++) join(service, id, { mode: 'free' });
-    expect(service.getCabin(1, 'free', 1000)).toHaveLength(10);
-    expect(join(service, 10, { mode: 'free' }).seat).toBe('');
+    for (let id = 3; id <= 20; id++) join(service, id, { mode: 'free' });
+    expect(service.getCabin(1, 'free', 1000)).toHaveLength(20);
+    expect(join(service, 20, { mode: 'free' }).seat).toBe('');
   });
 
   it('remembers that a learner is paused and how long they had studied', () => {

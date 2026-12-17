@@ -154,5 +154,5 @@ export function YouTubePlayer({ videoId, onReady, onError, onEnded, onPlayingCha
     };
   }, [videoId, endSeconds, captions, playerHost]);
 
-  return <div ref={hostRef} className="h-full w-full [&>iframe]:h-full [&>iframe]:w-full" />;
+  return <div ref={hostRef} className="h-full w-full [&>iframe]:block [&>iframe]:h-full [&>iframe]:w-full [&>iframe]:border-0" />;
 }

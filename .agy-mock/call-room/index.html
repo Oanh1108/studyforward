@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phòng gọi nhóm học — Mẫu thiết kế</title>
+  <style>
+    :root {
+      --stage-bg: #202124;
+      --surface-tile: #3c4043;
+      --surface-tile-hover: #4a4e51;
+      --surface-panel: #1b1b1d;
+      --surface-input: #2d2e30;
+      --surface-popover: #28292c;
+      --surface-preview-bar: #16171a;
+
+      --text-primary: #ffffff;
+      --text-body: #e3e3e3;
+      --text-secondary: #c4c7c5;
+      --text-muted: #9aa0a6;
+
+      --accent-blue: #8ab4f8;
+      --accent-blue-ink: #202124;
+
+      /* Soft red surface + bright red icon for muted mic/cam */
+      --off-bg: #46282a;
+      --off-bg-hover: #563133;
+      --off-border: rgba(242, 139, 130, 0.24);
+      --off-fg: #f28b82;
+
+      /* Solid bold red reserved strictly for End Call */
+      --danger-bg: #ea4335;
+      --danger-bg-hover: #d93025;
+
+      --badge-gray: #5f6368;
+      --avatar-teal: #00897b;
+      --avatar-indigo: #5c6bc0;
+      --avatar-amber: #b06000;
+      --avatar-purple: #8e24aa;
+
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-medium: rgba(255, 255, 255, 0.14);
+      --focus-ring: 0 0 0 2px #202124, 0 0 0 4px #8ab4f8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--stage-bg);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    [tabindex]:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* App shell */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    /* Compact Demo Switcher Bar */
+    .preview-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 6px 12px;
+      background: var(--surface-preview-bar);
+      border-bottom: 1px solid var(--border-subtle);
+      z-index: 60;
+      min-width: 0;
+    }
+
+    .preview-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .preview-groups {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .segmented button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .segmented button:hover {
+      color: var(--text-primary);
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: rgba(138, 180, 248, 0.18);
+      color: var(--accent-blue);
+      font-weight: 600;
+    }
+
+    /* Call Room Full Stage */
+    .call-room {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--stage-bg);
+      overflow: hidden;
+    }
+
+    /* Minimized Call Room Mode */
+    .call-room.is-minimized {
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: #141517;
+    }
+
+    .call-room.is-minimized .call-workspace {
+      flex: 0 0 auto;
+      width: min(100%, 720px);
+      height: min(68vh, 430px);
+      padding: 12px 12px 0;
+      background: var(--stage-bg);
+      border-radius: 16px 16px 0 0;
+      border: 1px solid var(--border-subtle);
+      border-bottom: 0;
+    }
+
+    .call-room.is-minimized .bottom-bar {
+      width: min(100%, 720px);
+      background: var(--stage-bg);
+      border-radius: 0 0 16px 16px;
+      border: 1px solid var(--border-subtle);
+      border-top: 0;
+      padding: 12px 16px 14px;
+    }
+
+    .call-room.is-minimized .side-panel {
+      display: none !important;
+    }
+
+    /* Main Workspace: Video Stage + Side Panel */
+    .call-workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .video-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+    }
+
+    /* Top-right Minimize Button on Video Stage */
+    .stage-minimize-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 10;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(32, 33, 36, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .stage-minimize-btn:hover {
+      background: rgba(60, 64, 67, 0.92);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    /* Video Tile Grid */
+    .video-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1fr;
+      grid-auto-rows: minmax(144px, 1fr);
+      overflow-y: auto;
+    }
+
+    .video-grid.grid-multi {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+
+    .tile {
+      position: relative;
+      min-width: 0;
+      min-height: 144px;
+      overflow: hidden;
+      border-radius: 12px;
+      background: var(--surface-tile);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: box-shadow 180ms ease;
+    }
+
+    .tile.is-speaking {
+      box-shadow: inset 0 0 0 3px var(--accent-blue);
+    }
+
+    .tile.is-cam-on {
+      background: radial-gradient(circle at 50% 35%, #37474f 0%, #263238 55%, #1c2428 100%);
+    }
+
+    .tile-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      max-width: 100%;
+      z-index: 2;
+    }
+
+    .avatar {
+      width: 80px;
+      height: 80px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 600;
+      color: #ffffff;
+      user-select: none;
+      flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+    }
+
+    .cam-preview-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 13px;
+      color: var(--text-body);
+    }
+
+    .cam-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #81c995;
+    }
+
+    /* Solo empty state under avatar */
+    .solo-invite {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .solo-invite-text {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .invite-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+
+    .invite-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .invite-btn.is-copied {
+      background: rgba(129, 201, 149, 0.16);
+      border-color: rgba(129, 201, 149, 0.42);
+      color: #a8dab5;
+    }
+
+    /* Bottom-left Name Pill with Merged Muted Mic Icon */
+    .tile-name-pill {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 3;
+      max-width: calc(100% - 24px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text-primary);
+    }
+
+    .tile-name-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tile-mic-off {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--off-fg);
+      flex-shrink: 0;
+    }
+
+    .tile-speaking-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+
+    .tile-speaking-bars span {
+      width: 2.5px;
+      border-radius: 2px;
+      background: var(--accent-blue);
+    }
+
+    .tile-speaking-bars span:nth-child(1) { height: 5px; }
+    .tile-speaking-bars span:nth-child(2) { height: 11px; }
+    .tile-speaking-bars span:nth-child(3) { height: 7px; }
+
+    /* Side Panel (Chat / Info / People) */
+    .side-panel {
+      width: 22.5rem;
+      flex: 0 0 22.5rem;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      background: var(--surface-panel);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    .side-panel[hidden] {
+      display: none;
+    }
+
+    .panel-header {
+      position: relative;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 8px 8px 20px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .panel-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .header-icon-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .header-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+
+    .header-icon-btn[aria-expanded="true"] {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-primary);
+    }
+
+    /* Chat Options Popover Menu (Owner only) */
+    .menu-anchor {
+      position: relative;
+    }
+
+    .chat-menu-popover {
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      z-index: 30;
+      width: 286px;
+      max-width: calc(100vw - 24px);
+      padding: 8px;
+      border-radius: 12px;
+      background: var(--surface-popover);
+      border: 1px solid var(--border-medium);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    }
+
+    .chat-menu-popover[hidden] {
+      display: none;
+    }
+
+    .menu-switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 140ms ease;
+    }
+
+    .menu-switch-row:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .menu-switch-label {
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: var(--text-primary);
+    }
+
+    .switch-input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+
+    .switch-track {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--badge-gray);
+      flex-shrink: 0;
+      transition: background-color 160ms ease;
+    }
+
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #ffffff;
+      transition: transform 160ms ease;
+    }
+
+    .switch-input:checked + .switch-track {
+      background: var(--accent-blue);
+    }
+
+    .switch-input:checked + .switch-track::after {
+      transform: translateX(20px);
+    }
+
+    .switch-input:focus-visible + .switch-track {
+      box-shadow: 0 0 0 2px var(--surface-popover), 0 0 0 4px var(--accent-blue);
+    }
+
+    /* Chat Body */
+    .panel-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 0 16px 16px;
+      gap: 10px;
+    }
+
+    .panel-body[hidden] {
+      display: none;
+    }
+
+    /* Compact single-line ephemeral notice */
+    .chat-ephemeral-line {
+      margin: 0;
+      padding: 0 4px 6px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    .chat-ephemeral-line svg {
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    /* Subtle owner reminder when chat is restricted */
+    .owner-lock-hint {
+      margin: 0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(138, 180, 248, 0.1);
+      border: 1px solid rgba(138, 180, 248, 0.22);
+      color: var(--accent-blue);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .owner-lock-hint[hidden] {
+      display: none;
+    }
+
+    /* Messages List */
+    .chat-messages {
+      list-style: none;
+      margin: 0;
+      padding: 4px 2px 4px 0;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .chat-messages::-webkit-scrollbar,
+    .scroll-section::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb,
+    .scroll-section::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+
+    .msg-item {
+      padding-top: 8px;
+    }
+
+    .msg-item.is-follow {
+      padding-top: 0;
+    }
+
+    .msg-meta {
+      margin: 0 0 2px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .msg-time {
+      margin-left: 6px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .msg-text {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text-body);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Chat Composer & Locked State */
+    .chat-locked-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .chat-locked-box[hidden] {
+      display: none;
+    }
+
+    .chat-locked-box svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--text-muted);
+    }
+
+    .chat-locked-title {
+      display: block;
+      font-weight: 600;
+      color: var(--text-body);
+      margin-bottom: 2px;
+    }
+
+    .chat-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 4px 4px 16px;
+      border-radius: 999px;
+      background: var(--surface-input);
+      border: 1px solid transparent;
+      transition: border-color 140ms ease;
+    }
+
+    .chat-form:focus-within {
+      border-color: rgba(138, 180, 248, 0.7);
+      box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--accent-blue);
+    }
+
+    .chat-form.is-disabled {
+      opacity: 0.55;
+      background: rgba(45, 46, 48, 0.65);
+    }
+
+    .chat-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      padding: 8px 0;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .chat-input:focus-visible {
+      box-shadow: none;
+    }
+
+    .chat-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .chat-send-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--accent-blue);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .chat-send-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .chat-send-btn:disabled {
+      color: var(--badge-gray);
+      cursor: default;
+    }
+
+    /* Info & People Secondary Panels */
+    .scroll-section {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .info-card {
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .info-card h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .info-link {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .people-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .person-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .person-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .person-info {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .person-name {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .person-role {
+      margin: 1px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .person-mic-state {
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .person-mic-state.is-off {
+      color: var(--off-fg);
+    }
+
+    /* Bottom Control Bar */
+    .bottom-bar {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+      padding: 4px 16px 16px;
+      min-width: 0;
+    }
+
+    .call-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .call-clock {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .call-divider {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .call-group-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .center-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .ctrl-btn {
+      position: relative;
+      height: 48px;
+      width: 48px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--text-primary);
+      background: var(--surface-tile);
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .ctrl-btn:hover {
+      background: var(--surface-tile-hover);
+    }
+
+    /* Soft red surface + bright red icon when Mic or Camera is OFF */
+    .ctrl-btn.is-off {
+      background: var(--off-bg);
+      border-color: var(--off-border);
+      color: var(--off-fg);
+    }
+
+    .ctrl-btn.is-off:hover {
+      background: var(--off-bg-hover);
+    }
+
+    /* Active screen share */
+    .ctrl-btn.is-active {
+      background: var(--accent-blue);
+      color: var(--accent-blue-ink);
+    }
+
+    .ctrl-btn.is-active:hover {
+      background: #aecbfa;
+    }
+
+    /* End Call button: sole bold red button, spaced further away */
+    .ctrl-btn.is-end {
+      width: 72px;
+      margin-left: 16px;
+      background: var(--danger-bg);
+      color: #ffffff;
+    }
+
+    .ctrl-btn.is-end:hover {
+      background: var(--danger-bg-hover);
+    }
+
+    .right-controls {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+
+    .action-icon-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .action-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .action-icon-btn[aria-pressed="true"] {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--accent-blue);
+    }
+
+    .count-badge {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--badge-gray);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .unread-dot {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent-blue);
+      pointer-events: none;
+    }
+
+    .unread-dot[hidden] {
+      display: none;
+    }
+
+    /* Accessible Custom Tooltips on Hover & Focus-Visible */
+    :where([data-tooltip]) {
+      position: relative;
+    }
+
+    [data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #303134;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      z-index: 80;
+      transition: opacity 130ms ease, transform 130ms ease, visibility 130ms ease;
+    }
+
+    [data-tooltip]:hover::after,
+    [data-tooltip]:focus-visible::after {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Don't show tooltip while dropdown menu is open */
+    [data-tooltip][aria-expanded="true"]::after {
+      opacity: 0 !important;
+      visibility: hidden !important;
+    }
+
+    /* Tooltip placement variants so tooltips never clip viewport edges */
+    [data-tooltip-pos="bottom-right"]::after {
+      bottom: auto;
+      top: calc(100% + 8px);
+      left: auto;
+      right: 0;
+      transform: translateY(-4px);
+    }
+
+    [data-tooltip-pos="bottom-right"]:hover::after,
+    [data-tooltip-pos="bottom-right"]:focus-visible::after {
+      transform: translateY(0);
+    }
+
+    [data-tooltip-pos="top-right"]::after {
+      left: auto;
+      right: 0;
+      transform: translateY(4px);
+    }
+
+    [data-tooltip-pos="top-right"]:hover::after,
+    [data-tooltip-pos="top-right"]:focus-visible::after {
+      transform: translateY(0);
+    }
+
+    [data-tooltip-pos="top-left"]::after {
+      left: 0;
+      right: auto;
+      transform: translateY(4px);
+    }
+
+    [data-tooltip-pos="top-left"]:hover::after,
+    [data-tooltip-pos="top-left"]:focus-visible::after {
+      transform: translateY(0);
+    }
+
+    /* Non-intrusive Toast Notification */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%) translateY(10px);
+      z-index: 90;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #303134;
+      color: var(--text-primary);
+      border: 1px solid var(--border-medium);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive Layout (<= 768px including 390px mobile) */
+    @media (max-width: 767px) {
+      .preview-label {
+        display: none;
+      }
+
+      .preview-bar {
+        padding: 6px 8px;
+      }
+
+      .preview-groups {
+        gap: 6px;
+      }
+
+      .segmented button {
+        padding: 4px 8px;
+        font-size: 11.5px;
+      }
+
+      .call-workspace {
+        padding: 8px;
+        gap: 0;
+      }
+
+      .video-grid {
+        gap: 8px;
+      }
+
+      .tile {
+        min-height: 120px;
+      }
+
+      .avatar {
+        width: 64px;
+        height: 64px;
+        font-size: 24px;
+      }
+
+      .tile-name-pill {
+        left: 8px;
+        bottom: 8px;
+        max-width: calc(100% - 16px);
+        padding: 3px 8px;
+        font-size: 12.5px;
+      }
+
+      .stage-minimize-btn {
+        top: 8px;
+        right: 8px;
+        width: 36px;
+        height: 36px;
+      }
+
+      /* Fullscreen Chat / Side Panel on Mobile (390px) */
+      .side-panel {
+        position: absolute;
+        inset: 0;
+        z-index: 40;
+        width: 100%;
+        height: 100%;
+        flex: none;
+        border-radius: 0;
+      }
+
+      .call-meta {
+        display: none;
+      }
+
+      .bottom-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 10px 14px;
+      }
+
+      .center-controls {
+        gap: 8px;
+      }
+
+      .ctrl-btn {
+        width: 44px;
+        height: 44px;
+      }
+
+      .ctrl-btn.is-end {
+        width: 58px;
+        margin-left: 12px;
+      }
+
+      .right-controls {
+        gap: 2px;
+      }
+
+      .action-icon-btn {
+        width: 40px;
+        height: 40px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .bottom-bar {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Compact Preview State Switcher -->
+    <header class="preview-bar" aria-label="Thanh chuyển trạng thái mẫu thiết kế">
+      <span class="preview-label">Trạng thái mẫu:</span>
+      <div class="preview-groups">
+        <div class="segmented" role="group" aria-label="Số người trong cuộc gọi">
+          <button type="button" id="mode-solo" aria-pressed="true">Một mình</button>
+          <button type="button" id="mode-multi" aria-pressed="false">Nhiều người</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Vai trò người dùng">
+          <button type="button" id="role-owner" aria-pressed="true">Chủ nhóm</button>
+          <button type="button" id="role-member" aria-pressed="false">Thành viên</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Call Room Stage -->
+    <main class="call-room" id="call-room" aria-label="Cuộc gọi của Luyện nói IELTS 7.0+">
+      <div class="call-workspace">
+        <!-- Video Stage -->
+        <section class="video-stage" aria-label="Khung hình video">
+          <!-- Minimize Button moved to top-right of video stage -->
+          <button
+            type="button"
+            id="btn-minimize"
+            class="stage-minimize-btn"
+            aria-label="Thu nhỏ cuộc gọi"
+            data-tooltip="Thu nhỏ cuộc gọi"
+            data-tooltip-pos="bottom-right"
+          >
+            <svg id="icon-minimize" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg id="icon-maximize" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+
+          <ul id="video-grid" class="video-grid" aria-label="Danh sách người tham gia cuộc gọi"></ul>
+        </section>
+
+        <!-- Right Side Panel (Chat / Info / People) -->
+        <aside id="side-panel" class="side-panel" aria-label="Tin nhắn trong cuộc gọi">
+          <div class="panel-header">
+            <h2 id="panel-title" class="panel-title">Tin nhắn trong cuộc gọi</h2>
+            <div class="panel-header-actions">
+              <!-- Three-dot menu: Owner only, Chat panel only -->
+              <div class="menu-anchor" id="chat-menu-anchor">
+                <button
+                  type="button"
+                  id="btn-chat-menu"
+                  class="header-icon-btn"
+                  aria-label="Tùy chọn trò chuyện"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="chat-menu-popover"
+                  data-tooltip="Tùy chọn trò chuyện"
+                  data-tooltip-pos="bottom-right"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1.2" fill="currentColor"></circle>
+                    <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+                    <circle cx="12" cy="19" r="1.2" fill="currentColor"></circle>
+                  </svg>
+                </button>
+                <div id="chat-menu-popover" class="chat-menu-popover" role="menu" aria-label="Cài đặt tin nhắn" hidden>
+                  <label class="menu-switch-row" for="switch-allow-chat">
+                    <span class="menu-switch-label">Cho phép người tham gia gửi tin nhắn</span>
+                    <input
+                      type="checkbox"
+                      id="switch-allow-chat"
+                      class="switch-input"
+                      role="switch"
+                      aria-checked="true"
+                      checked
+                    />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </label>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="btn-close-panel"
+                class="header-icon-btn"
+                aria-label="Đóng bảng"
+                data-tooltip="Đóng"
+                data-tooltip-pos="bottom-right"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Chat Panel Content -->
+          <div id="panel-chat" class="panel-body">
+            <!-- Compact single-line notice -->
+            <p class="chat-ephemeral-line">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span>Tin nhắn không được lưu khi rời cuộc gọi.</span>
+            </p>
+
+            <!-- Owner subtle status when participant chat is turned off -->
+            <p id="owner-lock-hint" class="owner-lock-hint" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <span>Đã tắt gửi tin với thành viên. Chỉ chủ nhóm có thể nhắn.</span>
+            </p>
+
+            <!-- Message List -->
+            <ul id="chat-messages" class="chat-messages" aria-label="Tin nhắn" aria-live="polite"></ul>
+
+            <!-- Member Locked State Explanation -->
+            <div id="chat-locked-box" class="chat-locked-box" role="status" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <div>
+                <span class="chat-locked-title">Ô nhập tin nhắn đang bị khóa</span>
+                <span>Chủ nhóm đã tắt quyền gửi tin nhắn cho người tham gia trong cuộc gọi này.</span>
+              </div>
+            </div>
+
+            <!-- Chat Composer -->
+            <form id="chat-form" class="chat-form" autocomplete="off">
+              <input
+                type="text"
+                id="chat-input"
+                class="chat-input"
+                maxlength="500"
+                aria-label="Nhập tin nhắn"
+                placeholder="Gửi tin nhắn"
+              />
+              <button
+                type="submit"
+                id="chat-send-btn"
+                class="chat-send-btn"
+                aria-label="Gửi tin nhắn"
+                data-tooltip="Gửi tin nhắn"
+                data-tooltip-pos="top-right"
+                disabled
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"></path>
+                  <path d="M6 12h16"></path>
+                </svg>
+              </button>
+            </form>
+          </div>
+
+          <!-- Info Panel Content -->
+          <div id="panel-info" class="panel-body" hidden>
+            <div class="scroll-section">
+              <div class="info-card">
+                <h3>Liên kết tham gia</h3>
+                <p class="info-link">https://studyforward.vn/groups/ielts-speaking-7/call</p>
+                <div>
+                  <button type="button" id="btn-info-copy" class="invite-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    <span>Sao chép link mời</span>
+                  </button>
+                </div>
+              </div>
+              <div class="info-card">
+                <h3>Thông tin nhóm học</h3>
+                <p class="info-link" style="color: var(--text-body);">Luyện nói IELTS 7.0+ · Phòng học trực tiếp dành cho thành viên đã tham gia nhóm.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- People Panel Content -->
+          <div id="panel-people" class="panel-body" hidden>
+            <div class="scroll-section">
+              <ul id="people-list" class="people-list" aria-label="Danh sách thành viên trong cuộc gọi"></ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <footer class="bottom-bar" aria-label="Thanh điều khiển cuộc gọi">
+        <!-- Left: Time & Group Name -->
+        <p class="call-meta">
+          <span id="call-clock" class="call-clock">10:54</span>
+          <span class="call-divider" aria-hidden="true">|</span>
+          <span class="call-group-name">Luyện nói IELTS 7.0+</span>
+        </p>
+
+        <!-- Center: Media Controls + Separated Bold Red End Call -->
+        <div class="center-controls" role="group" aria-label="Điều khiển thiết bị và cuộc gọi">
+          <button
+            type="button"
+            id="btn-mic"
+            class="ctrl-btn is-off"
+            aria-pressed="false"
+            aria-label="Bật mic"
+            data-tooltip="Bật mic"
+            data-tooltip-pos="top-left"
+          >
+            <svg id="icon-mic-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+            </svg>
+            <svg id="icon-mic-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="2" y1="2" x2="22" y2="22"></line>
+              <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"></path>
+              <path d="M5 10v2a7 7 0 0 0 12 5"></path>
+              <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"></path>
+              <path d="M9 9v3a3 3 0 0 0 5.12 2.12"></path>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="btn-cam"
+            class="ctrl-btn is-off"
+            aria-pressed="false"
+            aria-label="Bật camera"
+            data-tooltip="Bật camera"
+          >
+            <svg id="icon-cam-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"></path>
+              <rect x="2" y="6" width="14" height="12" rx="2"></rect>
+            </svg>
+            <svg id="icon-cam-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196"></path>
+              <path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"></path>
+              <line x1="2" y1="2" x2="22" y2="22"></line>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="btn-screen"
+            class="ctrl-btn"
+            aria-pressed="false"
+            aria-label="Trình bày màn hình"
+            data-tooltip="Trình bày màn hình"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 10 3-3 3 3"></path>
+              <path d="M12 13V7"></path>
+              <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+              <path d="M12 17v4"></path>
+              <path d="M8 21h8"></path>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="btn-end"
+            class="ctrl-btn is-end"
+            aria-label="Rời cuộc gọi"
+            data-tooltip="Rời cuộc gọi"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(135deg);" aria-hidden="true">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Right: Chat, Info, Participants (Minimize moved to video stage) -->
+        <div class="right-controls" role="group" aria-label="Bảng thông tin cuộc gọi">
+          <button
+            type="button"
+            id="btn-chat"
+            class="action-icon-btn"
+            aria-pressed="true"
+            aria-label="Tin nhắn"
+            data-tooltip="Tin nhắn"
+            data-tooltip-pos="top-right"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span id="chat-unread-dot" class="unread-dot" aria-hidden="true" hidden></span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-info"
+            class="action-icon-btn"
+            aria-pressed="false"
+            aria-label="Thông tin cuộc gọi"
+            data-tooltip="Thông tin cuộc gọi"
+            data-tooltip-pos="top-right"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="btn-people"
+            class="action-icon-btn"
+            aria-pressed="false"
+            aria-label="Mọi người"
+            data-tooltip="Mọi người"
+            data-tooltip-pos="top-right"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span id="people-count" class="count-badge" aria-hidden="true">1</span>
+          </button>
+        </div>
+      </footer>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    (function () {
+      const INVITE_URL = 'https://studyforward.vn/groups/ielts-speaking-7/call';
+
+      const state = {
+        mode: 'solo', // 'solo' | 'multi'
+        role: 'owner', // 'owner' | 'member'
+        panel: window.innerWidth >= 768 ? 'chat' : null, // 'chat' | 'info' | 'people' | null
+        minimized: false,
+        micOn: false,
+        camOn: false,
+        screenOn: false,
+        chatAllowed: true,
+        menuOpen: false,
+        unread: false,
+        soloCopied: false,
+        copiedTimer: null,
+        toastTimer: null,
+        messages: [
+          {
+            id: 1,
+            from: 'admin',
+            name: 'Admin',
+            mineAsOwner: true,
+            text: 'Chào cả nhóm, hôm nay mình luyện Part 2 chủ đề Technology nhé.',
+            time: '10:48'
+          },
+          {
+            id: 2,
+            from: 'lan',
+            name: 'Lan Phương',
+            mineAsOwner: false,
+            text: 'Em chuẩn bị sẵn ghi chú rồi ạ, mọi người nghe rõ mic em chưa?',
+            time: '10:49'
+          },
+          {
+            id: 3,
+            from: 'lan',
+            name: 'Lan Phương',
+            mineAsOwner: false,
+            text: 'Link bộ câu hỏi mình gửi lại trong khung này nếu ai cần xem nhanh.',
+            time: '10:49'
+          },
+          {
+            id: 4,
+            from: 'bao',
+            name: 'Quốc Bảo',
+            mineAsOwner: false,
+            text: 'Nghe rõ rồi nhé! Mình tắt mic khi chưa tới lượt cho đỡ ồn.',
+            time: '10:51'
+          }
+        ]
+      };
+
+      const el = {
+        callRoom: document.getElementById('call-room'),
+        modeSolo: document.getElementById('mode-solo'),
+        modeMulti: document.getElementById('mode-multi'),
+        roleOwner: document.getElementById('role-owner'),
+        roleMember: document.getElementById('role-member'),
+
+        btnMinimize: document.getElementById('btn-minimize'),
+        iconMinimize: document.getElementById('icon-minimize'),
+        iconMaximize: document.getElementById('icon-maximize'),
+        videoGrid: document.getElementById('video-grid'),
+
+        sidePanel: document.getElementById('side-panel'),
+        panelTitle: document.getElementById('panel-title'),
+        chatMenuAnchor: document.getElementById('chat-menu-anchor'),
+        btnChatMenu: document.getElementById('btn-chat-menu'),
+        chatMenuPopover: document.getElementById('chat-menu-popover'),
+        switchAllowChat: document.getElementById('switch-allow-chat'),
+        btnClosePanel: document.getElementById('btn-close-panel'),
+
+        panelChat: document.getElementById('panel-chat'),
+        panelInfo: document.getElementById('panel-info'),
+        panelPeople: document.getElementById('panel-people'),
+        ownerLockHint: document.getElementById('owner-lock-hint'),
+        chatMessages: document.getElementById('chat-messages'),
+        chatLockedBox: document.getElementById('chat-locked-box'),
+        chatForm: document.getElementById('chat-form'),
+        chatInput: document.getElementById('chat-input'),
+        chatSendBtn: document.getElementById('chat-send-btn'),
+        btnInfoCopy: document.getElementById('btn-info-copy'),
+        peopleList: document.getElementById('people-list'),
+
+        callClock: document.getElementById('call-clock'),
+        btnMic: document.getElementById('btn-mic'),
+        iconMicOn: document.getElementById('icon-mic-on'),
+        iconMicOff: document.getElementById('icon-mic-off'),
+        btnCam: document.getElementById('btn-cam'),
+        iconCamOn: document.getElementById('icon-cam-on'),
+        iconCamOff: document.getElementById('icon-cam-off'),
+        btnScreen: document.getElementById('btn-screen'),
+        btnEnd: document.getElementById('btn-end'),
+
+        btnChat: document.getElementById('btn-chat'),
+        chatUnreadDot: document.getElementById('chat-unread-dot'),
+        btnInfo: document.getElementById('btn-info'),
+        btnPeople: document.getElementById('btn-people'),
+        peopleCount: document.getElementById('people-count'),
+
+        toast: document.getElementById('toast')
+      };
+
+      function getNowTime() {
+        try {
+          return new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {
+          return '10:54';
+        }
+      }
+
+      function updateClock() {
+        el.callClock.textContent = getNowTime();
+      }
+
+      function showToast(text) {
+        el.toast.textContent = text;
+        el.toast.classList.add('is-visible');
+        window.clearTimeout(state.toastTimer);
+        state.toastTimer = window.setTimeout(() => {
+          el.toast.classList.remove('is-visible');
+        }, 2200);
+      }
+
+      function getParticipants() {
+        const isOwner = state.role === 'owner';
+        const me = {
+          id: 'me',
+          name: isOwner ? 'Admin' : 'Minh Anh',
+          initial: isOwner ? 'A' : 'M',
+          color: 'var(--avatar-teal)',
+          roleLabel: isOwner ? 'Chủ nhóm (bạn)' : 'Thành viên (bạn)',
+          mine: true,
+          micOn: state.micOn,
+          camOn: state.camOn,
+          speaking: state.micOn
+        };
+
+        if (state.mode === 'solo') {
+          return [me];
+        }
+
+        const others = isOwner
+          ? [
+              { id: 'lan', name: 'Lan Phương', initial: 'L', color: 'var(--avatar-indigo)', roleLabel: 'Thành viên', mine: false, micOn: true, camOn: false, speaking: true },
+              { id: 'bao', name: 'Quốc Bảo', initial: 'Q', color: 'var(--avatar-amber)', roleLabel: 'Thành viên', mine: false, micOn: false, camOn: false, speaking: false },
+              { id: 'ha', name: 'Thu Hà', initial: 'T', color: 'var(--avatar-purple)', roleLabel: 'Thành viên', mine: false, micOn: true, camOn: false, speaking: false }
+            ]
+          : [
+              { id: 'admin', name: 'Admin', initial: 'A', color: 'var(--avatar-indigo)', roleLabel: 'Chủ nhóm', mine: false, micOn: true, camOn: false, speaking: true },
+              { id: 'bao', name: 'Quốc Bảo', initial: 'Q', color: 'var(--avatar-amber)', roleLabel: 'Thành viên', mine: false, micOn: false, camOn: false, speaking: false },
+              { id: 'ha', name: 'Thu Hà', initial: 'T', color: 'var(--avatar-purple)', roleLabel: 'Thành viên', mine: false, micOn: true, camOn: false, speaking: false }
+            ];
+
+        return [me, ...others];
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function svgMicOff(size) {
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<line x1="2" y1="2" x2="22" y2="22"></line>' +
+            '<path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"></path>' +
+            '<path d="M5 10v2a7 7 0 0 0 12 5"></path>' +
+            '<path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"></path>' +
+            '<path d="M9 9v3a3 3 0 0 0 5.12 2.12"></path>' +
+            '<line x1="12" y1="19" x2="12" y2="22"></line>' +
+          '</svg>'
+        );
+      }
+
+      function svgMicOn(size) {
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>' +
+            '<path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>' +
+            '<line x1="12" y1="19" x2="12" y2="22"></line>' +
+          '</svg>'
+        );
+      }
+
+      function svgCopy(size) {
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>' +
+            '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>' +
+          '</svg>'
+        );
+      }
+
+      function svgCheck(size) {
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<polyline points="20 6 9 17 4 12"></polyline>' +
+          '</svg>'
+        );
+      }
+
+      function copyInviteLink(buttonEl, isSolo) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(INVITE_URL).catch(function () {});
+        }
+        if (isSolo) {
+          state.soloCopied = true;
+          window.clearTimeout(state.copiedTimer);
+          buttonEl.classList.add('is-copied');
+          buttonEl.innerHTML = svgCheck(15) + '<span>Đã sao chép</span>';
+          state.copiedTimer = window.setTimeout(function () {
+            state.soloCopied = false;
+            const currentBtn = document.getElementById('btn-solo-copy');
+            if (currentBtn) {
+              currentBtn.classList.remove('is-copied');
+              currentBtn.innerHTML = svgCopy(15) + '<span>Sao chép link mời</span>';
+            }
+          }, 2000);
+          return;
+        }
+        buttonEl.classList.add('is-copied');
+        buttonEl.innerHTML = svgCheck(15) + '<span>Đã sao chép</span>';
+        window.clearTimeout(buttonEl._copyTimer);
+        buttonEl._copyTimer = window.setTimeout(function () {
+          buttonEl.classList.remove('is-copied');
+          buttonEl.innerHTML = svgCopy(15) + '<span>Sao chép link mời</span>';
+        }, 2000);
+      }
+
+      function renderVideoGrid() {
+        const people = getParticipants();
+        const isSolo = people.length === 1;
+        el.videoGrid.classList.toggle('grid-multi', !isSolo);
+
+        el.videoGrid.innerHTML = people.map(function (p) {
+          const classes = ['tile'];
+          if (p.speaking) classes.push('is-speaking');
+          if (p.camOn) classes.push('is-cam-on');
+
+          const centerVisual = p.camOn
+            ? '<div class="cam-preview-badge"><span class="cam-dot" aria-hidden="true"></span><span>Camera đang bật</span></div>'
+            : '<span class="avatar" style="background:' + p.color + '" aria-hidden="true">' + escapeHtml(p.initial) + '</span>';
+
+          const soloBlock = isSolo
+            ? '<div class="solo-invite">' +
+                '<p class="solo-invite-text">Chưa có ai khác ở đây</p>' +
+                '<button type="button" class="invite-btn' + (state.soloCopied ? ' is-copied' : '') + '" id="btn-solo-copy">' +
+                  (state.soloCopied ? svgCheck(15) + '<span>Đã sao chép</span>' : svgCopy(15) + '<span>Sao chép link mời</span>') +
+                '</button>' +
+              '</div>'
+            : '';
+
+          const micIndicator = !p.micOn
+            ? '<span class="tile-mic-off" aria-label="Đang tắt mic" title="Đang tắt mic">' + svgMicOff(14) + '</span>'
+            : p.speaking
+              ? '<span class="tile-speaking-bars" aria-label="Đang nói"><span></span><span></span><span></span></span>'
+              : '';
+
+          const screenSuffix = p.mine && state.screenOn ? ' · đang trình bày' : '';
+          const displayName = escapeHtml(p.name) + (p.mine ? ' (bạn)' : '') + screenSuffix;
+
+          return (
+            '<li class="' + classes.join(' ') + '">' +
+              '<div class="tile-center">' +
+                centerVisual +
+                soloBlock +
+              '</div>' +
+              '<p class="tile-name-pill">' +
+                micIndicator +
+                '<span class="tile-name-text">' + displayName + '</span>' +
+              '</p>' +
+            '</li>'
+          );
+        }).join('');
+
+        const soloCopyBtn = document.getElementById('btn-solo-copy');
+        if (soloCopyBtn) {
+          soloCopyBtn.addEventListener('click', function () {
+            copyInviteLink(soloCopyBtn, true);
+          });
+        }
+      }
+
+      function renderPeopleList() {
+        const people = getParticipants();
+        el.peopleCount.textContent = String(people.length);
+        el.peopleList.innerHTML = people.map(function (p) {
+          return (
+            '<li class="person-row">' +
+              '<span class="person-avatar" style="background:' + p.color + '" aria-hidden="true">' + escapeHtml(p.initial) + '</span>' +
+              '<div class="person-info">' +
+                '<p class="person-name">' + escapeHtml(p.name) + (p.mine ? ' (bạn)' : '') + '</p>' +
+                '<p class="person-role">' + escapeHtml(p.roleLabel) + '</p>' +
+              '</div>' +
+              '<span class="person-mic-state ' + (p.micOn ? '' : 'is-off') + '" aria-label="' + (p.micOn ? 'Mic đang bật' : 'Đang tắt mic') + '">' +
+                (p.micOn ? svgMicOn(16) : svgMicOff(16)) +
+              '</span>' +
+            '</li>'
+          );
+        }).join('');
+      }
+
+      function renderMessages() {
+        const isOwner = state.role === 'owner';
+        el.chatMessages.innerHTML = state.messages.map(function (m, idx) {
+          const prev = state.messages[idx - 1];
+          const follows = prev && prev.from === m.from && prev.time === m.time;
+          const isMine = (m.mineAsOwner && isOwner) || (m.from === 'me-member' && !isOwner);
+          const sender = isMine ? 'Bạn' : m.name;
+
+          return (
+            '<li class="msg-item ' + (follows ? 'is-follow' : '') + '">' +
+              (follows
+                ? ''
+                : '<p class="msg-meta">' + escapeHtml(sender) + '<span class="msg-time">' + escapeHtml(m.time) + '</span></p>') +
+              '<p class="msg-text">' + escapeHtml(m.text) + '</p>' +
+            '</li>'
+          );
+        }).join('');
+        el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+      }
+
+      function setMenuOpen(open) {
+        state.menuOpen = open;
+        el.chatMenuPopover.hidden = !open;
+        el.btnChatMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+
+      function renderPanel() {
+        const isOwner = state.role === 'owner';
+        const showPanel = !state.minimized && state.panel !== null;
+        el.sidePanel.hidden = !showPanel;
+
+        el.btnChat.setAttribute('aria-pressed', state.panel === 'chat' ? 'true' : 'false');
+        el.btnInfo.setAttribute('aria-pressed', state.panel === 'info' ? 'true' : 'false');
+        el.btnPeople.setAttribute('aria-pressed', state.panel === 'people' ? 'true' : 'false');
+        el.chatUnreadDot.hidden = !state.unread || state.panel === 'chat';
+
+        if (!showPanel) {
+          setMenuOpen(false);
+          return;
+        }
+
+        const titles = {
+          chat: 'Tin nhắn trong cuộc gọi',
+          info: 'Thông tin cuộc gọi',
+          people: 'Mọi người'
+        };
+        const title = titles[state.panel];
+        el.panelTitle.textContent = title;
+        el.sidePanel.setAttribute('aria-label', title);
+
+        el.panelChat.hidden = state.panel !== 'chat';
+        el.panelInfo.hidden = state.panel !== 'info';
+        el.panelPeople.hidden = state.panel !== 'people';
+
+        // Three-dot menu only appears in Chat panel and only for Owner
+        const showMenu = state.panel === 'chat' && isOwner;
+        el.chatMenuAnchor.hidden = !showMenu;
+        if (!showMenu) {
+          setMenuOpen(false);
+        }
+
+        // Chat permission state
+        el.switchAllowChat.checked = state.chatAllowed;
+        el.switchAllowChat.setAttribute('aria-checked', state.chatAllowed ? 'true' : 'false');
+
+        const lockedForUser = !state.chatAllowed && !isOwner;
+        el.ownerLockHint.hidden = !(isOwner && !state.chatAllowed);
+        el.chatLockedBox.hidden = !lockedForUser;
+
+        el.chatForm.classList.toggle('is-disabled', lockedForUser);
+        el.chatInput.disabled = lockedForUser;
+        el.chatInput.placeholder = lockedForUser ? 'Chủ nhóm đã tắt gửi tin nhắn' : 'Gửi tin nhắn';
+        el.chatSendBtn.disabled = lockedForUser || !el.chatInput.value.trim();
+      }
+
+      function renderControls() {
+        // Mic
+        el.btnMic.classList.toggle('is-off', !state.micOn);
+        el.btnMic.setAttribute('aria-pressed', state.micOn ? 'true' : 'false');
+        const micLabel = state.micOn ? 'Tắt mic' : 'Bật mic';
+        el.btnMic.setAttribute('aria-label', micLabel);
+        el.btnMic.setAttribute('data-tooltip', micLabel);
+        el.iconMicOn.hidden = !state.micOn;
+        el.iconMicOff.hidden = state.micOn;
+
+        // Camera
+        el.btnCam.classList.toggle('is-off', !state.camOn);
+        el.btnCam.setAttribute('aria-pressed', state.camOn ? 'true' : 'false');
+        const camLabel = state.camOn ? 'Tắt camera' : 'Bật camera';
+        el.btnCam.setAttribute('aria-label', camLabel);
+        el.btnCam.setAttribute('data-tooltip', camLabel);
+        el.iconCamOn.hidden = !state.camOn;
+        el.iconCamOff.hidden = state.camOn;
+
+        // Screen share
+        el.btnScreen.classList.toggle('is-active', state.screenOn);
+        el.btnScreen.setAttribute('aria-pressed', state.screenOn ? 'true' : 'false');
+        const screenLabel = state.screenOn ? 'Dừng trình bày' : 'Trình bày màn hình';
+        el.btnScreen.setAttribute('aria-label', screenLabel);
+        el.btnScreen.setAttribute('data-tooltip', screenLabel);
+
+        // Minimize / Maximize
+        el.callRoom.classList.toggle('is-minimized', state.minimized);
+        const minLabel = state.minimized ? 'Mở toàn màn hình' : 'Thu nhỏ cuộc gọi';
+        el.btnMinimize.setAttribute('aria-label', minLabel);
+        el.btnMinimize.setAttribute('data-tooltip', minLabel);
+        el.iconMinimize.hidden = state.minimized;
+        el.iconMaximize.hidden = !state.minimized;
+      }
+
+      function renderPreviewBar() {
+        el.modeSolo.setAttribute('aria-pressed', state.mode === 'solo' ? 'true' : 'false');
+        el.modeMulti.setAttribute('aria-pressed', state.mode === 'multi' ? 'true' : 'false');
+        el.roleOwner.setAttribute('aria-pressed', state.role === 'owner' ? 'true' : 'false');
+        el.roleMember.setAttribute('aria-pressed', state.role === 'member' ? 'true' : 'false');
+      }
+
+      function renderAll() {
+        renderPreviewBar();
+        renderControls();
+        renderVideoGrid();
+        renderPeopleList();
+        renderMessages();
+        renderPanel();
+      }
+
+      // Preview Switcher Events
+      el.modeSolo.addEventListener('click', function () {
+        state.mode = 'solo';
+        renderAll();
+      });
+
+      el.modeMulti.addEventListener('click', function () {
+        state.mode = 'multi';
+        renderAll();
+      });
+
+      el.roleOwner.addEventListener('click', function () {
+        state.role = 'owner';
+        renderAll();
+      });
+
+      el.roleMember.addEventListener('click', function () {
+        state.role = 'member';
+        setMenuOpen(false);
+        renderAll();
+      });
+
+      // Media Control Events
+      el.btnMic.addEventListener('click', function () {
+        state.micOn = !state.micOn;
+        renderControls();
+        renderVideoGrid();
+        renderPeopleList();
+      });
+
+      el.btnCam.addEventListener('click', function () {
+        state.camOn = !state.camOn;
+        renderControls();
+        renderVideoGrid();
+      });
+
+      el.btnScreen.addEventListener('click', function () {
+        state.screenOn = !state.screenOn;
+        renderControls();
+        renderVideoGrid();
+      });
+
+      el.btnEnd.addEventListener('click', function () {
+        showToast('Bản mẫu tương tác: bạn vừa bấm Rời cuộc gọi.');
+      });
+
+      el.btnMinimize.addEventListener('click', function () {
+        state.minimized = !state.minimized;
+        if (state.minimized) {
+          setMenuOpen(false);
+        }
+        renderControls();
+        renderPanel();
+      });
+
+      // Side Panel Toggle Events
+      function togglePanel(which) {
+        if (state.minimized) {
+          state.minimized = false;
+          state.panel = which;
+        } else {
+          state.panel = state.panel === which ? null : which;
+        }
+        if (state.panel === 'chat') {
+          state.unread = false;
+        }
+        setMenuOpen(false);
+        renderControls();
+        renderPanel();
+      }
+
+      el.btnChat.addEventListener('click', function () { togglePanel('chat'); });
+      el.btnInfo.addEventListener('click', function () { togglePanel('info'); });
+      el.btnPeople.addEventListener('click', function () { togglePanel('people'); });
+
+      el.btnClosePanel.addEventListener('click', function () {
+        const previousPanel = state.panel;
+        state.panel = null;
+        setMenuOpen(false);
+        renderPanel();
+        if (previousPanel === 'chat') el.btnChat.focus();
+        else if (previousPanel === 'info') el.btnInfo.focus();
+        else if (previousPanel === 'people') el.btnPeople.focus();
+      });
+
+      // Chat Three-Dot Menu Events
+      el.btnChatMenu.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const next = !state.menuOpen;
+        setMenuOpen(next);
+        if (next) {
+          el.switchAllowChat.focus();
+        }
+      });
+
+      el.switchAllowChat.addEventListener('change', function (e) {
+        state.chatAllowed = e.target.checked;
+        renderPanel();
+        showToast(
+          state.chatAllowed
+            ? 'Đã bật gửi tin nhắn cho tất cả thành viên.'
+            : 'Đã tắt gửi tin nhắn đối với thành viên.'
+        );
+      });
+
+      // Close popover when clicking outside
+      document.addEventListener('click', function (e) {
+        if (state.menuOpen && !el.chatMenuAnchor.contains(e.target)) {
+          setMenuOpen(false);
+        }
+      });
+
+      // Keyboard Escape handling
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (state.menuOpen) {
+          e.preventDefault();
+          setMenuOpen(false);
+          el.btnChatMenu.focus();
+          return;
+        }
+        if (state.panel !== null) {
+          e.preventDefault();
+          const prev = state.panel;
+          state.panel = null;
+          renderPanel();
+          if (prev === 'chat') el.btnChat.focus();
+          else if (prev === 'info') el.btnInfo.focus();
+          else if (prev === 'people') el.btnPeople.focus();
+        }
+      });
+
+      // Chat Composer Events
+      el.chatInput.addEventListener('input', function () {
+        const locked = !state.chatAllowed && state.role !== 'owner';
+        el.chatSendBtn.disabled = locked || !el.chatInput.value.trim();
+      });
+
+      el.chatForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const locked = !state.chatAllowed && state.role !== 'owner';
+        const text = el.chatInput.value.trim();
+        if (locked || !text) return;
+
+        const isOwner = state.role === 'owner';
+        state.messages.push({
+          id: Date.now(),
+          from: isOwner ? 'admin' : 'me-member',
+          name: isOwner ? 'Admin' : 'Minh Anh',
+          mineAsOwner: isOwner,
+          text: text,
+          time: getNowTime()
+        });
+        el.chatInput.value = '';
+        el.chatSendBtn.disabled = true;
+        renderMessages();
+      });
+
+      el.btnInfoCopy.addEventListener('click', function () {
+        copyInviteLink(el.btnInfoCopy);
+      });
+
+      // Initialize
+      updateClock();
+      window.setInterval(updateClock, 15000);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

@@ -29,12 +29,12 @@ export function WeakSentences({ segments, results, onOne, onAll }: { segments: T
 
   return (
     <div ref={boxRef} className="shrink-0 sm:relative">
-      <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={`${quietButton} !min-h-9 !gap-1.5 !px-3`}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-xs font-semibold text-zinc-700 transition-colors hover:border-rose-300 hover:text-rose-600 ${focusRing}`}>
         <RotateCcw className="h-4 w-4" aria-hidden="true" /> Câu sai ({weak.length})
       </button>
       {open && (
         <div role="dialog" aria-label="Câu còn sai hoặc thiếu" className="absolute inset-x-4 z-30 mt-2 sm:inset-x-auto sm:right-0 sm:top-full sm:w-[22rem] rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-xl">
-          <p className="mb-2 text-xs font-bold text-[var(--text-secondary)]">Câu còn sai hoặc thiếu · bấm để gõ lại</p>
+          <p className="mb-2 text-xs font-bold text-[var(--text-secondary)]">Câu còn sai hoặc thiếu</p>
           <ul className="max-h-64 space-y-1 overflow-y-auto">
             {weak.map((i) => (
               <li key={i}>

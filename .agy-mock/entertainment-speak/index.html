@@ -1,0 +1,2817 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phát âm — How to introduce yourself | StudyForward</title>
+  <style>
+    /* ===== DESIGN TOKENS ===== */
+    :root {
+      --brand: #145239;
+      --brand-hover: #0e3d2a;
+      --brand-light: rgba(20, 82, 57, 0.09);
+      --brand-ring: rgba(20, 82, 57, 0.16);
+      --brand-border: rgba(20, 82, 57, 0.28);
+      --brand-text: #145239;
+      --on-brand: #ffffff;
+
+      --bg-card: #ffffff;
+      --bg-subtle: #f5f3ee;
+      --bg-muted: #ebe7de;
+      --border: #e3ded4;
+      --border-strong: #cfc8ba;
+
+      --text-primary: #1a2420;
+      --text-secondary: #4c5953;
+      --text-muted: #6c7771;
+
+      --ok: #15803d;
+      --ok-bg: #ecfdf3;
+      --ok-border: #a7f3d0;
+
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+
+      --danger: #be123c;
+      --danger-solid: #dc2626;
+      --danger-bg: #fff1f2;
+      --danger-border: #fecdd3;
+      --danger-ring: rgba(220, 38, 38, 0.18);
+
+      --shadow-card: 0 10px 30px -10px rgba(24, 34, 28, 0.12), 0 2px 8px -2px rgba(24, 34, 28, 0.06);
+      --shadow-sm: 0 1px 2px rgba(24, 34, 28, 0.06);
+      --radius-card: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Warm beige-gray bokeh background simulated purely with CSS gradients */
+    body {
+      background-color: #d6d0c4;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(255, 250, 240, 0.72) 0%, rgba(255, 250, 240, 0) 26%),
+        radial-gradient(circle at 86% 14%, rgba(247, 241, 230, 0.65) 0%, rgba(247, 241, 230, 0) 30%),
+        radial-gradient(circle at 74% 78%, rgba(255, 248, 234, 0.52) 0%, rgba(255, 248, 234, 0) 24%),
+        radial-gradient(circle at 26% 84%, rgba(236, 230, 218, 0.68) 0%, rgba(236, 230, 218, 0) 28%),
+        radial-gradient(circle at 50% 42%, rgba(206, 200, 188, 0.55) 0%, rgba(206, 200, 188, 0) 45%),
+        radial-gradient(circle at 8% 60%, rgba(182, 179, 170, 0.42) 0%, rgba(182, 179, 170, 0) 22%),
+        radial-gradient(circle at 93% 52%, rgba(176, 173, 165, 0.4) 0%, rgba(176, 173, 165, 0) 20%),
+        linear-gradient(145deg, #dfd9cc 0%, #cfc8ba 52%, #c5beb0 100%);
+      background-attachment: fixed;
+    }
+
+    button, textarea {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    /* ===== PAGE SHELL ===== */
+    .page-shell {
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ===== TOP BAR ===== */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-height: 40px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 240px;
+    }
+
+    .back-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .back-btn:hover {
+      background: #ffffff;
+      border-color: var(--brand-border);
+    }
+
+    .back-btn:active {
+      transform: scale(0.96);
+    }
+
+    .video-title {
+      margin: 0;
+      font-size: 1.0625rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    /* ===== MOCK STATE SWITCHER ===== */
+    .state-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: var(--shadow-sm);
+      padding: 4px 6px 4px 10px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+
+    .state-switcher-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .state-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--bg-subtle);
+      padding: 2px;
+      border-radius: 9999px;
+    }
+
+    .state-pill {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .state-pill:hover {
+      color: var(--text-primary);
+    }
+
+    .state-pill[aria-pressed="true"] {
+      background: var(--brand);
+      color: var(--on-brand);
+      box-shadow: 0 1px 3px rgba(20, 82, 57, 0.25);
+    }
+
+    /* ===== MAIN TWO-COLUMN GRID ===== */
+    .watch-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* Desktop exact fit at 1536x730 */
+    @media (min-width: 1024px) {
+      .left-card,
+      .right-card {
+        height: calc(100vh - 78px);
+        min-height: 540px;
+      }
+    }
+
+    /* ===== LEFT CARD: VIDEO + CONTEXT LIST ===== */
+    .left-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .video-stage {
+      width: 100%;
+      flex-shrink: 0;
+      background: #0d2140;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .video-mock {
+      position: relative;
+      width: 100%;
+      /* Keeps true 16:9 without clipping controls while reserving >=220px for >=3 sentences at 1536x730 */
+      max-width: calc(clamp(210px, 57vh, 420px) * 16 / 9);
+      aspect-ratio: 16 / 9;
+      background:
+        radial-gradient(circle at 22% 24%, rgba(96, 165, 250, 0.42) 0%, rgba(96, 165, 250, 0) 42%),
+        radial-gradient(circle at 82% 76%, rgba(14, 165, 233, 0.34) 0%, rgba(14, 165, 233, 0) 46%),
+        linear-gradient(135deg, #1e40af 0%, #2563eb 52%, #1d4ed8 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px 12px;
+      user-select: none;
+    }
+
+    .video-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .video-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: rgba(255, 255, 255, 0.94);
+    }
+
+    .video-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #93c5fd;
+    }
+
+    .video-live-dot.is-playing {
+      background: #4ade80;
+      box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.25);
+    }
+
+    .video-center {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+    }
+
+    .video-play-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      background: rgba(15, 23, 42, 0.32);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    .video-play-circle:hover {
+      background: rgba(15, 23, 42, 0.5);
+      transform: scale(1.05);
+    }
+
+    .video-play-circle:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 3px;
+    }
+
+    .video-center-title {
+      margin: 0;
+      font-size: clamp(1rem, 1.8vw, 1.35rem);
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      text-shadow: 0 2px 10px rgba(15, 23, 42, 0.35);
+    }
+
+    .video-center-sub {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: rgba(239, 246, 255, 0.9);
+      background: rgba(15, 23, 42, 0.28);
+      padding: 4px 12px;
+      border-radius: 8px;
+      max-width: 92%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .video-controls-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .video-scrubber {
+      width: 100%;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.28);
+      overflow: hidden;
+    }
+
+    .video-scrubber-fill {
+      height: 100%;
+      background: #ffffff;
+      border-radius: 9999px;
+      transition: width 0.25s ease;
+    }
+
+    .video-time-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    /* ===== SENTENCE CONTEXT LIST UNDER VIDEO ===== */
+    .context-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+    }
+
+    .context-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px 7px;
+      border-bottom: 1px solid #f0ece4;
+      flex-shrink: 0;
+    }
+
+    .context-heading {
+      margin: 0;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .context-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .legend-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-dot i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .context-list {
+      list-style: none;
+      margin: 0;
+      padding: 6px 8px;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      scroll-behavior: smooth;
+    }
+
+    .context-list::-webkit-scrollbar,
+    .panel-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .context-list::-webkit-scrollbar-thumb,
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: #d5cfc3;
+      border-radius: 9999px;
+    }
+
+    .context-item-btn {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text-primary);
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+      position: relative;
+    }
+
+    .context-item-btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .context-item-btn[aria-current="true"] {
+      background: var(--brand-light);
+      border-color: var(--brand-border);
+      box-shadow: inset 3px 0 0 var(--brand);
+    }
+
+    .ctx-num {
+      width: 26px;
+      flex-shrink: 0;
+      font-size: 0.75rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    .context-item-btn[aria-current="true"] .ctx-num {
+      color: var(--brand);
+    }
+
+    .ctx-text-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .ctx-en {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .context-item-btn[aria-current="true"] .ctx-en {
+      font-weight: 800;
+      color: var(--brand);
+    }
+
+    .ctx-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .status-badge--done {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border-color: var(--ok-border);
+    }
+
+    .status-badge--hard {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-color: var(--warn-border);
+    }
+
+    .status-badge--unread {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+
+    .ctx-time {
+      font-size: 0.7rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      width: 34px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* ===== RIGHT CARD: STUDY TABS + SPEAK PANEL ===== */
+    .right-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .tabs-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      flex: 1 1 auto;
+      min-height: 38px;
+      border: 0;
+      border-radius: 10px;
+      padding: 0 10px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--brand);
+      color: var(--on-brand);
+    }
+
+    .tab-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 12px 14px 12px;
+      gap: 10px;
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    /* ===== STEPPER + PROGRESS + AUDIO CONTROLS ===== */
+    .speak-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .stepper-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .circle-nav-btn {
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .circle-nav-btn:hover:not(:disabled) {
+      border-color: var(--brand);
+      background: var(--brand-light);
+      color: var(--brand);
+    }
+
+    .circle-nav-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .progress-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .counter-text {
+      margin: 0;
+      font-size: 0.84rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      flex: 1 1 56px;
+      min-width: 44px;
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--bg-muted);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: var(--brand);
+      transition: width 0.25s ease;
+    }
+
+    .audio-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-quiet,
+    .btn-primary,
+    .btn-small {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-quiet {
+      min-height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+    }
+
+    .btn-quiet:hover:not(:disabled) {
+      border-color: var(--brand);
+      background: var(--brand-light);
+      color: var(--brand);
+    }
+
+    .btn-quiet.is-active {
+      border-color: var(--brand);
+      background: var(--brand-light);
+      color: var(--brand);
+    }
+
+    .btn-primary {
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid var(--brand);
+      background: var(--brand);
+      color: var(--on-brand);
+      font-size: 0.85rem;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(20, 82, 57, 0.22);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+
+    .btn-quiet:disabled,
+    .btn-primary:disabled,
+    .btn-small:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-small {
+      min-height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--brand-text);
+      font-size: 0.78rem;
+      border-radius: 9px;
+    }
+
+    .btn-small:hover:not(:disabled) {
+      background: var(--brand-light);
+      border-color: var(--brand-border);
+    }
+
+    /* ===== MAIN SCROLLABLE PRACTICE BODY ===== */
+    .panel-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 2px;
+    }
+
+    .sentence-block {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 2px;
+    }
+
+    .sentence-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sentence-text-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .sentence-words {
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 4px;
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .word-btn {
+      border: 0;
+      background: transparent;
+      padding: 1px 4px;
+      margin: 0 -2px;
+      border-radius: 7px;
+      font-size: inherit;
+      font-weight: inherit;
+      line-height: inherit;
+      letter-spacing: inherit;
+      color: inherit;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .word-btn:hover:not(:disabled) {
+      background: var(--brand-light);
+      color: var(--brand);
+    }
+
+    .word-btn.is-picked {
+      background: var(--brand-light);
+      color: var(--brand);
+      box-shadow: inset 0 -2px 0 var(--brand);
+    }
+
+    .word-btn:disabled {
+      cursor: default;
+    }
+
+    .note-trigger {
+      flex-shrink: 0;
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      position: relative;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .note-trigger:hover {
+      border-color: var(--brand-border);
+      background: var(--brand-light);
+      color: var(--brand);
+    }
+
+    .note-trigger[aria-expanded="true"] {
+      border-color: var(--brand);
+      background: var(--brand-light);
+      color: var(--brand);
+    }
+
+    .note-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--brand);
+      display: inline-block;
+    }
+
+    .sentence-vi {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .sentence-hint {
+      margin: 0;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* Inline Note Drawer */
+    .note-drawer {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .note-drawer[hidden] {
+      display: none;
+    }
+
+    .note-drawer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .note-label {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--text-secondary);
+    }
+
+    .note-saved-hint {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--brand);
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 66px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #ffffff;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      color: var(--text-primary);
+    }
+
+    .note-textarea:focus {
+      border-color: var(--brand);
+      outline: 2px solid var(--brand-ring);
+      outline-offset: 0;
+    }
+
+    /* Word Lookup Card */
+    .word-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      background: var(--brand-light);
+      border: 1px solid var(--brand-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+
+    .word-card[hidden] {
+      display: none;
+    }
+
+    .word-card-term {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .word-card-ipa {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .word-card-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .word-close-btn {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .word-close-btn:hover {
+      background: rgba(20, 82, 57, 0.12);
+      color: var(--text-primary);
+    }
+
+    /* ===== MIC / RECORDING STAGE (tight spacing from hint!) ===== */
+    .mic-stage {
+      background: var(--bg-subtle);
+      border: 1px solid #eae5dc;
+      border-radius: 14px;
+      padding: 18px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .mic-stage[hidden] {
+      display: none;
+    }
+
+    .mic-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 9999px;
+      border: 0;
+      background: var(--brand);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 0 8px var(--brand-ring), 0 8px 18px -6px rgba(20, 82, 57, 0.45);
+      transition: transform 0.14s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .mic-btn:hover {
+      background: var(--brand-hover);
+      transform: scale(1.03);
+    }
+
+    .mic-btn:active {
+      transform: scale(0.97);
+    }
+
+    .mic-btn.is-recording {
+      background: var(--danger-solid);
+      box-shadow: 0 0 0 10px var(--danger-ring), 0 8px 18px -6px rgba(220, 38, 38, 0.45);
+      animation: micPulse 1.35s ease-in-out infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 8px rgba(220, 38, 38, 0.18), 0 8px 18px -6px rgba(220, 38, 38, 0.42);
+      }
+      50% {
+        box-shadow: 0 0 0 15px rgba(220, 38, 38, 0.1), 0 8px 22px -6px rgba(220, 38, 38, 0.52);
+      }
+    }
+
+    .wave-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 30px;
+    }
+
+    .wave-wrap[hidden] {
+      display: none;
+    }
+
+    .wave-bar {
+      width: 4px;
+      border-radius: 9999px;
+      background: var(--danger-solid);
+      height: 8px;
+      animation: waveDance 0.9s ease-in-out infinite;
+    }
+
+    .wave-bar:nth-child(1) { animation-delay: 0.05s; --h: 14px; }
+    .wave-bar:nth-child(2) { animation-delay: 0.18s; --h: 22px; }
+    .wave-bar:nth-child(3) { animation-delay: 0.30s; --h: 28px; }
+    .wave-bar:nth-child(4) { animation-delay: 0.12s; --h: 24px; }
+    .wave-bar:nth-child(5) { animation-delay: 0.25s; --h: 30px; }
+    .wave-bar:nth-child(6) { animation-delay: 0.08s; --h: 22px; }
+    .wave-bar:nth-child(7) { animation-delay: 0.22s; --h: 27px; }
+    .wave-bar:nth-child(8) { animation-delay: 0.34s; --h: 18px; }
+    .wave-bar:nth-child(9) { animation-delay: 0.15s; --h: 13px; }
+
+    @keyframes waveDance {
+      0%, 100% { height: 6px; }
+      50% { height: var(--h, 24px); }
+    }
+
+    .rec-timer {
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--danger);
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      padding: 2px 9px;
+      border-radius: 9999px;
+    }
+
+    .rec-timer[hidden] {
+      display: none;
+    }
+
+    .mic-prompt {
+      margin: 0;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .privacy-note {
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    /* ===== SCORED RESULT STAGE ===== */
+    .result-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .result-stage[hidden] {
+      display: none;
+    }
+
+    .score-header {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+    }
+
+    .score-ring {
+      width: 58px;
+      height: 58px;
+      border-radius: 9999px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      background: conic-gradient(var(--brand) 82%, var(--bg-muted) 0);
+    }
+
+    .score-ring-inner {
+      width: 46px;
+      height: 46px;
+      border-radius: 9999px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .score-num {
+      font-size: 0.92rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .score-denom {
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .score-verdict-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .score-verdict {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--brand);
+    }
+
+    .score-sub {
+      margin: 0;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .score-legend {
+      margin-left: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .score-chips-box {
+      border: 1px solid var(--border);
+      background: #fcfbf9;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .chip-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .word-chip {
+      border-radius: 9px;
+      border: 1px solid transparent;
+      padding: 5px 10px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: filter 0.12s ease, transform 0.1s ease;
+    }
+
+    .word-chip:hover {
+      filter: brightness(0.95);
+    }
+
+    .word-chip--ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok);
+    }
+
+    .word-chip--wrong {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger);
+      text-decoration: underline wavy rgba(190, 18, 60, 0.45);
+      text-underline-offset: 3px;
+    }
+
+    .word-chip--missing {
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      color: var(--text-muted);
+    }
+
+    .heard-line {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .heard-line strong {
+      color: var(--text-primary);
+    }
+
+    .result-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    /* ===== DESKTOP-ONLY KEYBOARD SHORTCUT HINT ===== */
+    .kbd-hint {
+      margin: auto 0 0;
+      padding-top: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .kbd-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    /* Hide keyboard shortcut hint on mobile/tablet/touch */
+    @media (max-width: 1023px), (hover: none) and (pointer: coarse) {
+      .kbd-hint {
+        display: none;
+      }
+    }
+
+    /* ===== FOOTER ACTIONS ===== */
+    .panel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-bookmark {
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-bookmark:hover:not(:disabled) {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn);
+    }
+
+    .btn-bookmark[aria-pressed="true"] {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-weight: 800;
+    }
+
+    .btn-bookmark:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-next {
+      min-height: 42px;
+      padding: 0 18px;
+      border-radius: 11px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+    }
+
+    .btn-next--quiet {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+    }
+
+    .btn-next--quiet:hover:not(:disabled) {
+      border-color: var(--brand);
+      background: var(--brand-light);
+      color: var(--brand);
+    }
+
+    .btn-next--solid {
+      border: 1px solid var(--brand);
+      background: var(--brand);
+      color: var(--on-brand);
+      box-shadow: 0 6px 16px -4px rgba(20, 82, 57, 0.42);
+    }
+
+    .btn-next--solid:hover:not(:disabled) {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-next:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    /* Placeholder for other 4 tabs */
+    .other-tab-placeholder {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      padding: 24px 16px;
+      color: var(--text-secondary);
+    }
+
+    .other-tab-placeholder p {
+      margin: 0;
+      max-width: 300px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    /* Live toast feedback */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ===== RESPONSIVE (MOBILE <= 1023px & 390px) ===== */
+    @media (max-width: 1023px) {
+      .page-shell {
+        padding: 10px 12px 24px;
+        gap: 10px;
+      }
+
+      .watch-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .video-mock {
+        max-width: 100%;
+      }
+
+      .context-list {
+        max-height: 186px;
+      }
+
+      .right-card {
+        min-height: 0;
+      }
+
+      .panel-scroll {
+        overflow-y: visible;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .topbar {
+        gap: 8px;
+      }
+
+      .topbar-left {
+        flex-basis: 100%;
+      }
+
+      .video-title {
+        font-size: 1rem;
+      }
+
+      .state-switcher {
+        width: 100%;
+        justify-content: space-between;
+        padding: 4px 6px 4px 10px;
+        border-radius: 14px;
+      }
+
+      .state-switcher-label {
+        display: none;
+      }
+
+      .state-pills {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .state-pill {
+        padding: 6px 4px;
+        font-size: 0.72rem;
+        text-align: center;
+      }
+
+      .tabs-bar {
+        padding: 6px;
+        gap: 2px;
+      }
+
+      .tab-btn {
+        padding: 0 7px;
+        font-size: 0.74rem;
+        min-height: 36px;
+      }
+
+      .tab-panel {
+        padding: 10px 12px 12px;
+      }
+
+      .speak-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .stepper-group {
+        flex: 0 0 auto;
+        width: 100%;
+      }
+
+      .audio-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .sentence-words {
+        font-size: 1.28rem;
+      }
+
+      .ctx-time {
+        display: none;
+      }
+
+      .context-legend {
+        display: none;
+      }
+
+      .panel-footer {
+        gap: 8px;
+      }
+
+      .btn-bookmark,
+      .btn-next {
+        padding: 0 12px;
+        font-size: 0.8rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="back-btn" aria-label="Video khác" title="Quay lại danh sách video" id="back-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 19-7-7 7-7"/>
+            <path d="M19 12H5"/>
+          </svg>
+        </button>
+        <h1 class="video-title" lang="en">How to introduce yourself</h1>
+      </div>
+
+      <!-- Preview State Switcher -->
+      <div class="state-switcher" role="group" aria-label="Xem nhanh trạng thái luyện phát âm">
+        <span class="state-switcher-label">Trạng thái:</span>
+        <div class="state-pills">
+          <button type="button" class="state-pill" data-preview-state="idle" aria-pressed="true">Chưa đọc</button>
+          <button type="button" class="state-pill" data-preview-state="recording" aria-pressed="false">Đang ghi âm</button>
+          <button type="button" class="state-pill" data-preview-state="scored" aria-pressed="false">Đã chấm điểm</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="watch-grid">
+      <!-- LEFT COLUMN: 16:9 VIDEO + SCROLLABLE SENTENCE CONTEXT LIST -->
+      <section class="card left-card" aria-label="Video và ngữ cảnh câu">
+        <div class="video-stage">
+          <div class="video-mock" id="video-mock">
+            <div class="video-top-row">
+              <span class="video-chip">
+                <span class="video-live-dot" id="video-dot"></span>
+                <span id="video-status-text">Video bài học · 16:9</span>
+              </span>
+              <span class="video-chip" id="video-rate-chip">1.0x</span>
+            </div>
+
+            <div class="video-center">
+              <button type="button" class="video-play-circle" id="video-play-btn" aria-label="Phát câu hiện tại">
+                <svg id="video-play-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <polygon points="6 4 20 12 6 20 6 4"/>
+                </svg>
+              </button>
+              <p class="video-center-title" lang="en">How to introduce yourself</p>
+              <p class="video-center-sub" lang="en" id="video-caption-preview">And where do they live?</p>
+            </div>
+
+            <div class="video-controls-bar">
+              <div class="video-scrubber" aria-hidden="true">
+                <div class="video-scrubber-fill" id="video-scrubber-fill" style="width: 50.8%"></div>
+              </div>
+              <div class="video-time-row">
+                <span id="video-current-time">01:52</span>
+                <span>04:18</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sentence Context List (replaces repeated single line) -->
+        <div class="context-panel">
+          <div class="context-header">
+            <h2 class="context-heading">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+              </svg>
+              Các câu trong đoạn
+            </h2>
+            <div class="context-legend" aria-hidden="true">
+              <span class="legend-dot"><i style="background:#15803d"></i>Đã đọc</span>
+              <span class="legend-dot"><i style="background:#d97706"></i>Câu khó</span>
+              <span class="legend-dot"><i style="background:#9ca3af"></i>Chưa đọc</span>
+            </div>
+          </div>
+          <ul class="context-list" id="context-list" aria-label="Danh sách các câu trước và sau câu hiện tại">
+            <!-- Populated by JS -->
+          </ul>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: 5 STUDY TABS + SPEAK PRACTICE -->
+      <section class="card right-card" aria-label="Học từ video">
+        <div class="tabs-bar" role="tablist" aria-label="Cách học">
+          <button type="button" class="tab-btn" role="tab" id="watch-tab-subtitles" aria-selected="false" aria-controls="panel-other" tabindex="-1" data-tab="subtitles">Phụ đề</button>
+          <button type="button" class="tab-btn" role="tab" id="watch-tab-speak" aria-selected="true" aria-controls="panel-speak" tabindex="0" data-tab="speak">Phát âm</button>
+          <button type="button" class="tab-btn" role="tab" id="watch-tab-fill" aria-selected="false" aria-controls="panel-other" tabindex="-1" data-tab="fill">Điền lời</button>
+          <button type="button" class="tab-btn" role="tab" id="watch-tab-words" aria-selected="false" aria-controls="panel-other" tabindex="-1" data-tab="words">Từ vựng</button>
+          <button type="button" class="tab-btn" role="tab" id="watch-tab-quiz" aria-selected="false" aria-controls="panel-other" tabindex="-1" data-tab="quiz">Kiểm tra</button>
+        </div>
+
+        <!-- SPEAK TAB PANEL -->
+        <div class="tab-panel" role="tabpanel" id="panel-speak" aria-labelledby="watch-tab-speak">
+          <!-- Stepper + Thin Progress Bar + Audio Buttons -->
+          <div class="speak-controls">
+            <div class="stepper-group">
+              <button type="button" class="circle-nav-btn" id="prev-btn" aria-label="Câu trước" title="Câu trước (←)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6"/>
+                </svg>
+              </button>
+
+              <div class="progress-inline">
+                <p class="counter-text" id="sentence-counter">Câu 31 / 61</p>
+                <div class="progress-track" role="progressbar" id="progress-bar" aria-label="Tiến độ luyện phát âm" aria-valuemin="1" aria-valuemax="61" aria-valuenow="31">
+                  <div class="progress-fill" id="progress-fill" style="width: 50.8%"></div>
+                </div>
+              </div>
+
+              <button type="button" class="circle-nav-btn" id="next-arrow-btn" aria-label="Câu sau" title="Câu sau (→)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 18 6-6-6-6"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="audio-actions">
+              <button type="button" class="btn-quiet" id="play-model-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3"/>
+                </svg>
+                Nghe mẫu
+              </button>
+              <button type="button" class="btn-quiet" id="play-slow-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12 10 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4h4Z"/>
+                  <path d="M4.82 7.9 8 10"/>
+                  <path d="M15.18 7.9 12 10"/>
+                  <path d="M16.93 10H20a2 2 0 0 1 0 4H2"/>
+                </svg>
+                Chậm
+              </button>
+            </div>
+          </div>
+
+          <!-- Scrollable Content Body (No sub-tab bar!) -->
+          <div class="panel-scroll" id="panel-scroll">
+            <!-- Sentence + Translation + Compact Note Toggle -->
+            <div class="sentence-block">
+              <div class="sentence-head">
+                <div class="sentence-text-col">
+                  <p class="sentence-words" lang="en" id="sentence-words"></p>
+                  <p class="sentence-vi" id="sentence-vi"></p>
+                </div>
+                <button type="button" class="note-trigger" id="note-toggle-btn" aria-expanded="false" aria-controls="note-drawer">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9"/>
+                    <path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>
+                  </svg>
+                  <span>Ghi chú</span>
+                  <span class="note-dot" id="note-dot" hidden aria-label="Đã có ghi chú"></span>
+                </button>
+              </div>
+              <p class="sentence-hint" id="sentence-hint">Chưa biết đọc từ nào? Bấm vào từ đó để nghe.</p>
+            </div>
+
+            <!-- Inline Note Box -->
+            <div class="note-drawer" id="note-drawer" hidden>
+              <div class="note-drawer-top">
+                <label class="note-label" for="note-textarea">Ghi chú cho câu này</label>
+                <span class="note-saved-hint" id="note-saved-hint">Tự động lưu</span>
+              </div>
+              <textarea
+                id="note-textarea"
+                class="note-textarea"
+                placeholder="Ghi lại cách nối âm, trọng âm hoặc mẹo phát âm cần nhớ..."
+              ></textarea>
+            </div>
+
+            <!-- Clicked Word Pronunciation Card -->
+            <div class="word-card" id="word-card" aria-live="polite" hidden>
+              <strong class="word-card-term" lang="en" id="word-card-term"></strong>
+              <span class="word-card-ipa" lang="en" id="word-card-ipa"></span>
+              <div class="word-card-actions">
+                <button type="button" class="btn-small" id="word-hear-btn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  </svg>
+                  Nghe
+                </button>
+                <button type="button" class="btn-small" id="word-slow-btn">Chậm</button>
+                <button type="button" class="word-close-btn" id="word-close-btn" aria-label="Đóng khung tra từ">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- IDLE & RECORDING STAGE -->
+            <div class="mic-stage" id="mic-stage">
+              <button type="button" class="mic-btn" id="mic-btn" aria-label="Bắt đầu ghi âm">
+                <svg id="mic-icon-idle" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+                <svg id="mic-icon-stop" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true">
+                  <rect x="5" y="5" width="14" height="14" rx="2.5"/>
+                </svg>
+              </button>
+
+              <div class="wave-wrap" id="wave-wrap" hidden aria-hidden="true">
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+              </div>
+
+              <span class="rec-timer" id="rec-timer" hidden>00:00</span>
+
+              <p class="mic-prompt" id="mic-prompt" aria-live="polite">Bấm rồi đọc to câu trên</p>
+
+              <p class="privacy-note">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                Bản ghi không được lưu lại
+              </p>
+            </div>
+
+            <!-- SCORED STAGE -->
+            <div class="result-stage" id="result-stage" hidden>
+              <div class="score-header">
+                <div class="score-ring" id="score-ring">
+                  <div class="score-ring-inner">
+                    <span class="score-num" id="score-num">82</span>
+                    <span class="score-denom">/100</span>
+                  </div>
+                </div>
+                <div class="score-verdict-wrap">
+                  <p class="score-verdict" id="score-verdict" role="status">Đọc tốt · 82/100</p>
+                  <p class="score-sub" id="score-sub">Bấm vào từng từ để nghe lại cách đọc chuẩn</p>
+                </div>
+                <div class="score-legend" aria-hidden="true">
+                  <span style="color: var(--ok);">● Nghe đúng</span>
+                  <span style="color: var(--danger);">● Nghe khác</span>
+                  <span>● Chưa rõ</span>
+                </div>
+              </div>
+
+              <div class="score-chips-box">
+                <ul class="chip-list" lang="en" id="score-chip-list" aria-label="Kết quả từng từ"></ul>
+                <p class="heard-line" id="heard-line">
+                  Máy nghe được: <strong lang="en" id="heard-transcript">And where do day live</strong>
+                </p>
+              </div>
+
+              <div class="result-actions">
+                <button type="button" class="btn-small" id="compare-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  </svg>
+                  <span id="compare-label">Nghe mẫu rồi nghe bạn</span>
+                </button>
+                <button type="button" class="btn-small" id="play-mine-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="6 3 20 12 6 21 6 3"/>
+                  </svg>
+                  Nghe giọng bạn
+                </button>
+                <button type="button" class="btn-small" id="retry-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                  </svg>
+                  Đọc lại
+                </button>
+              </div>
+            </div>
+
+            <!-- Desktop-only Keyboard Shortcut Hint -->
+            <p class="kbd-hint" aria-label="Phím tắt trên máy tính">
+              <span class="kbd-item"><kbd>Space</kbd> Ghi âm</span>
+              <span aria-hidden="true">·</span>
+              <span class="kbd-item"><kbd>←</kbd> <kbd>→</kbd> Đổi câu</span>
+            </p>
+          </div>
+
+          <!-- Footer Actions -->
+          <footer class="panel-footer">
+            <button type="button" class="btn-bookmark" id="bookmark-btn" aria-pressed="false">
+              <svg id="bookmark-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+              </svg>
+              <span id="bookmark-label">Đánh dấu khó</span>
+            </button>
+
+            <button type="button" class="btn-next btn-next--quiet" id="next-footer-btn">
+              <span>Câu tiếp</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"/>
+                <path d="m12 5 7 7-7 7"/>
+              </svg>
+            </button>
+          </footer>
+        </div>
+
+        <!-- PLACEHOLDER PANEL FOR OTHER 4 TABS -->
+        <div class="tab-panel" role="tabpanel" id="panel-other" hidden>
+          <div class="other-tab-placeholder">
+            <p id="other-tab-text">Bản mẫu này tập trung vào luồng luyện tập trong tab Phát âm.</p>
+            <button type="button" class="btn-primary" id="return-speak-btn">Quay lại tab Phát âm</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="sr-only" aria-live="polite" id="live-announcer"></div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const TOTAL_SENTENCES = 61;
+
+      const IPA_MAP = {
+        and: "/ænd/",
+        where: "/weər/",
+        do: "/duː/",
+        they: "/ðeɪ/",
+        live: "/lɪv/",
+        i: "/aɪ/",
+        have: "/hæv/",
+        two: "/tuː/",
+        older: "/ˈəʊldər/",
+        sisters: "/ˈsɪstərz/",
+        younger: "/ˈjʌŋɡər/",
+        brother: "/ˈbrʌðər/",
+        we: "/wiː/",
+        grew: "/ɡruː/",
+        up: "/ʌp/",
+        small: "/smɔːl/",
+        town: "/taʊn/",
+        near: "/nɪər/",
+        coast: "/kəʊst/",
+        parents: "/ˈpeərənts/",
+        still: "/stɪl/",
+        same: "/seɪm/",
+        house: "/haʊs/",
+        sometimes: "/ˈsʌmtaɪmz/",
+        together: "/təˈɡeðər/",
+        sunday: "/ˈsʌndeɪ/",
+        dinner: "/ˈdɪnər/",
+        moved: "/muːvd/",
+        away: "/əˈweɪ/",
+        after: "/ˈɑːftər/",
+        finished: "/ˈfɪnɪʃt/",
+        university: "/ˌjuːnɪˈvɜːrsəti/",
+        one: "/wʌn/",
+        lives: "/lɪvz/",
+        london: "/ˈlʌndən/",
+        other: "/ˈʌðər/",
+        toronto: "/təˈrɒntəʊ/",
+        visit: "/ˈvɪzɪt/",
+        often: "/ˈɒfən/",
+        usually: "/ˈjuːʒuəli/",
+        twice: "/twaɪs/",
+        year: "/jɪər/",
+        around: "/əˈraʊnd/",
+        holidays: "/ˈhɒlədeɪz/",
+        about: "/əˈbaʊt/",
+        nearby: "/ˌnɪəˈbaɪ/",
+        started: "/ˈstɑːrtɪd/",
+        first: "/fɜːrst/",
+        downtown: "/ˌdaʊnˈtaʊn/",
+        sounds: "/saʊndz/",
+        really: "/ˈrɪəli/",
+        close: "/kləʊs/",
+        family: "/ˈfæməli/"
+      };
+
+      // Realistic window of sentences around sentence 31 / 61
+      const sentences = [
+        {
+          num: 26,
+          time: "01:28",
+          progress: 42.6,
+          en: "I have two older sisters and a younger brother.",
+          vi: "Tôi có hai chị gái và một em trai.",
+          hard: false,
+          note: "",
+          score: 94,
+          heard: "I have two older sisters and a younger brother",
+          cells: [
+            { word: "I", status: "ok" },
+            { word: "have", status: "ok" },
+            { word: "two", status: "ok" },
+            { word: "older", status: "ok" },
+            { word: "sisters", status: "ok" },
+            { word: "and", status: "ok" },
+            { word: "a", status: "ok" },
+            { word: "younger", status: "ok" },
+            { word: "brother.", status: "ok" }
+          ]
+        },
+        {
+          num: 27,
+          time: "01:33",
+          progress: 44.3,
+          en: "We grew up in a small town near the coast.",
+          vi: "Chúng tôi lớn lên ở một thị trấn nhỏ gần bờ biển.",
+          hard: false,
+          note: "",
+          score: 88,
+          heard: "We grew up in a small town near the coat",
+          cells: [
+            { word: "We", status: "ok" },
+            { word: "grew", status: "ok" },
+            { word: "up", status: "ok" },
+            { word: "in", status: "ok" },
+            { word: "a", status: "ok" },
+            { word: "small", status: "ok" },
+            { word: "town", status: "ok" },
+            { word: "near", status: "ok" },
+            { word: "the", status: "ok" },
+            { word: "coast.", status: "wrong", heardAs: "coat" }
+          ]
+        },
+        {
+          num: 28,
+          time: "01:38",
+          progress: 45.9,
+          en: "My parents still live in the same house.",
+          vi: "Bố mẹ tôi vẫn sống trong ngôi nhà đó.",
+          hard: true,
+          note: "Chú ý âm cuối /s/ ở parents và house.",
+          score: null,
+          heard: null,
+          cells: null
+        },
+        {
+          num: 29,
+          time: "01:42",
+          progress: 47.5,
+          en: "Sometimes we all get together for Sunday dinner.",
+          vi: "Thỉnh thoảng cả nhà quây quần ăn tối Chủ nhật.",
+          hard: false,
+          note: "",
+          score: 91,
+          heard: "Sometimes we all get together for Sunday dinner",
+          cells: [
+            { word: "Sometimes", status: "ok" },
+            { word: "we", status: "ok" },
+            { word: "all", status: "ok" },
+            { word: "get", status: "ok" },
+            { word: "together", status: "ok" },
+            { word: "for", status: "ok" },
+            { word: "Sunday", status: "ok" },
+            { word: "dinner.", status: "ok" }
+          ]
+        },
+        {
+          num: 30,
+          time: "01:47",
+          progress: 49.2,
+          en: "My sisters moved away after they finished university.",
+          vi: "Hai chị tôi chuyển đi sau khi học xong đại học.",
+          hard: true,
+          note: "Nối âm: moved away -> /muːvd əˈweɪ/.",
+          score: 68,
+          heard: "My sisters move away after they finish university",
+          cells: [
+            { word: "My", status: "ok" },
+            { word: "sisters", status: "ok" },
+            { word: "moved", status: "wrong", heardAs: "move" },
+            { word: "away", status: "ok" },
+            { word: "after", status: "ok" },
+            { word: "they", status: "ok" },
+            { word: "finished", status: "wrong", heardAs: "finish" },
+            { word: "university.", status: "ok" }
+          ]
+        },
+        {
+          num: 31,
+          time: "01:52",
+          progress: 50.8,
+          en: "And where do they live?",
+          vi: "Và họ sống ở đâu?",
+          hard: false,
+          note: "",
+          score: null,
+          defaultScored: {
+            score: 82,
+            heard: "And where do day live",
+            cells: [
+              { word: "And", status: "ok" },
+              { word: "where", status: "ok" },
+              { word: "do", status: "ok" },
+              { word: "they", status: "wrong", heardAs: "day" },
+              { word: "live?", status: "ok" }
+            ]
+          },
+          heard: null,
+          cells: null
+        },
+        {
+          num: 32,
+          time: "01:55",
+          progress: 52.5,
+          en: "One lives in London and the other moved to Toronto.",
+          vi: "Một chị sống ở London còn chị kia chuyển tới Toronto.",
+          hard: false,
+          note: "",
+          score: null,
+          heard: null,
+          cells: null
+        },
+        {
+          num: 33,
+          time: "02:01",
+          progress: 54.1,
+          en: "Do you get to visit them very often?",
+          vi: "Bạn có hay đến thăm họ không?",
+          hard: false,
+          note: "",
+          score: null,
+          heard: null,
+          cells: null
+        },
+        {
+          num: 34,
+          time: "02:05",
+          progress: 55.7,
+          en: "Usually twice a year, around the holidays.",
+          vi: "Thường là hai lần một năm, vào dịp nghỉ lễ.",
+          hard: false,
+          note: "",
+          score: null,
+          heard: null,
+          cells: null
+        },
+        {
+          num: 35,
+          time: "02:10",
+          progress: 57.4,
+          en: "What about your brother? Does he live nearby?",
+          vi: "Còn em trai bạn thì sao? Em ấy có sống gần đây không?",
+          hard: false,
+          note: "",
+          score: null,
+          heard: null,
+          cells: null
+        },
+        {
+          num: 36,
+          time: "02:15",
+          progress: 59.0,
+          en: "Yes, he just started his first job downtown.",
+          vi: "Có, em ấy vừa bắt đầu công việc đầu tiên ở trung tâm.",
+          hard: false,
+          note: "",
+          score: null,
+          heard: null,
+          cells: null
+        },
+        {
+          num: 37,
+          time: "02:20",
+          progress: 60.7,
+          en: "That sounds like a really close family.",
+          vi: "Nghe có vẻ gia đình bạn rất gắn bó.",
+          hard: false,
+          note: "",
+          score: null,
+          heard: null,
+          cells: null
+        }
+      ];
+
+      // App state
+      let activeIdx = 5; // Sentence 31 ("And where do they live?")
+      let mode = "idle"; // "idle" | "recording" | "scored"
+      let noteOpen = false;
+      let pickedWord = null;
+      let recSeconds = 0;
+      let recInterval = null;
+      let playTimeout = null;
+      let isPlayingModel = false;
+      let currentRate = 1;
+
+      // DOM refs
+      const contextListEl = document.getElementById("context-list");
+      const counterEl = document.getElementById("sentence-counter");
+      const progressBarEl = document.getElementById("progress-bar");
+      const progressFillEl = document.getElementById("progress-fill");
+      const prevBtn = document.getElementById("prev-btn");
+      const nextArrowBtn = document.getElementById("next-arrow-btn");
+      const playModelBtn = document.getElementById("play-model-btn");
+      const playSlowBtn = document.getElementById("play-slow-btn");
+      const sentenceWordsEl = document.getElementById("sentence-words");
+      const sentenceViEl = document.getElementById("sentence-vi");
+      const sentenceHintEl = document.getElementById("sentence-hint");
+      const noteToggleBtn = document.getElementById("note-toggle-btn");
+      const noteDotEl = document.getElementById("note-dot");
+      const noteDrawerEl = document.getElementById("note-drawer");
+      const noteTextareaEl = document.getElementById("note-textarea");
+      const noteSavedHintEl = document.getElementById("note-saved-hint");
+      const wordCardEl = document.getElementById("word-card");
+      const wordCardTermEl = document.getElementById("word-card-term");
+      const wordCardIpaEl = document.getElementById("word-card-ipa");
+      const wordHearBtn = document.getElementById("word-hear-btn");
+      const wordSlowBtn = document.getElementById("word-slow-btn");
+      const wordCloseBtn = document.getElementById("word-close-btn");
+
+      const micStageEl = document.getElementById("mic-stage");
+      const micBtn = document.getElementById("mic-btn");
+      const micIconIdle = document.getElementById("mic-icon-idle");
+      const micIconStop = document.getElementById("mic-icon-stop");
+      const waveWrapEl = document.getElementById("wave-wrap");
+      const recTimerEl = document.getElementById("rec-timer");
+      const micPromptEl = document.getElementById("mic-prompt");
+
+      const resultStageEl = document.getElementById("result-stage");
+      const scoreRingEl = document.getElementById("score-ring");
+      const scoreNumEl = document.getElementById("score-num");
+      const scoreVerdictEl = document.getElementById("score-verdict");
+      const scoreChipListEl = document.getElementById("score-chip-list");
+      const heardTranscriptEl = document.getElementById("heard-transcript");
+      const compareBtn = document.getElementById("compare-btn");
+      const compareLabelEl = document.getElementById("compare-label");
+      const playMineBtn = document.getElementById("play-mine-btn");
+      const retryBtn = document.getElementById("retry-btn");
+
+      const bookmarkBtn = document.getElementById("bookmark-btn");
+      const bookmarkIcon = document.getElementById("bookmark-icon");
+      const bookmarkLabel = document.getElementById("bookmark-label");
+      const nextFooterBtn = document.getElementById("next-footer-btn");
+
+      const videoDot = document.getElementById("video-dot");
+      const videoStatusText = document.getElementById("video-status-text");
+      const videoRateChip = document.getElementById("video-rate-chip");
+      const videoPlayBtn = document.getElementById("video-play-btn");
+      const videoPlayIcon = document.getElementById("video-play-icon");
+      const videoCaptionPreview = document.getElementById("video-caption-preview");
+      const videoScrubberFill = document.getElementById("video-scrubber-fill");
+      const videoCurrentTime = document.getElementById("video-current-time");
+
+      const previewPills = Array.from(document.querySelectorAll("[data-preview-state]"));
+      const mainTabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panelSpeak = document.getElementById("panel-speak");
+      const panelOther = document.getElementById("panel-other");
+      const otherTabText = document.getElementById("other-tab-text");
+      const returnSpeakBtn = document.getElementById("return-speak-btn");
+      const announcer = document.getElementById("live-announcer");
+
+      function announce(msg) {
+        announcer.textContent = "";
+        requestAnimationFrame(() => {
+          announcer.textContent = msg;
+        });
+      }
+
+      function bareWord(token) {
+        return token.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/gi, "");
+      }
+
+      function formatClock(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        return m + ":" + s;
+      }
+
+      function buildSimulatedScore(item) {
+        if (item.defaultScored) {
+          return {
+            score: item.defaultScored.score,
+            heard: item.defaultScored.heard,
+            cells: item.defaultScored.cells.map((c) => ({ ...c }))
+          };
+        }
+        const tokens = item.en.split(/\s+/).filter(Boolean);
+        const wrongIdx = Math.min(tokens.length - 1, Math.max(1, Math.floor(tokens.length * 0.6)));
+        const cells = tokens.map((word, idx) =>
+          idx === wrongIdx ? { word, status: "wrong", heardAs: "…" } : { word, status: "ok" }
+        );
+        return {
+          score: 82,
+          heard: tokens.map((w, idx) => (idx === wrongIdx ? w.slice(0, Math.max(2, w.length - 2)) : w)).join(" ").replace(/[?.!,]/g, ""),
+          cells
+        };
+      }
+
+      function stopModelPlayback() {
+        if (playTimeout) {
+          clearTimeout(playTimeout);
+          playTimeout = null;
+        }
+        isPlayingModel = false;
+        videoDot.classList.remove("is-playing");
+        videoStatusText.textContent = "Video bài học · 16:9";
+        videoRateChip.textContent = "1.0x";
+        playModelBtn.classList.remove("is-active");
+        playSlowBtn.classList.remove("is-active");
+        videoPlayIcon.innerHTML = '<polygon points="6 4 20 12 6 20 6 4"/>';
+        videoPlayBtn.setAttribute("aria-label", "Phát câu hiện tại");
+        compareLabelEl.textContent = "Nghe mẫu rồi nghe bạn";
+      }
+
+      function playModel(rate) {
+        if (mode === "recording") stopRecording(false);
+        stopModelPlayback();
+        isPlayingModel = true;
+        currentRate = rate;
+        const item = sentences[activeIdx];
+        videoDot.classList.add("is-playing");
+        videoStatusText.textContent = rate < 1 ? "Đang phát chậm..." : "Đang phát câu mẫu...";
+        videoRateChip.textContent = rate < 1 ? "0.75x" : "1.0x";
+        if (rate < 1) {
+          playSlowBtn.classList.add("is-active");
+        } else {
+          playModelBtn.classList.add("is-active");
+        }
+        videoPlayIcon.innerHTML = '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+        videoPlayBtn.setAttribute("aria-label", "Tạm dừng video");
+        announce((rate < 1 ? "Đang phát chậm câu " : "Đang phát mẫu câu ") + item.num);
+        playTimeout = setTimeout(() => {
+          stopModelPlayback();
+        }, rate < 1 ? 2900 : 2100);
+      }
+
+      function startRecording() {
+        stopModelPlayback();
+        pickedWord = null;
+        mode = "recording";
+        recSeconds = 0;
+        clearInterval(recInterval);
+        recTimerEl.textContent = "00:00";
+        recInterval = setInterval(() => {
+          recSeconds += 1;
+          recTimerEl.textContent = formatClock(recSeconds);
+        }, 1000);
+        render();
+        announce("Đang ghi âm. Bấm lại hoặc nhấn Space để dừng.");
+      }
+
+      function stopRecording(shouldScore) {
+        clearInterval(recInterval);
+        recInterval = null;
+        if (shouldScore) {
+          const item = sentences[activeIdx];
+          const scored = buildSimulatedScore(item);
+          item.score = scored.score;
+          item.heard = scored.heard;
+          item.cells = scored.cells;
+          mode = "scored";
+          render();
+          announce("Đã chấm điểm: " + item.score + " trên 100.");
+        } else {
+          mode = sentences[activeIdx].score !== null ? "scored" : "idle";
+          render();
+        }
+      }
+
+      function toggleRecording() {
+        if (panelSpeak.hidden) return;
+        if (mode === "recording") {
+          stopRecording(true);
+        } else {
+          startRecording();
+        }
+      }
+
+      function selectSentence(newIdx, scrollIntoView) {
+        if (newIdx < 0 || newIdx >= sentences.length) return;
+        stopModelPlayback();
+        if (mode === "recording") {
+          clearInterval(recInterval);
+          recInterval = null;
+        }
+        activeIdx = newIdx;
+        pickedWord = null;
+        noteOpen = false;
+        const item = sentences[activeIdx];
+        mode = item.score !== null ? "scored" : "idle";
+        render(scrollIntoView);
+        announce("Câu " + item.num + " trên " + TOTAL_SENTENCES + ": " + item.en);
+      }
+
+      function setPreviewState(nextState) {
+        stopModelPlayback();
+        clearInterval(recInterval);
+        recInterval = null;
+        pickedWord = null;
+        const item = sentences[activeIdx];
+
+        if (nextState === "idle") {
+          mode = "idle";
+          if (item.num === 31) {
+            item.score = null;
+            item.heard = null;
+            item.cells = null;
+          }
+          render();
+          announce("Chuyển sang trạng thái: Chưa đọc.");
+        } else if (nextState === "recording") {
+          startRecording();
+        } else if (nextState === "scored") {
+          if (item.score === null) {
+            const scored = buildSimulatedScore(item);
+            item.score = scored.score;
+            item.heard = scored.heard;
+            item.cells = scored.cells;
+          }
+          mode = "scored";
+          render();
+          announce("Chuyển sang trạng thái: Đã chấm điểm " + item.score + " trên 100.");
+        }
+      }
+
+      function openWordLookup(token, slow) {
+        if (mode === "recording") return;
+        const clean = bareWord(token);
+        if (!clean) return;
+        pickedWord = clean;
+        wordCardTermEl.textContent = clean;
+        wordCardIpaEl.textContent = IPA_MAP[clean] || "/" + clean + "/";
+        wordCardEl.hidden = false;
+        renderSentenceWords();
+        announce((slow ? "Đang phát chậm từ " : "Đang phát âm từ ") + clean);
+      }
+
+      function renderContextList(shouldScroll) {
+        contextListEl.innerHTML = "";
+        sentences.forEach((item, idx) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "context-item-btn";
+          if (idx === activeIdx) {
+            btn.setAttribute("aria-current", "true");
+          }
+
+          let badgesHtml = "";
+          if (item.hard) {
+            badgesHtml +=
+              '<span class="status-badge status-badge--hard">' +
+              '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>' +
+              "Khó</span>";
+          }
+          if (item.score !== null) {
+            badgesHtml +=
+              '<span class="status-badge status-badge--done">' +
+              '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' +
+              item.score + "/100</span>";
+          } else if (!item.hard) {
+            badgesHtml += '<span class="status-badge status-badge--unread">Chưa đọc</span>';
+          }
+
+          btn.innerHTML =
+            '<span class="ctx-num">' + item.num + "</span>" +
+            '<span class="ctx-text-wrap"><span class="ctx-en" lang="en">' + item.en + "</span></span>" +
+            '<span class="ctx-badges">' + badgesHtml + "</span>" +
+            '<span class="ctx-time">' + item.time + "</span>";
+
+          btn.addEventListener("click", (e) => {
+            selectSentence(idx, false);
+            if (e.detail > 0) btn.blur(); // Allows immediate Spacebar recording after mouse click
+          });
+
+          li.appendChild(btn);
+          contextListEl.appendChild(li);
+
+          if (idx === activeIdx && shouldScroll) {
+            requestAnimationFrame(() => {
+              btn.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            });
+          }
+        });
+      }
+
+      function renderSentenceWords() {
+        const item = sentences[activeIdx];
+        sentenceWordsEl.innerHTML = "";
+
+        if (mode === "scored") {
+          // Sentence is shown via color-coded chips below; keep header concise with prompt line
+          sentenceWordsEl.hidden = true;
+          return;
+        }
+
+        sentenceWordsEl.hidden = false;
+        item.en.split(/\s+/).filter(Boolean).forEach((token) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "word-btn" + (pickedWord === bareWord(token) ? " is-picked" : "");
+          btn.textContent = token;
+          btn.title = "Bấm để nghe từ này";
+          btn.disabled = mode === "recording";
+          btn.addEventListener("click", () => openWordLookup(token, false));
+          sentenceWordsEl.appendChild(btn);
+        });
+      }
+
+      function renderScoredArea() {
+        const item = sentences[activeIdx];
+        if (mode !== "scored" || item.score === null) {
+          resultStageEl.hidden = true;
+          return;
+        }
+
+        resultStageEl.hidden = false;
+        const score = item.score;
+        const ringColor = score >= 80 ? "#145239" : score >= 60 ? "#d97706" : "#dc2626";
+        scoreRingEl.style.background = "conic-gradient(" + ringColor + " " + score + "%, #ebe7de 0)";
+        scoreNumEl.textContent = String(score);
+        scoreVerdictEl.textContent = (score >= 80 ? "Đọc tốt" : "Cần đọc lại") + " · " + score + "/100";
+        scoreVerdictEl.style.color = ringColor;
+
+        scoreChipListEl.innerHTML = "";
+        const cells = item.cells || [];
+        cells.forEach((cell) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "word-chip word-chip--" + cell.status;
+          btn.textContent = cell.word;
+          if (cell.status === "wrong") {
+            btn.title = cell.heardAs
+              ? 'Nghe thành "' + cell.heardAs + '". Bấm để nghe từ chuẩn'
+              : "Nghe khác từ chuẩn. Bấm để nghe lại";
+            btn.setAttribute("aria-label", cell.word + ": nghe khác");
+          } else if (cell.status === "missing") {
+            btn.title = "Chưa nghe rõ. Bấm để nghe từ chuẩn";
+            btn.setAttribute("aria-label", cell.word + ": chưa nghe rõ");
+          } else {
+            btn.title = "Nghe đúng. Bấm để nghe từ này";
+            btn.setAttribute("aria-label", cell.word + ": nghe đúng");
+          }
+          btn.addEventListener("click", () => openWordLookup(cell.word, false));
+          li.appendChild(btn);
+          scoreChipListEl.appendChild(li);
+        });
+
+        heardTranscriptEl.textContent = item.heard || item.en;
+      }
+
+      function render(shouldScrollList = true) {
+        const item = sentences[activeIdx];
+        const busy = mode === "recording";
+
+        // Preview switcher pills sync
+        previewPills.forEach((pill) => {
+          pill.setAttribute("aria-pressed", String(pill.dataset.previewState === mode));
+        });
+
+        // Video mock sync
+        videoCaptionPreview.textContent = item.en;
+        videoCurrentTime.textContent = item.time;
+        videoScrubberFill.style.width = item.progress + "%";
+
+        // Stepper & progress bar
+        counterEl.textContent = "Câu " + item.num + " / " + TOTAL_SENTENCES;
+        progressBarEl.setAttribute("aria-valuenow", String(item.num));
+        progressFillEl.style.width = ((item.num / TOTAL_SENTENCES) * 100).toFixed(1) + "%";
+        prevBtn.disabled = activeIdx === 0 || busy;
+        nextArrowBtn.disabled = activeIdx === sentences.length - 1 || busy;
+
+        // Sentence + translation + hint
+        renderSentenceWords();
+        sentenceViEl.textContent = item.vi;
+        sentenceHintEl.hidden = mode !== "idle" || Boolean(pickedWord);
+
+        // Note toggle & drawer
+        noteDotEl.hidden = !item.note.trim();
+        noteToggleBtn.setAttribute("aria-expanded", String(noteOpen));
+        noteDrawerEl.hidden = !noteOpen;
+        if (noteTextareaEl.value !== item.note) {
+          noteTextareaEl.value = item.note;
+        }
+
+        // Word card
+        if (!pickedWord || busy) {
+          wordCardEl.hidden = true;
+        }
+
+        // Mic / Recording stage
+        if (mode === "scored") {
+          micStageEl.hidden = true;
+        } else {
+          micStageEl.hidden = false;
+          micBtn.classList.toggle("is-recording", busy);
+          micBtn.setAttribute("aria-label", busy ? "Dừng ghi âm" : "Bắt đầu ghi âm");
+          micIconIdle.hidden = busy;
+          micIconStop.hidden = !busy;
+          waveWrapEl.hidden = !busy;
+          recTimerEl.hidden = !busy;
+          micPromptEl.textContent = busy
+            ? "Đang nghe bạn đọc, bấm để dừng"
+            : "Bấm rồi đọc to câu trên";
+        }
+
+        // Scored stage
+        renderScoredArea();
+
+        // Footer: Bookmark hard toggle
+        bookmarkBtn.disabled = busy;
+        bookmarkBtn.setAttribute("aria-pressed", String(item.hard));
+        bookmarkLabel.textContent = item.hard ? "Đã đánh dấu" : "Đánh dấu khó";
+        bookmarkIcon.setAttribute("fill", item.hard ? "currentColor" : "none");
+
+        // Footer: Next button becomes solid prominent after reading/scoring
+        const isLast = activeIdx === sentences.length - 1;
+        nextFooterBtn.disabled = busy || isLast;
+        nextFooterBtn.classList.toggle("btn-next--solid", mode === "scored");
+        nextFooterBtn.classList.toggle("btn-next--quiet", mode !== "scored");
+
+        // Context list
+        renderContextList(shouldScrollList);
+      }
+
+      // ===== EVENT HANDLERS =====
+      prevBtn.addEventListener("click", (e) => {
+        selectSentence(activeIdx - 1, true);
+        if (e.detail > 0) prevBtn.blur();
+      });
+
+      nextArrowBtn.addEventListener("click", (e) => {
+        selectSentence(activeIdx + 1, true);
+        if (e.detail > 0) nextArrowBtn.blur();
+      });
+
+      nextFooterBtn.addEventListener("click", (e) => {
+        selectSentence(activeIdx + 1, true);
+        if (e.detail > 0) nextFooterBtn.blur();
+      });
+
+      playModelBtn.addEventListener("click", (e) => {
+        playModel(1);
+        if (e.detail > 0) playModelBtn.blur();
+      });
+
+      playSlowBtn.addEventListener("click", (e) => {
+        playModel(0.75);
+        if (e.detail > 0) playSlowBtn.blur();
+      });
+
+      videoPlayBtn.addEventListener("click", () => {
+        if (isPlayingModel) {
+          stopModelPlayback();
+        } else {
+          playModel(currentRate);
+        }
+      });
+
+      micBtn.addEventListener("click", () => {
+        toggleRecording();
+      });
+
+      retryBtn.addEventListener("click", () => {
+        startRecording();
+      });
+
+      compareBtn.addEventListener("click", () => {
+        playModel(1);
+        compareLabelEl.textContent = "Đang phát mẫu...";
+      });
+
+      playMineBtn.addEventListener("click", () => {
+        announce("Đang phát lại bản ghi giọng đọc của bạn.");
+      });
+
+      wordHearBtn.addEventListener("click", () => {
+        if (pickedWord) openWordLookup(pickedWord, false);
+      });
+
+      wordSlowBtn.addEventListener("click", () => {
+        if (pickedWord) openWordLookup(pickedWord, true);
+      });
+
+      wordCloseBtn.addEventListener("click", () => {
+        pickedWord = null;
+        wordCardEl.hidden = true;
+        renderSentenceWords();
+        sentenceHintEl.hidden = mode !== "idle";
+      });
+
+      noteToggleBtn.addEventListener("click", () => {
+        noteOpen = !noteOpen;
+        render(false);
+        if (noteOpen) {
+          noteTextareaEl.focus();
+        }
+      });
+
+      noteTextareaEl.addEventListener("input", () => {
+        sentences[activeIdx].note = noteTextareaEl.value;
+        noteDotEl.hidden = !noteTextareaEl.value.trim();
+        noteSavedHintEl.textContent = "Đã lưu";
+      });
+
+      bookmarkBtn.addEventListener("click", (e) => {
+        const item = sentences[activeIdx];
+        item.hard = !item.hard;
+        render(false);
+        announce(item.hard ? "Đã đánh dấu câu khó." : "Đã bỏ đánh dấu câu khó.");
+        if (e.detail > 0) bookmarkBtn.blur();
+      });
+
+      previewPills.forEach((pill) => {
+        pill.addEventListener("click", (e) => {
+          setPreviewState(pill.dataset.previewState);
+          if (e.detail > 0) pill.blur();
+        });
+      });
+
+      document.getElementById("back-btn").addEventListener("click", () => {
+        announce("Quay lại danh sách video giải trí.");
+      });
+
+      // Main 5 tabs with WAI-ARIA Left/Right arrow navigation
+      function switchTab(tabId) {
+        if (mode === "recording") stopRecording(false);
+        stopModelPlayback();
+        mainTabs.forEach((btn) => {
+          const selected = btn.dataset.tab === tabId;
+          btn.setAttribute("aria-selected", String(selected));
+          btn.tabIndex = selected ? 0 : -1;
+        });
+        const isSpeak = tabId === "speak";
+        panelSpeak.hidden = !isSpeak;
+        panelOther.hidden = isSpeak;
+        if (!isSpeak) {
+          const activeTabBtn = mainTabs.find((b) => b.dataset.tab === tabId);
+          otherTabText.textContent =
+            'Tab "' + activeTabBtn.textContent + '" giữ nguyên như ứng dụng hiện tại. Bản mẫu này tập trung thiết kế lại trải nghiệm trong tab Phát âm.';
+        }
+      }
+
+      mainTabs.forEach((btn, idx) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        btn.addEventListener("keydown", (e) => {
+          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const next = (idx + step + mainTabs.length) % mainTabs.length;
+          switchTab(mainTabs[next].dataset.tab);
+          mainTabs[next].focus();
+        });
+      });
+
+      returnSpeakBtn.addEventListener("click", () => {
+        switchTab("speak");
+        document.getElementById("watch-tab-speak").focus();
+      });
+
+      // Global keyboard shortcuts: Space to record, ArrowLeft / ArrowRight to switch sentences
+      document.addEventListener("keydown", (e) => {
+        if (panelSpeak.hidden) return;
+        const target = e.target;
+        const tag = target && target.tagName ? target.tagName.toUpperCase() : "";
+        const isEditing =
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          (target && target.isContentEditable);
+
+        if (isEditing) {
+          if (e.key === "Escape" && target === noteTextareaEl) {
+            noteOpen = false;
+            render(false);
+            noteToggleBtn.focus();
+          }
+          return;
+        }
+
+        // Do not hijack tablist arrow keys
+        if (target && target.closest && target.closest('[role="tablist"]')) {
+          return;
+        }
+
+        if (e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          // If user tabbed onto a specific other button, let native Space activate that button
+          if (tag === "BUTTON" && target !== micBtn) return;
+          e.preventDefault();
+          toggleRecording();
+          return;
+        }
+
+        if (e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (mode === "recording") return;
+          e.preventDefault();
+          selectSentence(activeIdx - 1, true);
+          return;
+        }
+
+        if (e.key === "ArrowRight" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (mode === "recording") return;
+          e.preventDefault();
+          selectSentence(activeIdx + 1, true);
+        }
+      });
+
+      // Initial render (Sentence 31 / 61 centered in context list)
+      render(true);
+      requestAnimationFrame(() => {
+        const activeBtn = contextListEl.querySelector('[aria-current="true"]');
+        if (activeBtn) {
+          activeBtn.scrollIntoView({ block: "center" });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

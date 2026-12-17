@@ -20,10 +20,10 @@ test('the donate button shows the QR code and copies the account number', async 
   await expect(donate).toBeVisible();
   await donate.click();
   const dialog = page.getByRole('dialog', { name: 'Ủng hộ StudyForward' });
-  await expect(dialog).toContainText('2291 0082 004');
+  await expect(dialog).toContainText('0677 5149 999');
   await expect(dialog.getByRole('img', { name: /Mã QR/ })).toHaveJSProperty('naturalWidth', 680);
   await dialog.getByRole('button', { name: 'Sao chép' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('22910082004');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('06775149999');
   // everything fits without scrolling
   expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: test.info().outputPath('desk.png'), animations: 'disabled' });

@@ -14,7 +14,7 @@ import { SelfVideo } from '../../presence/CameraSelfView';
 import { Avatar } from '../leaderboard/Avatar';
 import { focusRing, quietButton } from '../dictation/PracticeParts';
 import { PLACES } from './EmptyRoom';
-import { Freshness, roundButton } from './LearnerCard';
+import { Freshness, MessageLink, roundButton } from './LearnerCard';
 
 const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)]';
 const placeOf = (l: CabinPassenger) => (l.mode ?? 'flight') as FocusMode;
@@ -85,6 +85,7 @@ function Hero({
               <CameraOff className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
+          {!l.isMe && <MessageLink learner={l} className={roundButton} />}
           {picture && !l.isMe && (
             <button type="button" onClick={onReport} aria-label="Báo cáo" title="Báo cáo camera này" className={roundButton}>
               <Flag className="h-4 w-4" aria-hidden="true" />

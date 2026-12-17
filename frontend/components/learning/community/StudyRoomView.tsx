@@ -117,39 +117,60 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
   const single = rooms.length === 1;
 
   return (
-    <div className={`w-full space-y-4 pb-24 ${quiet || single ? 'lg:pb-0' : ''}`}>
-      <header className={`${card} !rounded-2xl px-4 py-2.5`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div>
-              <h1 className="text-base font-extrabold text-[var(--text-primary)]">Phòng học chung</h1>
-              <p className="flex flex-wrap items-center gap-x-2 text-sm text-[var(--text-muted)]" aria-live="polite">
-                {count > 0 && <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />}
-                <span data-testid="room-count">{learners === null ? 'Đang tìm bạn học cùng...' : count === 0 ? 'Chưa có ai đang học, bạn mở đầu nhé' : me && count === 1 ? 'Bạn đang học một mình' : `${count} bạn đang học`}</span>
-              </p>
+    <div className={`w-full space-y-6 rounded-3xl border border-zinc-200/70 bg-white p-5 pb-24 shadow-2xs sm:p-6 ${quiet || single ? 'lg:pb-6' : ''}`}>
+      <header className="space-y-3 border-b border-zinc-100 pb-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-black tracking-tight text-zinc-900">Phòng học chung</h1>
+              <span
+                data-testid="room-count"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-600"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${count > 0 ? 'animate-pulse bg-emerald-500' : 'bg-zinc-400'}`}
+                />
+                {learners === null
+                  ? 'Đang tìm bạn học...'
+                  : count === 0
+                    ? '0 bạn đang học'
+                    : me && count === 1
+                      ? 'Bạn đang học một mình'
+                      : `${count} bạn đang học`}
+              </span>
             </div>
+            <p className="text-sm text-zinc-500">Chọn một góc học yên tĩnh để giữ nhịp tập trung cùng cộng đồng.</p>
           </div>
-          {tabs}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* with people in the room the invitation is beside them */}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {tabs}
             {count === 0 && (
-              <button type="button" onClick={() => void invite()} className={`${quietButton} !min-h-10`}>
+              <button
+                type="button"
+                onClick={() => void invite()}
+                className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-4 text-xs font-bold text-white transition-colors hover:bg-zinc-800 sm:text-sm ${focusRing}`}
+              >
                 {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
                 {copied ? 'Đã sao chép link' : 'Mời bạn'}
               </button>
             )}
-            {/* with nobody to join, a place is picked from the cards below */}
             {(count > 0 || me) && (
-              <Link href="/flights" className={`${primaryButton} ${focusRing} inline-flex !min-h-10 items-center gap-2 !px-4 !shadow-none`}>
+              <Link
+                href="/flights"
+                className={`inline-flex h-10 items-center gap-2 rounded-full bg-zinc-900 px-4 text-xs font-bold text-white transition-colors hover:bg-zinc-800 sm:text-sm ${focusRing}`}
+              >
                 {me ? 'Quay lại chỗ ngồi' : `Vào học cùng ${count} bạn`} <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             )}
           </div>
         </div>
+
         {manual && (
-          <label className="mt-3 block text-sm text-[var(--text-secondary)]">
+          <label className="block text-sm text-zinc-600">
             Sao chép link này và gửi cho bạn bè:
-            <input readOnly value={manual} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-sm text-[var(--text-primary)]" />
+            <input readOnly value={manual} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900" />
           </label>
         )}
       </header>

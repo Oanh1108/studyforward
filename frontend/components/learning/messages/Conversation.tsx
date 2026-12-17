@@ -1,16 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Flag, Loader2, Paperclip, Send, UserMinus, X } from 'lucide-react';
+import { ArrowLeft, Flag, Loader2, Paperclip, Reply, Send, Smile, UserMinus, UserPlus, X } from 'lucide-react';
+import { stickerOf } from '@/lib/stickers';
 import { messagingApi, type Contact, type Message } from '@/lib/messagingApi';
 import { ACCEPTED_FILES, prepareFile, type OutgoingFile } from '@/lib/tutor/files';
-import { mergeMessages, timeLabel } from '@/lib/messages';
+import { agoLabel, mergeMessages } from '@/lib/messages';
+import { useNow } from '@/lib/useNow';
+import { useTypingPing } from '@/lib/useTypingPing';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toastStore';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Avatar } from '../leaderboard/Avatar';
 import { focusRing } from '../dictation/PracticeParts';
 import { MessageFileView } from './MessageFileView';
+import { EmojiPanel, StickerArt } from './EmojiPanel';
+import { ReplyBar, ReplyQuote, TypingDots } from './Bubbles';
 
 const POLL_MS = 3000;
 const round = `flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:cursor-default disabled:opacity-40 ${focusRing}`;
@@ -26,6 +31,15 @@ export function Conversation({ contact, onBack, onChanged }: { contact: Contact;
   const [sending, setSending] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [reporting, setReporting] = useState<number | null>(null);
+  const [stranger, setStranger] = useState(!contact.friend && !contact.isAdmin);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [asked, setAsked] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const now = useNow();
+  const ping = useTypingPing(() => messagingApi.typingInThread(contact.id));
+  const input = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   // stay at the bottom as messages arrive, unless the reader scrolled up
@@ -52,6 +66,9 @@ export function Conversation({ contact, onBack, onChanged }: { contact: Contact;
           if (!alive) return;
           add(page.messages);
           setReadUpTo(page.readUpTo);
+          setStranger(page.stranger);
+          setRemaining(page.remaining);
+          setTyping(page.typing);
           setFailed('');
           if (first) setHasMore(page.hasMore);
           // opening a chat, or receiving in it, changes the unread counts elsewhere
@@ -100,22 +117,38 @@ export function Conversation({ contact, onBack, onChanged }: { contact: Contact;
     }
   };
 
-  const send = async () => {
-    const body = text.trim();
+  /** `sticker` is sent alone and at once, leaving what is typed untouched. */
+  const send = async (sticker?: string) => {
+    const body = sticker ?? text.trim();
+    const quoting = replyTo;
     if ((!body && !file) || sending) return;
     setSending(true);
     try {
-      const sent = await messagingApi.send(contact.id, { ...(body ? { text: body } : {}), ...(file ? { file: { name: file.name, mimeType: file.mimeType, data: file.data } } : {}) });
+      const sent = await messagingApi.send(contact.id, { ...(quoting ? { replyToId: quoting.id } : {}), ...(sticker ? { text: sticker } : { ...(body ? { text: body } : {}), ...(file ? { file: { name: file.name, mimeType: file.mimeType, data: file.data } } : {}) }) });
       follow.current = true;
       // do not move the poll cursor past messages that arrived while this one was on its way
       setMessages((old) => mergeMessages(old ?? [], [sent]));
-      setText('');
-      setFile(null);
+      if (!sticker) {
+        setText('');
+        setFile(null);
+      }
+      setPanel(false);
+      setReplyTo(null);
+      setRemaining((left) => (left === null ? null : Math.max(0, left - 1)));
       onChanged();
     } catch (e) {
       toast.error(errorMessage(e, 'Chưa gửi được tin nhắn.'));
     } finally {
       setSending(false);
+    }
+  };
+
+  const befriend = async () => {
+    try {
+      toast.success((await messagingApi.befriend(contact.id)).message);
+      setAsked(true);
+    } catch (e) {
+      toast.error(errorMessage(e, 'Chưa gửi được lời mời.'));
     }
   };
 
@@ -144,18 +177,29 @@ export function Conversation({ contact, onBack, onChanged }: { contact: Contact;
   };
 
   const lastRead = [...(messages ?? [])].reverse().find((m) => m.mine && m.id <= readUpTo)?.id;
+  const lastMine = [...(messages ?? [])].reverse().find((m) => m.mine)?.id;
+  const quoteOf = (m: Message) => (m.replyTo ? <ReplyQuote name={m.replyTo.mine ? 'Bạn' : contact.name} text={m.replyTo.text} mine={m.mine} /> : null);
 
   return (
-    <section aria-label={`Trò chuyện với ${contact.name}`} className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
-        <button type="button" onClick={onBack} aria-label="Quay lại danh sách" className={`${round} -ml-2 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] lg:hidden`}>
+    <section aria-label={`Trò chuyện với ${contact.name}`} className="flex h-full min-h-0 flex-1 flex-col bg-[#F6F7F9]">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-zinc-100 bg-white px-4">
+        <button type="button" onClick={onBack} aria-label="Quay lại danh sách" className={`${round} -ml-2 text-zinc-600 hover:bg-zinc-100 lg:hidden`}>
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
-        <Avatar name={contact.name} src={contact.avatar} className="h-10 w-10 text-sm" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-extrabold text-[var(--text-primary)]">{contact.name}</h2>
-          {contact.isAdmin && <p className="text-xs font-semibold text-[var(--brand-text)]">Hỗ trợ (admin)</p>}
+        <div className="relative shrink-0">
+          <Avatar name={contact.name} src={contact.avatar} className="h-10 w-10 text-sm" />
+          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
         </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-bold text-zinc-900 sm:text-base">{contact.name}</h2>
+          {contact.isAdmin && <p className="text-xs font-medium text-rose-600">Hỗ trợ (admin)</p>}
+          {stranger && <p className="text-xs text-zinc-500">Từ cộng đồng · chưa là bạn bè</p>}
+        </div>
+        {stranger && (
+          <button type="button" onClick={() => void befriend()} disabled={asked} className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-xs font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)] disabled:cursor-default disabled:opacity-60 ${focusRing}`}>
+            <UserPlus className="h-4 w-4" aria-hidden="true" /> {asked ? 'Đã gửi lời mời' : 'Kết bạn'}
+          </button>
+        )}
         {contact.friend && !contact.isAdmin && (
           <button type="button" onClick={() => setLeaving(true)} aria-label="Huỷ kết bạn" title="Huỷ kết bạn" className={`${round} text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-600`}>
             <UserMinus className="h-4 w-4" aria-hidden="true" />
@@ -185,15 +229,21 @@ export function Conversation({ contact, onBack, onChanged }: { contact: Contact;
               <div className={`flex max-w-[75%] flex-col gap-1 ${m.mine ? 'items-end' : 'items-start'}`}>
                 {m.announcement && <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600">Thông báo từ admin</span>}
                 {m.file && <MessageFileView file={m.file} />}
-                {m.text && (
-                  <p className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm ${m.mine ? 'rounded-br-md bg-[var(--brand)] text-[var(--on-brand)]' : 'rounded-bl-md bg-[var(--bg-muted)] text-[var(--text-primary)]'}`}>{m.text}</p>
+                {m.text && stickerOf(m.text) && <StickerArt sticker={stickerOf(m.text)!} />}
+                {m.text && !stickerOf(m.text) && (
+                  <p className={`whitespace-pre-wrap break-words rounded-[20px] px-3.5 py-2 text-sm ${m.mine ? 'rounded-br-[6px] bg-gradient-to-br from-[#E11D48] to-[#BE123C] text-white shadow-xs' : 'rounded-bl-[6px] border border-zinc-200/65 bg-white text-zinc-900 shadow-2xs'}`}>{quoteOf(m)}{m.text}</p>
                 )}
                 <span className="text-[11px] tabular-nums text-[var(--text-muted)]">
-                  {timeLabel(m.createdAt, new Date())}
-                  {m.id === lastRead ? ' · Đã xem' : ''}
+                  {agoLabel(m.createdAt, now)}
+                  {m.mine && m.id === lastMine ? (m.id <= readUpTo ? ' · Đã xem' : ' · Đã gửi') : m.id === lastRead ? ' · Đã xem' : ''}
                   {!m.mine && m.reported ? ' · Đã báo cáo' : ''}
                 </span>
               </div>
+              {m.text && (
+                <button type="button" onClick={() => { setReplyTo(m); input.current?.focus(); }} aria-label={`Trả lời ${m.mine ? 'tin của bạn' : contact.name}`} title="Trả lời" className={`mb-5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-subtle)] hover:text-[var(--brand-text)] focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${m.mine ? 'order-first' : ''} ${focusRing}`}>
+                  <Reply className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
               {!m.mine && !contact.isAdmin && !m.reported && (
                 <button type="button" onClick={() => setReporting(m.id)} aria-label="Báo cáo tin nhắn" title="Báo cáo tin nhắn này" className={`mb-5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-subtle)] hover:text-rose-600 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${focusRing}`}>
                   <Flag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -204,26 +254,42 @@ export function Conversation({ contact, onBack, onChanged }: { contact: Contact;
         </ol>
       </div>
 
+      {typing && <div className="px-4 pb-1"><TypingDots label={`${contact.name} đang nhắn tin…`} /></div>}
+
+      {stranger && (
+        <p role="status" className="border-t border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2 text-xs text-[var(--text-secondary)]">
+          {remaining === 0
+            ? 'Bạn ấy chưa trả lời nên bạn tạm chưa gửi thêm được. Hãy đợi, hoặc kết bạn để nhắn tiếp thoải mái.'
+            : `Hai bạn chưa là bạn bè: bạn gửi được thêm ${remaining ?? 0} tin liên tiếp cho đến khi bạn ấy trả lời. Kết bạn để nhắn thoải mái.`}
+        </p>
+      )}
+
       {/* the right padding keeps the send button clear of the floating tutor button */}
-      <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="border-t border-[var(--border)] p-3 pr-20">
+      <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="relative px-4 pb-3 pt-1">
+        {replyTo && <ReplyBar name={replyTo.mine ? 'chính bạn' : contact.name} text={replyTo.text || 'Tệp đính kèm'} onCancel={() => setReplyTo(null)} />}
+        {panel && <EmojiPanel onClose={() => setPanel(false)} onSticker={(t) => void send(t)} onEmoji={(e) => { setText((t) => t + e); input.current?.focus(); }} />}
         {file && (
-          <p className="mb-2 inline-flex max-w-full items-center gap-2 rounded-xl bg-[var(--bg-subtle)] py-1.5 pl-3 pr-1.5 text-xs font-semibold text-[var(--text-primary)]">
+          <p className="mb-2 inline-flex max-w-full items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pl-3 pr-1.5 text-xs font-semibold text-zinc-800 shadow-2xs">
             <span className="truncate">{file.name}</span>
-            <button type="button" onClick={() => setFile(null)} aria-label={`Bỏ tệp ${file.name}`} className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-muted)] ${focusRing}`}>
+            <button type="button" onClick={() => setFile(null)} aria-label={`Bỏ tệp ${file.name}`} className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-zinc-100 ${focusRing}`}>
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </p>
         )}
-        <div className="flex items-end gap-1 rounded-3xl border border-[var(--border)] bg-[var(--bg-subtle)] p-1 focus-within:border-[var(--brand)]">
+        <div className="flex items-end gap-1.5 rounded-full border border-zinc-200/80 bg-white/95 p-1.5 shadow-md backdrop-blur-xl focus-within:border-rose-300">
           <input ref={fileInput} type="file" accept={ACCEPTED_FILES} className="hidden" data-testid="message-file" onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ''; }} />
-          <button type="button" onClick={() => fileInput.current?.click()} aria-label="Đính kèm ảnh hoặc tệp" title="Đính kèm ảnh, PDF hoặc tệp văn bản" className={`${round} text-[var(--brand-text)] hover:bg-[var(--brand-light)]`}>
+          <button type="button" onClick={() => fileInput.current?.click()} aria-label="Đính kèm ảnh hoặc tệp" title="Đính kèm ảnh, PDF hoặc tệp văn bản" className={`${round} !h-9 !w-9 text-zinc-500 hover:bg-zinc-100 hover:text-rose-600`}>
             <Paperclip className="h-4 w-4" aria-hidden="true" />
           </button>
+          <button type="button" data-emoji-toggle disabled={remaining === 0} onClick={() => setPanel((on) => !on)} aria-expanded={panel} aria-label="Emoji và nhãn dán" title="Emoji và nhãn dán" className={`${round} !h-9 !w-9 text-zinc-500 hover:bg-zinc-100 hover:text-rose-600`}>
+            <Smile className="h-5 w-5" aria-hidden="true" />
+          </button>
           <textarea
+            ref={input}
             rows={1}
             value={text}
             maxLength={4000}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); if (e.target.value) ping(); }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
               e.preventDefault();
@@ -235,17 +301,18 @@ export function Conversation({ contact, onBack, onChanged }: { contact: Contact;
               e.preventDefault();
               void attach(pasted);
             }}
-            placeholder="Nhập tin nhắn…"
+            placeholder={remaining === 0 ? 'Đợi bạn ấy trả lời…' : 'Nhập tin nhắn…'}
+            disabled={remaining === 0}
             aria-label="Tin nhắn"
-            className="block min-h-10 max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm text-[var(--text-primary)] outline-none [field-sizing:content] placeholder:text-[var(--text-muted)]"
+            className="block min-h-9 max-h-28 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-zinc-900 outline-none [field-sizing:content] placeholder:text-zinc-400"
           />
-          <button type="submit" disabled={(!text.trim() && !file) || sending} aria-label="Gửi" title="Gửi" className={`${round} bg-[var(--brand)] text-[var(--on-brand)] hover:bg-[var(--brand-hover)]`}>
+          <button type="submit" disabled={(!text.trim() && !file) || sending || remaining === 0} aria-label="Gửi" title="Gửi" className={`${round} !h-9 !w-9 bg-rose-600 text-white hover:bg-rose-700`}>
             {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
           </button>
         </div>
       </form>
 
-      <AlertDialog isOpen={leaving} title="Huỷ kết bạn?" description={`Bạn và ${contact.name} sẽ không nhắn cho nhau được nữa cho đến khi kết bạn lại.`} confirmText="Huỷ kết bạn" onConfirm={unfriend} onClose={() => setLeaving(false)} />
+      <AlertDialog isOpen={leaving} title="Huỷ kết bạn?" description={`Bạn và ${contact.name} không còn là bạn bè. Hai bạn vẫn nhắn được, nhưng mỗi người chỉ gửi được vài tin liên tiếp cho đến khi người kia trả lời.`} confirmText="Huỷ kết bạn" onConfirm={unfriend} onClose={() => setLeaving(false)} />
       <AlertDialog isOpen={reporting !== null} title="Báo cáo tin nhắn này?" description="Admin sẽ xem được tin nhắn này để xử lý. Các tin khác trong cuộc trò chuyện vẫn riêng tư." confirmText="Báo cáo" onConfirm={report} onClose={() => setReporting(null)} />
     </section>
   );

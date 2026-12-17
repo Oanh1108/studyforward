@@ -30,7 +30,7 @@ export interface Thumbnail {
  * The picture of a video. A video with no picture at all has its cover drawn here: the part's colour
  * and either the question numbers in large figures or a centred icon and short label. `mini` is for the list beside the player.
  */
-export function Cover({ video, thumbnail, mini = false, badge = true, short = false, hasMenu = false }: { video: CourseVideo; thumbnail: Thumbnail; mini?: boolean; badge?: boolean; short?: boolean; hasMenu?: boolean }) {
+export function Cover({ video, thumbnail, mini = false, short = false, hasMenu = false }: { video: CourseVideo; thumbnail: Thumbnail; mini?: boolean; short?: boolean; hasMenu?: boolean }) {
   const kind = kindOf(video);
   const range = questionRange(video.title);
   // no part and no question numbers: a lesson on a topic, whichever tab it was filed under
@@ -39,7 +39,6 @@ export function Cover({ video, thumbnail, mini = false, badge = true, short = fa
   // three shades of the part's colour, by question number, so neighbours of one part do not look alike
   const tone = Math.floor(parseInt(range ?? '0', 10) / 10) % 3;
   const shade = (color: string) => (tone === 0 ? color : `color-mix(in srgb, ${color}, ${tone === 1 ? 'black 16%' : 'white 7%'})`);
-  const showBadge = !mini && badge && video.part > 0 && !thumbnail.auto;
   return (
     <span className={`@container relative block w-full overflow-hidden ${short && !thumbnail.chosen ? 'aspect-[16/7]' : 'aspect-video'}`} style={thumbnail.chosen ? undefined : { backgroundImage: `linear-gradient(${[135, 115, 155][tone]}deg, ${shade(from)}, ${shade(to)})` }}>
       {thumbnail.chosen && thumbnail.src && (
@@ -49,12 +48,12 @@ export function Cover({ video, thumbnail, mini = false, badge = true, short = fa
       {!thumbnail.chosen && (
         <>
           {range ? (
-            <span className={`absolute inset-0 flex flex-col justify-center px-[7cqw] pr-[20cqw] text-white ${showBadge && short ? 'pt-5' : ''}`}>
+            <span className={`absolute inset-0 flex flex-col justify-center px-[7cqw] pr-[20cqw] text-white`}>
               {!mini && <span className="text-[4.5cqw] font-bold uppercase leading-none opacity-85">Câu</span>}
               <span className={`mt-[1cqw] whitespace-nowrap font-black leading-none tracking-tight tabular-nums ${mini ? 'text-[19cqw]' : short ? 'text-[11cqw]' : 'text-[12cqw]'}`}>{range}</span>
             </span>
           ) : (
-            <span className={`absolute inset-0 flex flex-col justify-center text-white ${mini ? 'items-center gap-[2cqw]' : topic ? `items-start gap-[1.5cqw] pl-[7cqw] ${hasMenu ? 'pr-24' : 'pr-[calc(5cqw+3rem)]'}` : 'items-start gap-[2cqw] px-[7cqw]'} ${showBadge && short ? 'pt-5' : ''}`}>
+            <span className={`absolute inset-0 flex flex-col justify-center text-white ${mini ? 'items-center gap-[2cqw]' : topic ? `items-start gap-[1.5cqw] pl-[7cqw] ${hasMenu ? 'pr-24' : 'pr-[calc(5cqw+3rem)]'}` : 'items-start gap-[2cqw] px-[7cqw]'}`}>
               <BookOpen className={!mini && topic ? 'h-[9cqw] w-[9cqw] shrink-0 opacity-90' : 'h-[14cqw] w-[14cqw]'} aria-hidden="true" />
               {!mini && (
                 topic ? (
@@ -73,11 +72,6 @@ export function Cover({ video, thumbnail, mini = false, badge = true, short = fa
       )}
       {!mini && (
         <>
-          {showBadge && (
-            <span className="absolute left-2 top-2 rounded-lg bg-black/35 px-2 py-0.5 text-[11px] font-extrabold text-white ring-1 ring-white/40">
-              {partLabel(video.part, kind)}
-            </span>
-          )}
           <span aria-hidden="true" className={`absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-md transition-all md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 motion-safe:group-hover:scale-110 right-[4cqw] ${short ? 'h-8 w-8' : 'h-9 w-9'}`}>
             <Play className="ml-0.5 h-4 w-4 fill-current" />
           </span>

@@ -9,6 +9,8 @@ export interface NewsArticle {
   date: string;
   topics: string[];
   summary: string;
+  /** Cover image URL (https), or '' when the feed gives none. */
+  image: string;
   /** Text only: nothing from the feed is ever shown as HTML. */
   paragraphs: string[];
 }
@@ -39,13 +41,22 @@ export function paragraphsOf(html: string): string[] {
   return [...body.matchAll(/<(p|h[2-4]|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => plain(m[2])).filter((text) => text.length > 1);
 }
 
+/** Picks a safe https cover image from the article HTML or RSS media tags. */
+function coverImageOf(item: string, content: string): string {
+  const fromContent = content.match(/<img\b[^>]*\bsrc=['"](https:\/\/[^'"]+)['"]/i)?.[1];
+  const fromMedia = item.match(/<(?:media:content|enclosure)\b[^>]*\burl=['"](https:\/\/[^'"]+)['"]/i)?.[1];
+  const url = decode((fromContent ?? fromMedia ?? '').trim());
+  return url.startsWith('https://') ? url : '';
+}
+
 /** Every item of the feed that has a title, a Global Voices address and something to read. */
 export function parseFeed(xml: string): NewsArticle[] {
   const articles: NewsArticle[] = [];
   for (const item of xml.split('<item>').slice(1)) {
     const title = plain(inside(item, 'title')[0] ?? '');
     const url = decode((inside(item, 'link')[0] ?? '').trim());
-    const paragraphs = paragraphsOf(inside(item, 'content:encoded')[0] ?? '');
+    const content = inside(item, 'content:encoded')[0] ?? '';
+    const paragraphs = paragraphsOf(content);
     if (!title || !url.startsWith('https://globalvoices.org/') || paragraphs.length < 3) continue;
     const when = new Date((inside(item, 'pubDate')[0] ?? '').trim());
     articles.push({
@@ -56,6 +67,7 @@ export function parseFeed(xml: string): NewsArticle[] {
       date: Number.isNaN(when.getTime()) ? '' : when.toISOString(),
       topics: inside(item, 'category').map(plain).filter((t) => t && !['Feature', 'Weblog', 'English'].includes(t)).slice(0, 3),
       summary: plain(inside(item, 'description')[0] ?? ''),
+      image: coverImageOf(item, content),
       paragraphs,
     });
   }

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { CameraOff, Flag } from 'lucide-react';
+import Link from 'next/link';
+import { CameraOff, Flag, MessageCircle } from 'lucide-react';
+import { chatLink } from '@/lib/messages';
 import type { CabinPassenger } from '@/lib/focusApi';
 import { countedTo, formatStudied, minutesSince, progressOf } from '@/lib/focus/studyRoom';
 import { stopCamera } from '@/lib/focus/camera';
@@ -12,6 +14,16 @@ import { focusRing, quietButton } from '../dictation/PracticeParts';
 
 const card = 'rounded-3xl border border-[var(--border)] bg-[var(--bg-card)]';
 export const roundButton = `relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-white hover:bg-black/80 ${focusRing}`;
+
+/** Opens a chat with the learner; they need not be friends. */
+export function MessageLink({ learner, className, label }: { learner: CabinPassenger; className: string; label?: string }) {
+  return (
+    <Link href={chatLink(learner)} aria-label={`Nhắn tin cho ${learner.name}`} title="Nhắn tin" className={className}>
+      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+      {label}
+    </Link>
+  );
+}
 
 /** How long ago a still was taken, counted up between refreshes. */
 export function Freshness({ takenAt }: { takenAt: number }) {
@@ -75,6 +87,7 @@ export function LearnerCard({
               <CameraOff className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
+          {!l.isMe && <MessageLink learner={l} className={roundButton} />}
           {!l.isMe && (
             <button type="button" onClick={onReport} aria-label="Báo cáo" title="Báo cáo camera này" className={roundButton}>
               <Flag className="h-4 w-4" aria-hidden="true" />
@@ -116,6 +129,7 @@ export function LearnerCard({
         <p className="mt-1.5 w-full truncate text-sm font-bold text-[var(--text-primary)]">{name}</p>
         <p className="w-full truncate text-xs text-[var(--text-muted)]">{doing}</p>
         {l.isMe && !l.paused && <CameraButton className={`${quietButton} mt-2 !min-h-8 !px-3 !py-1 !text-xs`} />}
+        {!l.isMe && <MessageLink learner={l} label="Nhắn tin" className={`${quietButton} mt-2 !min-h-8 !px-3 !py-1 !text-xs`} />}
       </div>
       <div role="progressbar" aria-label={`Tiến độ của ${l.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-2 h-1.5 shrink-0 overflow-hidden rounded-full bg-[var(--bg-muted)]">
         <div className={`h-full rounded-full transition-all ${l.paused ? 'bg-[var(--text-muted)]/50' : 'bg-[var(--brand)]'}`} style={{ width: `${pct}%` }} />

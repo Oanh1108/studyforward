@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video bài giảng TOEIC — Mẫu thiết kế phân nhóm</title>
+  <style>
+    :root {
+      --bg-card: #ffffff;
+      --bg-subtle: #f4f5f7;
+      --bg-muted: #e6e8ee;
+      --border: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --text-primary: #141b26;
+      --text-secondary: #475467;
+      --text-muted: #667085;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-soft: rgba(37, 99, 235, 0.1);
+      --emerald: #047857;
+      --emerald-strong: #065f46;
+      --emerald-soft: rgba(6, 95, 70, 0.12);
+      --danger: #dc2626;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-sm: 0 3px 10px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 10px 24px rgba(15, 23, 42, 0.12);
+      --radius-card: 16px;
+      --radius-bar: 22px;
+      --sidebar-w: 64px;
+      --grid-gap: 14px;
+      --grid-cols: repeat(5, minmax(0, 1fr));
+      --focus-ring: 0 0 0 2.5px #ffffff, 0 0 0 5px #2563eb;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-primary);
+      background-color: #e4dfd6;
+      line-height: 1.4;
+      overflow-x: clip;
+    }
+
+    /* Simulated soft beige-gray bokeh photography backdrop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle 280px at 14% 18%, rgba(255, 253, 247, 0.78) 0%, rgba(255, 253, 247, 0.25) 48%, transparent 72%),
+        radial-gradient(circle 220px at 84% 12%, rgba(255, 250, 240, 0.72) 0%, rgba(248, 241, 228, 0.2) 52%, transparent 74%),
+        radial-gradient(circle 340px at 56% 32%, rgba(252, 248, 240, 0.6) 0%, rgba(238, 231, 219, 0.15) 55%, transparent 76%),
+        radial-gradient(circle 260px at 26% 68%, rgba(255, 252, 244, 0.65) 0%, rgba(240, 233, 221, 0.16) 54%, transparent 74%),
+        radial-gradient(circle 310px at 88% 72%, rgba(255, 251, 242, 0.58) 0%, rgba(232, 225, 212, 0.18) 52%, transparent 74%),
+        radial-gradient(circle 160px at 72% 46%, rgba(190, 180, 165, 0.34) 0%, rgba(190, 180, 165, 0.08) 58%, transparent 74%),
+        radial-gradient(circle 180px at 40% 88%, rgba(182, 173, 159, 0.3) 0%, transparent 72%),
+        radial-gradient(circle 130px at 9% 46%, rgba(255, 255, 255, 0.5) 0%, transparent 68%),
+        linear-gradient(155deg, #ebe6dd 0%, #e3ddd3 50%, #dbd4c9 100%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle 90px at 31% 24%, rgba(255, 255, 255, 0.36) 0%, transparent 70%),
+        radial-gradient(circle 110px at 66% 18%, rgba(255, 250, 238, 0.34) 0%, transparent 68%),
+        radial-gradient(circle 75px at 78% 60%, rgba(255, 255, 255, 0.32) 0%, transparent 70%),
+        radial-gradient(circle 95px at 18% 82%, rgba(255, 249, 236, 0.34) 0%, transparent 70%);
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible {
+      outline: 2.5px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Narrow schematic left sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-right: 1px solid rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 0;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .sidebar-brand {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 14px;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+      user-select: none;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      align-items: center;
+    }
+
+    .nav-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .nav-btn:hover {
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--text-primary);
+    }
+
+    .nav-btn[aria-current="page"] {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .sidebar-spacer {
+      flex: 1;
+    }
+
+    .sidebar-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid rgba(37, 99, 235, 0.2);
+      user-select: none;
+    }
+
+    /* Main Workspace */
+    .main-wrap {
+      flex: 1;
+      min-width: 0;
+      margin-left: var(--sidebar-w);
+      padding: 12px 22px 92px;
+    }
+
+    .main-inner {
+      max-width: 1420px;
+      margin: 0 auto;
+    }
+
+    /* Top White Rounded Header Bar */
+    .top-bar {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-bar);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-xs);
+      margin-bottom: 16px;
+    }
+
+    .page-title {
+      margin: 0 auto 0 0;
+      padding: 0 6px;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .bar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .bar-select {
+      appearance: none;
+      -webkit-appearance: none;
+      height: 38px;
+      padding: 0 32px 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .bar-select:hover {
+      border-color: rgba(15, 23, 42, 0.3);
+      background: #fafbfc;
+    }
+
+    .select-chevron {
+      position: absolute;
+      right: 11px;
+      pointer-events: none;
+      color: var(--text-muted);
+    }
+
+    .search-wrap {
+      position: relative;
+      width: 210px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 30px 0 34px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      font-size: 13.5px;
+      color: var(--text-primary);
+      transition: border-color 150ms ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--brand);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 7px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .search-clear:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .search-clear[hidden] {
+      display: none;
+    }
+
+    .manage-wrap {
+      position: relative;
+    }
+
+    .quiet-btn {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+      white-space: nowrap;
+    }
+
+    .quiet-btn:hover {
+      background: var(--bg-subtle);
+      border-color: rgba(15, 23, 42, 0.28);
+    }
+
+    /* Group Sections */
+    .groups-stack {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .group-section {
+      padding-top: 12px;
+      margin-top: 12px;
+      border-top: 1px solid rgba(20, 27, 38, 0.085);
+    }
+
+    .group-section:first-child {
+      padding-top: 0;
+      margin-top: 0;
+      border-top: none;
+    }
+
+    /* Group Heading directly on the bokeh backdrop (NO white pill) */
+    .group-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      margin-bottom: 9px;
+      min-height: 24px;
+    }
+
+    .group-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: #131a24;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72), 0 0 14px rgba(244, 240, 232, 0.55);
+    }
+
+    .title-dot {
+      color: #64748b;
+      font-weight: 700;
+      margin: 0 2px;
+    }
+
+    /* Progress indicator — ONLY shown when watched > 0 */
+    .group-progress-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #3b4758;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .group-mini-track {
+      width: 56px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(20, 27, 38, 0.14);
+      overflow: hidden;
+      display: inline-block;
+    }
+
+    .group-mini-fill {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--brand);
+      transition: width 220ms ease;
+    }
+
+    .group-done {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--emerald-strong);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    /* Shared Strict Card Grid — every row aligns column-for-column */
+    .video-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: var(--grid-cols);
+      gap: var(--grid-gap);
+      align-items: stretch;
+    }
+
+    /* Compact mode: Single-video tests share one grid-aligned row */
+    .single-shelf-grid {
+      display: grid;
+      grid-template-columns: var(--grid-cols);
+      gap: var(--grid-gap);
+      align-items: stretch;
+    }
+
+    .single-slot {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Subtle vertical fence in the grid gap between adjacent 1-video tests, keeping 0px column shift */
+    .single-slot + .single-slot::before {
+      content: "";
+      position: absolute;
+      left: calc(var(--grid-gap) / -2);
+      top: 2px;
+      bottom: 4px;
+      width: 1px;
+      background: rgba(20, 27, 38, 0.12);
+      pointer-events: none;
+    }
+
+    .single-slot .group-header {
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .single-slot .group-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .single-slot .group-done {
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-size: 12px;
+    }
+
+    .single-slot .video-card {
+      flex: 1;
+    }
+
+    /* Video Card */
+    .video-card {
+      position: relative;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: var(--shadow-xs);
+      transition: box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease;
+    }
+
+    .video-card:hover {
+      box-shadow: var(--shadow-md);
+      border-color: rgba(15, 23, 42, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .video-card.menu-open {
+      z-index: 30;
+    }
+
+    /* Cover Area — 16:7 (~22-25% shorter than 16:9) */
+    .card-cover-btn {
+      container-type: inline-size;
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 7;
+      padding: 0;
+      border: none;
+      border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+      overflow: hidden;
+      cursor: pointer;
+      text-align: left;
+      background-color: #1b2448;
+    }
+
+    .card-cover-btn:focus-visible {
+      outline: 2.5px solid var(--brand);
+      outline-offset: -2.5px;
+    }
+
+    .cover-orb {
+      position: absolute;
+      right: -13cqw;
+      top: -24cqw;
+      width: 52cqw;
+      height: 52cqw;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.11);
+      pointer-events: none;
+    }
+
+    /* Left-aligned text block for BOTH question-range and theory cards */
+    .cover-copy {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 0 23cqw 0 7cqw;
+      color: #ffffff;
+    }
+
+    .cover-kicker {
+      font-size: clamp(10px, 4.3cqw, 14px);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      opacity: 0.86;
+    }
+
+    .cover-range {
+      margin-top: 1.8cqw;
+      font-size: clamp(22px, 12.8cqw, 40px);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    .cover-theory-icon {
+      width: clamp(19px, 9.2cqw, 30px);
+      height: clamp(19px, 9.2cqw, 30px);
+      opacity: 0.92;
+      flex-shrink: 0;
+    }
+
+    .cover-theory-label {
+      margin-top: 2cqw;
+      font-size: clamp(19px, 10.6cqw, 33px);
+      font-weight: 900;
+      line-height: 1.04;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    }
+
+    .cover-play {
+      position: absolute;
+      right: 5cqw;
+      top: 50%;
+      transform: translateY(-50%);
+      width: clamp(32px, 13.5cqw, 40px);
+      height: clamp(32px, 13.5cqw, 40px);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.93);
+      color: #0f172a;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+      transition: transform 180ms ease, background-color 180ms ease;
+      pointer-events: none;
+    }
+
+    .video-card:hover .cover-play {
+      transform: translateY(-50%) scale(1.08);
+      background: #ffffff;
+    }
+
+    .cover-play svg {
+      margin-left: 2px;
+      width: clamp(13px, 5.2cqw, 16px);
+      height: clamp(13px, 5.2cqw, 16px);
+    }
+
+    .cover-duration {
+      position: absolute;
+      right: 7px;
+      bottom: 6px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.74);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    /* Card Footer — 3-dot button vertically centered with the label row */
+    .card-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 8px 6px 8px 12px;
+      min-height: 44px;
+    }
+
+    .card-body.has-status {
+      padding-bottom: 10px;
+    }
+
+    .card-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-height: 28px;
+    }
+
+    .card-title-btn {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      padding: 2px 0;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      border-radius: 6px;
+    }
+
+    .card-title-btn:hover {
+      color: var(--brand);
+    }
+
+    .kebab-wrap {
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .kebab-btn {
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .kebab-btn:hover,
+    .kebab-btn[aria-expanded="true"] {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    /* Video progress & watched status inside footer */
+    .card-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 6px;
+      min-height: 16px;
+    }
+
+    .card-progress-track {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--bg-muted);
+      overflow: hidden;
+    }
+
+    .card-progress-fill {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--brand);
+    }
+
+    .card-progress-text {
+      flex-shrink: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brand);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-watched-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    /* Dropdown Menu */
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      min-width: 176px;
+      padding: 5px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dropdown-menu[hidden] {
+      display: none;
+    }
+
+    .menu-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .menu-item:hover {
+      background: var(--bg-subtle);
+    }
+
+    .menu-item.danger {
+      color: var(--danger);
+    }
+
+    .menu-item.danger:hover {
+      background: rgba(220, 38, 38, 0.08);
+    }
+
+    /* Empty state */
+    .empty-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .empty-reset {
+      margin-top: 12px;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: none;
+      background: var(--brand);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .empty-reset:hover {
+      background: var(--brand-hover);
+    }
+
+    /* Fixed Bottom Preview Switcher */
+    .preview-dock {
+      position: fixed;
+      right: 16px;
+      bottom: 14px;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+      color: #e2e8f0;
+      max-width: calc(100vw - 24px);
+    }
+
+    .dock-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 3px;
+      border-radius: 11px;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+
+    .dock-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .dock-btn[aria-pressed="true"] {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+    }
+
+    .dock-btn:focus-visible {
+      outline: 2.5px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
+    /* Subtle Feedback Toast */
+    .toast {
+      position: fixed;
+      left: calc(var(--sidebar-w) + 22px);
+      bottom: 18px;
+      z-index: 55;
+      max-width: 420px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #141b26;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1320px) {
+      :root {
+        --grid-cols: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 1020px) {
+      :root {
+        --grid-cols: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 768px) {
+      :root {
+        --sidebar-w: 0px;
+        --grid-cols: repeat(2, minmax(0, 1fr));
+      }
+
+      .sidebar {
+        display: none;
+      }
+
+      .main-wrap {
+        margin-left: 0;
+        padding: 12px 14px 120px;
+      }
+
+      .toast {
+        left: 14px;
+        right: 14px;
+        bottom: 112px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      :root {
+        --grid-cols: 1fr;
+        --grid-gap: 12px;
+      }
+
+      .main-wrap {
+        padding: 10px 12px 130px;
+      }
+
+      .top-bar {
+        padding: 10px;
+        border-radius: 18px;
+        gap: 8px;
+      }
+
+      .page-title {
+        font-size: 17px;
+        padding: 0 2px;
+      }
+
+      .bar-controls {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+        gap: 8px;
+      }
+
+      .select-wrap {
+        width: 100%;
+        min-width: 0;
+      }
+
+      .bar-select {
+        width: 100%;
+        min-width: 0;
+        font-size: 13px;
+        padding: 0 28px 0 11px;
+        text-overflow: ellipsis;
+      }
+
+      .search-wrap {
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+
+      .manage-wrap {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .quiet-btn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .group-title {
+        font-size: 17px;
+      }
+
+      .single-shelf-grid {
+        gap: 16px;
+      }
+
+      .single-slot + .single-slot {
+        padding-top: 14px;
+        border-top: 1px solid rgba(20, 27, 38, 0.085);
+      }
+
+      .single-slot + .single-slot::before {
+        display: none;
+      }
+
+      .preview-dock {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        max-width: none;
+        padding: 6px;
+        gap: 6px;
+        border-radius: 14px;
+        justify-content: stretch;
+      }
+
+      .dock-group {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .dock-divider {
+        display: none;
+      }
+
+      .dock-btn {
+        padding: 7px 6px;
+        font-size: 12px;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Schematic Narrow Left Sidebar -->
+    <aside class="sidebar" aria-label="Điều hướng chính">
+      <div class="sidebar-brand" aria-hidden="true">SF</div>
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-btn" aria-label="Trang chủ" title="Trang chủ">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+            <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
+        </button>
+        <button type="button" class="nav-btn" aria-label="Video bài giảng" title="Video bài giảng" aria-current="page">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="14" x="3" y="5" rx="2" />
+            <path d="m10 9 5 3-5 3Z" />
+          </svg>
+        </button>
+        <button type="button" class="nav-btn" aria-label="Nghe chép chính tả" title="Nghe chép chính tả">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+          </svg>
+        </button>
+        <button type="button" class="nav-btn" aria-label="Từ vựng TOEIC" title="Từ vựng TOEIC">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 7v14" />
+            <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+          </svg>
+        </button>
+        <button type="button" class="nav-btn" aria-label="Luyện đề thi thử" title="Luyện đề thi thử">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="2" />
+          </svg>
+        </button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-avatar" aria-label="Tài khoản quản trị">AD</div>
+    </aside>
+
+    <!-- Main Page Content -->
+    <main class="main-wrap">
+      <div class="main-inner">
+        <header class="top-bar">
+          <h1 class="page-title">Video bài giảng</h1>
+
+          <div class="bar-controls">
+            <div class="select-wrap">
+              <label for="yearFilter" class="sr-only">Lọc theo năm</label>
+              <select id="yearFilter" class="bar-select">
+                <option value="all">Mọi năm</option>
+                <option value="2026">2026</option>
+                <option value="2023">2023</option>
+                <option value="topic">Chuyên đề</option>
+              </select>
+              <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+
+            <div class="select-wrap">
+              <label for="testFilter" class="sr-only">Lọc theo đề</label>
+              <select id="testFilter" class="bar-select"></select>
+              <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+
+            <div class="search-wrap">
+              <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                id="searchInput"
+                type="search"
+                class="search-input"
+                placeholder="Tìm video, đề..."
+                aria-label="Tìm kiếm video, đề"
+              />
+              <button type="button" id="searchClear" class="search-clear" aria-label="Xóa từ khóa tìm kiếm" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="manage-wrap">
+              <button
+                type="button"
+                id="manageBtn"
+                class="quiet-btn"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="manageMenu"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="21" x2="14" y1="4" y2="4" />
+                  <line x1="10" x2="3" y1="4" y2="4" />
+                  <line x1="21" x2="12" y1="12" y2="12" />
+                  <line x1="8" x2="3" y1="12" y2="12" />
+                  <line x1="21" x2="16" y1="20" y2="20" />
+                  <line x1="12" x2="3" y1="20" y2="20" />
+                  <line x1="14" x2="14" y1="2" y2="6" />
+                  <line x1="8" x2="8" y1="10" y2="14" />
+                  <line x1="16" x2="16" y1="18" y2="22" />
+                </svg>
+                Quản lý
+              </button>
+
+              <div id="manageMenu" class="dropdown-menu" role="menu" hidden>
+                <button type="button" class="menu-item" role="menuitem" data-manage="add">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14" /><path d="M12 5v14" />
+                  </svg>
+                  Thêm video
+                </button>
+                <button type="button" class="menu-item" role="menuitem" data-manage="studio">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 12H3" /><path d="M16 6H3" /><path d="M12 18H3" /><path d="m16 12 5 3-5 3v-6Z" />
+                  </svg>
+                  Chế độ Studio
+                </button>
+                <button type="button" class="menu-item" role="menuitem" data-manage="access">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  Cấp quyền đề
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div id="groupsRoot" class="groups-stack" aria-live="polite"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Fixed Bottom State & Layout Switcher -->
+  <aside class="preview-dock" aria-label="Thanh chuyển chế độ xem mẫu">
+    <div class="dock-group" role="group" aria-label="Trạng thái học tập">
+      <button type="button" class="dock-btn" data-progress-mode="fresh" aria-pressed="true">
+        Chưa xem gì
+      </button>
+      <button type="button" class="dock-btn" data-progress-mode="learning" aria-pressed="false">
+        Đang học dở
+      </button>
+    </div>
+
+    <span class="dock-divider" aria-hidden="true"></span>
+
+    <div class="dock-group" role="group" aria-label="Bố cục đề ít video">
+      <button type="button" class="dock-btn" data-layout-mode="rows" aria-pressed="true">
+        Mỗi đề một hàng
+      </button>
+      <button type="button" class="dock-btn" data-layout-mode="compact" aria-pressed="false">
+        Gộp đề ít video
+      </button>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const PART_COLORS = {
+        1: ['#2563eb', '#1e3a8a'],
+        2: ['#7c3aed', '#4c1d95'],
+        3: ['#c2410c', '#7c2d12'],
+        7: ['#3b4a7a', '#1b2448'],
+        theory: ['#1f7a52', '#0f3d29'],
+      };
+
+      const BASE_GROUPS = [
+        {
+          id: '2023-test-3',
+          year: '2023',
+          testLabel: 'Test 3',
+          displayName: '2023 · Test 3',
+          videos: [
+            { id: 1, part: 7, range: '161-175', duration: '1:34:22', footer: 'Part 7', fullTitle: '2023 · Test 3 — Part 7 (Câu 161-175)' },
+            { id: 2, part: 7, range: '176-185', duration: '59:07',   footer: 'Part 7', fullTitle: '2023 · Test 3 — Part 7 (Câu 176-185)' },
+            { id: 3, part: 7, range: '186-200', duration: '1:45:34', footer: 'Part 7', fullTitle: '2023 · Test 3 — Part 7 (Câu 186-200)' },
+          ],
+        },
+        {
+          id: '2023-test-4',
+          year: '2023',
+          testLabel: 'Test 4',
+          displayName: '2023 · Test 4',
+          videos: [
+            { id: 4, part: 1, range: '1-6',  duration: '43:18',   footer: 'Part 1', fullTitle: '2023 · Test 4 — Part 1 (Câu 1-6)' },
+            { id: 5, part: 2, range: '7-31', duration: '2:08:05', footer: 'Part 2', fullTitle: '2023 · Test 4 — Part 2 (Câu 7-31)' },
+          ],
+        },
+        {
+          id: '2023-test-6',
+          year: '2023',
+          testLabel: 'Test 6',
+          displayName: '2023 · Test 6',
+          videos: [
+            { id: 6, part: 7, range: '161-175', duration: '1:23:29', footer: 'Part 7', fullTitle: '2023 · Test 6 — Part 7 (Câu 161-175)' },
+          ],
+        },
+        {
+          id: '2026-test-4',
+          year: '2026',
+          testLabel: 'Test 4',
+          displayName: '2026 · Test 4',
+          videos: [
+            { id: 7, part: 3, range: '50-70', duration: '1:43:12', footer: 'Part 3', fullTitle: '2026 · Test 4 — Part 3 (Câu 50-70)' },
+          ],
+        },
+        {
+          id: 'menh-de-quan-he',
+          year: 'topic',
+          testLabel: null,
+          displayName: 'Mệnh đề quan hệ',
+          videos: [
+            { id: 8, part: 'theory', range: null, duration: '26:12', footer: 'Mệnh đề quan hệ (Part 1)', fullTitle: 'Lý thuyết: Mệnh đề quan hệ (Part 1)' },
+            { id: 9, part: 'theory', range: null, duration: '58:55', footer: 'Mệnh đề quan hệ (Part 2)', fullTitle: 'Lý thuyết: Mệnh đề quan hệ (Part 2)' },
+          ],
+        },
+      ];
+
+      // Sample progress map for "Đang học dở":
+      // - 2023 · Test 3: 1/3 watched + 1 in progress
+      // - 2023 · Test 4: 2/2 watched ("Đã xem hết")
+      // - 2023 · Test 6: 0/1 watched (clean header, no 0/1)
+      // - 2026 · Test 4: 0/1 watched, 1 in progress
+      // - Mệnh đề quan hệ: 1/2 watched + 1 in progress
+      const LEARNING_PRESET = {
+        1: { watched: true,  share: 0,    label: '' },
+        2: { watched: false, share: 0.62, label: '62%' },
+        3: { watched: false, share: 0,    label: '' },
+        4: { watched: true,  share: 0,    label: '' },
+        5: { watched: true,  share: 0,    label: '' },
+        6: { watched: false, share: 0,    label: '' },
+        7: { watched: false, share: 0.28, label: '28%' },
+        8: { watched: true,  share: 0,    label: '' },
+        9: { watched: false, share: 0.45, label: '45%' },
+      };
+
+      const state = {
+        progressMode: 'fresh', // 'fresh' | 'learning'
+        layoutMode: 'rows',    // 'rows' | 'compact'
+        year: 'all',
+        testId: 'all',
+        search: '',
+        overrides: {},         // user manual watched toggles per video id
+      };
+
+      const groupsRoot = document.getElementById('groupsRoot');
+      const yearFilter = document.getElementById('yearFilter');
+      const testFilter = document.getElementById('testFilter');
+      const searchInput = document.getElementById('searchInput');
+      const searchClear = document.getElementById('searchClear');
+      const manageBtn = document.getElementById('manageBtn');
+      const manageMenu = document.getElementById('manageMenu');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function videoProgress(videoId) {
+        if (Object.prototype.hasOwnProperty.call(state.overrides, videoId)) {
+          return state.overrides[videoId];
+        }
+        if (state.progressMode === 'learning' && LEARNING_PRESET[videoId]) {
+          return LEARNING_PRESET[videoId];
+        }
+        return { watched: false, share: 0, label: '' };
+      }
+
+      // Preserve subtle shade variation between neighboring cards of the same Part (matches VideoCard.tsx)
+      function coverGradient(video, indexInGroup) {
+        const [from, to] = PART_COLORS[video.part] || PART_COLORS[7];
+        const tone = video.range
+          ? Math.floor(parseInt(video.range, 10) / 10) % 3
+          : indexInGroup % 3;
+        const angles = [135, 115, 155];
+        const shade = (hex) => {
+          if (tone === 0) return hex;
+          return tone === 1
+            ? `color-mix(in srgb, ${hex}, black 15%)`
+            : `color-mix(in srgb, ${hex}, white 7%)`;
+        };
+        return `linear-gradient(${angles[tone]}deg, ${shade(from)}, ${shade(to)})`;
+      }
+
+      function renderGroupTitleHtml(group) {
+        if (group.year !== 'topic' && group.testLabel) {
+          return `${escapeHtml(group.year)}<span class="title-dot" aria-hidden="true">·</span>${escapeHtml(group.testLabel)}`;
+        }
+        return escapeHtml(group.displayName);
+      }
+
+      function renderProgressMeta(videos) {
+        const total = videos.length;
+        const watchedCount = videos.filter((v) => videoProgress(v.id).watched).length;
+        // Rule 2: NEVER show 0/y
+        if (watchedCount === 0) return '';
+        if (watchedCount === total) {
+          return `
+            <span class="group-done">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              Đã xem hết
+            </span>
+          `;
+        }
+        const pct = Math.round((watchedCount / total) * 100);
+        return `
+          <span class="group-progress-wrap">
+            <span>Đã xem ${watchedCount}/${total}</span>
+            ${total > 1 ? `
+              <span class="group-mini-track" aria-hidden="true">
+                <span class="group-mini-fill" style="width:${pct}%"></span>
+              </span>
+            ` : ''}
+          </span>
+        `;
+      }
+
+      function renderCard(video, indexInGroup, isTagLi) {
+        const prog = videoProgress(video.id);
+        const hasStatus = prog.watched || prog.share > 0;
+        const tag = isTagLi ? 'li' : 'article';
+        const bg = coverGradient(video, indexInGroup);
+
+        const coverContent = video.range
+          ? `
+            <span class="cover-copy">
+              <span class="cover-kicker">Câu</span>
+              <span class="cover-range">${escapeHtml(video.range)}</span>
+            </span>
+          `
+          : `
+            <span class="cover-copy">
+              <svg class="cover-theory-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 7v14" />
+                <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+              </svg>
+              <span class="cover-theory-label">Lý thuyết</span>
+            </span>
+          `;
+
+        let statusHtml = '';
+        if (prog.watched) {
+          statusHtml = `
+            <div class="card-status">
+              <span class="card-watched-badge">
+                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+                Đã xem
+              </span>
+            </div>
+          `;
+        } else if (prog.share > 0) {
+          const pct = Math.round(prog.share * 100);
+          statusHtml = `
+            <div class="card-status">
+              <span class="card-progress-track" role="progressbar" aria-label="Tiến độ xem" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+                <span class="card-progress-fill" style="width:${pct}%"></span>
+              </span>
+              <span class="card-progress-text">${escapeHtml(prog.label || `${pct}%`)}</span>
+            </div>
+          `;
+        }
+
+        return `
+          <${tag} class="video-card" data-video-id="${video.id}">
+            <button type="button" class="card-cover-btn" data-open-video="${video.id}" style="background-image:${bg}" aria-label="Xem ${escapeHtml(video.fullTitle)} (${escapeHtml(video.duration)})">
+              <span class="cover-orb" aria-hidden="true"></span>
+              ${coverContent}
+              <span class="cover-play" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                </svg>
+              </span>
+              <span class="cover-duration">${escapeHtml(video.duration)}</span>
+            </button>
+
+            <div class="card-body${hasStatus ? ' has-status' : ''}">
+              <div class="card-head-row">
+                <button type="button" class="card-title-btn" data-open-video="${video.id}" title="${escapeHtml(video.fullTitle)}">
+                  <span class="sr-only">${escapeHtml(video.fullTitle)}: </span>${escapeHtml(video.footer)}
+                </button>
+
+                <div class="kebab-wrap">
+                  <button
+                    type="button"
+                    class="kebab-btn"
+                    data-kebab="${video.id}"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-label="Thao tác với ${escapeHtml(video.fullTitle)}"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="5" r="1.2" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+                      <circle cx="12" cy="19" r="1.2" fill="currentColor" />
+                    </svg>
+                  </button>
+
+                  <div class="dropdown-menu" role="menu" data-card-menu="${video.id}" hidden>
+                    <button type="button" class="menu-item" role="menuitem" data-toggle-watched="${video.id}">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />
+                      </svg>
+                      ${prog.watched ? 'Bỏ đánh dấu đã xem' : 'Đánh dấu đã xem'}
+                    </button>
+                    <button type="button" class="menu-item" role="menuitem" data-card-action="edit" data-action-video="${video.id}">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      </svg>
+                      Sửa video
+                    </button>
+                    <button type="button" class="menu-item" role="menuitem" data-card-action="download" data-action-video="${video.id}">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" />
+                      </svg>
+                      Tải xuống
+                    </button>
+                    <button type="button" class="menu-item danger" role="menuitem" data-card-action="delete" data-action-video="${video.id}">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      </svg>
+                      Xóa
+                    </button>
+                  </div>
+                </div>
+              </div>
+              ${statusHtml}
+            </div>
+          </${tag}>
+        `;
+      }
+
+      function populateTestFilter() {
+        const yearFiltered = state.year === 'all'
+          ? BASE_GROUPS
+          : BASE_GROUPS.filter((g) => g.year === state.year);
+
+        const totalVideos = yearFiltered.reduce((sum, g) => sum + g.videos.length, 0);
+        if (state.testId !== 'all' && !yearFiltered.some((g) => g.id === state.testId)) {
+          state.testId = 'all';
+        }
+
+        const options = [
+          `<option value="all">Tất cả đề (${totalVideos} video)</option>`,
+          ...yearFiltered.map((g) => `<option value="${g.id}">${escapeHtml(g.displayName)} (${g.videos.length})</option>`),
+        ];
+        testFilter.innerHTML = options.join('');
+        testFilter.value = state.testId;
+      }
+
+      function getFilteredGroups() {
+        const q = state.search.trim().toLowerCase();
+        return BASE_GROUPS
+          .filter((g) => state.year === 'all' || g.year === state.year)
+          .filter((g) => state.testId === 'all' || g.id === state.testId)
+          .map((g) => {
+            if (!q) return g;
+            const groupMatches = g.displayName.toLowerCase().includes(q);
+            const matchedVideos = groupMatches
+              ? g.videos
+              : g.videos.filter((v) =>
+                  v.footer.toLowerCase().includes(q) ||
+                  v.fullTitle.toLowerCase().includes(q) ||
+                  (v.range && v.range.toLowerCase().includes(q))
+                );
+            return { ...g, videos: matchedVideos };
+          })
+          .filter((g) => g.videos.length > 0);
+      }
+
+      function render() {
+        populateTestFilter();
+        const groups = getFilteredGroups();
+
+        if (groups.length === 0) {
+          groupsRoot.innerHTML = `
+            <div class="empty-card">
+              <div>Không tìm thấy video phù hợp với bộ lọc hiện tại.</div>
+              <button type="button" class="empty-reset" id="resetFiltersBtn">Xem lại tất cả video</button>
+            </div>
+          `;
+          return;
+        }
+
+        const blocks = [];
+        for (let i = 0; i < groups.length; i++) {
+          const g = groups[i];
+
+          // In "Gộp đề ít video" mode, consecutive 1-video tests share one strict grid-aligned row
+          if (state.layoutMode === 'compact' && g.videos.length === 1) {
+            const singles = [g];
+            while (i + 1 < groups.length && groups[i + 1].videos.length === 1) {
+              singles.push(groups[++i]);
+            }
+            if (singles.length > 1) {
+              blocks.push(`
+                <section class="group-section" aria-label="Các đề có 1 video">
+                  <div class="single-shelf-grid">
+                    ${singles.map((sg) => `
+                      <div class="single-slot" aria-label="${escapeHtml(sg.displayName)}">
+                        <div class="group-header">
+                          <h2 class="group-title">${renderGroupTitleHtml(sg)}</h2>
+                          ${renderProgressMeta(sg.videos)}
+                        </div>
+                        ${renderCard(sg.videos[0], 0, false)}
+                      </div>
+                    `).join('')}
+                  </div>
+                </section>
+              `);
+              continue;
+            }
+          }
+
+          blocks.push(`
+            <section class="group-section" aria-label="${escapeHtml(g.displayName)}">
+              <div class="group-header">
+                <h2 class="group-title">${renderGroupTitleHtml(g)}</h2>
+                ${renderProgressMeta(g.videos)}
+              </div>
+              <ul class="video-grid">
+                ${g.videos.map((v, idx) => renderCard(v, idx, true)).join('')}
+              </ul>
+            </section>
+          `);
+        }
+
+        groupsRoot.innerHTML = blocks.join('');
+      }
+
+      function closeAllMenus() {
+        manageBtn.setAttribute('aria-expanded', 'false');
+        manageMenu.hidden = true;
+        document.querySelectorAll('.kebab-btn[aria-expanded="true"]').forEach((btn) => {
+          btn.setAttribute('aria-expanded', 'false');
+        });
+        document.querySelectorAll('[data-card-menu]:not([hidden])').forEach((menu) => {
+          menu.hidden = true;
+        });
+        document.querySelectorAll('.video-card.menu-open').forEach((card) => {
+          card.classList.remove('menu-open');
+        });
+      }
+
+      function findVideoById(id) {
+        for (const g of BASE_GROUPS) {
+          const found = g.videos.find((v) => v.id === id);
+          if (found) return found;
+        }
+        return null;
+      }
+
+      // Filters
+      yearFilter.addEventListener('change', (e) => {
+        state.year = e.target.value;
+        state.testId = 'all';
+        render();
+      });
+
+      testFilter.addEventListener('change', (e) => {
+        state.testId = e.target.value;
+        render();
+      });
+
+      searchInput.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        searchClear.hidden = !state.search;
+        render();
+      });
+
+      searchClear.addEventListener('click', () => {
+        state.search = '';
+        searchInput.value = '';
+        searchClear.hidden = true;
+        searchInput.focus();
+        render();
+      });
+
+      // Manage dropdown
+      manageBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !manageMenu.hidden;
+        closeAllMenus();
+        if (!isOpen) {
+          manageMenu.hidden = false;
+          manageBtn.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      manageMenu.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-manage]');
+        if (!item) return;
+        const labels = {
+          add: 'Mở hộp thoại Thêm video mới',
+          studio: 'Chuyển sang giao diện Studio quản lý',
+          access: 'Bật chế độ chọn nhiều đề để cấp quyền',
+        };
+        closeAllMenus();
+        showToast(labels[item.dataset.manage] || 'Đã chọn thao tác quản lý');
+      });
+
+      // Bottom switcher buttons
+      document.querySelectorAll('[data-progress-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.progressMode = btn.dataset.progressMode;
+          state.overrides = {};
+          document.querySelectorAll('[data-progress-mode]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-layout-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.layoutMode = btn.dataset.layoutMode;
+          document.querySelectorAll('[data-layout-mode]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+          render();
+        });
+      });
+
+      // Delegated events inside groupsRoot
+      groupsRoot.addEventListener('click', (e) => {
+        const resetBtn = e.target.closest('#resetFiltersBtn');
+        if (resetBtn) {
+          state.year = 'all';
+          state.testId = 'all';
+          state.search = '';
+          yearFilter.value = 'all';
+          searchInput.value = '';
+          searchClear.hidden = true;
+          render();
+          return;
+        }
+
+        const kebab = e.target.closest('[data-kebab]');
+        if (kebab) {
+          e.stopPropagation();
+          const vid = kebab.dataset.kebab;
+          const menu = groupsRoot.querySelector(`[data-card-menu="${vid}"]`);
+          const card = kebab.closest('.video-card');
+          const wasOpen = menu && !menu.hidden;
+          closeAllMenus();
+          if (menu && !wasOpen) {
+            menu.hidden = false;
+            kebab.setAttribute('aria-expanded', 'true');
+            if (card) card.classList.add('menu-open');
+          }
+          return;
+        }
+
+        const toggleWatched = e.target.closest('[data-toggle-watched]');
+        if (toggleWatched) {
+          const id = Number(toggleWatched.dataset.toggleWatched);
+          const current = videoProgress(id);
+          const nextWatched = !current.watched;
+          state.overrides[id] = { watched: nextWatched, share: 0, label: '' };
+          closeAllMenus();
+          render();
+          const v = findVideoById(id);
+          showToast(nextWatched ? `Đã đánh dấu xem xong: ${v.fullTitle}` : `Đã bỏ đánh dấu đã xem: ${v.fullTitle}`);
+          return;
+        }
+
+        const cardAction = e.target.closest('[data-card-action]');
+        if (cardAction) {
+          const id = Number(cardAction.dataset.actionVideo);
+          const v = findVideoById(id);
+          const verb = {
+            edit: 'Chỉnh sửa',
+            download: 'Đang tải xuống',
+            delete: 'Xác nhận xóa',
+          }[cardAction.dataset.cardAction];
+          closeAllMenus();
+          if (v) showToast(`${verb}: ${v.fullTitle}`);
+          return;
+        }
+
+        const openTrigger = e.target.closest('[data-open-video]');
+        if (openTrigger) {
+          const id = Number(openTrigger.dataset.openVideo);
+          const v = findVideoById(id);
+          closeAllMenus();
+          if (v) showToast(`Đang mở video: ${v.fullTitle}`);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.manage-wrap') && !e.target.closest('.kebab-wrap')) {
+          closeAllMenus();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeAllMenus();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

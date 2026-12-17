@@ -33,10 +33,23 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
     Promise.all([speakingApi.getSession(sessionId), speakingApi.getHistory(undefined, sessionId).catch(() => [])])
       .then(([data, history]) => {
         if (!alive) return;
+        const serverIdx = Math.min(data.session.currentIndex, data.prompts.length);
+        let initialIdx = serverIdx;
+        try {
+          const raw = window.sessionStorage.getItem(`speaking_session_index_${sessionId}`);
+          if (raw !== null) {
+            const parsed = Number.parseInt(raw, 10);
+            if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= data.prompts.length) {
+              initialIdx = parsed;
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
         setSession(data.session);
         setPrompts(data.prompts);
-        setIndex(Math.min(data.session.currentIndex, data.prompts.length));
-        setFurthest(Math.min(data.session.currentIndex, data.prompts.length));
+        setIndex(initialIdx);
+        setFurthest(Math.max(serverIdx, initialIdx));
         setGraded(history.flatMap((h) => (h.promptId ? [{ promptId: h.promptId, sentence: h.sentence, score: h.score }] : [])));
       })
       .catch((err) => alive && setError(errorMessage(err, 'Không tải được lượt luyện này.')));
@@ -72,6 +85,11 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
   const show = (i: number) => {
     setIndex(i);
     setAttempt(0);
+    try {
+      window.sessionStorage.setItem(`speaking_session_index_${sessionId}`, String(i));
+    } catch {
+      // ignore storage errors
+    }
   };
 
   const next = () => {
@@ -87,9 +105,9 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
   };
 
   return (
-    <div className={screen}>
+    <div className={`${screen} flex flex-col`}>
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg-card)]">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="flex w-full items-center justify-between gap-3 px-6 py-2.5 md:px-10">
           <button type="button" onClick={exit} aria-label="Lưu và thoát" title="Lưu và thoát" className={`-ml-2 inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focus}`}>
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </button>
@@ -102,7 +120,18 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
               {prompts.map((p, i) => {
                 const score = scoreOf(p.id);
                 const state = i === index ? 'đang làm' : score !== undefined ? `${score} điểm` : i < furthest ? 'đã bỏ qua' : 'chưa làm';
-                const colour = i === index ? 'w-7 bg-indigo-600' : score !== undefined && score >= GOOD ? 'w-4 bg-emerald-500' : score !== undefined || i < furthest ? 'w-4 bg-amber-400' : 'w-4 bg-[var(--border)]';
+                const colour =
+                  i === index
+                    ? 'w-7 bg-indigo-600'
+                    : score !== undefined && score >= GOOD
+                      ? 'w-4 bg-emerald-500'
+                      : score !== undefined && score >= 50
+                        ? 'w-4 bg-amber-400'
+                        : score !== undefined
+                          ? 'w-4 bg-rose-500'
+                          : i < furthest
+                            ? 'w-4 bg-slate-200'
+                            : 'w-4 bg-[var(--border)]';
                 return (
                   <li key={p.id}>
                     <button type="button" onClick={() => show(i)} disabled={i > furthest} aria-label={`Câu ${i + 1}: ${state}`} aria-current={i === index ? 'step' : undefined} title={`Câu ${i + 1}: ${state}`} className={`flex h-5 cursor-pointer items-center px-0.5 disabled:cursor-default ${focus}`}>
@@ -119,7 +148,7 @@ export function SpeakingSessionLayout({ sessionId }: { sessionId: string }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl px-4 py-4 md:py-5">
+      <main className="mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-6xl flex-1 flex-col px-6 py-4 md:px-10 md:py-5">
         {syncError && <p role="status" className="mb-4 rounded-xl bg-amber-500/10 px-4 py-2 text-sm text-amber-800 dark:text-amber-200">Chưa lưu được tiến độ. Kiểm tra mạng; tiến độ sẽ được lưu ở câu tiếp theo.</p>}
         {prompt ? (
           <SentenceStage
@@ -174,7 +203,11 @@ function Summary({ session, prompts, graded, onRedo, onExit }: { session: Speaki
     <div className={`${card} space-y-3 p-5 md:p-6`}>
       <div className="flex items-center gap-4 border-b border-[var(--border)] pb-3">
         {average !== null && tone && (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(${tone.ring} ${average * 3.6}deg, var(--bg-subtle) 0)` }}>
+          <div
+            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full"
+            style={{ background: `conic-gradient(${tone.ring} ${average * 3.6}deg, var(--bg-subtle) 0)` }}
+            title="Điểm trung bình được tính trên các câu bạn đã nói (không tính câu bỏ qua)"
+          >
             <span className={`flex h-[66px] w-[66px] items-center justify-center rounded-full bg-[var(--bg-card)] text-2xl font-black ${tone.text}`} aria-label={`Điểm trung bình ${average}`}>{average}</span>
           </div>
         )}
@@ -183,12 +216,18 @@ function Summary({ session, prompts, graded, onRedo, onExit }: { session: Speaki
           <p className="text-sm text-[var(--text-secondary)]">
             {done}/{prompts.length} câu {isRead ? 'đã đọc' : 'đã nói'} · {session.topic} · {session.level}
           </p>
+          {done < prompts.length && (
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Điểm trung bình tính trên các câu bạn đã {isRead ? 'đọc' : 'nói'} (không tính câu bỏ qua).
+            </p>
+          )}
         </div>
       </div>
 
       <ul className="max-h-[calc(100dvh-20rem)] min-h-40 space-y-1.5 overflow-y-auto">
         {prompts.map((p, i) => {
           const g = latest(p.id);
+          const actionLabel = g ? (isRead ? 'Đọc lại' : 'Nói lại') : isRead ? 'Đọc câu này' : 'Nói câu này';
           return (
             <li key={p.id} className="flex items-center gap-3 rounded-xl border border-[var(--border)] px-3 py-1.5">
               <span className="w-5 shrink-0 text-center text-xs font-bold tabular-nums text-[var(--text-muted)]">{i + 1}</span>
@@ -197,8 +236,8 @@ function Summary({ session, prompts, graded, onRedo, onExit }: { session: Speaki
                 <span className="block truncate text-xs text-[var(--text-muted)]" title={g?.sentence}>{g ? g.sentence : 'Đã bỏ qua câu này'}</span>
               </span>
               <span className={`shrink-0 rounded-lg px-2 py-0.5 text-sm font-bold tabular-nums ${g ? `${scoreTone(g.score).soft} ${scoreTone(g.score).text}` : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'}`}>{g ? g.score : '–'}</span>
-              <button type="button" onClick={() => onRedo(i)} aria-label={`${isRead ? 'Đọc lại' : 'Nói lại'} câu ${i + 1}`} className={`shrink-0 cursor-pointer rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] hover:border-indigo-400 ${focus}`}>
-                {isRead ? 'Đọc lại' : 'Nói lại'}
+              <button type="button" onClick={() => onRedo(i)} aria-label={`${actionLabel} câu ${i + 1}`} className={`shrink-0 cursor-pointer rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] hover:border-indigo-400 ${focus}`}>
+                {actionLabel}
               </button>
             </li>
           );
