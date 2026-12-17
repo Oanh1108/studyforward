@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronDown, Languages, Loader2, Shuffle, Sparkles, Volume2 } from 'lucide-react';
 import { speakingApi, SpeakingStatData } from '@/lib/speakingApi';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { toast, useToastStore } from '@/lib/toastStore';
 import { errorMessage } from '@/lib/errors';
 import { LANGUAGE_LABEL } from '@/lib/speaking/practice';
@@ -106,6 +107,7 @@ function initialChoice(stats: SpeakingStatData[]) {
 }
 
 function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }) {
+  const t = useT();
   const router = useRouter();
   const { language, stats } = data;
   const [choice, setChoice] = useState(() => initialChoice(stats));
@@ -175,7 +177,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--text-primary)]">
-              Phòng luyện nói AI
+              {t('Phòng luyện nói AI')}
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">
               Chủ đề đang chọn: <strong className="text-[var(--brand-text)]">{topic}</strong> · {available} câu khả dụng
@@ -295,7 +297,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="speaking-topics-title" className="text-base font-extrabold text-[var(--text-primary)]">
-              Chọn chủ đề luyện nói <span className="ml-1 text-sm font-semibold text-[var(--text-muted)]">({topics.length})</span>
+              {t('Chọn chủ đề luyện nói')} <span className="ml-1 text-sm font-semibold text-[var(--text-muted)]">({topics.length})</span>
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
               Chọn một chủ đề bên dưới để cập nhật số câu khả dụng theo trình độ {level}.

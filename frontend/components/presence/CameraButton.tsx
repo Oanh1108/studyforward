@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Camera, CameraOff, Contrast } from 'lucide-react';
 import { cameraStore, hasConsented, rememberConsent, setBlur, startCamera, stopCamera, wantsBlur } from '@/lib/focus/camera';
+import { useT } from '@/lib/i18n/useT';
 import { focusRing, primaryButton, quietButton } from '../learning/dictation/PracticeParts';
 
 export const useCamera = () => useSyncExternalStore(cameraStore.subscribe, cameraStore.get, cameraStore.server);
@@ -28,6 +29,7 @@ export function BlurToggle({ className = '' }: { className?: string }) {
 
 /** Turns the study camera on or off; the first time it says who will see the pictures before opening it. */
 export function CameraButton({ className, iconOnly = false }: { className: string; iconOnly?: boolean }) {
+  const t = useT();
   const { on } = useCamera();
   const [asking, setAsking] = useState(false);
 
@@ -40,7 +42,7 @@ export function CameraButton({ className, iconOnly = false }: { className: strin
     return () => window.removeEventListener('keydown', onKey);
   }, [asking]);
 
-  const label = on ? 'Tắt camera' : 'Bật camera';
+  const label = on ? t('Tắt camera') : t('Bật camera');
 
   return (
     <>

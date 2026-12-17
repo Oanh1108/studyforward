@@ -1,6 +1,8 @@
 import type { Palette } from './palette';
 import { getAccessToken } from './authToken.ts';
 import { API_BASE } from './apiBase.ts';
+import { translate } from './i18n/index.ts';
+import type { SupportedLanguage } from './languages.ts';
 
 export type HolidayMode =
   | 'auto'
@@ -273,12 +275,26 @@ function dayDiff(targetIso: string, now: Date): number {
 }
 
 /** Formats countdown or active greeting for a 2027 holiday. */
-export function holidayStatusText(holiday: HolidayTheme2027, now: Date, customGreeting?: string): string {
+export function holidayStatusText(
+  holiday: HolidayTheme2027,
+  now: Date,
+  customGreeting?: string,
+  language: SupportedLanguage = 'en',
+): string {
   if (customGreeting && customGreeting.trim()) return customGreeting.trim();
   const days = dayDiff(holiday.date, now);
-  if (days > 0 && days <= 90) return `Còn ${days} ngày đến ${holiday.name}`;
-  if (days === 0) return `Hôm nay · ${holiday.defaultGreeting}`;
-  return holiday.defaultGreeting;
+  if (days > 0 && days <= 90) {
+    return translate(language, 'Còn {days} ngày đến {name}', {
+      days,
+      name: translate(language, holiday.name),
+    });
+  }
+  if (days === 0) {
+    return translate(language, 'Hôm nay · {greeting}', {
+      greeting: translate(language, holiday.defaultGreeting),
+    });
+  }
+  return translate(language, holiday.defaultGreeting);
 }
 
 /** Years the holiday calendar covers. The id of a holiday stays the same every year; only the dates and the year in the text change. */

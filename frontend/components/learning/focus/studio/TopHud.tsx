@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpenText, CheckSquare, Flame, SlidersHorizontal, Sparkles, Volume2 } from 'lucide-react';
+import { useT } from '@/lib/i18n/useT';
 import { CameraButton } from '../../../presence/CameraButton';
 import { SoundMixerPopover } from './SoundMixerPopover';
 import type { SoundChannel, SoundChannelId, SpaceDef } from './types';
@@ -49,6 +50,7 @@ export function TopHud({
   zenMode,
   onToggleZen,
 }: TopHudProps) {
+  const t = useT();
   const [soundOpen, setSoundOpen] = useState(false);
   const mixerWrapRef = useRef<HTMLDivElement>(null);
 
@@ -102,7 +104,7 @@ export function TopHud({
                 }`}
               >
                 {activeSounds > 0 ? <Volume2 className="h-4 w-4 text-emerald-300" aria-hidden="true" /> : <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
-                <span className="hidden md:inline">Âm thanh</span>
+                <span className="hidden md:inline">{t('Âm thanh')}</span>
                 {activeSounds > 0 && (
                   <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-black text-zinc-950">
                     {activeSounds}
@@ -132,7 +134,7 @@ export function TopHud({
               }`}
             >
               <CheckSquare className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden md:inline">Việc cần làm</span>
+              <span className="hidden md:inline">{t('Việc cần làm')}</span>
               {taskCount > 0 && (
                 <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white">
                   {taskCount}
@@ -147,7 +149,7 @@ export function TopHud({
               className={`${glass} flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors hover:bg-white/20`}
             >
               <BookOpenText className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Nhật ký</span>
+              <span className="hidden sm:inline">{t('Nhật ký')}</span>
             </button>
 
             {/* Camera học chung */}

@@ -179,8 +179,8 @@ export function DashboardView({
     // other courses have no dictation or learning paths: words first, then speaking
     if (!english) {
       return allWordsCount === 0
-        ? { kind: "start", title: t('Thêm những từ {lang} đầu tiên', { lang: langInfo.name }), cta: t('Thêm từ'), onClick: () => onNavigateTab("vocabulary") }
-        : { kind: "practise", title: t('Luyện nói {lang}', { lang: langInfo.name }), cta: t('Luyện nói ngay'), onClick: () => onNavigateTab("speaking") };
+        ? { kind: "start", title: t('Thêm những từ {lang} đầu tiên', { lang: langInfo.nativeName }), cta: t('Thêm từ'), onClick: () => onNavigateTab("vocabulary") }
+        : { kind: "practise", title: t('Luyện nói {lang}', { lang: langInfo.nativeName }), cta: t('Luyện nói ngay'), onClick: () => onNavigateTab("speaking") };
     }
     if (allWordsCount === 0) {
       return {
@@ -307,7 +307,7 @@ export function DashboardView({
                 <div className="mb-2 border-b border-white/15 pb-2 pr-20 xl:pr-0">
                   <h1 className="text-lg font-extrabold tracking-tight md:text-xl">{t('Chào {name}', { name: stats.name || t('bạn') })}</h1>
                   <p className="tet-shine mt-0.5 w-fit text-sm font-extrabold">
-                    ✦ {holidayStatusText(activeHoliday, new Date(), tetMusic?.siteTheme.customGreeting)}
+                    ✦ {holidayStatusText(activeHoliday, new Date(), tetMusic?.siteTheme.customGreeting, currentLanguage)}
                   </p>
                 </div>
               ) : (

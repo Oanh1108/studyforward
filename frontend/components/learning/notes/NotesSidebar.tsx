@@ -4,6 +4,7 @@ import React from 'react';
 import { BookOpen, FileText, FolderOpen, Layers, NotebookPen, PanelLeftClose, PlayCircle, Sparkles, X } from 'lucide-react';
 import type { NoteCategory } from '@/lib/notesFilter';
 import type { NotesTab } from '@/lib/notesTab';
+import { useT } from '@/lib/i18n/useT';
 import { DRAWERS, QUICK_TEMPLATES, type QuickTemplate } from './noteDoc';
 import { focusRing } from './noteStyle';
 
@@ -48,6 +49,7 @@ export function NotesSidebar({
   mobileOpen,
   onCloseMobile,
 }: NotesSidebarProps) {
+  const t = useT();
   const progressPct = totalCount > 0 ? Math.round((masteredCount / totalCount) * 100) : 0;
 
   const content = (
@@ -60,7 +62,7 @@ export function NotesSidebar({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <NotebookPen className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
-            <h1 className="text-[16px] font-bold tracking-tight text-zinc-900">Sổ Tay</h1>
+            <h1 className="text-[16px] font-bold tracking-tight text-zinc-900">{t('Sổ Tay')}</h1>
           </div>
           <div className="flex items-center gap-1">
             {onToggleCollapse && (

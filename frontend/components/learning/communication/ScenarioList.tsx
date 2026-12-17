@@ -8,6 +8,7 @@ import {
 import { SCENARIO_GROUPS, type Level, type Scenario, type ScenarioGroup } from '@/lib/communication/conversation';
 import { focusRing } from '../dictation/PracticeParts';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 
 export const SCENARIO_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   'coffee-shop': Coffee,
@@ -98,6 +99,7 @@ const SCENARIO_IMAGES: Record<string, string> = {
 const FILTERS: ('all' | Level)[] = ['all', 'A2', 'B1', 'B2'];
 
 export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Scenario[]; unfinished: Set<string>; onOpen: (scenario: Scenario) => void }) {
+  const t = useT();
   const { currentLanguage } = useAuth();
   const [level, setLevel] = useState<'all' | Level>('all');
   const [group, setGroup] = useState<'all' | ScenarioGroup>('all');
@@ -107,7 +109,7 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
     <div className="space-y-6 animate-fade-up">
       <header className="flex flex-wrap items-center justify-between gap-4 py-1">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Luyện giao tiếp AI</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">{t('Luyện giao tiếp AI')}</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">Đóng vai trong tình huống thật, nói hoặc gõ, được góp ý ngay.</p>
         </div>
         <div role="group" aria-label="Lọc theo trình độ" className="inline-flex gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-2xs">
