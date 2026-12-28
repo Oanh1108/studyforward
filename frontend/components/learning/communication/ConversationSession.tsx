@@ -16,6 +16,7 @@ import { errorMessage } from '@/lib/errors';
 import { timeId } from '@/lib/ids';
 import { speakText, stopSpeech } from '../speechHelper';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { getLanguageInfo, READING_KEY } from '@/lib/languages';
 import { conversationKey } from '@/lib/communication/conversationKey';
 import { useSpeechCapture } from '../useSpeechCapture';
@@ -33,6 +34,7 @@ const card = 'rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)]';
 const iconButton = `flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] ${focusRing}`;
 
 export function ConversationSession({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) {
+  const t = useT();
   const Icon = SCENARIO_ICONS[scenario.id] ?? MessagesSquare;
   const [conversation, setConversation] = useState<Conversation>(emptyConversation);
   const [waiting, setWaiting] = useState(false);
@@ -51,7 +53,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   // the key on the screen is remounted when the course changes, so these hold for the whole talk
   const { currentLanguage: language } = useAuth();
   const languageName = getLanguageInfo(language).name;
-  const languagePhrase = languageName.replace(/^Tiếng\s+/i, 'tiếng ');
+  const languagePhrase = t(languageName.replace(/^Tiếng\s+/i, 'tiếng '));
   const storeKey = conversationKey(language, scenario.id);
   const speech = useSpeechCapture(language, false, {
     get engine() {
@@ -96,13 +98,13 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
       } catch (err) {
         if (mine !== generation.current) return;
         // Nothing is made up on the AI's behalf: the learner's message stays, marked as not answered.
-        setError(errorMessage(err, 'Trợ lý AI chưa trả lời được.'));
+        setError(errorMessage(err, t('Trợ lý AI chưa trả lời được.')));
         setConversation({ ...base, messages: base.messages.map((m, i) => (i === base.messages.length - 1 && m.role === 'user' ? { ...m, failed: true } : m)) });
       } finally {
         if (mine === generation.current) setWaiting(false);
       }
     },
-    [scenario.id, speak, language],
+    [scenario.id, speak, language, t],
   );
 
   // Continue an earlier conversation, or ask for the greeting. Runs once.
@@ -255,7 +257,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   const saveWord = async (word: Word) => {
     setSaved((s) => ({ ...s, [word.word]: 'saving' }));
     try {
-      await myVocabApi.addMyWord({ word: word.word, meaning: word.meaning, [READING_KEY[language]]: word.ipa || undefined, language, notes: `Giao tiếp AI: ${scenario.title}` });
+      await myVocabApi.addMyWord({ word: word.word, meaning: word.meaning, [READING_KEY[language]]: word.ipa || undefined, language, notes: t('Giao tiếp AI: {title}', { title: t(scenario.title) }) });
       setSaved((s) => ({ ...s, [word.word]: 'saved' }));
     } catch {
       setSaved((s) => ({ ...s, [word.word]: 'error' }));
@@ -297,18 +299,20 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
   }
 
   const micStatus = speech.isRecording
-    ? 'Đang ghi âm. Bấm nút vuông khi nói xong.'
+    ? t('Đang ghi âm. Bấm nút vuông khi nói xong.')
     : speech.isTranscribing
       ? speech.modelStatus === 'loading'
-        ? `Đang tải bộ nhận giọng nói lần đầu${speech.modelProgress ? ` (${Math.round(speech.modelProgress)}%)` : ''}...`
-        : 'Đang chuyển giọng nói thành chữ...'
+        ? speech.modelProgress
+          ? t('Đang tải bộ nhận giọng nói lần đầu ({progress}%)...', { progress: Math.round(speech.modelProgress) })
+          : t('Đang tải bộ nhận giọng nói lần đầu...')
+        : t('Đang chuyển giọng nói thành chữ...')
       : null;
 
   return (
     <div className="mx-auto w-full max-w-[1300px] animate-fade-up space-y-4">
       <header ref={headerRef} className={`${card} flex items-center justify-between gap-3 px-3 py-2.5`}>
         <div className="flex min-w-0 items-center gap-3">
-          <button type="button" onClick={onExit} aria-label="Quay lại danh sách tình huống" className={iconButton}>
+          <button type="button" onClick={onExit} aria-label={t('Quay lại danh sách tình huống')} className={iconButton}>
             <ArrowLeft className="h-5 w-5" />
           </button>
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
@@ -316,9 +320,9 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-base font-extrabold text-[var(--text-primary)]">
-              {scenario.title} <span className="ml-1 rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-bold text-[var(--text-secondary)]">{scenario.level}</span>
+              {t(scenario.title)} <span className="ml-1 rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-bold text-[var(--text-secondary)]">{scenario.level}</span>
             </h1>
-            <p className="truncate text-xs text-[var(--text-muted)]">Vai AI: {scenario.role}</p>
+            <p className="truncate text-xs text-[var(--text-muted)]">{t('Vai AI: {role}', { role: scenario.role })}</p>
           </div>
         </div>
         <div ref={optionsRef} className="relative shrink-0">
@@ -326,7 +330,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
             ref={optionsButtonRef}
             type="button"
             onClick={() => setOptionsOpen((open) => !open)}
-            aria-label="Tuỳ chọn cuộc trò chuyện"
+            aria-label={t('Tuỳ chọn cuộc trò chuyện')}
             aria-expanded={optionsOpen}
             aria-haspopup="true"
             className={`${iconButton} ${optionsOpen ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]' : ''}`}
@@ -336,8 +340,8 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
           {optionsOpen && (
             <div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-lg">
               <div className="space-y-1.5">
-                <p className="px-1 text-xs font-semibold text-[var(--text-secondary)]">Tốc độ giọng AI</p>
-                <div role="group" aria-label="Tốc độ giọng AI" className="grid grid-cols-3 rounded-full bg-[var(--bg-subtle)] p-1">
+                <p className="px-1 text-xs font-semibold text-[var(--text-secondary)]">{t('Tốc độ giọng AI')}</p>
+                <div role="group" aria-label={t('Tốc độ giọng AI')} className="grid grid-cols-3 rounded-full bg-[var(--bg-subtle)] p-1">
                   {RATES.map((r) => (
                     <button
                       key={r}
@@ -362,11 +366,11 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                     setOptionsOpen(false);
                     restart();
                   }}
-                  aria-label="Bắt đầu lại cuộc trò chuyện"
+                  aria-label={t('Bắt đầu lại cuộc trò chuyện')}
                   className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] ${focusRing}`}
                 >
                   <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Bắt đầu lại</span>
+                  <span>{t('Bắt đầu lại')}</span>
                 </button>
               </div>
             </div>
@@ -375,7 +379,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
       </header>
 
       <div ref={columnsRef} className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] lg:items-start">
-        <section aria-label="Cuộc trò chuyện" className={`${card} flex h-[calc(100dvh-var(--columns-top,11rem)-6rem)] min-h-[420px] min-w-0 flex-col overflow-hidden md:h-[calc(100dvh-var(--columns-top,11rem)-2.5rem)]`}>
+        <section aria-label={t('Cuộc trò chuyện')} className={`${card} flex h-[calc(100dvh-var(--columns-top,11rem)-6rem)] min-h-[420px] min-w-0 flex-col overflow-hidden md:h-[calc(100dvh-var(--columns-top,11rem)-2.5rem)]`}>
           <div ref={listRef} role="log" aria-live="polite" className="hide-scrollbar flex flex-1 flex-col overflow-y-auto p-4 md:p-6">
             {/* my-auto centres a short conversation under its introduction, and still lets a long one scroll */}
             <div className="my-auto shrink-0 space-y-4">
@@ -383,14 +387,14 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
                 <Icon className="h-6 w-6" />
               </span>
-              <p className="text-sm font-bold text-[var(--text-primary)]">{scenario.desc}</p>
-              <p className="text-xs text-[var(--text-secondary)]">Bấm mic để nói, hoặc gõ câu trả lời bằng {languagePhrase}. Muốn nói rảnh tay thì bấm Trò chuyện.</p>
+              <p className="text-sm font-bold text-[var(--text-primary)]">{t(scenario.desc)}</p>
+              <p className="text-xs text-[var(--text-secondary)]">{t('Bấm mic để nói, hoặc gõ câu trả lời bằng {language}. Muốn nói rảnh tay thì bấm Trò chuyện.', { language: languagePhrase })}</p>
             </div>
             {conversation.messages.map((m) => {
               const mine = m.role === 'user';
               return (
                 <div key={m.id} className={`flex flex-col gap-1.5 ${mine ? 'items-end' : 'items-start'}`}>
-                  <p className="px-1 text-[11px] font-semibold text-[var(--text-muted)]">{mine ? 'Bạn' : scenario.role} · {clock(m.time)}</p>
+                  <p className="px-1 text-[11px] font-semibold text-[var(--text-muted)]">{mine ? t('Bạn') : scenario.role} · {clock(m.time)}</p>
                   <div
                     className={`max-w-[88%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed sm:max-w-[75%] ${
                       mine
@@ -405,11 +409,11 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                     {!mine && (
                       <div className="mt-2 flex gap-4 text-xs font-semibold">
                         <button type="button" onClick={() => speak(m.text, m.id)} className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full text-[var(--brand-text)] transition-colors hover:text-rose-600 ${focusRing}`}>
-                          <Volume2 className={`h-3.5 w-3.5 ${speakingId === m.id ? 'animate-pulse' : ''}`} /> {speakingId === m.id ? 'Đang đọc' : 'Nghe'}
+                          <Volume2 className={`h-3.5 w-3.5 ${speakingId === m.id ? 'animate-pulse' : ''}`} /> {speakingId === m.id ? t('Đang đọc') : t('Nghe')}
                         </button>
                         {m.textVi && (
-                          <button type="button" aria-pressed={!!translated[m.id]} onClick={() => setTranslated((t) => ({ ...t, [m.id]: !t[m.id] }))} className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full text-[var(--text-secondary)] transition-colors hover:text-rose-600 ${focusRing}`}>
-                            <Languages className="h-3.5 w-3.5" /> {translated[m.id] ? 'Ẩn nghĩa' : 'Dịch nghĩa'}
+                          <button type="button" aria-pressed={!!translated[m.id]} onClick={() => setTranslated((prev) => ({ ...prev, [m.id]: !prev[m.id] }))} className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full text-[var(--text-secondary)] transition-colors hover:text-rose-600 ${focusRing}`}>
+                            <Languages className="h-3.5 w-3.5" /> {translated[m.id] ? t('Ẩn nghĩa') : t('Dịch nghĩa')}
                           </button>
                         )}
                       </div>
@@ -420,7 +424,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                       {m.feedback.correction && (
                         <p className="flex gap-2">
                           <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                          <span>Nói tự nhiên hơn: <strong>{m.feedback.correction}</strong></span>
+                          <span>{t('Nói tự nhiên hơn:')} <strong>{m.feedback.correction}</strong></span>
                         </p>
                       )}
                       {m.feedback.tip && <p className="mt-1 pl-6 text-xs">{m.feedback.tip}</p>}
@@ -431,7 +435,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
             })}
             {waiting && (
               <p role="status" className="inline-flex items-center gap-2 rounded-2xl bg-[var(--bg-muted)] px-4 py-3 text-sm text-[var(--text-secondary)]">
-                <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" /> {scenario.role} đang trả lời...
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" /> {t('{role} đang trả lời...', { role: scenario.role })}
               </p>
             )}
             {error && !waiting && (
@@ -439,7 +443,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
                 <button type="button" onClick={retry} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-rose-300 px-3 font-bold ${focusRing}`}>
-                  <RotateCcw className="h-3.5 w-3.5" /> Thử lại
+                  <RotateCcw className="h-3.5 w-3.5" /> {t('Thử lại')}
                 </button>
               </div>
             )}
@@ -448,7 +452,7 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
 
           {conversation.suggestions.length > 0 && !waiting && (
             <div className="hide-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto border-t border-[var(--border)] px-4 py-2">
-              <span className="shrink-0 text-xs font-semibold text-[var(--text-muted)]">Gợi ý:</span>
+              <span className="shrink-0 text-xs font-semibold text-[var(--text-muted)]">{t('Gợi ý:')}</span>
               {conversation.suggestions.map((s) => (
                 <button
                   key={s.en}
@@ -488,8 +492,8 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 type="button"
                 onClick={record}
                 disabled={!speech.supported || speech.isTranscribing}
-                aria-label={speech.isRecording ? 'Dừng ghi âm' : 'Nói bằng micro'}
-                title={speech.supported ? undefined : 'Trình duyệt này không ghi âm được'}
+                aria-label={speech.isRecording ? t('Dừng ghi âm') : t('Nói bằng micro')}
+                title={speech.supported ? undefined : t('Trình duyệt này không ghi âm được')}
                 className={`flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-default disabled:opacity-40 ${focusRing} ${speech.isRecording ? 'animate-pulse bg-rose-600 text-white' : 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'}`}
               >
                 {speech.isRecording ? <Square className="h-5 w-5 fill-current" /> : <Mic className="h-6 w-6" />}
@@ -504,14 +508,14 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                     e.preventDefault();
                   }
                 }}
-                aria-label={`Câu trả lời của bạn bằng ${languagePhrase}`}
-                placeholder={`Nói hoặc gõ bằng ${languagePhrase}...`}
+                aria-label={t('Câu trả lời của bạn bằng {language}', { language: languagePhrase })}
+                placeholder={t('Nói hoặc gõ bằng {language}...', { language: languagePhrase })}
                 className="h-12 min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-4 text-[15px] text-[var(--text-primary)] focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
               />
               <button
                 type="submit"
                 disabled={!draft.trim() || waiting}
-                aria-label="Gửi"
+                aria-label={t('Gửi')}
                 className={`flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-default disabled:opacity-40 ${focusRing}`}
               >
                 <Send className="h-5 w-5" />
@@ -520,8 +524,8 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                 type="button"
                 onClick={voice.begin}
                 disabled={!speech.supported}
-                aria-label="Trò chuyện bằng giọng nói"
-                title="Nói chuyện rảnh tay với AI"
+                aria-label={t('Trò chuyện bằng giọng nói')}
+                title={t('Nói chuyện rảnh tay với AI')}
                 className={`flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-default disabled:opacity-40 ${focusRing}`}
               >
                 <AudioLines className="h-5 w-5" aria-hidden="true" />
@@ -536,15 +540,15 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
           <div className="hide-scrollbar space-y-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:rounded-[24px]">
           <div className={`${card} p-5`}>
             <h2 className="flex items-center justify-between text-sm font-bold text-[var(--text-primary)]">
-              Nhiệm vụ <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs text-[var(--brand-text)]">{conversation.goals.length}/3</span>
+              {t('Nhiệm vụ')} <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs text-[var(--brand-text)]">{conversation.goals.length}/3</span>
             </h2>
             <ul className="mt-3 space-y-2">
               {scenario.goals.map((goal, i) => {
                 const done = conversation.goals.includes(i);
                 return (
                   <li key={goal} className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm ${done ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'}`}>
-                    {done ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-label="Đã đạt" /> : <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-label="Chưa đạt" />}
-                    {goal}
+                    {done ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-label={t('Đã đạt')} /> : <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-label={t('Chưa đạt')} />}
+                    {t(goal)}
                   </li>
                 );
               })}
@@ -552,9 +556,9 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
           </div>
 
           <div className={`${card} p-5`}>
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">Từ vựng hữu ích</h2>
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">{t('Từ vựng hữu ích')}</h2>
             {conversation.words.length === 0 ? (
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">Từ hay sẽ hiện ở đây khi bạn trò chuyện.</p>
+              <p className="mt-2 text-sm text-[var(--text-secondary)]">{t('Từ hay sẽ hiện ở đây khi bạn trò chuyện.')}</p>
             ) : (
               <ul className="mt-3 space-y-2">
                 {conversation.words.map((w) => (
@@ -564,17 +568,17 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
                         {w.word} <span className="font-normal text-[var(--text-muted)]">{w.ipa}</span>
                       </p>
                       <p className="text-sm text-[var(--text-secondary)]">{w.meaning}</p>
-                      {saved[w.word] === 'error' && <p role="alert" className="text-xs text-rose-600">Chưa lưu được.</p>}
+                      {saved[w.word] === 'error' && <p role="alert" className="text-xs text-rose-600">{t('Chưa lưu được.')}</p>}
                     </div>
-                    <button type="button" onClick={() => speakText(w.word, language, 0.9)} aria-label={`Nghe ${w.word}`} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--bg-card)] ${focusRing}`}>
+                    <button type="button" onClick={() => speakText(w.word, language, 0.9)} aria-label={t('Nghe {word}', { word: w.word })} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--brand-text)] hover:bg-[var(--bg-card)] ${focusRing}`}>
                       <Volume2 className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => saveWord(w)}
                       disabled={saved[w.word] === 'saving' || saved[w.word] === 'saved'}
-                      aria-label={saved[w.word] === 'saved' ? `Đã lưu ${w.word}` : `Lưu ${w.word} vào Sổ tay`}
-                      title={saved[w.word] === 'saved' ? 'Đã lưu vào Sổ tay' : 'Lưu vào Sổ tay'}
+                      aria-label={saved[w.word] === 'saved' ? t('Đã lưu {word}', { word: w.word }) : t('Lưu {word} vào Sổ tay', { word: w.word })}
+                      title={saved[w.word] === 'saved' ? t('Đã lưu vào Sổ tay') : t('Lưu vào Sổ tay')}
                       className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-card)] disabled:cursor-default ${focusRing} ${saved[w.word] === 'saved' ? 'text-emerald-600' : 'text-[var(--text-secondary)]'}`}
                     >
                       {saved[w.word] === 'saving' ? <Loader2 className="h-4 w-4 animate-spin" /> : saved[w.word] === 'saved' ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
@@ -589,10 +593,10 @@ export function ConversationSession({ scenario, onExit }: { scenario: Scenario; 
 
           <div className={`${card} shrink-0 space-y-1.5 p-3`}>
             <button type="button" onClick={() => { voice.end(); setFinished(true); }} disabled={spokenTurns(conversation) === 0} aria-describedby={spokenTurns(conversation) === 0 ? 'finish-hint' : undefined} className={`${primaryButton} w-full`}>
-              Kết thúc và xem tổng kết
+              {t('Kết thúc và xem tổng kết')}
             </button>
             {spokenTurns(conversation) === 0 && (
-              <p id="finish-hint" className="text-center text-xs font-semibold text-[var(--text-secondary)]">Trả lời ít nhất một câu để xem tổng kết.</p>
+              <p id="finish-hint" className="text-center text-xs font-semibold text-[var(--text-secondary)]">{t('Trả lời ít nhất một câu để xem tổng kết.')}</p>
             )}
           </div>
         </aside>

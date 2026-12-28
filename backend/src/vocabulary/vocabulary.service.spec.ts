@@ -80,14 +80,68 @@ describe('VocabularyService - Custom Vocabulary Bulk', () => {
     });
   };
 
-  it('a review updates the word already saved instead of adding a copy', async () => {
-    const row = { id: 3, word: 'success', stage: 1 };
+  // a saved word's schedule fields, as the database holds them
+  const saved = (extra: Record<string, unknown> = {}) => ({
+    id: 3, word: 'success', stage: 1, status: 'new', intervalDays: 1,
+    fsrsState: 0, fsrsDifficulty: 0, fsrsStability: 0, fsrsReps: 0, fsrsLapses: 0,
+    fsrsElapsedDays: 0, fsrsScheduledDays: 0, fsrsLearningSteps: 0, lastReviewedAt: null as Date | null, nextReviewAt: null as Date | null,
+    ...extra,
+  });
+  const daysFromNow = (days: number) => new Date(Date.now() + days * 86400000);
+
+  it('a review updates the word already saved instead of adding a copy, through the scheduler', async () => {
+    const row = saved();
     reviewing([row]);
 
-    await service.recordWordLearning(1, { word: 'Success', stage: 3, intervalDays: 7, isCorrect: true });
+    await service.recordWordLearning(1, { word: 'Success', isCorrect: true });
 
     expect(customVocabRepo.create).not.toHaveBeenCalled();
-    expect(row).toMatchObject({ stage: 3, intervalDays: 7, status: 'learning' });
+    // a new word answered right starts its learning steps: it is due again within minutes, not days
+    expect(row).toMatchObject({ status: 'learning', fsrsState: 1, fsrsReps: 1 });
+    expect(row.nextReviewAt!.getTime() - Date.now()).toBeLessThan(15 * 60000);
+  });
+
+  it('an answer can be taken back with the snapshot the study call returned', async () => {
+    const row = saved({ fsrsState: 2, fsrsReps: 5, fsrsStability: 12, fsrsDifficulty: 5, fsrsScheduledDays: 12, status: 'learning', intervalDays: 12, stage: 3, lastReviewedAt: daysFromNow(-12), nextReviewAt: daysFromNow(-1) });
+    (customVocabRepo.findOne as any).mockResolvedValue(row);
+
+    const answered: any = await service.recordCustomWordStudy(1, 3, 1);
+    expect(row.fsrsState).toBe(3); // forgotten: relearning
+    expect(answered.previous).toMatchObject({ fsrsState: 2, fsrsReps: 5, stage: 3, status: 'learning' });
+
+    await service.undoCustomWordStudy(1, 3, JSON.parse(JSON.stringify(answered.previous)));
+    expect(row).toMatchObject({ fsrsState: 2, fsrsReps: 5, fsrsLapses: 0, fsrsScheduledDays: 12, stage: 3, intervalDays: 12 });
+    expect(row.nextReviewAt!.getTime()).toBeLessThan(Date.now());
+  });
+
+  it('refuses an undo snapshot that is incomplete or out of range', async () => {
+    (customVocabRepo.findOne as any).mockResolvedValue(saved());
+    await expect(service.undoCustomWordStudy(1, 3, { fsrsState: 9 })).rejects.toThrow();
+    await expect(service.undoCustomWordStudy(1, 3, null)).rejects.toThrow();
+    expect(customVocabRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('a right answer does not move a word that is not due yet', async () => {
+    const due = daysFromNow(40);
+    const row = saved({ fsrsState: 2, fsrsReps: 5, fsrsStability: 40, fsrsDifficulty: 5, fsrsScheduledDays: 40, status: 'mastered', intervalDays: 40, lastReviewedAt: daysFromNow(-1), nextReviewAt: due });
+    reviewing([row]);
+
+    const result = await service.recordWordLearning(1, { word: 'success', isCorrect: true });
+
+    expect(row.nextReviewAt).toBe(due);
+    expect(row.fsrsReps).toBe(5);
+    expect(customVocabRepo.save).not.toHaveBeenCalled();
+    expect(result.message).toMatch(/giữ nguyên/);
+  });
+
+  it('a mistake always counts, even for a word that is not due', async () => {
+    const row = saved({ fsrsState: 2, fsrsReps: 5, fsrsStability: 40, fsrsDifficulty: 5, fsrsScheduledDays: 40, status: 'mastered', intervalDays: 40, lastReviewedAt: daysFromNow(-1), nextReviewAt: daysFromNow(40) });
+    reviewing([row]);
+
+    await service.recordWordLearning(1, { word: 'success', isCorrect: false });
+
+    expect(row).toMatchObject({ fsrsState: 3, fsrsLapses: 1, status: 'learning' }); // relearning
+    expect(row.nextReviewAt!.getTime() - Date.now()).toBeLessThan(15 * 60000);
   });
 
   it('should delete custom word if owned by user', async () => {

@@ -54,7 +54,7 @@ export function NotesSidebar({
 
   const content = (
     <aside
-      aria-label="Ngăn ghi chú và điều hướng"
+      aria-label={t('Ngăn ghi chú và điều hướng')}
       className="flex h-full w-[252px] shrink-0 flex-col border-r border-zinc-100 bg-white text-zinc-900"
     >
       {/* Header dọc: Sổ Tay trên 1 dòng, Segmented Ghi chú | Nghe lại full-width bên dưới */}
@@ -69,8 +69,8 @@ export function NotesSidebar({
               <button
                 type="button"
                 onClick={onToggleCollapse}
-                aria-label="Thu nhỏ ngăn ghi chú"
-                title="Thu nhỏ"
+                aria-label={t('Thu nhỏ ngăn ghi chú')}
+                title={t('Thu nhỏ')}
                 className={`hidden h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-800 lg:flex ${focusRing}`}
               >
                 <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
@@ -79,7 +79,7 @@ export function NotesSidebar({
             <button
               type="button"
               onClick={onCloseMobile}
-              aria-label="Đóng thanh bên"
+              aria-label={t('Đóng thanh bên')}
               className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 lg:hidden ${focusRing}`}
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -87,7 +87,7 @@ export function NotesSidebar({
           </div>
         </div>
 
-        <div role="tablist" aria-label="Chế độ sổ tay" className="grid w-full grid-cols-2 rounded-lg bg-zinc-100 p-0.5">
+        <div role="tablist" aria-label={t('Chế độ sổ tay')} className="grid w-full grid-cols-2 rounded-lg bg-zinc-100 p-0.5">
           <button
             type="button"
             role="tab"
@@ -100,7 +100,7 @@ export function NotesSidebar({
               tab === 'notes' ? 'bg-white text-rose-600 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
             } ${focusRing}`}
           >
-            Ghi chú
+            {t('Ghi chú')}
           </button>
           <button
             type="button"
@@ -114,7 +114,7 @@ export function NotesSidebar({
               tab === 'audio' ? 'bg-white text-rose-600 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
             } ${focusRing}`}
           >
-            Nghe lại{audioCount > 0 ? ` (${audioCount})` : ''}
+            {t('Nghe lại')}{audioCount > 0 ? ` (${audioCount})` : ''}
           </button>
         </div>
       </div>
@@ -122,9 +122,9 @@ export function NotesSidebar({
       {/* Scrollable body */}
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-2.5 py-3.5">
         {/* Ngăn ghi chú */}
-        <section aria-label="Ngăn ghi chú">
+        <section aria-label={t('Ngăn ghi chú')}>
           <h2 className="mb-1.5 px-2 text-[11.5px] font-semibold uppercase tracking-wider text-zinc-400">
-            Ngăn ghi chú
+            {t('Ngăn ghi chú')}
           </h2>
           <ul className="space-y-0.5">
             {DRAWERS.map((d) => {
@@ -147,7 +147,7 @@ export function NotesSidebar({
                     } ${focusRing}`}
                   >
                     <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-rose-600' : 'text-zinc-400'}`} />
-                    <span className="min-w-0 flex-1 truncate">{d.label}</span>
+                    <span className="min-w-0 flex-1 truncate">{t(d.label)}</span>
                     <span className={`tabular-nums text-[12px] ${active ? 'text-rose-600' : 'text-zinc-400'}`}>
                       {counts[d.id]}
                     </span>
@@ -159,9 +159,9 @@ export function NotesSidebar({
         </section>
 
         {/* Mẫu ghi nhanh (gọn nhẹ) */}
-        <section aria-label="Mẫu ghi nhanh">
+        <section aria-label={t('Mẫu ghi nhanh')}>
           <h2 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            Mẫu ghi nhanh
+            {t('Mẫu ghi nhanh')}
           </h2>
           <ul>
             {QUICK_TEMPLATES.map((tpl) => (
@@ -175,7 +175,7 @@ export function NotesSidebar({
                   className={`group flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-rose-600 ${focusRing}`}
                 >
                   <span className="text-slate-400 transition-colors group-hover:text-rose-500">+</span>
-                  <span className="truncate">{tpl.label}</span>
+                  <span className="truncate">{t(tpl.label)}</span>
                 </button>
               </li>
             ))}
@@ -188,9 +188,9 @@ export function NotesSidebar({
         {totalCount > 0 && (
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-semibold text-zinc-500">Đã ghi nhớ</span>
+              <span className="font-semibold text-zinc-500">{t('Đã ghi nhớ')}</span>
               <span className="font-bold tabular-nums text-zinc-800">
-                {masteredCount} / {totalCount} trang
+                {t('{mastered} / {total} trang', { mastered: masteredCount, total: totalCount })}
               </span>
             </div>
             <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-200">
@@ -216,7 +216,7 @@ export function NotesSidebar({
           } ${focusRing}`}
         >
           <Sparkles className="h-4 w-4 text-rose-600" aria-hidden="true" />
-          <span>Ôn nhanh trước thi</span>
+          <span>{t('Ôn nhanh trước thi')}</span>
         </button>
       </div>
     </aside>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="podShell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#BE123C"/>
+      <stop offset="65%" stop-color="#9F1239"/>
+      <stop offset="100%" stop-color="#580C20"/>
+    </linearGradient>
+    <linearGradient id="creamTrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#EAD8C5"/>
+    </linearGradient>
+    <linearGradient id="brassWheel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="50%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Contestant inside curved pod (facing right) -->
+  <g transform="translate(120, 118)">
+    <!-- Head & Hair -->
+    <circle cx="8" cy="-42" r="22" fill="#FCD5B5"/>
+    <path d="M-14,-44 C-14,-66 26,-68 28,-46 C22,-54 -2,-54 -14,-44 Z" fill="#2A1519"/>
+    <circle cx="17" cy="-42" r="2.5" fill="#1F1215"/>
+    <!-- Scholar Shirt / Scarf -->
+    <path d="M-16,-18 Q8,-22 24,-10 L26,20 L-18,20 Z" fill="#FFFDF9"/>
+    <path d="M-8,-18 L18,-14 L12,-4 L-12,-6 Z" fill="#FBBF24"/>
+
+    <!-- Curved Pod Shell (Burgundy & Cream) -->
+    <path d="M-64,-22 C-58,48 -18,62 44,58 C66,56 76,34 70,12 L34,14 C24,28 -18,28 -30,-20 Z" fill="url(#podShell)" stroke="#FDE047" stroke-width="3.5"/>
+    <path d="M-56,-14 C-46,36 -12,48 48,44" fill="none" stroke="url(#creamTrim)" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- Bronze Undercarriage & Wheels -->
+    <rect x="-42" y="54" width="88" height="10" rx="5" fill="url(#brassWheel)"/>
+    <circle cx="-26" cy="70" r="14" fill="url(#brassWheel)" stroke="#451A03" stroke-width="2.5"/>
+    <circle cx="-26" cy="70" r="5" fill="#451A03"/>
+    <circle cx="32" cy="70" r="14" fill="url(#brassWheel)" stroke="#451A03" stroke-width="2.5"/>
+    <circle cx="32" cy="70" r="5" fill="#451A03"/>
+  </g>
+</svg>

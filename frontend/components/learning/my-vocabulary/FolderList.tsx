@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   BookOpen,
   Check,
   FileSpreadsheet,
   FolderPlus,
+  Gamepad2,
   MoreVertical,
   Pencil,
   Play,
@@ -161,8 +163,8 @@ export function FolderList({
     setCreatingPack(pack.name);
     try {
       await onQuickCreateFolder({
-        name: pack.name,
-        description: pack.description,
+        name: t(pack.name),
+        description: t(pack.description),
         color: pack.color,
       });
       setAddedPacks((prev) => new Set(prev).add(pack.name));
@@ -182,11 +184,18 @@ export function FolderList({
                 {t('Từ vựng của tôi')}
               </h1>
               <span className="hidden shrink-0 rounded-full bg-white/80 px-3 py-1 text-[13px] font-semibold tabular-nums text-zinc-600 ring-1 ring-rose-100 sm:inline-flex">
-                {totalWords} từ · {folders.length} thư mục
+                {t('{words} từ · {folders} thư mục', { words: totalWords, folders: folders.length })}
               </span>
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5">
+              <Link
+                href="/vocabulary/review"
+                className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-semibold text-[#8C2332] transition-colors hover:bg-rose-50 ${focusRing}`}
+              >
+                <Gamepad2 className="h-4 w-4 text-[#8C2332]" aria-hidden="true" />
+                <span>{t('Chơi game')}</span>
+              </Link>
               {onImportExcel && (
                 <button
                   type="button"
@@ -234,7 +243,7 @@ export function FolderList({
                 onClick={() => onSelect('unassigned')}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-[13px] font-semibold text-rose-700 hover:bg-rose-100 ${focusRing}`}
               >
-                {unassignedCount} từ chưa phân loại
+                {t('{n} từ chưa phân loại', { n: unassignedCount })}
               </button>
             )}
           </div>
@@ -394,7 +403,7 @@ export function FolderList({
 
                     <div className="flex items-center gap-1.5">
                       <span className="rounded-full bg-zinc-100 px-3 py-0.5 text-[13px] font-semibold tabular-nums text-zinc-600">
-                        {folder.wordCount} từ
+                        {t('{n} từ', { n: folder.wordCount })}
                       </span>
                       <div className="relative">
                         <button
@@ -450,7 +459,7 @@ export function FolderList({
                       {folder.name}
                     </h3>
                     <p className="mt-1 text-[13px] text-zinc-500">
-                      {updatedDate ? `Cập nhật ${updatedDate}` : 'Mới tạo'}
+                      {updatedDate ? t('Cập nhật {date}', { date: updatedDate }) : t('Mới tạo')}
                       {folder.wordCount > 0 && (
                         <>
                           {' · '}
@@ -511,7 +520,7 @@ export function FolderList({
                   {t('+ Thêm thư mục mới')}
                 </span>
                 <span className="text-[13px] text-zinc-500">
-                  Tạo chủ đề mới để sắp xếp từ vựng gọn gàng
+                  {t('Tạo chủ đề mới để sắp xếp từ vựng gọn gàng')}
                 </span>
               </button>
             )}
@@ -525,7 +534,7 @@ export function FolderList({
           showStarterPacks &&
           folders.length < 4 &&
           availablePacks.length > 0 && (
-            <section aria-label="Gợi ý bộ từ mẫu" className="space-y-2.5 pt-1">
+            <section aria-label={t('Gợi ý bộ từ mẫu')} className="space-y-2.5 pt-1">
               <h3 className="text-[13px] font-bold uppercase tracking-wider text-zinc-500">
                 {t('Gợi ý bộ từ mẫu để bắt đầu nhanh')}
               </h3>
@@ -542,9 +551,9 @@ export function FolderList({
                         <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${pack.badgeClass}`}>
                           {pack.tag}
                         </span>
-                        <p className="mt-1 text-[15px] font-bold text-zinc-900">{pack.name}</p>
+                        <p className="mt-1 text-[15px] font-bold text-zinc-900">{t(pack.name)}</p>
                         <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-zinc-500">
-                          {pack.description}
+                          {t(pack.description)}
                         </p>
                       </div>
                       <button
@@ -562,7 +571,7 @@ export function FolderList({
                         ) : (
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        <span>{isAdded ? 'Đã thêm' : isBusy ? 'Đang thêm...' : 'Thêm'}</span>
+                        <span>{isAdded ? t('Đã thêm') : isBusy ? t('Đang thêm...') : t('Thêm')}</span>
                       </button>
                     </div>
                   );

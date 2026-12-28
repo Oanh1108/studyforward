@@ -15,6 +15,7 @@ import {
 import type { StudyNote } from '@/lib/notesApi';
 import type { NoteCategory } from '@/lib/notesFilter';
 import { toast } from '@/lib/toastStore';
+import { useT } from '@/lib/i18n/useT';
 import {
   DRAWERS,
   QUICK_TEMPLATES,
@@ -55,6 +56,7 @@ export function NoteEditorCanvas({
   onCreateBlank,
   onApplyTemplate,
 }: NoteEditorCanvasProps) {
+  const t = useT();
   const [addingTag, setAddingTag] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
   const [copied, setCopied] = useState(false);
@@ -64,9 +66,9 @@ export function NoteEditorCanvas({
       <main className="hidden flex-1 flex-col items-center justify-center bg-white p-8 text-center md:flex">
         <div className="w-full max-w-xl space-y-4">
           <div className="space-y-1.5">
-            <p className="text-[18px] font-bold text-zinc-900">Chọn một trang để bắt đầu viết</p>
+            <p className="text-[18px] font-bold text-zinc-900">{t('Chọn một trang để bắt đầu viết')}</p>
             <p className="mx-auto max-w-md text-[14px] leading-relaxed text-zinc-500">
-              Ghi chú ngắn gọn bẫy ngữ pháp, collocation và ví dụ phát âm để ôn nhanh trước khi thi.
+              {t('Ghi chú ngắn gọn bẫy ngữ pháp, collocation và ví dụ phát âm để ôn nhanh trước khi thi.')}
             </p>
           </div>
           <button
@@ -74,7 +76,7 @@ export function NoteEditorCanvas({
             onClick={onCreateBlank}
             className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-rose-600 px-5 text-[14px] font-bold text-white transition-colors hover:bg-rose-700 ${focusRing}`}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" /> Tạo trang ghi chú mới
+            <Plus className="h-4 w-4" aria-hidden="true" /> {t('Tạo trang ghi chú mới')}
           </button>
           {onApplyTemplate && (
             <div className="flex flex-wrap items-center justify-center gap-2 pt-2 xl:flex-nowrap">
@@ -85,7 +87,7 @@ export function NoteEditorCanvas({
                   onClick={() => onApplyTemplate(tpl)}
                   className={`cursor-pointer whitespace-nowrap rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[12.5px] font-medium text-zinc-600 transition-colors hover:border-rose-300 hover:bg-rose-50/50 hover:text-rose-600 ${focusRing}`}
                 >
-                  + {tpl.label}
+                  + {t(tpl.label)}
                 </button>
               ))}
             </div>
@@ -128,10 +130,10 @@ export function NoteEditorCanvas({
     try {
       await navigator.clipboard.writeText(parts.join('\n\n'));
       setCopied(true);
-      toast.success('Đã sao chép nội dung ghi chú');
+      toast.success(t('Đã sao chép nội dung ghi chú'));
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      toast.error('Không sao chép được nội dung.');
+      toast.error(t('Không sao chép được nội dung.'));
     }
   };
 
@@ -147,21 +149,21 @@ export function NoteEditorCanvas({
           <button
             type="button"
             onClick={onBackMobile}
-            aria-label="Quay lại danh sách"
+            aria-label={t('Quay lại danh sách')}
             className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 md:hidden ${focusRing}`}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <select
-            aria-label="Chọn ngăn ghi chú"
+            aria-label={t('Chọn ngăn ghi chú')}
             value={category}
             onChange={(e) => onChangeCategory(e.target.value as NoteCategory)}
             className={`h-8 cursor-pointer rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 text-[13px] font-semibold text-zinc-700 outline-none focus:border-rose-300 ${focusRing}`}
           >
             {DRAWERS.filter((d) => d.id !== 'all').map((d) => (
               <option key={d.id} value={d.id}>
-                {d.label}
+                {t(d.label)}
               </option>
             ))}
           </select>
@@ -173,7 +175,7 @@ export function NoteEditorCanvas({
                 saveStatus === 'saving' ? 'animate-pulse bg-amber-400' : 'bg-emerald-500'
               }`}
             />
-            {saveStatus === 'saving' ? 'Đang lưu...' : 'Đã lưu tự động'}
+            {saveStatus === 'saving' ? t('Đang lưu...') : t('Đã lưu tự động')}
           </span>
         </div>
 
@@ -182,8 +184,8 @@ export function NoteEditorCanvas({
             type="button"
             onClick={() => onChangeDoc((prev) => ({ ...prev, pinned: !prev.pinned }))}
             aria-pressed={doc.pinned}
-            aria-label={doc.pinned ? 'Bỏ ghim' : 'Ghim trang'}
-            title={doc.pinned ? 'Bỏ ghim' : 'Ghim lên đầu'}
+            aria-label={doc.pinned ? t('Bỏ ghim') : t('Ghim trang')}
+            title={doc.pinned ? t('Bỏ ghim') : t('Ghim lên đầu')}
             className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${
               doc.pinned ? 'bg-amber-50 text-amber-500' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
             } ${focusRing}`}
@@ -194,8 +196,8 @@ export function NoteEditorCanvas({
           <button
             type="button"
             onClick={() => void copyPlain()}
-            aria-label="Sao chép ghi chú"
-            title="Sao chép"
+            aria-label={t('Sao chép ghi chú')}
+            title={t('Sao chép')}
             className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 ${focusRing}`}
           >
             {copied ? <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
@@ -204,8 +206,8 @@ export function NoteEditorCanvas({
           <button
             type="button"
             onClick={onDelete}
-            aria-label="Xóa trang ghi chú"
-            title="Xóa trang"
+            aria-label={t('Xóa trang ghi chú')}
+            title={t('Xóa trang')}
             className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-rose-50 hover:text-rose-600 ${focusRing}`}
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -217,7 +219,7 @@ export function NoteEditorCanvas({
             className={`ml-1 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[13px] font-bold text-zinc-800 transition-colors hover:border-rose-300 hover:text-rose-600 ${focusRing}`}
           >
             <Sparkles className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />
-            <span className="hidden sm:inline">Ôn thẻ này</span>
+            <span className="hidden sm:inline">{t('Ôn thẻ này')}</span>
           </button>
         </div>
       </header>
@@ -252,7 +254,7 @@ export function NoteEditorCanvas({
                       tags: prev.tags.filter((t) => t !== tag),
                     }))
                   }
-                  aria-label={`Xóa tag ${tag}`}
+                  aria-label={t('Xóa tag {tag}', { tag })}
                   className="cursor-pointer rounded-full text-zinc-400 hover:text-zinc-800"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -269,7 +271,7 @@ export function NoteEditorCanvas({
                   value={tagDraft}
                   onChange={(e) => setTagDraft(e.target.value)}
                   onBlur={() => setAddingTag(false)}
-                  placeholder="tên tag..."
+                  placeholder={t('tên tag...')}
                   className="h-7 w-28 rounded-full border border-rose-300 bg-white px-3 text-[12.5px] text-zinc-800 outline-none"
                 />
               </form>
@@ -279,7 +281,7 @@ export function NoteEditorCanvas({
                 onClick={() => setAddingTag(true)}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-zinc-200 px-3 py-1 text-[12.5px] font-semibold text-zinc-500 transition-colors hover:border-rose-300 hover:text-rose-600"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tag
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {t('Tag')}
               </button>
             )}
           </div>
@@ -290,34 +292,34 @@ export function NoteEditorCanvas({
             value={doc.title}
             maxLength={120}
             onChange={(e) => onChangeDoc((prev) => ({ ...prev, title: e.target.value }))}
-            placeholder="Tiêu đề trang ghi chú..."
-            aria-label="Tiêu đề trang ghi chú"
+            placeholder={t('Tiêu đề trang ghi chú...')}
+            aria-label={t('Tiêu đề trang ghi chú')}
             className="w-full bg-transparent text-[32px] font-bold leading-tight tracking-tight text-zinc-900 outline-none placeholder:text-zinc-300"
           />
 
           {/* Quick Block Inserter — chỉ giữ 1 đường kẻ mảnh bên dưới */}
           <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 pb-3.5">
-            <span className="mr-1 text-[12.5px] font-semibold text-zinc-400">Chèn khối:</span>
+            <span className="mr-1 text-[12.5px] font-semibold text-zinc-400">{t('Chèn khối:')}</span>
             <button
               type="button"
               onClick={() => addBlock('trap')}
               className={`cursor-pointer rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-1.5 text-[12.5px] font-semibold text-zinc-700 transition-colors hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-800 ${focusRing}`}
             >
-              + Bẫy hay gặp
+              {t('+ Bẫy hay gặp')}
             </button>
             <button
               type="button"
               onClick={() => addBlock('example')}
               className={`cursor-pointer rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-1.5 text-[12.5px] font-semibold text-zinc-700 transition-colors hover:border-rose-300 hover:bg-rose-50/50 hover:text-rose-600 ${focusRing}`}
             >
-              + Ví dụ + Phát âm
+              {t('+ Ví dụ + Phát âm')}
             </button>
             <button
               type="button"
               onClick={() => addBlock('tip')}
               className={`cursor-pointer rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-1.5 text-[12.5px] font-semibold text-zinc-700 transition-colors hover:border-sky-300 hover:bg-sky-50/70 hover:text-sky-800 ${focusRing}`}
             >
-              + Mẹo nghe
+              {t('+ Mẹo nghe')}
             </button>
           </div>
 
@@ -350,8 +352,8 @@ export function NoteEditorCanvas({
             rows={10}
             value={doc.body}
             onChange={(e) => onChangeDoc((prev) => ({ ...prev, body: e.target.value }))}
-            placeholder="Viết ghi chú mở rộng, giải thích ngữ cảnh hoặc câu tự đặt..."
-            aria-label="Nội dung ghi chú"
+            placeholder={t('Viết ghi chú mở rộng, giải thích ngữ cảnh hoặc câu tự đặt...')}
+            aria-label={t('Nội dung ghi chú')}
             className="w-full resize-none bg-transparent text-[15.5px] leading-[1.75] text-zinc-800 outline-none placeholder:text-zinc-300"
           />
         </div>

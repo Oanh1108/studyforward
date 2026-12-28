@@ -33,10 +33,10 @@ function DeskScene() {
       {/* window */}
       <rect x="214" y="18" width="86" height="62" rx="6" fill="var(--lp-card)" opacity=".85" />
       <path d="M257 18v62M214 49h86" stroke="var(--lp-line)" strokeWidth="3" />
-      <circle cx="236" cy="34" r="7" fill="#ffd84d" />
+      <circle cx="236" cy="34" r="7" fill="#e5d3a6" />
       {/* plant */}
-      <path d="M30 112c-8-12-6-26 2-34 4 12 4 22-2 34zM36 112c2-16 12-26 24-28-2 14-10 24-24 28z" fill="#3f9a6e" />
-      <path d="M24 110h24l-3 18H27z" fill="#c9784f" />
+      <path d="M30 112c-8-12-6-26 2-34 4 12 4 22-2 34zM36 112c2-16 12-26 24-28-2 14-10 24-24 28z" fill="#7f8c6a" />
+      <path d="M24 110h24l-3 18H27z" fill="#b58d72" />
       {/* chair back */}
       <rect x="58" y="72" width="20" height="66" rx="9" fill="var(--lp-ink2)" opacity=".5" />
       {/* torso */}

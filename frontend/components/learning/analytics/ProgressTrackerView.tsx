@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { userStatsApi, ActivityHistoryItem } from '@/lib/userStatsApi';
 import { placementTestApi, PlacementTestResult } from '@/lib/placementTestApi';
+import { useAuth } from '@/lib/authContext';
+import { UI_LOCALE } from '@/lib/i18n';
+import { useT } from '@/lib/i18n/useT';
 import { ActiveTab } from '../types';
 import { ActivityHeatmap } from './ActivityHeatmap';
 
@@ -21,6 +24,8 @@ export function ProgressTrackerView({
 }: {
   onNavigate?: (tab: ActiveTab) => void;
 }) {
+  const { currentLanguage } = useAuth();
+  const t = useT();
   const [history, setHistory] = useState<ActivityHistoryItem[]>([]);
   const [testHistory, setTestHistory] = useState<PlacementTestResult[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,26 +135,26 @@ export function ProgressTrackerView({
 
   const milestones = [
     {
-      label: 'Bước chân đầu tiên',
-      desc: 'Học ít nhất 1 ngày',
+      label: t('Bước chân đầu tiên'),
+      desc: t('Học ít nhất 1 ngày'),
       current: allTimeTotals.days,
       target: 1,
     },
     {
-      label: 'Tích lũy 100 từ vựng',
-      desc: 'Ôn tập ngắt quãng và trò chơi từ vựng',
+      label: t('Tích lũy 100 từ vựng'),
+      desc: t('Ôn tập ngắt quãng và trò chơi từ vựng'),
       current: allTimeTotals.words,
       target: 100,
     },
     {
-      label: '300 phút tập trung',
-      desc: 'Tương đương 5 giờ học thực tế',
+      label: t('300 phút tập trung'),
+      desc: t('Tương đương 5 giờ học thực tế'),
       current: allTimeTotals.minutes,
       target: 300,
     },
     {
-      label: 'Kiểm tra năng lực',
-      desc: 'Hoàn thành 1 bài Placement Test',
+      label: t('Kiểm tra năng lực'),
+      desc: t('Hoàn thành 1 bài Placement Test'),
       current: testHistory.length,
       target: 1,
     },
@@ -165,10 +170,10 @@ export function ProgressTrackerView({
           </div>
           <div>
             <h2 className="text-2xl font-black text-[var(--text-primary)] tracking-tight">
-              Theo dõi Tiến độ
+              {t('Theo dõi Tiến độ')}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              Thống kê từ thời gian học và bài tập thực tế — mục tiêu tối thiểu 25 phút/ngày.
+              {t('Thống kê từ thời gian học và bài tập thực tế — mục tiêu tối thiểu 25 phút/ngày.')}
             </p>
           </div>
         </div>
@@ -176,9 +181,9 @@ export function ProgressTrackerView({
         <div className="flex bg-[var(--bg-card)] border border-[var(--border)] p-1 rounded-xl self-start sm:self-auto shadow-xs">
           {(
             [
-              { id: 'week', label: '7 Ngày' },
-              { id: 'month', label: '30 Ngày' },
-              { id: 'all', label: 'Tất cả' },
+              { id: 'week', label: t('7 Ngày') },
+              { id: 'month', label: t('30 Ngày') },
+              { id: 'all', label: t('Tất cả') },
             ] as const
           ).map((tab) => (
             <button
@@ -202,15 +207,15 @@ export function ProgressTrackerView({
         <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-blue-500" /> Thời gian học
+              <Clock className="w-4 h-4 text-blue-500" /> {t('Thời gian học')}
             </span>
             <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-              /{targetMinutesTotal}p
+              {t('/{target}p', { target: targetMinutesTotal })}
             </span>
           </div>
           <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
             {stats.minutes}{' '}
-            <span className="text-sm font-semibold text-[var(--text-muted)]">phút</span>
+            <span className="text-sm font-semibold text-[var(--text-muted)]">{t('phút')}</span>
           </div>
           <div className="h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
             <div
@@ -225,7 +230,7 @@ export function ProgressTrackerView({
         <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-emerald-500" /> Từ vựng đã ôn
+              <Layers className="w-4 h-4 text-emerald-500" /> {t('Từ vựng đã ôn')}
             </span>
             <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
               /{targetWordsTotal}
@@ -233,7 +238,7 @@ export function ProgressTrackerView({
           </div>
           <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
             {stats.words}{' '}
-            <span className="text-sm font-semibold text-[var(--text-muted)]">từ</span>
+            <span className="text-sm font-semibold text-[var(--text-muted)]">{t('từ')}</span>
           </div>
           <div className="h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
             <div
@@ -248,7 +253,7 @@ export function ProgressTrackerView({
         <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5">
-              <Star className="w-4 h-4 text-amber-500" /> Điểm XP thu được
+              <Star className="w-4 h-4 text-amber-500" /> {t('Điểm XP thu được')}
             </span>
           </div>
           <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
@@ -256,14 +261,14 @@ export function ProgressTrackerView({
             <span className="text-sm font-semibold text-[var(--text-muted)]">XP</span>
           </div>
           <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-            Tích lũy từ bài học & ôn tập
+            {t('Tích lũy từ bài học & ôn tập')}
           </div>
         </div>
 
         <div className="bg-[var(--bg-card)] border border-[var(--border)] p-4 md:p-5 rounded-2xl shadow-xs space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-rose-500" /> Độ đều đặn
+              <Flame className="w-4 h-4 text-rose-500" /> {t('Độ đều đặn')}
             </span>
             <span className="text-[11px] font-black text-rose-500 tabular-nums">
               {consistencyPct}%
@@ -272,7 +277,7 @@ export function ProgressTrackerView({
           <div className="text-2xl md:text-3xl font-black tabular-nums text-[var(--text-primary)]">
             {stats.days}{' '}
             <span className="text-sm font-semibold text-[var(--text-muted)]">
-              / {totalDaysInRange} ngày
+              {t('/ {total} ngày', { total: totalDaysInRange })}
             </span>
           </div>
           <div className="h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
@@ -296,7 +301,7 @@ export function ProgressTrackerView({
             <div className="flex items-center gap-2">
               <Award className="w-5 h-5 text-amber-500" />
               <h3 className="font-bold text-base text-[var(--text-primary)]">
-                Cột mốc chinh phục
+                {t('Cột mốc chinh phục')}
               </h3>
             </div>
             <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
@@ -353,10 +358,10 @@ export function ProgressTrackerView({
             </div>
             <div>
               <h3 className="font-bold text-lg text-[var(--text-primary)]">
-                Lịch sử đánh giá năng lực
+                {t('Lịch sử đánh giá năng lực')}
               </h3>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Trình độ hiển thị dựa trên kết quả bài kiểm tra thực tế.
+                {t('Trình độ hiển thị dựa trên kết quả bài kiểm tra thực tế.')}
               </p>
             </div>
           </div>
@@ -366,17 +371,17 @@ export function ProgressTrackerView({
             onClick={() => window.open('/placement-test', '_blank')}
             className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-xs transition-colors cursor-pointer"
           >
-            Làm bài kiểm tra mới
+            {t('Làm bài kiểm tra mới')}
           </button>
         </div>
 
         {testHistory.length === 0 ? (
           <div className="bg-[var(--bg-subtle)] rounded-2xl p-6 text-center space-y-2">
             <p className="text-sm font-bold text-[var(--text-primary)]">
-              Chưa có bài đánh giá năng lực nào
+              {t('Chưa có bài đánh giá năng lực nào')}
             </p>
             <p className="text-xs text-[var(--text-secondary)]">
-              Làm bài test nhanh để biết chính xác trình độ hiện tại (Từ vựng, Ngữ pháp, Đọc hiểu) và đo sự tiến bộ sau mỗi tuần.
+              {t('Làm bài test nhanh để biết chính xác trình độ hiện tại (Từ vựng, Ngữ pháp, Đọc hiểu) và đo sự tiến bộ sau mỗi tuần.')}
             </p>
           </div>
         ) : (
@@ -388,19 +393,19 @@ export function ProgressTrackerView({
               >
                 <div>
                   <div className="font-bold text-base text-[var(--text-primary)]">
-                    Trình độ ước tính:{' '}
+                    {t('Trình độ ước tính:')}{' '}
                     <span className="text-indigo-600 dark:text-indigo-400">
                       {test.estimatedLevel}
                     </span>
                   </div>
                   <div className="text-xs text-[var(--text-secondary)] mt-1">
-                    Ngày thi: {new Date(test.createdAt).toLocaleDateString('vi-VN')}
+                    {t('Ngày thi:')} {new Date(test.createdAt).toLocaleDateString(UI_LOCALE[currentLanguage])}
                   </div>
                 </div>
                 <div className="flex gap-5">
                   <div className="text-center">
                     <div className="text-[10px] text-[var(--text-muted)] font-bold uppercase">
-                      Từ vựng
+                      {t('Từ vựng')}
                     </div>
                     <div className="font-black text-emerald-600 tabular-nums">
                       {test.vocabScore}
@@ -408,7 +413,7 @@ export function ProgressTrackerView({
                   </div>
                   <div className="text-center">
                     <div className="text-[10px] text-[var(--text-muted)] font-bold uppercase">
-                      Ngữ pháp
+                      {t('Ngữ pháp')}
                     </div>
                     <div className="font-black text-amber-600 tabular-nums">
                       {test.grammarScore}
@@ -416,7 +421,7 @@ export function ProgressTrackerView({
                   </div>
                   <div className="text-center">
                     <div className="text-[10px] text-[var(--text-muted)] font-bold uppercase">
-                      Đọc hiểu
+                      {t('Đọc hiểu')}
                     </div>
                     <div className="font-black text-blue-600 tabular-nums">
                       {test.readingScore}

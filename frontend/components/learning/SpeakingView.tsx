@@ -46,6 +46,7 @@ interface Data {
 
 export function SpeakingView() {
   useSuppressTetMusic(true);
+  const t = useT();
   const { currentLanguage } = useAuth();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,9 +60,9 @@ export function SpeakingView() {
         stats: stats.stats,
       });
     } catch (err) {
-      setError(errorMessage(err, 'Không tải được dữ liệu luyện nói.'));
+      setError(errorMessage(err, t('Không tải được dữ liệu luyện nói.')));
     }
-  }, [currentLanguage]);
+  }, [currentLanguage, t]);
 
   useEffect(() => {
     // loading data on mount; state is only set after the requests resolve
@@ -73,13 +74,13 @@ export function SpeakingView() {
     return (
       <div role="alert" className={`${card} mx-auto max-w-md p-8 text-center`}>
         <p className="font-semibold text-rose-600 dark:text-rose-400">{error}</p>
-        <button onClick={load} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Thử lại</button>
+        <button onClick={load} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">{t('Thử lại')}</button>
       </div>
     );
   }
   if (!data || data.language !== currentLanguage) {
     return (
-      <div className="flex justify-center p-12" role="status" aria-label="Đang tải">
+      <div className="flex justify-center p-12" role="status" aria-label={t('Đang tải')}>
         <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
       </div>
     );
@@ -121,7 +122,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
   const count = Math.min(choice.count, available);
 
   // said once per empty choice; moving to another one takes the old notice away instead of stacking them
-  const emptyNotice = available === 0 ? `Chưa có câu ở ${topic} (${level}). Hãy chọn chủ đề/trình độ khác hoặc bấm AI tạo thêm câu.` : null;
+  const emptyNotice = available === 0 ? t('Chưa có câu ở {topic} ({level}). Hãy chọn chủ đề/trình độ khác hoặc bấm AI tạo thêm câu.', { topic: t(topic), level }) : null;
   useEffect(() => {
     if (!emptyNotice) return;
     toast.warning(emptyNotice);
@@ -147,7 +148,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
       });
       router.push(`/speaking/session/${session.id}`);
     } catch (err) {
-      toast.error(errorMessage(err, 'Không tạo được phiên luyện.'));
+      toast.error(errorMessage(err, t('Không tạo được phiên luyện.')));
       setBusy(null);
     }
   };
@@ -159,15 +160,15 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
       await onReload();
       toast.success(res.message);
     } catch (err) {
-      toast.error(errorMessage(err, 'Chưa tạo thêm được câu.'));
+      toast.error(errorMessage(err, t('Chưa tạo thêm được câu.')));
     } finally {
       setBusy(null);
     }
   };
 
   const modes = [
-    { id: 'read', title: 'Đọc câu mẫu', Icon: Volume2 },
-    { id: 'translate', title: `Dịch nói Việt → ${LANGUAGE_LABEL[language] ?? 'ngoại ngữ'}`, Icon: Languages },
+    { id: 'read', title: t('Đọc câu mẫu'), Icon: Volume2 },
+    { id: 'translate', title: t('Dịch nói Việt → {lang}', { lang: t(LANGUAGE_LABEL[language] ?? 'ngoại ngữ') }), Icon: Languages },
   ];
 
   return (
@@ -180,7 +181,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
               {t('Phòng luyện nói AI')}
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">
-              Chủ đề đang chọn: <strong className="text-[var(--brand-text)]">{topic}</strong> · {available} câu khả dụng
+              {t('Chủ đề đang chọn:')} <strong className="text-[var(--brand-text)]">{t(topic)}</strong> · {t('{n} câu khả dụng', { n: available })}
             </p>
           </div>
 
@@ -193,7 +194,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--brand)]/25 bg-[var(--brand-light)]/70 px-3.5 text-xs sm:text-sm font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)] disabled:opacity-50 cursor-pointer"
               >
                 {busy === 'seed' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
-                AI tạo thêm câu
+                {t('AI tạo thêm câu')}
               </button>
             )}
             <button
@@ -203,10 +204,10 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 text-sm font-bold text-[var(--on-brand)] shadow-sm hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
               {busy === 'start' ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-label="Đang tạo" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-label={t('Đang tạo')} />
               ) : (
                 <>
-                  Bắt đầu luyện <ArrowRight className="h-4 w-4" aria-hidden />
+                  {t('Bắt đầu luyện')} <ArrowRight className="h-4 w-4" aria-hidden />
                 </>
               )}
             </button>
@@ -215,7 +216,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
 
         {/* Inline Mode + Level + Count Bar */}
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <div role="group" aria-label="Chế độ luyện" className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md">
+          <div role="group" aria-label={t('Chế độ luyện')} className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md">
             {modes.map((m) => {
               const selected = mode === m.id;
               return (
@@ -237,7 +238,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
             })}
           </div>
 
-          <div role="group" aria-label="Trình độ" className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md">
+          <div role="group" aria-label={t('Trình độ')} className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md">
             {LEVELS.map((l) => {
               const cnt = countOf(topic, l);
               const selected = level === l;
@@ -247,7 +248,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
                   key={l}
                   type="button"
                   aria-pressed={selected}
-                  title={empty ? 'Chưa có câu hỏi ở trình độ này' : undefined}
+                  title={empty ? t('Chưa có câu hỏi ở trình độ này') : undefined}
                   onClick={() => set({ level: l })}
                   className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
                     selected
@@ -264,8 +265,8 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
           </div>
 
           <div className="flex items-center gap-2 sm:ml-auto">
-            <span className="text-xs font-semibold text-zinc-400">Số câu:</span>
-            <div role="group" aria-label="Số câu mỗi lượt" className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md">
+            <span className="text-xs font-semibold text-zinc-400">{t('Số câu:')}</span>
+            <div role="group" aria-label={t('Số câu mỗi lượt')} className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)]/90 p-1 shadow-2xs backdrop-blur-md">
               {COUNTS.map((n) => {
                 const disabled = n !== 5 && available < n;
                 const selected = choice.count === n && !disabled;
@@ -282,7 +283,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
                         : 'text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
                     }`}
                   >
-                    {n} câu
+                    {t('{n} câu', { n })}
                   </button>
                 );
               })}
@@ -300,24 +301,24 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
               {t('Chọn chủ đề luyện nói')} <span className="ml-1 text-sm font-semibold text-[var(--text-muted)]">({topics.length})</span>
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Chọn một chủ đề bên dưới để cập nhật số câu khả dụng theo trình độ {level}.
+              {t('Chọn một chủ đề bên dưới để cập nhật số câu khả dụng theo trình độ {level}.', { level })}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
-                const withSentences = topics.filter((t) => countOf(t, level) > 0 && t !== topic);
-                const candidates = withSentences.length > 0 ? withSentences : topics.filter((t) => t !== topic);
+                const withSentences = topics.filter((item) => countOf(item, level) > 0 && item !== topic);
+                const candidates = withSentences.length > 0 ? withSentences : topics.filter((item) => item !== topic);
                 if (candidates.length === 0) return;
                 const picked = candidates[Math.floor(Math.random() * candidates.length)];
                 set({ topic: picked });
               }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-bold text-[var(--brand-text)] transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-light)] cursor-pointer"
-              title="Chọn ngẫu nhiên một chủ đề để luyện"
+              title={t('Chọn ngẫu nhiên một chủ đề để luyện')}
             >
               <Shuffle className="h-3.5 w-3.5" aria-hidden />
-              Ngẫu nhiên
+              {t('Ngẫu nhiên')}
             </button>
             {topics.length > 12 && (
               <button
@@ -326,7 +327,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
                 aria-expanded={showAllTopics}
                 className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
               >
-                {showAllTopics ? 'Thu gọn' : `Xem tất cả (${topics.length})`}
+                {showAllTopics ? t('Thu gọn') : t('Xem tất cả ({n})', { n: topics.length })}
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAllTopics ? 'rotate-180' : ''}`} aria-hidden />
               </button>
             )}
@@ -337,16 +338,16 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
           {(() => {
             const base = showAllTopics ? topics : topics.slice(0, 12);
             const visible = showAllTopics || base.includes(topic) ? base : [...base.slice(0, 11), topic];
-            return visible.map((t) => {
-              const selected = topic === t;
-              const cnt = countOf(t, level);
-              const imgSrc = TOPIC_IMAGES[t] ?? '/images/speaking/intro.jpg';
+            return visible.map((topicName) => {
+              const selected = topic === topicName;
+              const cnt = countOf(topicName, level);
+              const imgSrc = TOPIC_IMAGES[topicName] ?? '/images/speaking/intro.jpg';
               return (
                 <button
-                  key={t}
+                  key={topicName}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => set({ topic: t })}
+                  onClick={() => set({ topic: topicName })}
                   className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all cursor-pointer hover:-translate-y-0.5 hover:shadow-md ${
                     selected
                       ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--on-brand)] ring-2 ring-[var(--brand)]/30 shadow-sm'
@@ -356,7 +357,7 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--bg-subtle)]">
                     <Image
                       src={imgSrc}
-                      alt={t}
+                      alt={t(topicName)}
                       width={320}
                       height={200}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -368,11 +369,11 @@ function Setup({ data, onReload }: { data: Data; onReload: () => Promise<void> }
                           : 'bg-black/65 text-white'
                       }`}
                     >
-                      {cnt} câu
+                      {t('{n} câu', { n: cnt })}
                     </span>
                   </div>
                   <div className="flex flex-1 items-center p-2.5 sm:p-3">
-                    <span className="line-clamp-2 text-xs sm:text-sm font-bold leading-snug">{t}</span>
+                    <span className="line-clamp-2 text-xs sm:text-sm font-bold leading-snug">{t(topicName)}</span>
                   </div>
                 </button>
               );

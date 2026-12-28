@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, Link2, Pause, Play, RotateCcw } from 'lucide-react';
+import { useT } from '@/lib/i18n/useT';
 import { formatClockMMSS, TIMER_PRESETS, type TimerPreset } from './types';
 
 interface PomodoroCenterProps {
@@ -41,6 +42,7 @@ export function PomodoroCenter({
   onChangeIntention,
   onApplyCustomVideo,
 }: PomodoroCenterProps) {
+  const t = useT();
   const [videoDraft, setVideoDraft] = useState(customVideoUrl);
 
   const submitVideo = (e: React.FormEvent) => {
@@ -56,7 +58,7 @@ export function PomodoroCenter({
       {/* Mode Switcher: làm mờ và ẩn mượt khi đang chạy hoặc bật Zen */}
       <div
         role="group"
-        aria-label="Chế độ đồng hồ"
+        aria-label={t('Chế độ đồng hồ')}
         className={`${glass} inline-flex flex-wrap items-center justify-center gap-1 rounded-full p-1 transition-all duration-300 ${
           running || zenMode ? 'pointer-events-none scale-95 opacity-0' : 'opacity-100'
         }`}
@@ -73,7 +75,7 @@ export function PomodoroCenter({
                 active ? 'bg-white text-zinc-950 shadow-sm' : 'text-white/75 hover:bg-white/10 hover:text-white'
               }`}
             >
-              {p.label}
+              {t(p.label)}
             </button>
           );
         })}
@@ -86,7 +88,7 @@ export function PomodoroCenter({
         }`}
       >
         <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
-        <span>Đang trong phiên tập trung</span>
+        <span>{t('Đang trong phiên tập trung')}</span>
       </div>
 
       {/* Đồng hồ đếm ngược dịu mắt */}
@@ -113,8 +115,8 @@ export function PomodoroCenter({
         value={intention}
         maxLength={100}
         onChange={(e) => onChangeIntention(e.target.value)}
-        placeholder="Hôm nay bạn muốn hoàn thành gì? (vd: Làm 40 câu Part 5)"
-        aria-label="Mục tiêu phiên học"
+        placeholder={t('Hôm nay bạn muốn hoàn thành gì? (vd: Làm 40 câu Part 5)')}
+        aria-label={t('Mục tiêu phiên học')}
         className="mt-3 w-full max-w-md border-b border-white/25 bg-transparent px-3 py-1.5 text-center text-sm font-medium text-white placeholder:text-white/55 focus:border-white/70 focus:outline-none sm:text-base"
       />
 
@@ -130,7 +132,7 @@ export function PomodoroCenter({
           }
         >
           {running ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
-          <span>{running ? 'Tạm dừng' : 'Bắt đầu'}</span>
+          <span>{running ? t('Tạm dừng') : t('Bắt đầu')}</span>
         </button>
 
         {!zenMode && (
@@ -138,23 +140,23 @@ export function PomodoroCenter({
             <button
               type="button"
               onClick={onReset}
-              aria-label="Đặt lại đồng hồ"
-              title="Đặt lại"
+              aria-label={t('Đặt lại đồng hồ')}
+              title={t('Đặt lại')}
               className={`${glass} inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-bold transition-colors hover:bg-white/20`}
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>Đặt lại</span>
+              <span>{t('Đặt lại')}</span>
             </button>
 
             {onQuickComplete && (
               <button
                 type="button"
                 onClick={onQuickComplete}
-                title="Hoàn thành nhanh và cộng phút vào mục tiêu ngày"
+                title={t('Hoàn thành nhanh và cộng phút vào mục tiêu ngày')}
                 className={`${glass} inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/20 hover:text-emerald-200`}
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                <span>Hoàn thành nhanh</span>
+                <span>{t('Hoàn thành nhanh')}</span>
               </button>
             )}
           </>
@@ -172,15 +174,15 @@ export function PomodoroCenter({
             type="url"
             value={videoDraft}
             onChange={(e) => setVideoDraft(e.target.value)}
-            placeholder="Dán link YouTube để đổi nền học..."
-            aria-label="Link YouTube nền học"
+            placeholder={t('Dán link YouTube để đổi nền học...')}
+            aria-label={t('Link YouTube nền học')}
             className="min-w-0 flex-1 bg-transparent text-xs text-white placeholder:text-white/50 focus:outline-none"
           />
           <button
             type="submit"
             className="shrink-0 cursor-pointer rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-zinc-950 hover:bg-white/90"
           >
-            Đổi nền
+            {t('Đổi nền')}
           </button>
         </form>
       )}

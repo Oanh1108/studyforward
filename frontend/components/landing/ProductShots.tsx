@@ -34,12 +34,13 @@ export default function ProductShots() {
   return (
     <section aria-labelledby="shots-title" className="relative isolate py-8 md:py-10">
       <div aria-hidden className="lp-mesh absolute inset-0 -z-10" />
-      <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
-        <div className="mb-10 md:mb-14">
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between md:gap-10">
-            <h2 id="shots-title" className="lp-h2 md:whitespace-nowrap">Giao diện thật, gọn và rõ việc cần làm.</h2>
-            <p className="max-w-md text-lg leading-relaxed text-[var(--lp-ink2)] md:pb-2">
-              Ảnh chụp từ ứng dụng. Tên người học và danh sách từ trong ảnh là dữ liệu mẫu.
+      <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+        <div className="mb-10 md:mb-12">
+          <p className="lp-eyebrow mb-2">Giao diện thực tế</p>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-10">
+            <h2 id="shots-title" className="lp-h2">Gọn gàng, rõ việc cần làm mỗi ngày.</h2>
+            <p className="max-w-md text-base leading-relaxed text-[var(--lp-ink2)]">
+              Ảnh chụp trực tiếp từ ứng dụng StudyForward (dữ liệu minh họa).
             </p>
           </div>
         </div>

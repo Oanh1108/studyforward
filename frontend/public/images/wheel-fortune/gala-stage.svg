@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="stageBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#17060D"/>
+      <stop offset="48%" stop-color="#330C1B"/>
+      <stop offset="100%" stop-color="#12040A"/>
+    </linearGradient>
+    <radialGradient id="topCrown" cx="0.5" cy="0.08" r="0.62">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.42"/>
+      <stop offset="42%" stop-color="#9F1239" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#17060D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorShine" cx="0.5" cy="0.82" r="0.5">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#9F1239" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brassArch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="45%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#stageBg)"/>
+
+  <!-- Spotlight Beams -->
+  <polygon points="480,-20 160,1080 540,1080" fill="#FDE68A" opacity="0.06"/>
+  <polygon points="1440,-20 1380,1080 1760,1080" fill="#FDE68A" opacity="0.06"/>
+  <polygon points="960,-40 620,1080 1300,1080" fill="#FBBF24" opacity="0.05"/>
+  <rect width="1920" height="1080" fill="url(#topCrown)"/>
+
+  <!-- Grand Marquee Arch -->
+  <path d="M180,1080 L180,340 Q960,-60 1740,340 L1740,1080" fill="none" stroke="#4E1025" stroke-width="58"/>
+  <path d="M180,1080 L180,340 Q960,-60 1740,340 L1740,1080" fill="none" stroke="url(#brassArch)" stroke-width="5"/>
+
+  <!-- Subtle Apricot & Peach Blossom Reliefs on Side Walls -->
+  <g fill="#FBBF24" opacity="0.16">
+    <circle cx="95" cy="240" r="14"/><circle cx="122" cy="222" r="10"/><circle cx="78" cy="268" r="11"/>
+    <circle cx="1825" cy="240" r="14"/><circle cx="1798" cy="222" r="10"/><circle cx="1842" cy="268" r="11"/>
+  </g>
+  <g fill="#FDA4AF" opacity="0.14">
+    <circle cx="110" cy="480" r="13"/><circle cx="84" cy="508" r="10"/>
+    <circle cx="1810" cy="480" r="13"/><circle cx="1836" cy="508" r="10"/>
+  </g>
+
+  <!-- Dark Reflective Stone Floor -->
+  <rect x="0" y="760" width="1920" height="320" fill="#100408"/>
+  <ellipse cx="960" cy="790" rx="760" ry="70" fill="#2A0B17" stroke="url(#brassArch)" stroke-width="3" opacity="0.7"/>
+  <rect width="1920" height="1080" fill="url(#floorShine)"/>
+</svg>

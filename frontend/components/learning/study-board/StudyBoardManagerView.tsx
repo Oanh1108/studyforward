@@ -18,6 +18,8 @@ import {
 import { studyBoardsApi } from '@/lib/studyBoardsApi';
 import { isTemplateKey, templateStorageKey } from '@/lib/studyBoardTemplates';
 import { Select } from '@/components/ui/Select';
+import { useAuth } from '@/lib/authContext';
+import { UI_LOCALE, type Vars } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/useT';
 import { BOARD_FILE_EXTENSION, BoardFileError, readBoardFile } from './boardFile';
 
@@ -52,18 +54,22 @@ const dotPaperStyle: React.CSSProperties = {
   backgroundSize: '16px 16px',
 };
 
-function formatRelativeBoardTime(iso: string): string {
+function formatRelativeBoardTime(
+  iso: string,
+  t: (key: string, vars?: Vars) => string,
+  locale: string,
+): string {
   const ts = new Date(iso).getTime();
   if (Number.isNaN(ts)) return iso;
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'Vừa xong';
+  if (diffSec < 60) return t('Vừa xong');
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 60) return t('{n} phút trước', { n: diffMin });
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} giờ trước`;
+  if (diffHour < 24) return t('{n} giờ trước', { n: diffHour });
   const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 7) return `${diffDay} ngày trước`;
-  return new Date(ts).toLocaleDateString('vi-VN');
+  if (diffDay < 7) return t('{n} ngày trước', { n: diffDay });
+  return new Date(ts).toLocaleDateString(locale);
 }
 
 function TemplatePreviewSvg({ id }: { id: QuickTemplate['id'] }) {
@@ -117,6 +123,7 @@ export function StudyBoardManagerView({
   onOpenBoard: (boardId: string) => void;
 }) {
   const t = useT();
+  const { currentLanguage } = useAuth();
   const [boards, setBoards] = useState<StudyBoardSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -197,7 +204,7 @@ export function StudyBoardManagerView({
       onOpenBoard(board.id);
     } catch (err) {
       console.error(err);
-      setNotice(err instanceof BoardFileError ? err.message : 'Không nhập được bảng. Hãy thử lại.');
+      setNotice(err instanceof BoardFileError ? err.message : t('Không nhập được bảng. Hãy thử lại.'));
     } finally {
       setImporting(false);
     }
@@ -215,7 +222,7 @@ export function StudyBoardManagerView({
       onOpenBoard(res.id);
     } catch (err) {
       console.error(err);
-      setNotice('Không tạo được bảng. Hãy thử lại.');
+      setNotice(t('Không tạo được bảng. Hãy thử lại.'));
     } finally {
       setIsCreating(false);
     }
@@ -225,7 +232,7 @@ export function StudyBoardManagerView({
     if (creatingTemplate) return;
     setCreatingTemplate(tpl.id);
     try {
-      const res = await studyBoardsApi.createBoard(tpl.name);
+      const res = await studyBoardsApi.createBoard(t(tpl.name));
       setBoards((prev) => [res, ...prev]);
       if (tpl.templateKey && isTemplateKey(tpl.templateKey)) {
         sessionStorage.setItem(templateStorageKey(res.id), tpl.templateKey);
@@ -233,7 +240,7 @@ export function StudyBoardManagerView({
       onOpenBoard(res.id);
     } catch (err) {
       console.error(err);
-      setNotice('Không tạo được bảng. Hãy thử lại.');
+      setNotice(t('Không tạo được bảng. Hãy thử lại.'));
     } finally {
       setCreatingTemplate(null);
     }
@@ -249,7 +256,7 @@ export function StudyBoardManagerView({
       if (sessionStorage.getItem('activeBoardId') === id) sessionStorage.removeItem('activeBoardId');
     } catch (err) {
       console.error(err);
-      setNotice('Không xóa được bảng. Bảng vẫn còn nguyên.');
+      setNotice(t('Không xóa được bảng. Bảng vẫn còn nguyên.'));
     }
   };
 
@@ -269,7 +276,7 @@ export function StudyBoardManagerView({
       setBoardToRename(null);
     } catch (err) {
       console.error(err);
-      setNotice('Không đổi được tên bảng. Hãy thử lại.');
+      setNotice(t('Không đổi được tên bảng. Hãy thử lại.'));
     } finally {
       setIsRenaming(false);
     }
@@ -281,14 +288,14 @@ export function StudyBoardManagerView({
     setNotice(null);
     try {
       const full = await studyBoardsApi.getBoard(board.id);
-      const created = await studyBoardsApi.createBoard(`${board.name} (Bản sao)`);
+      const created = await studyBoardsApi.createBoard(`${board.name} (${t('Bản sao')})`);
       if (full.data) {
         await studyBoardsApi.updateBoardData(created.id, full.data, created.version);
       }
       setBoards((prev) => [created, ...prev]);
     } catch (err) {
       console.error(err);
-      setNotice('Không nhân bản được bảng. Hãy thử lại.');
+      setNotice(t('Không nhân bản được bảng. Hãy thử lại.'));
     } finally {
       setDuplicatingId(null);
     }
@@ -315,8 +322,8 @@ export function StudyBoardManagerView({
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-[#FAFAFA] p-6">
         <div role="alert" className="w-full max-w-md space-y-4 rounded-3xl border border-zinc-200/80 bg-white p-8 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-zinc-900">Không tải được danh sách bảng</h2>
-          <p className="text-sm text-zinc-500">Các bảng của bạn không bị mất, chỉ là chưa kết nối được tới máy chủ.</p>
+          <h2 className="text-lg font-bold text-zinc-900">{t('Không tải được danh sách bảng')}</h2>
+          <p className="text-sm text-zinc-500">{t('Các bảng của bạn không bị mất, chỉ là chưa kết nối được tới máy chủ.')}</p>
           <button
             type="button"
             onClick={() => {
@@ -325,7 +332,7 @@ export function StudyBoardManagerView({
             }}
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-rose-700"
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Thử lại
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> {t('Thử lại')}
           </button>
         </div>
       </div>
@@ -342,7 +349,7 @@ export function StudyBoardManagerView({
               {t('Bảng học từ')}
             </h1>
             <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-zinc-600">
-              {boards.length} bảng
+              {t('{n} bảng', { n: boards.length })}
             </span>
           </div>
 
@@ -361,7 +368,7 @@ export function StudyBoardManagerView({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Xóa tìm kiếm"
+                  aria-label={t('Xóa tìm kiếm')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-0.5 text-zinc-400 hover:text-zinc-700"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -381,7 +388,7 @@ export function StudyBoardManagerView({
               type="button"
               disabled={importing}
               onClick={() => fileInput.current?.click()}
-              title={`Mở file bảng ${BOARD_FILE_EXTENSION} thành một bảng mới`}
+              title={t('Mở file bảng {ext} thành một bảng mới', { ext: BOARD_FILE_EXTENSION })}
               className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-60 sm:text-sm"
             >
               {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 text-zinc-500" />}
@@ -395,7 +402,7 @@ export function StudyBoardManagerView({
         {notice && (
           <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
             <span>{notice}</span>
-            <button type="button" onClick={() => setNotice(null)} aria-label="Đóng thông báo" className="cursor-pointer rounded-lg p-1 hover:bg-rose-100">
+            <button type="button" onClick={() => setNotice(null)} aria-label={t('Đóng thông báo')} className="cursor-pointer rounded-lg p-1 hover:bg-rose-100">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -408,14 +415,14 @@ export function StudyBoardManagerView({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm tên bảng vẽ..."
-            aria-label="Tìm tên bảng vẽ"
+            placeholder={t('Tìm tên bảng vẽ...')}
+            aria-label={t('Tìm tên bảng vẽ')}
             className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-8 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-100"
           />
         </div>
 
         {/* 2. Quick Start Template Strip */}
-        <section aria-label="Bắt đầu nhanh từ mẫu" className="space-y-3">
+        <section aria-label={t('Bắt đầu nhanh từ mẫu')} className="space-y-3">
           <h2 className="text-[13px] font-bold uppercase tracking-wider text-zinc-400">
             {t('Bắt đầu nhanh từ mẫu')}
           </h2>
@@ -441,7 +448,7 @@ export function StudyBoardManagerView({
                   </div>
                   <div className="px-3.5 py-2.5">
                     <p className="truncate text-xs font-bold text-zinc-800 transition-colors group-hover:text-rose-600 sm:text-sm">
-                      {tpl.name}
+                      {t(tpl.name)}
                     </p>
                   </div>
                 </button>
@@ -451,7 +458,7 @@ export function StudyBoardManagerView({
         </section>
 
         {/* 3. My Boards 3-Column Grid */}
-        <section aria-label="Bảng của tôi" className="space-y-3.5">
+        <section aria-label={t('Bảng của tôi')} className="space-y-3.5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-bold text-zinc-900 sm:text-lg">{t('Bảng của tôi')}</h2>
             <Select
@@ -461,7 +468,7 @@ export function StudyBoardManagerView({
                 { value: 'recent', label: t('Mới cập nhật') },
                 { value: 'az', label: t('Tên A–Z') },
               ]}
-              ariaLabel="Sắp xếp bảng"
+              ariaLabel={t('Sắp xếp bảng')}
               variant="filter"
               className="w-44 shrink-0 [&>button]:!h-9 [&>button]:!rounded-xl [&>button]:!border [&>button]:!border-zinc-200 [&>button]:!bg-white [&>button]:!text-xs [&>button]:!text-zinc-700 sm:[&>button]:!text-sm"
             />
@@ -473,9 +480,9 @@ export function StudyBoardManagerView({
                 <Search className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-zinc-900">Không tìm thấy bảng vẽ phù hợp</p>
+                <p className="text-sm font-bold text-zinc-900">{t('Không tìm thấy bảng vẽ phù hợp')}</p>
                 <p className="text-xs text-zinc-500">
-                  Không có bảng vẽ nào khớp với &ldquo;{searchQuery.trim()}&rdquo;.
+                  {t('Không có bảng vẽ nào khớp với "{query}".', { query: searchQuery.trim() })}
                 </p>
               </div>
               <button
@@ -483,7 +490,7 @@ export function StudyBoardManagerView({
                 onClick={() => setSearchQuery('')}
                 className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-rose-700"
               >
-                Xóa tìm kiếm
+                {t('Xóa tìm kiếm')}
               </button>
             </div>
           ) : (
@@ -491,7 +498,7 @@ export function StudyBoardManagerView({
               {visibleBoards.map((board) => {
                 const preview = board.thumbnailUrl || board.thumbnail || board.previewUrl;
                 const menuOpen = menuBoardId === board.id;
-                const fullDate = new Date(board.updatedAt).toLocaleString('vi-VN');
+                const fullDate = new Date(board.updatedAt).toLocaleString(UI_LOCALE[currentLanguage]);
 
                 return (
                   <div
@@ -503,7 +510,7 @@ export function StudyBoardManagerView({
                     <button
                       type="button"
                       onClick={() => onOpenBoard(board.id)}
-                      aria-label={`Mở bảng ${board.name}`}
+                      aria-label={t('Mở bảng {name}', { name: board.name })}
                       className="absolute inset-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
                     />
 
@@ -527,8 +534,10 @@ export function StudyBoardManagerView({
                           {board.name}
                         </h3>
                         <p title={fullDate} className="mt-1 text-xs text-zinc-500">
-                          Cập nhật {formatRelativeBoardTime(board.updatedAt)}
-                          {typeof board.noteCount === 'number' ? ` · ${board.noteCount} note` : ''}
+                          {t('Cập nhật {date}', {
+                            date: formatRelativeBoardTime(board.updatedAt, t, UI_LOCALE[currentLanguage]),
+                          })}
+                          {typeof board.noteCount === 'number' ? ` · ${t('{n} note', { n: board.noteCount })}` : ''}
                         </p>
                       </div>
 
@@ -539,8 +548,8 @@ export function StudyBoardManagerView({
                             e.stopPropagation();
                             setMenuBoardId(menuOpen ? null : board.id);
                           }}
-                          aria-label="Tùy chọn bảng"
-                          title="Tùy chọn bảng"
+                          aria-label={t('Tùy chọn bảng')}
+                          title={t('Tùy chọn bảng')}
                           aria-haspopup="menu"
                           aria-expanded={menuOpen}
                           className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
@@ -563,7 +572,7 @@ export function StudyBoardManagerView({
                               }}
                               className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
                             >
-                              <Copy className="h-3.5 w-3.5 text-zinc-500" /> Nhân bản
+                              <Copy className="h-3.5 w-3.5 text-zinc-500" /> {t('Nhân bản')}
                             </button>
                             <button
                               type="button"
@@ -575,7 +584,7 @@ export function StudyBoardManagerView({
                               }}
                               className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
                             >
-                              <Pencil className="h-3.5 w-3.5 text-zinc-500" /> Đổi tên
+                              <Pencil className="h-3.5 w-3.5 text-zinc-500" /> {t('Đổi tên')}
                             </button>
                             <button
                               type="button"
@@ -586,7 +595,7 @@ export function StudyBoardManagerView({
                               }}
                               className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50"
                             >
-                              <Trash2 className="h-3.5 w-3.5" /> Xóa
+                              <Trash2 className="h-3.5 w-3.5" /> {t('Xóa')}
                             </button>
                           </div>
                         )}
@@ -600,7 +609,7 @@ export function StudyBoardManagerView({
               <button
                 type="button"
                 onClick={() => setShowCreateModal(true)}
-                aria-label="Tạo bảng mới"
+                aria-label={t('Tạo bảng mới')}
                 className="group flex h-full min-h-[234px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 bg-[#FCFCFC] p-5 text-center transition-colors hover:border-rose-300 hover:bg-rose-50/40"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500 transition-colors group-hover:bg-rose-50 group-hover:text-rose-600">
@@ -625,7 +634,7 @@ export function StudyBoardManagerView({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Tạo bảng học từ mới"
+            aria-label={t('Tạo bảng học từ mới')}
             className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
             onClick={() => setShowCreateModal(false)}
           >
@@ -635,9 +644,9 @@ export function StudyBoardManagerView({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold text-zinc-900">Tạo bảng học từ mới</h2>
+                  <h2 className="text-lg font-bold text-zinc-900">{t('Tạo bảng học từ mới')}</h2>
                   <p className="mt-1 text-xs text-zinc-500 sm:text-sm">
-                    Đặt tên gợi nhớ để dễ quản lý các sơ đồ từ vựng.
+                    {t('Đặt tên gợi nhớ để dễ quản lý các sơ đồ từ vựng.')}
                   </p>
                 </div>
                 <button
@@ -652,7 +661,7 @@ export function StudyBoardManagerView({
                 <input
                   type="text"
                   autoFocus
-                  placeholder="Ví dụ: Sơ đồ từ vựng Business..."
+                  placeholder={t('Ví dụ: Sơ đồ từ vựng Business...')}
                   value={newBoardName}
                   onChange={(e) => setNewBoardName(e.target.value)}
                   className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-900 outline-none focus:border-rose-500 focus:bg-white"
@@ -663,14 +672,14 @@ export function StudyBoardManagerView({
                     onClick={() => setShowCreateModal(false)}
                     className="cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-600 hover:bg-zinc-100"
                   >
-                    Hủy bỏ
+                    {t('Hủy bỏ')}
                   </button>
                   <button
                     type="submit"
                     disabled={!newBoardName.trim() || isCreating}
                     className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Tạo & Mở bảng'}
+                    {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : t('Tạo & Mở bảng')}
                   </button>
                 </div>
               </form>
@@ -686,7 +695,7 @@ export function StudyBoardManagerView({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Đổi tên bảng"
+            aria-label={t('Đổi tên bảng')}
             className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
             onClick={() => setBoardToRename(null)}
           >
@@ -696,9 +705,9 @@ export function StudyBoardManagerView({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold text-zinc-900">Đổi tên bảng</h2>
+                  <h2 className="text-lg font-bold text-zinc-900">{t('Đổi tên bảng')}</h2>
                   <p className="mt-1 text-xs text-zinc-500 sm:text-sm">
-                    Nhập tên mới cho bảng học từ của bạn.
+                    {t('Nhập tên mới cho bảng học từ của bạn.')}
                   </p>
                 </div>
                 <button
@@ -723,14 +732,14 @@ export function StudyBoardManagerView({
                     onClick={() => setBoardToRename(null)}
                     className="cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-600 hover:bg-zinc-100"
                   >
-                    Hủy
+                    {t('Hủy')}
                   </button>
                   <button
                     type="submit"
                     disabled={!renameValue.trim() || isRenaming}
                     className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {isRenaming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Lưu tên'}
+                    {isRenaming ? <Loader2 className="h-4 w-4 animate-spin" /> : t('Lưu tên')}
                   </button>
                 </div>
               </form>
@@ -746,7 +755,7 @@ export function StudyBoardManagerView({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Xóa bảng học từ"
+            aria-label={t('Xóa bảng học từ')}
             className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
             onClick={() => setBoardToDelete(null)}
           >
@@ -754,9 +763,9 @@ export function StudyBoardManagerView({
               className="w-full max-w-sm space-y-4 rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-lg font-bold text-zinc-900">Xóa bảng này?</h3>
+              <h3 className="text-lg font-bold text-zinc-900">{t('Xóa bảng này?')}</h3>
               <p className="text-sm text-zinc-600">
-                Toàn bộ nội dung vẽ trên bảng <strong>{boardToDelete.name}</strong> sẽ bị xóa vĩnh viễn.
+                {t('Toàn bộ nội dung vẽ trên bảng {name} sẽ bị xóa vĩnh viễn.', { name: boardToDelete.name })}
               </p>
               <div className="flex justify-end gap-2.5 pt-2">
                 <button
@@ -764,14 +773,14 @@ export function StudyBoardManagerView({
                   onClick={() => setBoardToDelete(null)}
                   className="cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold text-zinc-600 hover:bg-zinc-100"
                 >
-                  Hủy
+                  {t('Hủy')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void confirmDeleteBoard()}
                   className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700"
                 >
-                  Xóa bảng
+                  {t('Xóa bảng')}
                 </button>
               </div>
             </div>

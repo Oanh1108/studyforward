@@ -16,7 +16,7 @@ import {
   ColumnMapping,
   ParsedExcelRow,
 } from '@/lib/excelHelper';
-import { applyEnrichment, buildImportPayload, pasteHeaders, pasteMapping } from '@/lib/excelImportLogic';
+import { applyEnrichment, buildImportPayload, pasteHeaders, pasteMappingFromRows } from '@/lib/excelImportLogic';
 import { ConfigureStep } from './ConfigureStep';
 import { PreviewStep } from './PreviewStep';
 import { DoneStep } from './DoneStep';
@@ -214,9 +214,8 @@ export function ExcelImportModal({
       // In paste mode, we assume no header by default unless it's a markdown table
       // Let's generate generic headers
       const maxCols = Math.max(...rows.map(r => r.length));
-      setHeaders(pasteHeaders(maxCols));
-
-      const defaultMapping = pasteMapping(maxCols);
+      const defaultMapping = pasteMappingFromRows(rows);
+      setHeaders(pasteHeaders(maxCols, defaultMapping));
       setMapping(defaultMapping);
       const parsed = parseRowsWithMapping(rows, defaultMapping, false); // false = no header in rows
       setParsedRows(parsed);
@@ -227,7 +226,7 @@ export function ExcelImportModal({
     setHeaders(firstRowHeaders);
 
     // Auto-detect columns for Excel
-    const detected = autoDetectColumns(firstRowHeaders);
+    const detected = autoDetectColumns(firstRowHeaders, rows.slice(1));
     setMapping(detected);
 
     // Generate initial parsed rows (true = has header)
@@ -246,7 +245,8 @@ export function ExcelImportModal({
   const handleMappingChange = (field: keyof ColumnMapping, columnIndex: number) => {
     const updated = { ...mapping, [field]: columnIndex };
     setMapping(updated);
-    const parsed = parseRowsWithMapping(rawSheetRows, updated, true);
+    // pasted text has no header row: treating it as one would drop the first word
+    const parsed = parseRowsWithMapping(rawSheetRows, updated, mode !== 'paste');
     setParsedRows(parsed);
   };
 

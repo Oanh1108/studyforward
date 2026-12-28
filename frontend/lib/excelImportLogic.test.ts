@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEnrichment, buildImportPayload, pasteHeaders, pasteMapping } from './excelImportLogic.ts';
+import { applyEnrichment, buildImportPayload, pasteHeaders, pasteMapping, pasteMappingFromRows } from './excelImportLogic.ts';
 
 const row = (extra: object = {}) => ({ rowNumber: 1, word: 'ladder', meaning: '', partOfSpeech: '', example: '', synonyms: [], antonyms: [], notes: '', isValid: false, validationError: 'Thiếu nghĩa', ...extra }) as never as Parameters<typeof applyEnrichment>[0];
 
@@ -60,4 +60,12 @@ test('the payload targets the chosen folder, or a new one named without outer sp
   assert.equal(fresh.duplicateStrategy, 'update');
   assert.equal(fresh.items[0].folderName, 'My list');
   assert.equal(fresh.items[1].folderName, 'Own');
+});
+
+test('pasted columns are recognised by content, not only by position', () => {
+  const m = pasteMappingFromRows([['Hallway', '/ˈhɔlˌweɪ/', '(n)', 'hành lang'], ['Fold', '/foʊld/', 'v', 'gấp, xếp']]);
+  assert.deepEqual([m.ipa, m.partOfSpeech, m.meaning, m.synonyms], [1, 2, 3, -1]);
+  // a table with no transcription or tag column keeps the old layout
+  const plain = pasteMappingFromRows([['ladder', 'thang'], ['rack', 'giá đỡ']]);
+  assert.deepEqual([plain.meaning, plain.ipa], [1, -1]);
 });

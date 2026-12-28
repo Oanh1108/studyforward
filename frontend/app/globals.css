@@ -453,32 +453,52 @@ input::-ms-clear {
    Tokens are scoped to .lp so nothing else in the app is affected.
    Signature marks: highlighter yellow (what to remember), red pen (corrections), indigo (brand actions).
    ===================================================================== */
-/* The landing page reads the site's own palette variables (set above, and replaced by a holiday), so it never drifts from the app. */
+/* The landing page uses a calm, cohesive Color Hunt editorial palette (Warm Cream & Muted Sage: #F7F4ED / #EDE9DF / #7F8C6A / #2F4F3E) so it stays understated and readable in both light and dark modes. */
 .lp {
-  --lp-paper: var(--bg-base);
-  --lp-card: var(--bg-card);
-  --lp-ink: var(--text-primary);
-  --lp-ink2: var(--text-secondary);
-  --lp-line: var(--border);
-  --lp-logo-blue: #4a79fc;
-  --lp-brand: var(--brand);
-  --lp-brand-hover: var(--brand-hover);
-  --lp-on-brand: var(--on-brand);
-  --lp-mark: var(--accent);
-  --lp-markink: var(--on-accent);
-  --lp-soft: var(--brand-light);
-  --lp-red: var(--mark-red);
-  --lp-ok: var(--ok-text);
-  --lp-band: var(--band);
-  --lp-band-ink: var(--band-ink);
-  --lp-wash-a: var(--wash-a);
-  --lp-wash-b: var(--wash-b);
+  --lp-paper: #f7f4ed;
+  --lp-card: #ffffff;
+  --lp-ink: #1c2621;
+  --lp-ink2: #5a655e;
+  --lp-line: #e3ddd2;
+  --lp-logo-blue: #2f4f3e;
+  --lp-brand: #2f4f3e;
+  --lp-brand-hover: #233c2f;
+  --lp-on-brand: #ffffff;
+  --lp-mark: #d8dfce;
+  --lp-markink: #1c2621;
+  --lp-soft: #ede9df;
+  --lp-red: #a64b4b;
+  --lp-ok: #3b6e52;
+  --lp-band: #23322a;
+  --lp-band-ink: #f5f2eb;
+  --lp-wash-a: rgba(127, 140, 106, 0.12);
+  --lp-wash-b: rgba(200, 180, 138, 0.14);
   background: var(--lp-paper);
   color: var(--lp-ink);
   font-family: var(--font-lp-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   /* entrance animations (scaled stamp, rotated sheet) may briefly poke past the edge; clip, not hidden, so sticky still works */
   overflow-x: clip;
+}
+.dark .lp {
+  --lp-paper: #141916;
+  --lp-card: #1c231f;
+  --lp-ink: #eef0ec;
+  --lp-ink2: #a6b0a9;
+  --lp-line: #2b352f;
+  --lp-logo-blue: #7f9a83;
+  --lp-brand: #7f9a83;
+  --lp-brand-hover: #93ad97;
+  --lp-on-brand: #111714;
+  --lp-mark: #334238;
+  --lp-markink: #eef0ec;
+  --lp-soft: #222a25;
+  --lp-red: #d47a7a;
+  --lp-ok: #6fb38d;
+  --lp-band: #0e1210;
+  --lp-band-ink: #e6eae4;
+  --lp-wash-a: rgba(127, 154, 131, 0.12);
+  --lp-wash-b: rgba(180, 165, 135, 0.08);
 }
 /* Login, register and password pages sit on the same washed backdrop. */
 .lp-auth {
@@ -524,19 +544,10 @@ input::-ms-clear {
   }
 }
 .lp-tet-shiny {
-  background: linear-gradient(110deg, var(--lp-brand) 30%, var(--lp-red) 50%, var(--lp-brand) 70%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: lp-tet-sweep 3.5s linear infinite;
+  color: var(--lp-ink2);
 }
 .dark .lp-tet-shiny {
-  background: linear-gradient(110deg, var(--lp-brand) 30%, var(--lp-mark) 50%, var(--lp-brand) 70%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--lp-ink2);
 }
 /* in-page anchors scroll smoothly, offset for the fixed header */
 .lp section[id] { scroll-margin-top: 72px; }
@@ -604,8 +615,8 @@ html.lp-redirecting .lp { visibility: hidden; animation: lp-unhide 0s 2.5s forwa
 @keyframes lp-eq { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 
 /* dictation sheet */
-.lp-sheet { transform: rotate(-1.4deg); box-shadow: 0 1px 0 var(--lp-line), 0 30px 60px -28px rgba(16, 24, 40, 0.35); }
-.dark .lp-sheet { box-shadow: 0 1px 0 var(--lp-line), 0 30px 70px -30px rgba(0, 0, 0, 0.7); }
+.lp-sheet { box-shadow: 0 1px 0 var(--lp-line), 0 24px 48px -28px rgba(28, 38, 33, 0.16); }
+.dark .lp-sheet { box-shadow: 0 1px 0 var(--lp-line), 0 24px 56px -28px rgba(0, 0, 0, 0.55); }
 .lp-ruled {
   background-image: repeating-linear-gradient(to bottom, transparent 0 39px, var(--lp-line) 39px 40px);
   background-position: 0 6px;

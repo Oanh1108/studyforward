@@ -14,6 +14,7 @@ import { YouTubeLesson } from '../listening/YouTubeLesson';
 import { PracticeSession } from './PracticeSession';
 import { SummaryPractice } from './SummaryPractice';
 import { focusRing } from './PracticeParts';
+import { useT } from '@/lib/i18n/useT';
 import { ToeicBrowser, type ToeicNav } from './ToeicBrowser';
 import { EnglishOnly } from '@/components/course/EnglishOnly';
 import { usePracticeProgress } from './usePracticeProgress';
@@ -37,20 +38,21 @@ const sanitizeSection = (raw: unknown): Section | undefined =>
   raw === 'toeic' || raw === 'youtube' || raw === 'summary' ? raw : undefined;
 
 function ResumeCard({ saved, onContinue, onForget }: { saved: ResumablePractice; onContinue: () => void; onForget: () => void }) {
+  const t = useT();
   const total = saved.state.queueIds.length;
   return (
-    <section aria-label="Bài đang luyện dở" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-[var(--brand)] bg-[var(--brand-light)] px-5 py-4">
+    <section aria-label={t('Bài đang luyện dở')} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-[var(--brand)] bg-[var(--brand-light)] px-5 py-4">
       <div className="min-w-0 flex-1 basis-56">
-        <p className="text-xs font-semibold text-[var(--brand-text)]">Đang luyện dở</p>
+        <p className="text-xs font-semibold text-[var(--brand-text)]">{t('Đang luyện dở')}</p>
         <p className="truncate text-sm font-bold text-[var(--text-primary)]">{saved.spec.title}</p>
         <p className="truncate text-xs text-[var(--text-secondary)]">
-          {saved.spec.subtitle} · câu {saved.state.index + 1}/{total}
+          {t('{subtitle} · câu {current}/{total}', { subtitle: saved.spec.subtitle ?? '', current: saved.state.index + 1, total })}
         </p>
       </div>
       <button type="button" onClick={onContinue} className={`inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] hover:brightness-95 ${focusRing}`}>
-        <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Tiếp tục
+        <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {t('Tiếp tục')}
       </button>
-      <button type="button" onClick={onForget} aria-label="Bỏ bài đang dở" className={`flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-card)] ${focusRing}`}>
+      <button type="button" onClick={onForget} aria-label={t('Bỏ bài đang dở')} className={`flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-card)] ${focusRing}`}>
         <X className="h-4 w-4" />
       </button>
     </section>
@@ -58,6 +60,7 @@ function ResumeCard({ saved, onContinue, onForget }: { saved: ResumablePractice;
 }
 
 export function DictationHub() {
+  const t = useT();
   useSuppressTetMusic(true);
   // before anything saved in this tab is read back: it may be another account's
   useState(() => typeof window !== 'undefined' && claimTabPractice(window.localStorage, window.sessionStorage));
@@ -140,8 +143,8 @@ export function DictationHub() {
           <header className="flex min-h-10 flex-wrap items-center justify-between gap-4">
             {/* Cụm trái: Tiêu đề + Khay chuyển chế độ Chép chính tả / Shadowing */}
             <div className="flex flex-wrap items-center gap-4">
-              <h1 className="text-2xl font-bold tracking-tight text-[#231F20]">Luyện nghe</h1>
-              <div role="tablist" aria-label="Chế độ luyện nghe" className="inline-flex h-10 items-center rounded-xl border border-[#E5CFD2] bg-[#EFE3E5]/80 p-1">
+              <h1 className="text-2xl font-bold tracking-tight text-[#231F20]">{t('Luyện nghe')}</h1>
+              <div role="tablist" aria-label={t('Chế độ luyện nghe')} className="inline-flex h-10 items-center rounded-xl border border-[#E5CFD2] bg-[#EFE3E5]/80 p-1">
                 {MODES.map(({ id, label, icon: Icon }) => {
                   const active = practiceMode === id;
                   return (
@@ -158,7 +161,7 @@ export function DictationHub() {
                         active ? 'bg-white text-[#8C2332] shadow-sm' : 'text-[#524345] hover:text-[#231F20]'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" /> {label}
+                      <Icon className="h-3.5 w-3.5" /> {id === 'dictation' ? t('Chép chính tả') : label}
                     </button>
                   );
                 })}
@@ -167,7 +170,7 @@ export function DictationHub() {
 
             {/* Cụm phải: Nguồn Đề TOEIC / YouTube + Dropdown năm */}
             <div className="flex flex-wrap items-center gap-2.5">
-              <div role="tablist" aria-label="Nguồn bài luyện nghe" className="inline-flex h-10 items-center rounded-xl border border-[#DFC7CA] bg-[#EAD6D8] p-1">
+              <div role="tablist" aria-label={t('Nguồn bài luyện nghe')} className="inline-flex h-10 items-center rounded-xl border border-[#DFC7CA] bg-[#EAD6D8] p-1">
                 {DICTATION_SOURCES.map(({ id, label, icon: Icon }) => {
                   const active = section === id;
                   return (
@@ -181,7 +184,7 @@ export function DictationHub() {
                         active ? 'bg-[#8C2332] text-white shadow-xs' : 'text-[#524345] hover:text-[#231F20]'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" /> {label}
+                      <Icon className="h-3.5 w-3.5" /> {id === 'toeic' ? t('Đề TOEIC') : label}
                     </button>
                   );
                 })}
@@ -190,8 +193,8 @@ export function DictationHub() {
                 <Select
                   value={activeYear ?? ''}
                   onChange={(val) => setToeicNav({ ...toeicNav, year: Number(val) })}
-                  options={years.map((y) => ({ value: y.year, label: `Năm ${y.year}` }))}
-                  ariaLabel="Năm"
+                  options={years.map((y) => ({ value: y.year, label: t('Năm {year}', { year: y.year }) }))}
+                  ariaLabel={t('Năm')}
                   variant="filter"
                   className="min-w-[120px] whitespace-nowrap [&>button]:!h-10 [&>button]:!min-h-10 [&>button]:!min-w-[120px] [&>button]:!whitespace-nowrap [&>button]:!rounded-xl [&>button]:!border-[#DFC7CA] [&>button]:!bg-[#EAD6D8] [&>button]:!text-[#231F20]"
                 />
@@ -202,7 +205,7 @@ export function DictationHub() {
 
         <div role="tabpanel">
           {section === 'toeic' && (
-            <EnglishOnly what="đề nghe chép">
+            <EnglishOnly what={t('đề nghe chép')}>
               <div className="space-y-5">
                 {resume && <ResumeCard saved={resume} onContinue={() => carryOn(resume)} onForget={forget} />}
                 <ToeicBrowser

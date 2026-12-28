@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useT } from '@/lib/i18n/useT';
 import { pathItemTarget, rememberPathTarget } from '@/lib/learningPathItem';
 import { ArrowRight, CheckCircle2, Compass, Layers, MessageCircle, Loader2, Sparkles, Target, TrendingUp, ArrowLeft } from 'lucide-react';
 import { learningPathsApi, LearningPath, LearningPathItem } from '@/lib/learningPathsApi';
@@ -100,6 +101,7 @@ const STARTER_SECTIONS: {
 
 export function LearningPathsView() {
   const router = useRouter();
+  const t = useT();
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [selectedPath, setSelectedPath] = useState<LearningPath | null>(null);
   const [mode, setMode] = useState<'list' | 'detail' | 'create'>('list');
@@ -148,7 +150,7 @@ export function LearningPathsView() {
       setSelectedPath(data);
       setMode('detail');
     } catch {
-      alert("Không thể tải lộ trình. Có thể nó đã bị xóa hoặc không có quyền truy cập.");
+      alert(t('Không thể tải lộ trình. Có thể nó đã bị xóa hoặc không có quyền truy cập.'));
     } finally {
       setLoading(false);
     }
@@ -165,7 +167,7 @@ export function LearningPathsView() {
       setMode('list');
       loadPaths();
     } catch {
-      alert("Lỗi khi tạo lộ trình.");
+      alert(t('Lỗi khi tạo lộ trình.'));
     }
   };
 
@@ -208,7 +210,7 @@ export function LearningPathsView() {
         await loadPathDetails(created.id);
       }
     } catch {
-      alert('Không thể tạo lộ trình mẫu lúc này.');
+      alert(t('Không thể tạo lộ trình mẫu lúc này.'));
     } finally {
       setCreatingTemplate(null);
     }
@@ -223,7 +225,7 @@ export function LearningPathsView() {
       setAddingSection(false);
       await loadPathDetails(pathId);
     } catch {
-      alert('Lỗi khi tạo phần học');
+      alert(t('Lỗi khi tạo phần học'));
     }
   };
 
@@ -240,7 +242,7 @@ export function LearningPathsView() {
       }
       await loadPathDetails(pathId);
     } catch {
-      alert('Không thể khởi tạo chặng học mẫu lúc này.');
+      alert(t('Không thể khởi tạo chặng học mẫu lúc này.'));
     } finally {
       setSeedingStarter(false);
     }
@@ -268,7 +270,7 @@ export function LearningPathsView() {
       setActiveSectionId(null);
       if (selectedPath) loadPathDetails(selectedPath.id);
     } catch {
-      alert("Lỗi khi thêm bài học");
+      alert(t('Lỗi khi thêm bài học'));
     }
   };
 
@@ -278,7 +280,7 @@ export function LearningPathsView() {
       setArmedItemId(null);
       if (selectedPath) loadPathDetails(selectedPath.id);
     } catch {
-      alert('Lỗi khi xóa bài học');
+      alert(t('Lỗi khi xóa bài học'));
     }
   };
 
@@ -288,7 +290,7 @@ export function LearningPathsView() {
       setArmedSectionId(null);
       if (selectedPath) loadPathDetails(selectedPath.id);
     } catch {
-      alert('Lỗi khi xóa phần học');
+      alert(t('Lỗi khi xóa phần học'));
     }
   };
 
@@ -299,7 +301,7 @@ export function LearningPathsView() {
       setMode('list');
       loadPaths();
     } catch {
-      alert('Lỗi khi xóa lộ trình');
+      alert(t('Lỗi khi xóa lộ trình'));
     }
   };
 
@@ -330,13 +332,13 @@ export function LearningPathsView() {
 
   const renderTypeLabel = (type: string) => {
     switch (type) {
-      case 'youtube': return 'Video YouTube';
-      case 'vocab': return 'Từ vựng';
-      case 'dictation': return 'Chép chính tả';
+      case 'youtube': return t('Video YouTube');
+      case 'vocab': return t('Từ vựng');
+      case 'dictation': return t('Chép chính tả');
       case 'shadowing': return 'Shadowing';
-      case 'communication': return 'Hội thoại AI';
-      case 'lesson': return 'Bài học khóa học';
-      default: return 'Khác';
+      case 'communication': return t('Hội thoại AI');
+      case 'lesson': return t('Bài học khóa học');
+      default: return t('Khác');
     }
   };
 
@@ -344,34 +346,34 @@ export function LearningPathsView() {
     return (
       <div className="max-w-2xl mx-auto space-y-6 animate-fade-up">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-black">Tạo lộ trình học mới</h2>
+          <h2 className="text-2xl font-black">{t('Tạo lộ trình học mới')}</h2>
           <button onClick={() => setMode('list')} className="p-2 hover:bg-[var(--bg-subtle)] rounded-full transition-colors"><IconClose /></button>
         </div>
         <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl p-6 space-y-4">
           <div>
-            <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">Tên lộ trình *</label>
-            <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="VD: Luyện nghe 30 ngày..." className="input w-full" />
+            <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">{t('Tên lộ trình *')}</label>
+            <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder={t('VD: Luyện nghe 30 ngày...')} className="input w-full" />
           </div>
           <div>
-            <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">Mô tả</label>
-            <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Chi tiết lộ trình..." className="input w-full h-24 resize-none" />
+            <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">{t('Mô tả')}</label>
+            <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder={t('Chi tiết lộ trình...')} className="input w-full h-24 resize-none" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">Mục tiêu (VD: TOEIC 600)</label>
+              <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">{t('Mục tiêu (VD: TOEIC 600)')}</label>
               <input type="text" value={goal} onChange={e => setGoal(e.target.value)} className="input w-full" />
             </div>
             <div>
-              <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">Trình độ dự kiến</label>
+              <label className="block text-sm font-bold text-[var(--text-secondary)] mb-1">{t('Trình độ dự kiến')}</label>
               <input type="text" value={expectedLevel} onChange={e => setExpectedLevel(e.target.value)} className="input w-full" />
             </div>
           </div>
           <div className="flex items-center gap-2 mt-4">
             <input type="checkbox" id="isPrivate" checked={isPrivate} onChange={e => setIsPrivate(e.target.checked)} className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600" />
-            <label htmlFor="isPrivate" className="text-sm font-medium">Bảo mật: Chỉ mình tôi có thể xem lộ trình này</label>
+            <label htmlFor="isPrivate" className="text-sm font-medium">{t('Bảo mật: Chỉ mình tôi có thể xem lộ trình này')}</label>
           </div>
           <button onClick={handleCreatePath} disabled={!title.trim()} className="btn-primary w-full py-3 rounded-xl font-bold mt-4">
-            Tạo lộ trình
+            {t('Tạo lộ trình')}
           </button>
         </div>
       </div>
@@ -393,7 +395,7 @@ export function LearningPathsView() {
         {/* Unified Hero Roadmap Card */}
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 shadow-xs md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button type="button" onClick={() => { setAddingSection(false); setMode('list'); }} aria-label="Quay lại" title="Quay lại" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+            <button type="button" onClick={() => { setAddingSection(false); setMode('list'); }} aria-label={t('Quay lại')} title={t('Quay lại')} className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
 
@@ -412,7 +414,7 @@ export function LearningPathsView() {
                   : 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-400'
               }`}
             >
-              {confirmDeletePath ? 'Bấm lần nữa để xóa' : 'Xóa lộ trình'}
+              {confirmDeletePath ? t('Bấm lần nữa để xóa') : t('Xóa lộ trình')}
             </button>
           </div>
 
@@ -423,18 +425,18 @@ export function LearningPathsView() {
                 {selectedPath.isPrivate && <IconLock className="h-5 w-5 shrink-0 text-slate-400" />}
               </h2>
               <p className="text-sm text-[var(--text-secondary)]">
-                {selectedPath.description || 'Thiết lập từng chặng học rõ ràng để chinh phục mục tiêu mỗi ngày.'}
+                {selectedPath.description || t('Thiết lập từng chặng học rõ ràng để chinh phục mục tiêu mỗi ngày.')}
               </p>
               {(selectedPath.goal || selectedPath.expectedLevel) && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {selectedPath.goal && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-light)] px-3 py-1 text-xs font-bold text-[var(--brand-text)]">
-                      <Target className="h-3.5 w-3.5" /> Mục tiêu: {selectedPath.goal}
+                      <Target className="h-3.5 w-3.5" /> {t('Mục tiêu: {goal}', { goal: selectedPath.goal })}
                     </span>
                   )}
                   {selectedPath.expectedLevel && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-muted)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-                      Trình độ: {selectedPath.expectedLevel}
+                      {t('Trình độ: {level}', { level: selectedPath.expectedLevel })}
                     </span>
                   )}
                 </div>
@@ -447,7 +449,7 @@ export function LearningPathsView() {
                 onClick={() => handleOpenItem(nextItem)}
                 className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--text-inverse)] shadow-sm transition-colors hover:bg-[var(--brand-hover)]"
               >
-                Học bài tiếp theo
+                {t('Học bài tiếp theo')}
                 <ArrowRight className="h-4 w-4" />
               </button>
             )}
@@ -455,9 +457,9 @@ export function LearningPathsView() {
 
           <div className="mt-5 border-t border-[var(--border)] pt-4">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-[var(--text-primary)]">Tiến độ chinh phục lộ trình</span>
+              <span className="text-sm font-bold text-[var(--text-primary)]">{t('Tiến độ chinh phục lộ trình')}</span>
               <span className="text-sm font-black text-[var(--brand-text)]">
-                {progressCompleted}/{progressTotal} bài ({progressPct}%)
+                {t('{done}/{total} bài ({pct}%)', { done: progressCompleted, total: progressTotal, pct: progressPct })}
               </span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-[var(--bg-muted)]">
@@ -469,13 +471,13 @@ export function LearningPathsView() {
             <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1.5 font-semibold">
                 <Layers className="h-3.5 w-3.5 text-[var(--brand)]" />
-                {sections.length} chặng học
+                {t('{n} chặng học', { n: sections.length })}
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                Đã xong {progressCompleted} bài
+                {t('Đã xong {n} bài', { n: progressCompleted })}
               </span>
-              {remainingCount > 0 && <span>Còn lại {remainingCount} bài để về đích</span>}
+              {remainingCount > 0 && <span>{t('Còn lại {n} bài để về đích', { n: remainingCount })}</span>}
             </div>
           </div>
         </div>
@@ -488,10 +490,10 @@ export function LearningPathsView() {
                 <Compass className="h-6 w-6" />
               </div>
               <h3 className="mt-4 text-lg font-extrabold text-[var(--text-primary)]">
-                Chia lộ trình thành các chặng nhỏ để dễ về đích
+                {t('Chia lộ trình thành các chặng nhỏ để dễ về đích')}
               </h3>
               <p className="mx-auto mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
-                Bạn có thể khởi tạo nhanh 3 chặng học tiêu chuẩn (Từ vựng · Nghe chép · Shadowing) hoặc tự thêm từng phần học theo ý muốn.
+                {t('Bạn có thể khởi tạo nhanh 3 chặng học tiêu chuẩn (Từ vựng · Nghe chép · Shadowing) hoặc tự thêm từng phần học theo ý muốn.')}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -501,14 +503,14 @@ export function LearningPathsView() {
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--text-inverse)] shadow-xs transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-60"
                 >
                   {seedingStarter ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                  {seedingStarter ? 'Đang khởi tạo...' : 'Khởi tạo nhanh 3 chặng học mẫu'}
+                  {seedingStarter ? t('Đang khởi tạo...') : t('Khởi tạo nhanh 3 chặng học mẫu')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddingSection(true)}
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-2.5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-text)]"
                 >
-                  <IconPlus className="h-4 w-4" /> Tự thêm phần học
+                  <IconPlus className="h-4 w-4" /> {t('Tự thêm phần học')}
                 </button>
               </div>
             </div>
@@ -555,17 +557,17 @@ export function LearningPathsView() {
                               <h3 className="truncate text-sm font-extrabold text-[var(--text-primary)]">{section.title}</h3>
                               {isSecActive && (
                                 <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-text)]">
-                                  Đang học
+                                  {t('Đang học')}
                                 </span>
                               )}
                               {isSecDone && (
                                 <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                                  Hoàn thành
+                                  {t('Hoàn thành')}
                                 </span>
                               )}
                             </div>
                             <p className="text-xs text-[var(--text-secondary)]">
-                              {secTotal === 0 ? 'Chưa có bài học' : `${secDone}/${secTotal} bài (${secPct}%)`}
+                              {secTotal === 0 ? t('Chưa có bài học') : t('{done}/{total} bài ({pct}%)', { done: secDone, total: secTotal, pct: secPct })}
                             </p>
                           </div>
                         </div>
@@ -584,7 +586,7 @@ export function LearningPathsView() {
                               : 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20'
                           }`}
                         >
-                          {armedSectionId === section.id ? 'Xóa?' : 'Xóa phần'}
+                          {armedSectionId === section.id ? t('Xóa?') : t('Xóa phần')}
                         </button>
                       </div>
                       {secTotal > 0 && (
@@ -624,7 +626,7 @@ export function LearningPathsView() {
                                   </span>
                                   {isNext && (
                                     <span className="rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--text-inverse)]">
-                                      Tiếp theo
+                                      {t('Tiếp theo')}
                                     </span>
                                   )}
                                 </div>
@@ -644,7 +646,7 @@ export function LearningPathsView() {
                                       : 'bg-[var(--brand-light)] text-[var(--brand-text)] hover:bg-[var(--brand)] hover:text-[var(--text-inverse)]'
                                   }`}
                                 >
-                                  Học
+                                  {t('Học')}
                                 </button>
                               )}
                               <button
@@ -662,7 +664,7 @@ export function LearningPathsView() {
                                     : 'text-[var(--text-muted)] hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-900/20'
                                 }`}
                               >
-                                {armedItemId === item.id ? 'Xóa?' : <IconClose className="h-3.5 w-3.5" />}
+                                {armedItemId === item.id ? t('Xóa?') : <IconClose className="h-3.5 w-3.5" />}
                               </button>
                             </div>
                           </div>
@@ -673,25 +675,25 @@ export function LearningPathsView() {
                       <div className="mt-auto">
                         {activeSectionId === section.id ? (
                           <div className="space-y-2.5 bg-[var(--bg-subtle)] p-3.5">
-                            <input type="text" value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} placeholder="Tên bài học..." className="input w-full py-1.5 text-sm" />
+                            <input type="text" value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} placeholder={t('Tên bài học...')} className="input w-full py-1.5 text-sm" />
                             <div className="flex gap-2">
                               <select value={newItemType} onChange={(e) => setNewItemType(e.target.value as LearningPathItem['type'])} className="input w-1/2 py-1.5 text-xs">
-                                <option value="youtube">Video YouTube</option>
-                                <option value="vocab">Từ vựng</option>
-                                <option value="dictation">Chép chính tả</option>
+                                <option value="youtube">{t('Video YouTube')}</option>
+                                <option value="vocab">{t('Từ vựng')}</option>
+                                <option value="dictation">{t('Chép chính tả')}</option>
                                 <option value="shadowing">Shadowing</option>
-                                <option value="communication">Hội thoại AI</option>
+                                <option value="communication">{t('Hội thoại AI')}</option>
                               </select>
-                              <input type="text" value={newItemRef} onChange={(e) => setNewItemRef(e.target.value)} placeholder="Link / ID..." className="input flex-1 py-1.5 text-xs" />
+                              <input type="text" value={newItemRef} onChange={(e) => setNewItemRef(e.target.value)} placeholder={t('Link / ID...')} className="input flex-1 py-1.5 text-xs" />
                             </div>
                             <div className="flex justify-end gap-2">
-                              <button onClick={() => setActiveSectionId(null)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--border)]">Hủy</button>
-                              <button onClick={() => handleCreateItem(section.id)} disabled={!newItemTitle.trim()} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm">Thêm bài</button>
+                              <button onClick={() => setActiveSectionId(null)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--border)]">{t('Hủy')}</button>
+                              <button onClick={() => handleCreateItem(section.id)} disabled={!newItemTitle.trim()} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm">{t('Thêm bài')}</button>
                             </div>
                           </div>
                         ) : (
                           <button onClick={() => setActiveSectionId(section.id)} className="flex w-full items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20">
-                            <IconPlus className="h-3.5 w-3.5" /> Thêm bài học mới
+                            <IconPlus className="h-3.5 w-3.5" /> {t('Thêm bài học mới')}
                           </button>
                         )}
                       </div>
@@ -705,7 +707,7 @@ export function LearningPathsView() {
           {addingSection ? (
             <div className="space-y-3 rounded-2xl border border-[var(--brand)]/40 bg-[var(--bg-card)] p-4 shadow-xs">
               <label htmlFor="new-section-title" className="block text-sm font-bold text-[var(--text-primary)]">
-                Tên phần học mới
+                {t('Tên phần học mới')}
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -719,7 +721,7 @@ export function LearningPathsView() {
                       handleCreateSection(selectedPath.id);
                     }
                   }}
-                  placeholder="Ví dụ: Chặng 1 - Ngữ pháp nền tảng..."
+                  placeholder={t('Ví dụ: Chặng 1 - Ngữ pháp nền tảng...')}
                   className="input flex-1 py-2 text-sm"
                   autoFocus
                 />
@@ -732,7 +734,7 @@ export function LearningPathsView() {
                     }}
                     className="rounded-xl px-4 py-2 text-sm font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                   >
-                    Hủy
+                    {t('Hủy')}
                   </button>
                   <button
                     type="button"
@@ -740,7 +742,7 @@ export function LearningPathsView() {
                     disabled={!newSectionTitle.trim()}
                     className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-bold text-[var(--text-inverse)] disabled:opacity-50"
                   >
-                    Tạo phần học
+                    {t('Tạo phần học')}
                   </button>
                 </div>
               </div>
@@ -751,7 +753,7 @@ export function LearningPathsView() {
                 onClick={() => setAddingSection(true)}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--border)] p-4 font-bold text-[var(--text-secondary)] transition-all hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/10"
               >
-                <IconPlus className="h-5 w-5" /> Thêm phần học mới
+                <IconPlus className="h-5 w-5" /> {t('Thêm phần học mới')}
               </button>
             )
           )}
@@ -765,11 +767,11 @@ export function LearningPathsView() {
     <div className="space-y-6 animate-fade-up">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-black text-[var(--text-primary)]">Lộ trình học của tôi</h2>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">Tự thiết kế con đường học tập hoặc lưu lại các lộ trình hay.</p>
+          <h2 className="text-2xl font-black text-[var(--text-primary)]">{t('Lộ trình học của tôi')}</h2>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">{t('Tự thiết kế con đường học tập hoặc lưu lại các lộ trình hay.')}</p>
         </div>
         <button onClick={() => setMode('create')} className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition-all flex items-center gap-2">
-          <IconPlus className="w-4 h-4" /> Tạo lộ trình
+          <IconPlus className="w-4 h-4" /> {t('Tạo lộ trình')}
         </button>
       </div>
 
@@ -780,10 +782,10 @@ export function LearningPathsView() {
         <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 md:p-8 space-y-6">
           <div>
             <h3 className="text-lg font-bold text-[var(--text-primary)]">
-              Chọn mục tiêu để khởi tạo lộ trình đầu tiên
+              {t('Chọn mục tiêu để khởi tạo lộ trình đầu tiên')}
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-              Bấm chọn nhanh một lộ trình gợi ý bên dưới hoặc bấm Tạo lộ trình ở góc trên.
+              {t('Bấm chọn nhanh một lộ trình gợi ý bên dưới hoặc bấm Tạo lộ trình ở góc trên.')}
             </p>
           </div>
 
@@ -819,14 +821,14 @@ export function LearningPathsView() {
 
                   <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs font-bold">
                     <span className="text-indigo-600 dark:text-indigo-400">
-                      Mục tiêu: {tpl.goal}
+                      {t('Mục tiêu: {goal}', { goal: tpl.goal })}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
                       {isBusy ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
                         <>
-                          Dùng lộ trình này <ArrowRight className="w-3.5 h-3.5" />
+                          {t('Dùng lộ trình này')} <ArrowRight className="w-3.5 h-3.5" />
                         </>
                       )}
                     </span>
@@ -846,11 +848,11 @@ export function LearningPathsView() {
                   <h3 className="text-lg font-bold group-hover:text-indigo-600 transition-colors line-clamp-1">{path.title}</h3>
                   {path.isPrivate && <IconLock className="w-4 h-4 text-slate-400 shrink-0 ml-2" />}
                 </div>
-                <p className="text-sm text-[var(--text-secondary)] line-clamp-2 mb-4 flex-1">{path.description || 'Không có mô tả'}</p>
+                <p className="text-sm text-[var(--text-secondary)] line-clamp-2 mb-4 flex-1">{path.description || t('Không có mô tả')}</p>
 
                 <div className="flex gap-2">
-                  {path.goal && <span className="px-2 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded text-xs font-bold">Mục tiêu: {path.goal}</span>}
-                  {path.expectedLevel && <span className="px-2 py-1 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded text-xs font-bold">Trình độ: {path.expectedLevel}</span>}
+                  {path.goal && <span className="px-2 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded text-xs font-bold">{t('Mục tiêu: {goal}', { goal: path.goal })}</span>}
+                  {path.expectedLevel && <span className="px-2 py-1 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded text-xs font-bold">{t('Trình độ: {level}', { level: path.expectedLevel })}</span>}
                 </div>
               </div>
             ))}
@@ -863,9 +865,9 @@ export function LearningPathsView() {
             return (
               <section className="bg-[var(--bg-card)] border border-[var(--border)] rounded-3xl p-6 space-y-4">
                 <div>
-                  <h3 className="text-lg font-extrabold text-[var(--text-primary)]">Khám phá thêm lộ trình gợi ý</h3>
+                  <h3 className="text-lg font-extrabold text-[var(--text-primary)]">{t('Khám phá thêm lộ trình gợi ý')}</h3>
                   <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                    Thêm nhanh lộ trình có sẵn kèm 3 chặng học chuẩn để mở rộng mục tiêu của bạn.
+                    {t('Thêm nhanh lộ trình có sẵn kèm 3 chặng học chuẩn để mở rộng mục tiêu của bạn.')}
                   </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -896,7 +898,7 @@ export function LearningPathsView() {
                         <div className="pt-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs font-bold">
                           <span className="text-indigo-600 dark:text-indigo-400">{tpl.goal}</span>
                           <span className="inline-flex items-center gap-1 text-[var(--text-primary)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
-                            {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <>Thêm lộ trình <ArrowRight className="w-3.5 h-3.5" /></>}
+                            {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <>{t('Thêm lộ trình')} <ArrowRight className="w-3.5 h-3.5" /></>}
                           </span>
                         </div>
                       </button>

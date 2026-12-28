@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi, type PresenceEntry, type PresenceRoster as Roster } from '@/lib/adminApi';
+import { useAuth } from '@/lib/authContext';
+import { UI_LOCALE } from '@/lib/i18n';
+import { useT } from '@/lib/i18n/useT';
 import { spans, startOfVietnamDayMs } from '@/lib/presenceFormat';
 
 const REFRESH_MS = 30_000;
@@ -16,8 +19,10 @@ const STATUS = {
 type Filter = 'all' | 'online' | 'offline';
 
 function Row({ entry, now }: { entry: PresenceEntry; now: number }) {
+  const { currentLanguage } = useAuth();
+  const t = useT();
   const s = STATUS[entry.status];
-  const t = spans(entry, now);
+  const span = spans(entry, now);
   return (
     <tr className="hover:bg-[var(--bg-subtle)] transition-colors">
       <td className="p-3">
@@ -34,19 +39,19 @@ function Row({ entry, now }: { entry: PresenceEntry; now: number }) {
       <td className="p-3">
         <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold ${s.chip}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
-          {s.label}
+          {t(s.label)}
         </span>
       </td>
-      <td className="p-3 tabular-nums text-[var(--text-secondary)]">{t.here ?? '—'}</td>
+      <td className="p-3 tabular-nums text-[var(--text-secondary)]">{span.here ?? '—'}</td>
       <td className="p-3 tabular-nums text-[var(--text-secondary)]">
-        {t.gone ?? '—'}
-        {t.lastVisit && <div className="text-[10px] text-[var(--text-muted)]">lần trước online {t.lastVisit}</div>}
+        {span.gone ?? '—'}
+        {span.lastVisit && <div className="text-[10px] text-[var(--text-muted)]">{t('lần trước online {time}', { time: span.lastVisit })}</div>}
       </td>
       <td className="p-3 tabular-nums text-[var(--text-secondary)]">
-        {entry.studyMinutesToday > 0 ? `${entry.studyMinutesToday} phút` : '—'}
+        {entry.studyMinutesToday > 0 ? t('{n} phút', { n: entry.studyMinutesToday }) : '—'}
       </td>
       <td className="p-3 whitespace-nowrap tabular-nums text-[var(--text-muted)]">
-        {new Date(entry.lastSeenAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+        {new Date(entry.lastSeenAt).toLocaleTimeString(UI_LOCALE[currentLanguage], { hour: '2-digit', minute: '2-digit' })}
       </td>
     </tr>
   );
@@ -54,6 +59,7 @@ function Row({ entry, now }: { entry: PresenceEntry; now: number }) {
 
 /** Who is around and who left, refreshed on its own while the admin has the page open. */
 export function PresenceRoster() {
+  const t = useT();
   const [roster, setRoster] = useState<Roster | null>(null);
   const [skew, setSkew] = useState(0); // server clock minus this browser's, so minutes stay right on a wrong clock
   const [now, setNow] = useState(() => Date.now());
@@ -100,9 +106,9 @@ export function PresenceRoster() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
         <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
           <span aria-hidden="true">👀</span>
-          <span>Ai đang truy cập</span>
+          <span>{t('Ai đang truy cập')}</span>
           <span className="text-xs font-semibold text-[var(--text-muted)]">
-            {onlineCount} online · {studyingCount} đang học · {todayCount} vào hôm nay
+            {t('{online} online · {studying} đang học · {today} vào hôm nay', { online: onlineCount, studying: studyingCount, today: todayCount })}
           </span>
         </h3>
         <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 text-xs font-bold">
@@ -120,29 +126,29 @@ export function PresenceRoster() {
                 filter === id ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
       </div>
 
       {failed && !roster ? (
-        <p className="py-6 text-center text-xs text-[var(--text-muted)]">Chưa tải được danh sách. Thử lại sau ít giây.</p>
+        <p className="py-6 text-center text-xs text-[var(--text-muted)]">{t('Chưa tải được danh sách. Thử lại sau ít giây.')}</p>
       ) : !roster ? (
-        <p className="py-6 text-center text-xs text-[var(--text-muted)]">Đang tải...</p>
+        <p className="py-6 text-center text-xs text-[var(--text-muted)]">{t('Đang tải...')}</p>
       ) : shown.length === 0 ? (
-        <p className="py-6 text-center text-xs text-[var(--text-muted)]">Không có ai trong mục này.</p>
+        <p className="py-6 text-center text-xs text-[var(--text-muted)]">{t('Không có ai trong mục này.')}</p>
       ) : (
         <div className="max-h-[420px] overflow-auto rounded-xl border border-[var(--border)]">
           <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 border-b border-[var(--border)] bg-[var(--bg-subtle)] font-bold text-[var(--text-secondary)]">
               <tr>
-                <th className="p-3">Người dùng</th>
-                <th className="p-3">Trạng thái</th>
-                <th className="p-3">Đã online</th>
-                <th className="p-3">Đã rời</th>
-                <th className="p-3">Học hôm nay</th>
-                <th className="p-3">Thấy lúc</th>
+                <th className="p-3">{t('Người dùng')}</th>
+                <th className="p-3">{t('Trạng thái')}</th>
+                <th className="p-3">{t('Đã online')}</th>
+                <th className="p-3">{t('Đã rời')}</th>
+                <th className="p-3">{t('Học hôm nay')}</th>
+                <th className="p-3">{t('Thấy lúc')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
@@ -154,7 +160,7 @@ export function PresenceRoster() {
         </div>
       )}
       <p className="text-[10px] text-[var(--text-muted)]">
-        Mỗi người báo mặt mỗi phút khi đang mở ứng dụng. Quá 2,5 phút không báo thì tính là đã rời, nên số phút &quot;đã rời&quot; có thể lệch tới khoảng 2 phút.
+        {t('Mỗi người báo mặt mỗi phút khi đang mở ứng dụng. Quá 2,5 phút không báo thì tính là đã rời, nên số phút "đã rời" có thể lệch tới khoảng 2 phút.')}
       </p>
     </div>
   );

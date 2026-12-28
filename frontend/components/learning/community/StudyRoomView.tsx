@@ -8,6 +8,7 @@ import { modeInfo } from '@/lib/focus/modes';
 import { writeSession } from '@/lib/sessionState';
 import { groupByMode } from '@/lib/focus/studyRoom';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { LearnerCard } from './LearnerCard';
 import { Avatar } from '../leaderboard/Avatar';
 import { QuietRoom } from './QuietRoom';
@@ -31,6 +32,7 @@ const MODE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 
 /** One learner's picture, large, over the room. Closes with its button, Escape or a click beside it. */
 function BigPicture({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -38,14 +40,14 @@ function BigPicture({ onClose, children }: { onClose: () => void; children: Reac
   return (
     <dialog
       ref={dialog}
-      aria-label="Xem camera to"
+      aria-label={t('Xem camera to')}
       onClose={onClose}
       onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
       // the width also follows the height of the screen, so a 4:3 picture always fits
       className="m-auto w-[min(60rem,94vw,108vh)] max-w-none overflow-visible bg-transparent p-0 backdrop:bg-black/75"
     >
       <div className="flex justify-end pb-2">
-        <button type="button" onClick={() => dialog.current?.close()} aria-label="Đóng" title="Đóng" className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 ${focusRing}`}>
+        <button type="button" onClick={() => dialog.current?.close()} aria-label={t('Đóng')} title={t('Đóng')} className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 ${focusRing}`}>
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
@@ -56,6 +58,7 @@ function BigPicture({ onClose, children }: { onClose: () => void; children: Reac
 
 /** The shared study room: who is studying right now, in which place, and for how long. No messages: just company. */
 export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner?: React.ReactNode } = {}) {
+  const t = useT();
   const [learners, setLearners] = useState<CabinPassenger[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [askedSeat, setAskedSeat] = useState<number | null>(null);
@@ -122,7 +125,7 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-black tracking-tight text-zinc-900">Phòng học chung</h1>
+              <h1 className="text-2xl font-black tracking-tight text-zinc-900">{t('Phòng học chung')}</h1>
               <span
                 data-testid="room-count"
                 aria-live="polite"
@@ -133,15 +136,15 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
                   className={`h-2 w-2 rounded-full ${count > 0 ? 'animate-pulse bg-emerald-500' : 'bg-zinc-400'}`}
                 />
                 {learners === null
-                  ? 'Đang tìm bạn học...'
+                  ? t('Đang tìm bạn học...')
                   : count === 0
-                    ? '0 bạn đang học'
+                    ? t('0 bạn đang học')
                     : me && count === 1
-                      ? 'Bạn đang học một mình'
-                      : `${count} bạn đang học`}
+                      ? t('Bạn đang học một mình')
+                      : t('{count} bạn đang học', { count })}
               </span>
             </div>
-            <p className="text-sm text-zinc-500">Chọn một góc học yên tĩnh để giữ nhịp tập trung cùng cộng đồng.</p>
+            <p className="text-sm text-zinc-500">{t('Chọn một góc học yên tĩnh để giữ nhịp tập trung cùng cộng đồng.')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -153,7 +156,7 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
                 className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-4 text-xs font-bold text-white transition-colors hover:bg-zinc-800 sm:text-sm ${focusRing}`}
               >
                 {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
-                {copied ? 'Đã sao chép link' : 'Mời bạn'}
+                {copied ? t('Đã sao chép link') : t('Mời bạn')}
               </button>
             )}
             {(count > 0 || me) && (
@@ -161,7 +164,7 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
                 href="/flights"
                 className={`inline-flex h-10 items-center gap-2 rounded-full bg-zinc-900 px-4 text-xs font-bold text-white transition-colors hover:bg-zinc-800 sm:text-sm ${focusRing}`}
               >
-                {me ? 'Quay lại chỗ ngồi' : `Vào học cùng ${count} bạn`} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                {me ? t('Quay lại chỗ ngồi') : t('Vào học cùng {count} bạn', { count })} <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             )}
           </div>
@@ -169,7 +172,7 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
 
         {manual && (
           <label className="block text-sm text-zinc-600">
-            Sao chép link này và gửi cho bạn bè:
+            {t('Sao chép link này và gửi cho bạn bè:')}
             <input readOnly value={manual} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900" />
           </label>
         )}
@@ -178,14 +181,14 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
 
       {failed && (
         <div role="alert" className={`${card} flex items-center justify-between gap-3 p-4 text-sm text-red-600 dark:text-red-300`}>
-          <span>{learners ? 'Mất kết nối, đang hiển thị danh sách lần cập nhật cuối.' : 'Không tải được danh sách.'}</span>
+          <span>{learners ? t('Mất kết nối, đang hiển thị danh sách lần cập nhật cuối.') : t('Không tải được danh sách.')}</span>
           <button type="button" onClick={() => void load()} className={`inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 font-bold hover:bg-[var(--bg-subtle)] ${focusRing}`}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Thử lại
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> {t('Thử lại')}
           </button>
         </div>
       )}
       {learners === null && !failed && (
-        <div className="flex justify-center py-10 text-[var(--text-muted)]"><Loader2 className="h-6 w-6 animate-spin" aria-label="Đang tải" /></div>
+        <div className="flex justify-center py-10 text-[var(--text-muted)]"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('Đang tải')} /></div>
       )}
       {learners?.length === 0 && <EmptyRoom />}
 
@@ -207,16 +210,16 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
         const used = list.length + 1;
         const seats = n !== rooms.length - 1 ? 0 : (ACROSS - (used % ACROSS)) % ACROSS;
         return (
-          <section key={mode} aria-label={modeInfo(mode).name} className="space-y-3">
+          <section key={mode} aria-label={t(modeInfo(mode).name)} className="space-y-3">
             <div className="flex items-center justify-between gap-3 px-1">
               <h2 className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
-                <Icon className="h-4 w-4" aria-hidden="true" /> {modeInfo(mode).name}
+                <Icon className="h-4 w-4" aria-hidden="true" /> {t(modeInfo(mode).name)}
                 <span className="rounded-full bg-[var(--bg-card)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">{list.length}</span>
               </h2>
               {/* only for someone not studying yet: starting elsewhere would replace the run in progress */}
               {!me && (
                 <Link href="/flights" onClick={() => writeSession('focus:scene', mode)} className={`${quietButton} !min-h-9 !bg-[var(--bg-card)]`}>
-                  Ngồi cùng <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  {t('Ngồi cùng')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               )}
             </div>
@@ -226,19 +229,19 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
               {/* an empty seat is a way to fill it */}
               {Array.from({ length: seats }, (_, seat) => (
                 <li key={`seat-${seat}`} className="hidden lg:flex">
-                  <button type="button" onClick={() => { setAskedSeat(seat); void invite(); }} aria-label="Mời bạn vào chỗ trống" title="Sao chép link mời" className={`flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-card)]/50 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--brand)] hover:bg-[var(--bg-card)] hover:text-[var(--brand-text)] ${single ? '' : 'aspect-[4/3]'} ${focusRing}`}>
+                  <button type="button" onClick={() => { setAskedSeat(seat); void invite(); }} aria-label={t('Mời bạn vào chỗ trống')} title={t('Sao chép link mời')} className={`flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-card)]/50 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--brand)] hover:bg-[var(--bg-card)] hover:text-[var(--brand-text)] ${single ? '' : 'aspect-[4/3]'} ${focusRing}`}>
                     {copied && askedSeat === seat ? <Check className="h-6 w-6" aria-hidden="true" /> : <Armchair className="h-6 w-6" aria-hidden="true" />}
-                    {copied && askedSeat === seat ? 'Đã sao chép link' : '+ Mời bạn'}
+                    {copied && askedSeat === seat ? t('Đã sao chép link') : t('+ Mời bạn')}
                   </button>
                 </li>
               ))}
               {n === rooms.length - 1 && (
                 <li className="col-span-2 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--brand)]/50 bg-[var(--bg-card)] p-3 text-center sm:col-span-1">
-                  <p className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]"><Link2 className="h-4 w-4 text-[var(--brand-text)]" aria-hidden="true" /> Rủ bạn vào học cùng</p>
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">Gửi link để bạn bè vào học và giữ nhịp tập trung cùng bạn.</p>
+                  <p className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]"><Link2 className="h-4 w-4 text-[var(--brand-text)]" aria-hidden="true" /> {t('Rủ bạn vào học cùng')}</p>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{t('Gửi link để bạn bè vào học và giữ nhịp tập trung cùng bạn.')}</p>
                   <button type="button" onClick={() => void invite()} className={`${quietButton} !min-h-9`}>
                     {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-                    {copied ? 'Đã sao chép link' : 'Sao chép link mời'}
+                    {copied ? t('Đã sao chép link') : t('Sao chép link mời')}
                   </button>
                 </li>
               )}
@@ -250,7 +253,7 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
       {/* a quiet room has the space for what else there is to do here */}
       {!me && !quiet && count > 0 && count < ACROSS && (
         // only for someone not studying yet: starting elsewhere would replace the run in progress
-        <nav aria-label="Chọn một góc học" className="flex flex-wrap gap-2">
+        <nav aria-label={t('Chọn một góc học')} className="flex flex-wrap gap-2">
           {PLACES.map(({ mode }) => {
             const here = learners?.filter((l) => (l.mode ?? 'flight') === mode) ?? [];
             return (
@@ -262,8 +265,8 @@ export function StudyRoomView({ tabs, banner }: { tabs?: React.ReactNode; banner
               >
                 <img src={`/images/focus/${mode}.jpg`} alt="" className="h-10 w-14 rounded-xl object-cover" />
                 <span>
-                  <span className="block text-sm font-bold text-[var(--text-primary)]">{modeInfo(mode).name}</span>
-                  <span className="block text-xs text-[var(--text-muted)]">{here.length ? `${here.length} bạn đang học` : 'Chưa có ai'}</span>
+                  <span className="block text-sm font-bold text-[var(--text-primary)]">{t(modeInfo(mode).name)}</span>
+                  <span className="block text-xs text-[var(--text-muted)]">{here.length ? t('{count} bạn đang học', { count: here.length }) : t('Chưa có ai')}</span>
                 </span>
                 {here.length > 0 && (
                   <span className="flex -space-x-2" aria-hidden="true">

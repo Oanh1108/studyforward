@@ -7,6 +7,7 @@ import {
 import { Lesson, CourseLevel, SkillType } from './types';
 import { coursesApi } from '@/lib/coursesApi';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { EmptyState, ProgressBar, Skeleton } from './hub/primitives';
 import { errorMessage } from '@/lib/errors';
 import { OPEN_LESSON_KEY, bookLessonLevel } from '@/lib/learningPathItem';
@@ -48,6 +49,7 @@ const skillLabel: Record<Lesson['skill'], string> = {
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
 
 function LessonRow({ lesson, order, onStart }: { lesson: Lesson; order: number; onStart: (lesson: Lesson) => void }) {
+  const t = useT();
   const completed = lesson.status === 'completed';
   const inProgress = lesson.status === 'in_progress';
   const locked = lesson.status === 'locked';
@@ -74,20 +76,20 @@ function LessonRow({ lesson, order, onStart }: { lesson: Lesson; order: number; 
 
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--text-muted)]">
-            <span className="font-semibold">Bài {order}</span>
-            <span className="rounded-md bg-[var(--bg-muted)] px-1.5 py-0.5 font-medium text-[var(--text-secondary)]">{skillLabel[lesson.skill]}</span>
-            {completed && <span className="font-semibold text-emerald-600 dark:text-emerald-300">Đã hoàn thành</span>}
-            {locked && <span>Hoàn thành bài trước để mở khóa</span>}
+            <span className="font-semibold">{t('Bài {order}', { order })}</span>
+            <span className="rounded-md bg-[var(--bg-muted)] px-1.5 py-0.5 font-medium text-[var(--text-secondary)]">{t(skillLabel[lesson.skill])}</span>
+            {completed && <span className="font-semibold text-emerald-600 dark:text-emerald-300">{t('Đã hoàn thành')}</span>}
+            {locked && <span>{t('Hoàn thành bài trước để mở khóa')}</span>}
           </span>
           <span className="mt-1 block truncate text-base font-bold text-[var(--text-primary)]">{lesson.title}</span>
           <span className="block truncate text-sm text-[var(--text-secondary)]">{lesson.subtitle}</span>
           {inProgress && typeof lesson.progress === 'number' && lesson.progress > 0 && (
-            <span className="mt-2 block max-w-xs"><ProgressBar value={lesson.progress} label={`Tiến độ ${lesson.title}`} /></span>
+            <span className="mt-2 block max-w-xs"><ProgressBar value={lesson.progress} label={t('Tiến độ {title}', { title: lesson.title })} /></span>
           )}
         </span>
 
         <span className="hidden shrink-0 items-center gap-4 text-sm text-[var(--text-secondary)] sm:flex">
-          <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" />{lesson.durationMin} phút</span>
+          <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" />{t('{minutes} phút', { minutes: lesson.durationMin })}</span>
           <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400"><Zap className="h-4 w-4" />{lesson.xpReward} XP</span>
         </span>
 
@@ -99,7 +101,7 @@ function LessonRow({ lesson, order, onStart }: { lesson: Lesson; order: number; 
                 : 'border border-[var(--border)] text-[var(--text-secondary)] group-hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            {completed ? <><RotateCcw className="h-4 w-4" />Ôn lại</> : <>Tiếp tục<ArrowRight className="h-4 w-4" /></>}
+            {completed ? <><RotateCcw className="h-4 w-4" />{t('Ôn lại')}</> : <>{t('Tiếp tục')}<ArrowRight className="h-4 w-4" /></>}
           </span>
         )}
       </button>
@@ -109,6 +111,7 @@ function LessonRow({ lesson, order, onStart }: { lesson: Lesson; order: number; 
 
 export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
   const { currentLanguage } = useAuth();
+  const t = useT();
   const [selectedLevel, setSelectedLevel] = useState<CourseLevel>('B1');
   // a learning path step asks for one lesson: open it as soon as its level has loaded
   const wantedLesson = useRef<string | null>(null);
@@ -124,11 +127,11 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
       const data = await coursesApi.getLessons(selectedLevel, selectedSkill, currentLanguage);
       setLessons(data);
     } catch (err) {
-      setError(errorMessage(err, 'Không thể tải danh sách khóa học'));
+      setError(errorMessage(err, t('Không thể tải danh sách khóa học')));
     } finally {
       setIsLoading(false);
     }
-  }, [selectedLevel, selectedSkill, currentLanguage]);
+  }, [selectedLevel, selectedSkill, currentLanguage, t]);
 
   useEffect(() => {
     fetchLessons();
@@ -169,14 +172,14 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
     <div className="space-y-6 pb-20 md:pb-8 animate-fade-up">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">Khóa học</h1>
-          <p className="text-sm text-[var(--text-secondary)]">Chọn cấp độ phù hợp và học theo chuỗi bài giảng có hệ thống.</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">{t('Khóa học')}</h1>
+          <p className="text-sm text-[var(--text-secondary)]">{t('Chọn cấp độ phù hợp và học theo chuỗi bài giảng có hệ thống.')}</p>
         </div>
         {modeSwitcher}
       </header>
 
       {/* Level selector */}
-      <div role="tablist" aria-label="Cấp độ" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 hide-scrollbar">
+      <div role="tablist" aria-label={t('Cấp độ')} className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 hide-scrollbar">
         {levelTabs.map((tab) => {
           const active = tab.id === selectedLevel;
           return (
@@ -192,21 +195,21 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
               }`}
             >
               <span className="text-sm font-bold">{tab.label}</span>
-              <span className={`text-xs ${active ? 'text-indigo-100' : 'text-[var(--text-muted)]'}`}>{tab.name}</span>
+              <span className={`text-xs ${active ? 'text-indigo-100' : 'text-[var(--text-muted)]'}`}>{t(tab.name)}</span>
             </button>
           );
         })}
       </div>
 
       {/* Level summary: one card with progress and next lesson */}
-      <section aria-label="Tổng quan cấp độ" className="rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)] p-5 md:p-6">
+      <section aria-label={t('Tổng quan cấp độ')} className="rounded-[20px] border border-[var(--border)] bg-[var(--bg-card)] p-5 md:p-6">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">{level.label} {level.name}</h2>
-            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{level.desc}</p>
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">{level.label} {t(level.name)}</h2>
+            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{t(level.desc)}</p>
             <div className="mt-4 flex items-center gap-3">
-              <div className="w-full max-w-xs"><ProgressBar value={percent} label={`Tiến độ cấp ${level.label}`} /></div>
-              <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-[var(--text-primary)]">{completedCount}/{totalCount} bài · {percent}%</span>
+              <div className="w-full max-w-xs"><ProgressBar value={percent} label={t('Tiến độ cấp {level}', { level: level.label })} /></div>
+              <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-[var(--text-primary)]">{t('{completed}/{total} bài · {percent}%', { completed: completedCount, total: totalCount, percent })}</span>
             </div>
           </div>
           {nextLesson && (
@@ -215,14 +218,14 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
               onClick={() => onStartLesson(nextLesson)}
               className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white transition-colors hover:bg-indigo-700 ${focusRing}`}
             >
-              <Play className="h-4 w-4" /> Học bài tiếp theo
+              <Play className="h-4 w-4" /> {t('Học bài tiếp theo')}
             </button>
           )}
         </div>
       </section>
 
       {/* Skill filter */}
-      <div role="group" aria-label="Lọc theo kỹ năng" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 hide-scrollbar">
+      <div role="group" aria-label={t('Lọc theo kỹ năng')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 hide-scrollbar">
         {skillFilters.map(({ id, label, icon: Icon }) => {
           const active = id === selectedSkill;
           return (
@@ -237,16 +240,16 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
               }`}
             >
               <Icon className="h-4 w-4" />
-              {label}
+              {t(label)}
             </button>
           );
         })}
       </div>
 
       {/* Lessons */}
-      <section aria-label="Danh sách bài học" className="space-y-3">
+      <section aria-label={t('Danh sách bài học')} className="space-y-3">
         <h2 className="text-base font-bold text-[var(--text-primary)]">
-          Bài học <span className="font-medium text-[var(--text-muted)]">({totalCount})</span>
+          {t('Bài học')} <span className="font-medium text-[var(--text-muted)]">({totalCount})</span>
         </h2>
 
         {error ? (
@@ -256,22 +259,22 @@ export function CoursesView({ onStartLesson, modeSwitcher }: CoursesViewProps) {
               onClick={fetchLessons}
               className={`mt-3 inline-flex min-h-10 items-center rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700 ${focusRing}`}
             >
-              Thử lại
+              {t('Thử lại')}
             </button>
           </div>
         ) : isLoading ? (
-          <div className="space-y-3" aria-busy="true" aria-label="Đang tải bài học">
+          <div className="space-y-3" aria-busy="true" aria-label={t('Đang tải bài học')}>
             {[1, 2, 3].map((n) => <Skeleton key={n} className="h-24 w-full rounded-[20px]" />)}
           </div>
         ) : lessons.length === 0 ? (
           <EmptyState
             icon={<BookOpen className="h-5 w-5" />}
-            title="Chưa có bài học cho bộ lọc này"
-            description="Chọn cấp độ hoặc kỹ năng khác để tiếp tục học."
+            title={t('Chưa có bài học cho bộ lọc này')}
+            description={t('Chọn cấp độ hoặc kỹ năng khác để tiếp tục học.')}
             action={
               selectedSkill !== 'all' ? (
                 <button onClick={() => setSelectedSkill('all')} className={`inline-flex min-h-10 items-center rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700 ${focusRing}`}>
-                  Xem tất cả kỹ năng
+                  {t('Xem tất cả kỹ năng')}
                 </button>
               ) : undefined
             }

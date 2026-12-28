@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#18060E"/>
+      <stop offset="55%" stop-color="#2B0C18"/>
+      <stop offset="100%" stop-color="#100409"/>
+    </linearGradient>
+    <radialGradient id="podiumGlow" cx="0.82" cy="0.28" r="0.35">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.45"/>
+      <stop offset="45%" stop-color="#D97706" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#18060E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="45%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </linearGradient>
+    <linearGradient id="rampStone" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1F0B13"/>
+      <stop offset="100%" stop-color="#361220"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Studio Background -->
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <polygon points="1580,0 1200,1080 1850,1080" fill="#FDE047" opacity="0.06"/>
+  <polygon points="480,0 220,1080 620,1080" fill="#9F1239" opacity="0.07"/>
+  <rect width="1920" height="1080" fill="url(#podiumGlow)"/>
+
+  <!-- Subtle Studio Backdrop Arches -->
+  <g fill="none" stroke="#9F1239" stroke-width="2" opacity="0.25">
+    <circle cx="960" cy="540" r="360"/>
+    <circle cx="960" cy="540" r="520"/>
+  </g>
+
+  <!-- Top-Right Golden Trophy Podium (starting at x=76.5% = 1468.8, y=35.5% = 383.4) -->
+  <g>
+    <polygon points="1468,384 1820,384 1820,1080 1468,1080" fill="#210913" stroke="url(#brass)" stroke-width="4"/>
+    <rect x="1468" y="384" width="352" height="22" fill="url(#brass)"/>
+    <!-- Golden Trophy on Podium -->
+    <g transform="translate(1640, 290)">
+      <path d="M-34,-45 H34 L24,6 C20,24 -20,24 -24,6 Z" fill="url(#brass)" stroke="#FEF3C7" stroke-width="2"/>
+      <path d="M-34,-35 C-52,-35 -52,-5 -28,-2" fill="none" stroke="#FBBF24" stroke-width="5"/>
+      <path d="M34,-35 C52,-35 52,-5 28,-2" fill="none" stroke="#FBBF24" stroke-width="5"/>
+      <rect x="-8" y="18" width="16" height="32" fill="url(#brass)"/>
+      <rect x="-28" y="50" width="56" height="18" rx="4" fill="#78350F" stroke="#FDE047" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- Single Architectural Ramp: (14%, 82%) = (268.8, 885.6) to (76.5%, 35.5%) = (1468.8, 383.4) -->
+  <polygon points="180,922 269,886 1469,383 1469,1080 180,1080" fill="url(#rampStone)"/>
+  <!-- Ramp Bronze Track Surface -->
+  <line x1="210" y1="910" x2="1469" y2="383" stroke="url(#brass)" stroke-width="24" stroke-linecap="round"/>
+  <line x1="210" y1="910" x2="1469" y2="383" stroke="#18060E" stroke-width="10" stroke-linecap="round"/>
+  <!-- Structural Bronze Support Pillars -->
+  <g stroke="url(#brass)" stroke-width="8" opacity="0.55">
+    <line x1="480" y1="815" x2="480" y2="1080"/>
+    <line x1="840" y1="665" x2="840" y2="1080"/>
+    <line x1="1200" y1="515" x2="1200" y2="1080"/>
+  </g>
+</svg>

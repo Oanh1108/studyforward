@@ -10,6 +10,7 @@ import { ExcelImportModal } from './ExcelImportModal';
 import { AiSuggestMeaningModal } from './AiSuggestMeaningModal';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { toast } from '@/lib/toastStore';
 import { SupportedLanguage, getLanguageInfo } from '@/lib/languages';
 import { useVocabVisibility } from './useVocabVisibility';
@@ -26,6 +27,7 @@ interface MyVocabularyViewProps {
 
 export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps = {}) {
   const { user, currentLanguage, switchLanguage } = useAuth();
+  const t = useT();
   const currentLangInfo = getLanguageInfo(currentLanguage);
 
   // Data states
@@ -164,13 +166,13 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
       setWords(list);
     } catch (err) {
       if (requestId !== activeRequestIdRef.current) return;
-      setError(errorMessage(err, 'Không thể tải danh sách từ vựng.'));
+      setError(errorMessage(err, t('Không thể tải danh sách từ vựng.')));
     } finally {
       if (requestId === activeRequestIdRef.current) {
         setIsLoading(false);
       }
     }
-  }, [selectedFolderId, statusFilter, searchQuery, currentLanguage]);
+  }, [selectedFolderId, statusFilter, searchQuery, currentLanguage, t]);
 
   // Synchronize browser history and popstate events (Browser Back / Forward buttons)
   useEffect(() => {
@@ -269,12 +271,12 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
     setIsDeletingWord(true);
     try {
       await myVocabApi.deleteMyWord(wordToDelete.id);
-      toast.success(`Đã xóa từ "${wordToDelete.word}" thành công`);
+      toast.success(t('Đã xóa từ "{word}" thành công', { word: wordToDelete.word }));
       setWordToDelete(null);
       fetchWords();
       fetchFolders();
     } catch (err) {
-      toast.error(errorMessage(err, 'Lỗi khi xóa từ'));
+      toast.error(errorMessage(err, t('Lỗi khi xóa từ')));
     } finally {
       setIsDeletingWord(false);
     }
@@ -297,17 +299,17 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
   }, [folders, unassignedCount]);
 
   const selectedFolderTitle = useMemo(() => {
-    if (selectedFolderId === 'all') return 'Tất cả từ vựng';
-    if (selectedFolderId === 'unassigned') return 'Chưa phân loại';
-    if (typeof selectedFolderId === 'number') return activeFolder?.name || 'Thư mục';
+    if (selectedFolderId === 'all') return t('Tất cả từ vựng');
+    if (selectedFolderId === 'unassigned') return t('Chưa phân loại');
+    if (typeof selectedFolderId === 'number') return activeFolder?.name || t('Thư mục');
     return '';
-  }, [selectedFolderId, activeFolder]);
+  }, [selectedFolderId, activeFolder, t]);
 
   // Language-specific target word label
   const targetWordLabel = useMemo(() => {
-    if (currentLanguage === 'en') return 'Hiện từ tiếng Anh';
-    return `Hiện từ ${currentLangInfo.name}`;
-  }, [currentLanguage, currentLangInfo.name]);
+    if (currentLanguage === 'en') return t('Hiện từ tiếng Anh');
+    return t('Hiện từ {name}', { name: currentLangInfo.name });
+  }, [currentLanguage, currentLangInfo.name, t]);
 
   const isAnyHidden = useMemo(() => {
     return !visibility.showWord || !visibility.showMeaning || !visibility.showSynonyms || !visibility.showAntonyms;
@@ -400,11 +402,11 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                 ...pack,
                 language: currentLanguage,
               });
-              toast.success(`Đã tạo thư mục "${pack.name}"`);
+              toast.success(t('Đã tạo thư mục "{name}"', { name: pack.name }));
               await fetchFolders();
               handleSelectFolder(created.id);
             } catch (err) {
-              toast.error(errorMessage(err, 'Không thể tạo thư mục'));
+              toast.error(errorMessage(err, t('Không thể tạo thư mục')));
             }
           }}
         />
@@ -426,10 +428,10 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
               </div>
               <div className="space-y-1 max-w-md mx-auto">
                 <h2 className="text-base md:text-lg font-bold text-[var(--text-primary)]">
-                  Thư mục không tồn tại
+                  {t('Thư mục không tồn tại')}
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Thư mục này không tồn tại hoặc bạn không có quyền truy cập vào tài nguyên này.
+                  {t('Thư mục này không tồn tại hoặc bạn không có quyền truy cập vào tài nguyên này.')}
                 </p>
               </div>
               <button
@@ -437,7 +439,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                 onClick={handleBackToFolders}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-md shadow-blue-500/20 active:scale-95 cursor-pointer"
               >
-                ← Quay lại danh sách thư mục
+                {t('← Quay lại danh sách thư mục')}
               </button>
             </div>
           ) : (
@@ -449,7 +451,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
               <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                   <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                    <button type="button" onClick={handleBackToFolders} aria-label="Quay lại danh sách thư mục" title="Quay lại danh sách thư mục" className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
+                    <button type="button" onClick={handleBackToFolders} aria-label={t('Quay lại danh sách thư mục')} title={t('Quay lại danh sách thư mục')} className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
                       <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                     </button>
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-light)] text-[var(--brand-text)]">
@@ -468,8 +470,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                             setIsFolderModalOpen(true);
                           }}
                           className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--brand-text)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
-                          title="Đổi tên thư mục"
-                          aria-label="Đổi tên thư mục"
+                          title={t('Đổi tên thư mục')}
+                          aria-label={t('Đổi tên thư mục')}
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -477,10 +479,10 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                       </div>
                       <p className="text-sm font-medium text-[var(--text-secondary)]">
                       {selectedFolderId === 'all'
-                        ? `${totalWordsInAllFolders} từ`
+                        ? t('{count} từ', { count: totalWordsInAllFolders })
                         : selectedFolderId === 'unassigned'
-                        ? `${unassignedCount} từ`
-                        : `${activeFolder?.wordCount ?? words.length} từ`}
+                        ? t('{count} từ', { count: unassignedCount })
+                        : t('{count} từ', { count: activeFolder?.wordCount ?? words.length })}
                       {activeFolder?.description && <span className="text-[var(--text-muted)]"> · {activeFolder.description}</span>}
                       </p>
                     </div>
@@ -494,22 +496,22 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                         setIsWordModalOpen(true);
                       }}
                       className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-                      title="Thêm từ mới vào thư mục này"
-                      aria-label="Thêm từ mới vào thư mục này"
+                      title={t('Thêm từ mới vào thư mục này')}
+                      aria-label={t('Thêm từ mới vào thư mục này')}
                     >
                       <Plus className="h-4 w-4" />
-                      <span>Thêm từ mới</span>
+                      <span>{t('Thêm từ mới')}</span>
                     </button>
 
                     <ActionMenu
                       buttonClassName="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-                      button={<><Download className="h-4 w-4" /><span>Nhập từ</span><ChevronDown className="h-4 w-4 text-[var(--text-muted)]" /></>}
+                      button={<><Download className="h-4 w-4" /><span>{t('Nhập từ')}</span><ChevronDown className="h-4 w-4 text-[var(--text-muted)]" /></>}
                     >
                       <button type="button" role="menuitem" onClick={() => setIsPasteModalOpen(true)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]">
-                        <ClipboardList className="h-4 w-4 text-[var(--text-muted)]" /> Dán danh sách
+                        <ClipboardList className="h-4 w-4 text-[var(--text-muted)]" /> {t('Dán danh sách')}
                       </button>
                       <button type="button" role="menuitem" onClick={() => setIsExcelModalOpen(true)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]">
-                        <FileSpreadsheet className="h-4 w-4 text-[var(--text-muted)]" /> Nhập Excel
+                        <FileSpreadsheet className="h-4 w-4 text-[var(--text-muted)]" /> {t('Nhập Excel')}
                       </button>
                     </ActionMenu>
 
@@ -518,10 +520,10 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                       onClick={() => studyNow(typeof selectedFolderId === 'number' ? selectedFolderId : null)}
                       disabled={words.length === 0}
                       className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--brand)] px-5 text-sm font-bold text-[var(--text-inverse)] shadow-[0_8px_20px_-8px_var(--brand)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
-                      title="Học flashcard, trắc nghiệm, luyện gõ và nghe viết"
+                      title={t('Học flashcard, trắc nghiệm, luyện gõ và nghe viết')}
                     >
                       <Target className="h-4 w-4" />
-                      <span>Học từ vựng</span>
+                      <span>{t('Học từ vựng')}</span>
                     </button>
                   </div>
                 </div>
@@ -535,16 +537,16 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                         type="text"
                         value={searchKeyword}
                         onChange={(e) => setSearchKeyword(e.target.value)}
-                        placeholder="Tìm kiếm trong thư mục này..."
+                        placeholder={t('Tìm kiếm trong thư mục này...')}
                         className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-card)] pl-11 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
-                        aria-label="Tìm kiếm từ vựng trong thư mục"
+                        aria-label={t('Tìm kiếm từ vựng trong thư mục')}
                       />
                       {searchKeyword && (
                         <button
                           type="button"
                           onClick={() => setSearchKeyword('')}
                           className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                          aria-label="Xóa tìm kiếm"
+                          aria-label={t('Xóa tìm kiếm')}
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -555,12 +557,12 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                       value={statusFilter}
                       onChange={(val) => setStatusFilter(val)}
                       options={[
-                        { value: 'all', label: 'Tất cả trạng thái' },
-                        { value: 'new', label: 'Mới' },
-                        { value: 'learning', label: 'Đang học' },
-                        { value: 'mastered', label: 'Đã thuộc' },
+                        { value: 'all', label: t('Tất cả trạng thái') },
+                        { value: 'new', label: t('Mới') },
+                        { value: 'learning', label: t('Đang học') },
+                        { value: 'mastered', label: t('Đã thuộc') },
                       ]}
-                      ariaLabel="Lọc theo trạng thái"
+                      ariaLabel={t('Lọc theo trạng thái')}
                       variant="filter"
                       className="w-full lg:w-52"
                     />
@@ -573,8 +575,8 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                         button={
                           <>
                             <Eye className="h-4 w-4" />
-                            <span>Hiển thị</span>
-                            {isAnyHidden && <span className="h-2 w-2 rounded-full bg-[var(--brand)]" aria-label="Đang ẩn một số nội dung" />}
+                            <span>{t('Hiển thị')}</span>
+                            {isAnyHidden && <span className="h-2 w-2 rounded-full bg-[var(--brand)]" aria-label={t('Đang ẩn một số nội dung')} />}
                             <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
                           </>
                         }
@@ -582,9 +584,9 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                         <div className="flex flex-col gap-1">
                           {[
                             { key: 'showWord', label: targetWordLabel },
-                            { key: 'showMeaning', label: 'Nghĩa tiếng Việt' },
-                            { key: 'showSynonyms', label: 'Đồng nghĩa' },
-                            { key: 'showAntonyms', label: 'Trái nghĩa' },
+                            { key: 'showMeaning', label: t('Nghĩa tiếng Việt') },
+                            { key: 'showSynonyms', label: t('Đồng nghĩa') },
+                            { key: 'showAntonyms', label: t('Trái nghĩa') },
                           ].map(({ key, label }) => (
                             <label key={key} className="flex cursor-pointer select-none items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]">
                               <span>{label}</span>
@@ -601,10 +603,10 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
                               type="button"
                               onClick={handleShowAll}
                               className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-light)] px-3 py-2.5 text-sm font-bold text-[var(--brand-text)] hover:brightness-95"
-                              title="Hiện lại toàn bộ từ, nghĩa, đồng nghĩa và trái nghĩa"
-                              aria-label="Hiện tất cả nội dung bị ẩn"
+                              title={t('Hiện lại toàn bộ từ, nghĩa, đồng nghĩa và trái nghĩa')}
+                              aria-label={t('Hiện tất cả nội dung bị ẩn')}
                             >
-                              <Check className="h-4 w-4" /> Hiện tất cả
+                              <Check className="h-4 w-4" /> {t('Hiện tất cả')}
                             </button>
                           )}
                         </div>
@@ -661,13 +663,13 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         onSuccess={async (updatedFolder, deletedId) => {
           await fetchFolders();
           if (deletedId) {
-            toast.success('Đã xóa thư mục và các từ vựng bên trong');
+            toast.success(t('Đã xóa thư mục và các từ vựng bên trong'));
             if (selectedFolderId === deletedId) {
               handleBackToFolders();
             }
             fetchWords();
           } else if (updatedFolder) {
-            toast.success(folderToEdit ? 'Đã cập nhật thư mục' : 'Đã tạo thư mục thành công');
+            toast.success(folderToEdit ? t('Đã cập nhật thư mục') : t('Đã tạo thư mục thành công'));
             if (!folderToEdit) {
               if (updatedFolder.language && updatedFolder.language !== currentLanguage) {
                 await switchLanguage(updatedFolder.language as SupportedLanguage);
@@ -688,14 +690,18 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         folders={folders}
         activeFolderId={typeof selectedFolderId === 'number' ? selectedFolderId : null}
         onSuccess={(savedWord, isNew) => {
-          toast.success(isNew ? `Đã thêm từ "${savedWord.word}"` : `Đã cập nhật từ "${savedWord.word}"`);
+          toast.success(isNew ? t('Đã thêm từ "{word}"', { word: savedWord.word }) : t('Đã cập nhật từ "{word}"', { word: savedWord.word }));
           fetchWords();
           fetchFolders();
           const visibleHere = selectedFolderId === 'all' || selectedFolderId === savedWord.folderId;
           if (isNew && !visibleHere) showFolder(savedWord.folderId ?? 'all');
         }}
         onBulkSuccess={({ added, skipped, folderId }) => {
-          toast.success(`Đã thêm ${added} từ vựng${skipped ? ` (bỏ qua ${skipped} từ trùng)` : ''}`);
+          toast.success(
+            skipped
+              ? t('Đã thêm {added} từ vựng (bỏ qua {skipped} từ trùng)', { added, skipped })
+              : t('Đã thêm {added} từ vựng', { added }),
+          );
           fetchWords();
           fetchFolders();
           showFolder(folderId ?? 'all');
@@ -709,7 +715,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         word={wordToMove}
         folders={folders}
         onSuccess={(updated) => {
-          toast.success(`Đã chuyển từ "${updated.word}" sang thư mục khác`);
+          toast.success(t('Đã chuyển từ "{word}" sang thư mục khác', { word: updated.word }));
           fetchWords();
           fetchFolders();
         }}
@@ -722,7 +728,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         folders={folders}
         activeFolderId={typeof selectedFolderId === 'number' ? selectedFolderId : null}
         onSuccess={(result) => {
-          toast.success(`Đã nhập thành công ${result.count} từ vựng từ Excel!`);
+          toast.success(t('Đã nhập thành công {count} từ vựng từ Excel!', { count: result.count }));
           fetchFolders();
           fetchWords();
           if (result.folderId && result.folderId !== selectedFolderId) showFolder(result.folderId);
@@ -737,7 +743,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         folders={folders}
         activeFolderId={typeof selectedFolderId === 'number' ? selectedFolderId : null}
         onSuccess={(result) => {
-          toast.success(`Đã dán thành công ${result.count} từ vựng!`);
+          toast.success(t('Đã dán thành công {count} từ vựng!', { count: result.count }));
           fetchFolders();
           fetchWords();
           if (result.folderId && result.folderId !== selectedFolderId) showFolder(result.folderId);
@@ -754,7 +760,7 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         word={wordForAiMeaning}
         currentLanguage={currentLanguage}
         onMeaningApplied={(updated) => {
-          toast.success(`Đã lưu nghĩa tiếng Việt cho từ "${updated.word}"`);
+          toast.success(t('Đã lưu nghĩa tiếng Việt cho từ "{word}"', { word: updated.word }));
           fetchWords();
         }}
       />
@@ -764,18 +770,19 @@ export function MyVocabularyView({ onOpenStudySession }: MyVocabularyViewProps =
         isOpen={!!wordToDelete}
         onClose={() => setWordToDelete(null)}
         onConfirm={confirmDeleteWord}
-        title="Xóa từ vựng?"
+        title={t('Xóa từ vựng?')}
         description={
           wordToDelete ? (
             <span>
-              Bạn có chắc chắn muốn xóa từ <strong className="text-[var(--text-primary)] font-bold">&quot;{wordToDelete.word}&quot;</strong>?
+              {t('Bạn có chắc chắn muốn xóa từ')}{' '}
+              <strong className="text-[var(--text-primary)] font-bold">&quot;{wordToDelete.word}&quot;</strong>?
               <br />
-              Từ vựng này sẽ bị xóa khỏi toàn bộ dữ liệu và tiến độ học sẽ bị mất.
+              {t('Từ vựng này sẽ bị xóa khỏi toàn bộ dữ liệu và tiến độ học sẽ bị mất.')}
             </span>
           ) : null
         }
-        cancelText="Hủy"
-        confirmText="Xóa"
+        cancelText={t('Hủy')}
+        confirmText={t('Xóa')}
         isProcessing={isDeletingWord}
       />
     </div>

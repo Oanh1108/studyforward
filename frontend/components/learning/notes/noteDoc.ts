@@ -159,14 +159,14 @@ export function previewOfDoc(doc: NoteDoc): string {
   return 'Chưa có nội dung...';
 }
 
-export function formatShortTime(iso: string): string {
+export function formatShortTime(iso: string, locale = 'vi-VN'): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
   if (d.toDateString() === now.toDateString()) {
-    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   }
-  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
 }
 
 export function speakEnglish(text: string): boolean {

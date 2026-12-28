@@ -45,7 +45,7 @@ export default function LandingHeader() {
         scrolled ? 'border-b border-[var(--lp-line)] bg-[var(--lp-paper)]/70 backdrop-blur-xl dark:bg-[var(--lp-paper)]/50' : 'border-b border-transparent'
       }`}
     >
-      <div className="flex h-[72px] w-full items-center justify-between px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto flex h-[72px] w-full max-w-6xl items-center justify-between px-5 sm:px-8">
         <LandingLogo />
 
         <nav aria-label="Điều hướng chính" className="hidden items-center gap-8 md:flex">

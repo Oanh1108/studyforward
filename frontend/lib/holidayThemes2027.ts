@@ -394,11 +394,16 @@ export function writeCachedSiteTheme(cfg: SiteThemeConfig): void {
 }
 
 export async function fetchPublicSiteTheme(): Promise<SiteThemeConfig> {
-  const res = await fetch(`${API_BASE}/api/site-theme`, { cache: 'no-store' });
-  if (!res.ok) throw new Error('Failed to fetch site theme');
-  const data = (await res.json()) as SiteThemeConfig;
-  writeCachedSiteTheme(data);
-  return data;
+  // Never throws: if the API is unreachable (server down, blocked by an extension...), fall back to the cached theme.
+  try {
+    const res = await fetch(`${API_BASE}/api/site-theme`, { cache: 'no-store' });
+    if (!res.ok) return readCachedSiteTheme();
+    const data = (await res.json()) as SiteThemeConfig;
+    writeCachedSiteTheme(data);
+    return data;
+  } catch {
+    return readCachedSiteTheme();
+  }
 }
 
 export async function updateAdminSiteTheme(

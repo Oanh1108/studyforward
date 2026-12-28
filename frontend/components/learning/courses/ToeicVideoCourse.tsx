@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronLeft, ChevronRigh
 import { courseVideosApi } from '@/lib/courseVideosApi';
 import { byTest, inTestOrder, isAutoCover, isOwnUpload, isTopic, kindOf, partLabel, testHeading, toContinue, yearOf, type CourseVideo, type VideoKind } from '@/lib/courses/videos';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { errorMessage } from '@/lib/errors';
 import { focusRing, primaryButton, quietButton } from '../dictation/PracticeParts';
@@ -46,6 +47,7 @@ export function ToeicVideoCourse({
   modeSwitcher?: React.ReactNode;
 }) {
   const { isAdmin, currentLanguage } = useAuth();
+  const t = useT();
   const english = currentLanguage === 'en';
   const [videos, setVideos] = useState<CourseVideo[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -157,7 +159,7 @@ export function ToeicVideoCourse({
       if (watched) setVideos((list) => list?.map((v) => (v.id === video.id ? { ...v, positionSeconds: 0 } : v)) ?? list);
     } catch {
       apply(!watched);
-      setError('Chưa lưu được trạng thái đã xem. Kiểm tra mạng rồi thử lại.');
+      setError(t('Chưa lưu được trạng thái đã xem. Kiểm tra mạng rồi thử lại.'));
     }
   };
 
@@ -188,7 +190,7 @@ export function ToeicVideoCourse({
       setVideos((list) => list?.filter((v) => v.id !== deleting.id) ?? list);
       setDeleting(null);
     } catch (err) {
-      setError(errorMessage(err, 'Không xóa được video.'));
+      setError(errorMessage(err, t('Không xóa được video.')));
       setDeleting(null);
     } finally {
       setBusyDelete(false);
@@ -204,7 +206,7 @@ export function ToeicVideoCourse({
 
   const addButton = (
     <button type="button" onClick={() => setEditing('new')} className={primaryButton}>
-      <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
+      <Plus className="h-4 w-4" aria-hidden="true" /> {t('Thêm video')}
     </button>
   );
 
@@ -212,7 +214,7 @@ export function ToeicVideoCourse({
     isAdmin && (
       <Menu>
         <MenuButton
-          aria-label={`Thao tác với ${v.title}`}
+          aria-label={t('Thao tác với {title}', { title: v.title })}
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full cursor-pointer ${
             onCover
               ? 'bg-black/40 text-white hover:bg-black/60 ring-1 ring-white/25'
@@ -224,20 +226,20 @@ export function ToeicVideoCourse({
         <MenuItems anchor="bottom end" className="z-50 w-40 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-lg focus:outline-none">
           <MenuItem>
             <button type="button" onClick={() => setEditing(v)} className={`${menuItem} text-[var(--text-primary)]`}>
-              <Pencil className="h-4 w-4" aria-hidden="true" /> Sửa
+              <Pencil className="h-4 w-4" aria-hidden="true" /> {t('Sửa')}
             </button>
           </MenuItem>
           {v.fileUrl && (
             <MenuItem>
               {/* the storage serves an uploaded file as a download when asked with ?download=1 */}
               <a href={isOwnUpload(v.fileUrl) ? `${v.fileUrl}?download=1` : v.fileUrl} target="_blank" rel="noopener noreferrer" className={`${menuItem} text-[var(--text-primary)]`}>
-                <Download className="h-4 w-4" aria-hidden="true" /> Tải xuống
+                <Download className="h-4 w-4" aria-hidden="true" /> {t('Tải xuống')}
               </a>
             </MenuItem>
           )}
           <MenuItem>
             <button type="button" onClick={() => setDeleting(v)} className={`${menuItem} text-rose-600 dark:text-rose-400`}>
-              <Trash2 className="h-4 w-4" aria-hidden="true" /> Xóa
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Xóa')}
             </button>
           </MenuItem>
         </MenuItems>
@@ -245,15 +247,15 @@ export function ToeicVideoCourse({
     );
 
   /** Makes every chosen test public or private (user 0 is every account), then reloads what each shows. */
-  const changeAccess = async (userId: number, allowed: boolean, done: string) => {
+  const changeAccess = async (userId: number, allowed: boolean, accessType: 'public' | 'private') => {
     if (picked.size === 0) return;
     setBulkBusy(true);
     try {
       const res = await courseVideosApi.setPlaylistAccessMany([...picked], userId, allowed);
-      toast.success(`${done} ${res.count} đề`);
+      toast.success(accessType === 'public' ? t('Đã công khai {count} đề', { count: res.count }) : t('Đã chuyển sang riêng tư {count} đề', { count: res.count }));
       await load();
     } catch (err) {
-      setError(errorMessage(err, 'Chưa đổi được quyền. Thử lại.'));
+      setError(errorMessage(err, t('Chưa đổi được quyền. Thử lại.')));
     } finally {
       setBulkBusy(false);
     }
@@ -263,10 +265,10 @@ export function ToeicVideoCourse({
     <div className="flex items-center gap-2">
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
         {isPublic ? <Globe className="h-4 w-4 text-emerald-500" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
-        {isPublic ? 'Công khai' : 'Riêng tư'}
+        {isPublic ? t('Công khai') : t('Riêng tư')}
       </span>
-      <button type="button" onClick={() => setGranting(testName)} aria-label={`Cấp quyền xem ${testName}`} className={`${quietButton} !min-h-9`}>
-        <Users className="h-4 w-4" aria-hidden="true" /> Cấp quyền
+      <button type="button" onClick={() => setGranting(testName)} aria-label={t('Cấp quyền xem {name}', { name: testName })} className={`${quietButton} !min-h-9`}>
+        <Users className="h-4 w-4" aria-hidden="true" /> {t('Cấp quyền')}
       </button>
     </div>
   );
@@ -292,7 +294,7 @@ export function ToeicVideoCourse({
       <header className={`flex flex-wrap items-center gap-x-3 gap-y-3 ${watching ? 'justify-between' : 'py-1'}`}>
         {!watching && (
           <div className="order-1 flex items-baseline gap-3">
-            <h1 className="px-1 text-xl font-black tracking-tight text-[var(--text-primary)] sm:text-2xl">Video bài giảng</h1>
+            <h1 className="px-1 text-xl font-black tracking-tight text-[var(--text-primary)] sm:text-2xl">{t('Video bài giảng')}</h1>
           </div>
         )}
         <div className={`flex min-w-0 items-center gap-2 ${watching ? 'flex-wrap' : 'order-3 w-full'}`}>
@@ -300,12 +302,12 @@ export function ToeicVideoCourse({
             <button
               type="button"
               onClick={toGrid}
-              aria-label="Quay lại danh sách video"
-              title="Quay lại danh sách video"
+              aria-label={t('Quay lại danh sách video')}
+              title={t('Quay lại danh sách video')}
               className="-ml-2 inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Quay lại</span>
+              <span>{t('Quay lại')}</span>
             </button>
           ) : (
             all.length > 0 && (
@@ -313,22 +315,22 @@ export function ToeicVideoCourse({
                 {viewMode !== 'studio' && (parts.length >= 2 || hasGrammar) && (
                   <div role="group" aria-label="Part" className="flex shrink-0 items-center gap-1.5">
                     {[
-                      { key: 'all' as const, label: 'Tất cả' },
+                      { key: 'all' as const, label: t('Tất cả') },
                       ...(parts.length >= 2 ? parts.map((p) => ({ key: p, label: `Part ${p}` })) : []),
-                      ...(hasGrammar ? [{ key: 'grammar' as const, label: 'Ngữ pháp' }] : []),
-                    ].map((t) => (
+                      ...(hasGrammar ? [{ key: 'grammar' as const, label: t('Ngữ pháp') }] : []),
+                    ].map((tab) => (
                       <button
-                        key={t.key}
+                        key={tab.key}
                         type="button"
-                        aria-pressed={part === t.key}
-                        onClick={() => setPart(part === t.key ? 'all' : t.key)}
+                        aria-pressed={part === tab.key}
+                        onClick={() => setPart(part === tab.key ? 'all' : tab.key)}
                         className={`h-9 shrink-0 cursor-pointer rounded-full border px-3.5 text-sm transition-all ${focusRing} ${
-                          part === t.key
+                          part === tab.key
                             ? 'border-transparent bg-[var(--brand)] font-bold text-[var(--on-brand)] shadow-sm'
                             : 'border-[var(--border)]/80 bg-[var(--bg-card)]/90 font-semibold text-[var(--text-secondary)] shadow-2xs hover:border-[var(--brand)]/35 hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
                         }`}
                       >
-                        {t.label}
+                        {tab.label}
                       </button>
                     ))}
                   </div>
@@ -336,7 +338,7 @@ export function ToeicVideoCourse({
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   {viewMode !== 'studio' && (search || selectedYear !== null || selected !== null || part !== 'all') && (
                     <button type="button" onClick={() => { setSearch(''); setYear(null); setPlaylist(null); setPart('all'); }} className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-bold text-[var(--brand-text)] hover:bg-[var(--brand-light)]">
-                      <X className="h-3.5 w-3.5" aria-hidden="true" /> Xóa lọc
+                      <X className="h-3.5 w-3.5" aria-hidden="true" /> {t('Xóa lọc')}
                     </button>
                   )}
                   {every.length > 0 && (
@@ -347,15 +349,15 @@ export function ToeicVideoCourse({
                         type="search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Tìm video, bộ đề hoặc ngữ pháp..."
-                        aria-label="Tìm kiếm video"
+                        placeholder={t('Tìm video, bộ đề hoặc ngữ pháp...')}
+                        aria-label={t('Tìm kiếm video')}
                         className="h-9 w-full truncate rounded-full border border-[var(--border)]/80 bg-[var(--bg-card)]/90 pl-9 pr-8 text-sm font-medium text-[var(--text-primary)] shadow-2xs placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--bg-card)] focus:outline-none"
                       />
                       {search && (
                         <button
                           type="button"
                           onClick={() => setSearch('')}
-                          aria-label="Xóa tìm kiếm"
+                          aria-label={t('Xóa tìm kiếm')}
                           className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -367,8 +369,8 @@ export function ToeicVideoCourse({
                   {isAdmin && every.length > 0 && (
                     <Menu>
                       <MenuButton
-                        aria-label="Quản lý"
-                        title="Quản lý"
+                        aria-label={t('Quản lý')}
+                        title={t('Quản lý')}
                         className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border)]/80 bg-[var(--bg-card)]/90 text-[var(--text-secondary)] shadow-2xs transition-all hover:border-[var(--brand)]/35 hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] ${focusRing}`}
                       >
                         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -376,18 +378,18 @@ export function ToeicVideoCourse({
                       <MenuItems anchor="bottom end" className="z-50 mt-1 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-lg focus:outline-none">
                         <MenuItem>
                           <button type="button" onClick={() => setEditing('new')} className={`${menuItem} text-[var(--text-primary)]`}>
-                            <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
+                            <Plus className="h-4 w-4" aria-hidden="true" /> {t('Thêm video')}
                           </button>
                         </MenuItem>
                         <MenuItem>
                           <button type="button" onClick={() => setViewMode(viewMode === 'studio' ? 'browse' : 'studio')} className={`${menuItem} text-[var(--text-primary)]`}>
-                            <ListVideo className="h-4 w-4" aria-hidden="true" /> {viewMode === 'studio' ? 'Thoát Studio' : 'Studio'}
+                            <ListVideo className="h-4 w-4" aria-hidden="true" /> {viewMode === 'studio' ? t('Thoát Studio') : 'Studio'}
                           </button>
                         </MenuItem>
                         {viewMode === 'browse' && (
                           <MenuItem>
                             <button type="button" onClick={() => { setPicking((on) => !on); setPicked(new Set()); }} className={`${menuItem} text-[var(--text-primary)]`}>
-                              <Users className="h-4 w-4" aria-hidden="true" /> {picking ? 'Xong cấp quyền' : 'Cấp quyền'}
+                              <Users className="h-4 w-4" aria-hidden="true" /> {picking ? t('Xong cấp quyền') : t('Cấp quyền')}
                             </button>
                           </MenuItem>
                         )}
@@ -405,7 +407,7 @@ export function ToeicVideoCourse({
             {modeSwitcher}
             {isAdmin && every.length > 0 && watching && (
               <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} !min-h-10`}>
-                <Plus className="h-4 w-4" aria-hidden="true" /> Thêm video
+                <Plus className="h-4 w-4" aria-hidden="true" /> {t('Thêm video')}
               </button>
             )}
           </div>
@@ -416,11 +418,11 @@ export function ToeicVideoCourse({
 
       {loadError ? (
         <div role="alert" className={`${card} flex flex-col items-center gap-3 p-10 text-center`}>
-          <p className="text-sm font-semibold text-[var(--text-primary)]">Chưa tải được danh sách video. Kiểm tra mạng rồi thử lại.</p>
-          <button type="button" onClick={load} className={primaryButton}><RefreshCw className="h-4 w-4" /> Thử lại</button>
+          <p className="text-sm font-semibold text-[var(--text-primary)]">{t('Chưa tải được danh sách video. Kiểm tra mạng rồi thử lại.')}</p>
+          <button type="button" onClick={load} className={primaryButton}><RefreshCw className="h-4 w-4" /> {t('Thử lại')}</button>
         </div>
       ) : videos === null ? (
-        <div role="status" aria-label="Đang tải" className={`${card} flex justify-center p-16`}>
+        <div role="status" aria-label={t('Đang tải')} className={`${card} flex justify-center p-16`}>
           <Loader2 className="h-8 w-8 animate-spin text-[var(--brand)]" />
         </div>
       ) : every.length === 0 ? (
@@ -432,13 +434,13 @@ export function ToeicVideoCourse({
               </div>
               <div>
                 <h2 className="text-lg font-bold text-[var(--text-primary)]">
-                  {english ? 'Luyện sửa đề TOEIC thực chiến' : 'Video bài giảng'}
+                  {english ? 'Luyện sửa đề TOEIC thực chiến' : t('Video bài giảng')}
                 </h2>
                 <p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">
                   {isAdmin
-                    ? 'Chưa có video nào — hãy thêm video đầu tiên bằng link YouTube hoặc tải file từ máy.'
+                    ? t('Chưa có video nào — hãy thêm video đầu tiên bằng link YouTube hoặc tải file từ máy.')
                     : !english
-                      ? 'Khóa này chưa có video bài giảng. Nội dung sẽ được thêm dần.'
+                      ? t('Khóa này chưa có video bài giảng. Nội dung sẽ được thêm dần.')
                       : 'Tài khoản của bạn chưa được cấp quyền xem video nào, hoặc kho video đang được cập nhật. Liên hệ quản trị viên để được cấp quyền; trong lúc đó bạn vẫn luyện được các kỹ năng bên dưới.'}
                 </p>
               </div>
@@ -533,30 +535,30 @@ export function ToeicVideoCourse({
           )}
 
           {isAdmin && (picking || viewMode === 'studio') && (
-              <div className={`${card} sticky top-2 z-10 flex flex-wrap items-center gap-2 p-3`} role="region" aria-label="Đổi quyền nhiều đề">
-                <span className="text-sm font-bold text-[var(--text-primary)]">{picked.size} đề đã chọn</span>
-                <button type="button" className={`${quietButton} !min-h-9`} onClick={() => setPicked(new Set(byTest(shown).map((g) => g.testName)))}>Chọn tất cả ({byTest(shown).length})</button>
-                <button type="button" className={`${quietButton} !min-h-9`} disabled={picked.size === 0} onClick={() => setPicked(new Set())}>Bỏ chọn</button>
+              <div className={`${card} sticky top-2 z-10 flex flex-wrap items-center gap-2 p-3`} role="region" aria-label={t('Đổi quyền nhiều đề')}>
+                <span className="text-sm font-bold text-[var(--text-primary)]">{t('{count} đề đã chọn', { count: picked.size })}</span>
+                <button type="button" className={`${quietButton} !min-h-9`} onClick={() => setPicked(new Set(byTest(shown).map((g) => g.testName)))}>{t('Chọn tất cả ({count})', { count: byTest(shown).length })}</button>
+                <button type="button" className={`${quietButton} !min-h-9`} disabled={picked.size === 0} onClick={() => setPicked(new Set())}>{t('Bỏ chọn')}</button>
                 <span className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
-                <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, true, 'Đã công khai')}>
-                  <Globe className="h-4 w-4 text-emerald-500" aria-hidden="true" /> Công khai
+                <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, true, 'public')}>
+                  <Globe className="h-4 w-4 text-emerald-500" aria-hidden="true" /> {t('Công khai')}
                 </button>
-                <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, false, 'Đã chuyển sang riêng tư')}>
-                  <Lock className="h-4 w-4" aria-hidden="true" /> Riêng tư
+                <button type="button" disabled={picked.size === 0 || bulkBusy} className={`${quietButton} !min-h-9`} onClick={() => changeAccess(0, false, 'private')}>
+                  <Lock className="h-4 w-4" aria-hidden="true" /> {t('Riêng tư')}
                 </button>
                 <button type="button" disabled={picked.size === 0 || bulkBusy} className={primaryButton} onClick={() => setBulkAccount(true)}>
-                  <Users className="h-4 w-4" aria-hidden="true" /> Cấp cho tài khoản…
+                  <Users className="h-4 w-4" aria-hidden="true" /> {t('Cấp cho tài khoản…')}
                 </button>
-                {bulkBusy && <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" aria-label="Đang lưu" />}
+                {bulkBusy && <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" aria-label={t('Đang lưu')} />}
                 <button type="button" className={`${quietButton} !min-h-9 ml-auto`} onClick={() => { setPicking(false); setPicked(new Set()); setViewMode('browse'); }}>
-                  <X className="h-4 w-4" aria-hidden="true" /> Xong
+                  <X className="h-4 w-4" aria-hidden="true" /> {t('Xong')}
                 </button>
               </div>
             )}
 
             {shown.length === 0 ? (
               <p className={`${card} p-10 text-center text-sm text-[var(--text-secondary)]`}>
-                {every.length > 0 ? 'Không tìm thấy video phù hợp.' : 'Chưa có video nào.'}
+                {every.length > 0 ? t('Không tìm thấy video phù hợp.') : t('Chưa có video nào.')}
               </p>
             ) : viewMode === 'studio' && isAdmin ? (
               /* YouTube Studio-style Management Table */
@@ -568,17 +570,17 @@ export function ToeicVideoCourse({
                         <th className="w-10 px-4 py-3">
                           <input
                             type="checkbox"
-                            aria-label="Chọn tất cả đề"
+                            aria-label={t('Chọn tất cả đề')}
                             checked={byTest(shown).length > 0 && byTest(shown).every((g) => picked.has(g.testName))}
                             onChange={(e) => setPicked(e.target.checked ? new Set(byTest(shown).map((g) => g.testName)) : new Set())}
                             className="h-4 w-4 accent-[var(--brand)]"
                           />
                         </th>
                         <th className="px-3 py-3">Video</th>
-                        <th className="px-3 py-3">Danh sách phát</th>
+                        <th className="px-3 py-3">{t('Danh sách phát')}</th>
                         <th className="px-3 py-3">Part</th>
-                        <th className="px-3 py-3">Chế độ hiển thị</th>
-                        <th className="px-4 py-3 text-right">Thao tác</th>
+                        <th className="px-3 py-3">{t('Chế độ hiển thị')}</th>
+                        <th className="px-4 py-3 text-right">{t('Thao tác')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)]">
@@ -587,7 +589,7 @@ export function ToeicVideoCourse({
                           <td className="px-4 py-3 align-middle">
                             <input
                               type="checkbox"
-                              aria-label={`Chọn đề ${v.testName}`}
+                              aria-label={t('Chọn đề {name}', { name: v.testName })}
                               checked={picked.has(v.testName)}
                               onChange={(e) =>
                                 setPicked((now) => {
@@ -619,7 +621,7 @@ export function ToeicVideoCourse({
                                   {v.title}
                                 </button>
                                 <p className="line-clamp-1 text-xs text-[var(--text-muted)]">
-                                  {v.description || (v.youtubeId ? `YouTube · ${v.youtubeId}` : 'Video tải lên')}
+                                  {v.description || (v.youtubeId ? `YouTube · ${v.youtubeId}` : t('Video tải lên'))}
                                 </p>
                               </div>
                             </div>
@@ -637,18 +639,18 @@ export function ToeicVideoCourse({
                               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--brand)] cursor-pointer"
                             >
                               {v.isPublic ? <Globe className="h-3.5 w-3.5 text-emerald-500" /> : <Lock className="h-3.5 w-3.5" />}
-                              {v.isPublic ? 'Công khai' : 'Riêng tư'}
+                              {v.isPublic ? t('Công khai') : t('Riêng tư')}
                             </button>
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="inline-flex items-center gap-1">
-                              <button type="button" onClick={() => openVideo(v.id)} title="Xem" aria-label={`Xem ${v.title}`} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer">
+                              <button type="button" onClick={() => openVideo(v.id)} title={t('Xem')} aria-label={t('Xem {title}', { title: v.title })} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer">
                                 <Play className="h-4 w-4" />
                               </button>
-                              <button type="button" onClick={() => setEditing(v)} title="Sửa" aria-label={`Sửa ${v.title}`} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer">
+                              <button type="button" onClick={() => setEditing(v)} title={t('Sửa')} aria-label={t('Sửa {title}', { title: v.title })} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer">
                                 <Pencil className="h-4 w-4" />
                               </button>
-                              <button type="button" onClick={() => setDeleting(v)} title="Xóa" aria-label={`Xóa ${v.title}`} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-rose-500/10 hover:text-rose-600 cursor-pointer">
+                              <button type="button" onClick={() => setDeleting(v)} title={t('Xóa')} aria-label={t('Xóa {title}', { title: v.title })} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-rose-500/10 hover:text-rose-600 cursor-pointer">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -669,13 +671,13 @@ export function ToeicVideoCourse({
                     <div className="flex items-center gap-3">
                       <h2 className="text-base font-extrabold text-[var(--text-primary)]">{testHeading(selected)}</h2>
                       <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
-                        đã xem {inPlaylist.filter((v) => v.watched).length}/{inPlaylist.length}
+                        {t('đã xem {watched}/{total}', { watched: inPlaylist.filter((v) => v.watched).length, total: inPlaylist.length })}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       {isAdmin && accessControl(selected, !!inPlaylist[0]?.isPublic)}
                       <button type="button" onClick={() => setPlaylist(null)} className="text-xs font-bold text-[var(--brand-text)] hover:underline cursor-pointer">
-                        Xem tất cả
+                        {t('Xem tất cả')}
                       </button>
                     </div>
                   </div>
@@ -687,7 +689,7 @@ export function ToeicVideoCourse({
                     check={(v) => isAdmin && picking ? (
                       <input
                         type="checkbox"
-                        aria-label={`Chọn đề ${v.testName}`}
+                        aria-label={t('Chọn đề {name}', { name: v.testName })}
                         checked={picked.has(v.testName)}
                         onChange={(e) => setPicked((old) => { const next = new Set(old); if (e.target.checked) next.add(v.testName); else next.delete(v.testName); return next; })}
                         className="h-4 w-4 cursor-pointer accent-[var(--brand)]"
@@ -705,7 +707,7 @@ export function ToeicVideoCourse({
       ) : (
         /* YouTube-style Watch Layout: 16:9 theater player + description box on left, thumbnail playlist on right */
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
-          <section aria-label="Trình phát" className="min-w-0 space-y-3">
+          <section aria-label={t('Trình phát')} className="min-w-0 space-y-3">
             {active ? (
               <>
                 <div className="overflow-hidden rounded-2xl bg-black shadow-lg">
@@ -729,13 +731,13 @@ export function ToeicVideoCourse({
 
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" aria-pressed={active.watched} onClick={() => setWatched(active, !active.watched)} className={`${quietButton} ${strongQuiet} ${active.watched ? '!border-emerald-500 !bg-emerald-500/10 !text-emerald-700 dark:!text-emerald-300' : ''}`}>
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {active.watched ? 'Đã xem' : 'Đánh dấu đã xem'}
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {active.watched ? t('Đã xem') : t('Đánh dấu đã xem')}
                       </button>
                       <button type="button" disabled={position <= 0} onClick={() => switchVideo(shown[position - 1].id)} className={`${quietButton} ${strongQuiet}`}>
-                        <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Trước
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" /> {t('Trước')}
                       </button>
                       <button type="button" disabled={position >= shown.length - 1} onClick={() => switchVideo(shown[position + 1].id)} className={`${primaryButton} !min-h-10 !px-5 !text-sm`}>
-                        Tiếp theo <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        {t('Tiếp theo')} <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -748,11 +750,11 @@ export function ToeicVideoCourse({
                 </div>
               </>
             ) : (
-              <p className={`${card} p-10 text-center text-sm text-[var(--text-secondary)]`}>Chưa có video cho phần này.</p>
+              <p className={`${card} p-10 text-center text-sm text-[var(--text-secondary)]`}>{t('Chưa có video cho phần này.')}</p>
             )}
           </section>
 
-          <aside aria-label="Danh sách video" className={`${card} flex min-w-0 flex-col gap-3 p-4 lg:max-h-[calc(100dvh-10rem)]`}>
+          <aside aria-label={t('Danh sách video')} className={`${card} flex min-w-0 flex-col gap-3 p-4 lg:max-h-[calc(100dvh-10rem)]`}>
             {filters(true)}
             <div className="max-h-[32rem] min-h-24 space-y-4 overflow-y-auto pr-1 lg:max-h-none lg:flex-1">
               {byTest(shown).map((group) => (
@@ -813,10 +815,10 @@ export function ToeicVideoCourse({
         isOpen={!!deleting}
         onClose={() => setDeleting(null)}
         onConfirm={remove}
-        title="Xóa video?"
-        description={deleting ? <span>Video &quot;{deleting.title}&quot; sẽ bị gỡ khỏi danh sách.</span> : null}
-        cancelText="Hủy"
-        confirmText="Xóa"
+        title={t('Xóa video?')}
+        description={deleting ? <span>{t('Video "{title}" sẽ bị gỡ khỏi danh sách.', { title: deleting.title })}</span> : null}
+        cancelText={t('Hủy')}
+        confirmText={t('Xóa')}
         isProcessing={busyDelete}
       />
     </div>

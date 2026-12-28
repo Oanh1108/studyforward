@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Folder,
+  Gamepad2,
   Loader2,
   Play,
   RotateCcw,
@@ -594,7 +595,23 @@ export function StudySetup(p: StudySetupProps) {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <Link
+              href={(() => {
+                const selectedOne = p.selectedFolderIds.length === 1 && !p.includeUnassigned
+                  ? p.folders.find((f) => f.id === p.selectedFolderIds[0])
+                  : null;
+                const qs = new URLSearchParams();
+                if (selectedOne) qs.set('folder', selectedOne.name);
+                if (onlyUnmastered) qs.set('due', 'true');
+                const str = qs.toString();
+                return str ? `/vocabulary/review?${str}` : '/vocabulary/review';
+              })()}
+              className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#9F1239]/25 bg-[#FAF5F0] px-5 text-sm font-bold text-[#9F1239] transition-colors hover:border-[#9F1239]/50 hover:bg-rose-50/70 ${focusRing}`}
+            >
+              <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+              <span>{t('Chơi game')}</span>
+            </Link>
             <button
               type="button"
               disabled={p.deckSize === 0 || p.loading}

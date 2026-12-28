@@ -28,6 +28,7 @@ import { useTypingPing } from '@/lib/useTypingPing';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toastStore';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { Avatar } from '../leaderboard/Avatar';
 import { focusRing } from '../dictation/PracticeParts';
 import { EmojiPanel, StickerArt } from '../messages/EmojiPanel';
@@ -75,6 +76,7 @@ export function RoomChat({
   onDeclineFriendRequest,
 }: RoomChatProps) {
   const { isAdmin } = useAuth();
+  const t = useT();
   const [messages, setMessages] = useState<RoomMessage[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [failed, setFailed] = useState('');
@@ -144,7 +146,7 @@ export function RoomChat({
           setFailed('');
           first = false;
         } catch (e) {
-          if (alive) setFailed(errorMessage(e, 'Chưa tải được phòng trò chuyện.'));
+          if (alive) setFailed(errorMessage(e, t('Chưa tải được phòng trò chuyện.')));
         }
       }
       if (alive) timer = window.setTimeout(load, POLL_MS);
@@ -154,7 +156,7 @@ export function RoomChat({
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [add, takeReactions]);
+  }, [add, takeReactions, t]);
 
   useEffect(() => {
     const el = list.current;
@@ -171,7 +173,7 @@ export function RoomChat({
       takeReactions(page);
       setHasMore(page.hasMore);
     } catch (e) {
-      toast.error(errorMessage(e, 'Chưa tải được tin cũ.'));
+      toast.error(errorMessage(e, t('Chưa tải được tin cũ.')));
     }
   };
 
@@ -180,7 +182,7 @@ export function RoomChat({
     try {
       setFile(await prepareFile(picked));
     } catch (e) {
-      toast.error(errorMessage(e, 'Không đọc được tệp.'));
+      toast.error(errorMessage(e, t('Không đọc được tệp.')));
     }
   };
 
@@ -207,7 +209,7 @@ export function RoomChat({
       }
       setPanel(false);
     } catch (e) {
-      toast.error(errorMessage(e, 'Chưa gửi được tin nhắn.'));
+      toast.error(errorMessage(e, t('Chưa gửi được tin nhắn.')));
     } finally {
       setSending(false);
     }
@@ -220,9 +222,9 @@ export function RoomChat({
       setPinned(await messagingApi.pin(body));
       setPinHidden(false);
       setEditing(false);
-      toast.success('Đã cập nhật tin ghim');
+      toast.success(t('Đã cập nhật tin ghim'));
     } catch (e) {
-      toast.error(errorMessage(e, 'Chưa ghim được.'));
+      toast.error(errorMessage(e, t('Chưa ghim được.')));
     }
   };
 
@@ -231,9 +233,9 @@ export function RoomChat({
       await messagingApi.unpin();
       setPinned(null);
       setEditing(false);
-      toast.info('Đã gỡ tin ghim');
+      toast.info(t('Đã gỡ tin ghim'));
     } catch (e) {
-      toast.error(errorMessage(e, 'Chưa gỡ ghim được.'));
+      toast.error(errorMessage(e, t('Chưa gỡ ghim được.')));
     }
   };
 
@@ -255,7 +257,7 @@ export function RoomChat({
     try {
       await messagingApi.react(id, emoji);
     } catch (e) {
-      toast.error(errorMessage(e, 'Chưa thả được biểu tượng.'));
+      toast.error(errorMessage(e, t('Chưa thả được biểu tượng.')));
     }
   };
 
@@ -263,9 +265,9 @@ export function RoomChat({
     try {
       await messagingApi.removeRoomMessage(id);
       setMessages((old) => (old ?? []).filter((m) => m.id !== id));
-      toast.info('Đã thu hồi tin nhắn');
+      toast.info(t('Đã thu hồi tin nhắn'));
     } catch (e) {
-      toast.error(errorMessage(e, 'Chưa thu hồi được tin nhắn.'));
+      toast.error(errorMessage(e, t('Chưa thu hồi được tin nhắn.')));
     }
   };
 
@@ -307,13 +309,13 @@ export function RoomChat({
 
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden">
-      <section aria-label="Trò chuyện chung" className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[#F6F7F9]">
+      <section aria-label={t('Trò chuyện chung')} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[#F6F7F9]">
         {/* Header phẳng liền mạch */}
         <header className="flex h-16 shrink-0 items-center gap-3 border-b border-zinc-100 bg-white px-4">
           <button
             type="button"
             onClick={onBack}
-            aria-label="Quay lại danh sách"
+            aria-label={t('Quay lại danh sách')}
             className={`-ml-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 lg:hidden ${focusRing}`}
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -322,10 +324,10 @@ export function RoomChat({
             <Users className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-sm font-bold text-zinc-900 sm:text-base">Phòng chat chung</h2>
+            <h2 className="truncate text-sm font-bold text-zinc-900 sm:text-base">{t('Phòng chat chung')}</h2>
             <p className="flex items-center gap-1.5 truncate text-xs text-zinc-500">
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>{Math.max(1, members.length)} thành viên đang hoạt động · Ai cũng nhắn được</span>
+              <span>{t('{count} thành viên đang hoạt động · Ai cũng nhắn được', { count: Math.max(1, members.length) })}</span>
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -336,8 +338,8 @@ export function RoomChat({
                 setSearchQuery('');
               }}
               aria-pressed={searching}
-              aria-label="Tìm tin nhắn"
-              title="Tìm tin nhắn"
+              aria-label={t('Tìm tin nhắn')}
+              title={t('Tìm tin nhắn')}
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
                 searching ? 'bg-rose-50 text-rose-600' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
               } ${focusRing}`}
@@ -351,8 +353,8 @@ export function RoomChat({
                   setDraft(pinned?.text ?? '');
                   setEditing(true);
                 }}
-                aria-label="Sửa tin ghim"
-                title="Sửa tin ghim"
+                aria-label={t('Sửa tin ghim')}
+                title={t('Sửa tin ghim')}
                 className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
                   editing ? 'bg-amber-50 text-amber-600' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
                 } ${focusRing}`}
@@ -364,8 +366,8 @@ export function RoomChat({
               type="button"
               onClick={() => setShowInfo((v) => !v)}
               aria-pressed={showInfo}
-              aria-label="Mở hoặc đóng cột thông tin"
-              title="Thông tin phòng"
+              aria-label={t('Mở hoặc đóng cột thông tin')}
+              title={t('Thông tin phòng')}
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
                 showInfo ? 'bg-rose-50 text-rose-600' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
               } ${focusRing}`}
@@ -384,7 +386,7 @@ export function RoomChat({
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm nội dung hoặc tên người gửi..."
+              placeholder={t('Tìm nội dung hoặc tên người gửi...')}
               className="min-w-0 flex-1 bg-transparent text-xs text-zinc-900 outline-none placeholder:text-zinc-400"
             />
             <button
@@ -393,7 +395,7 @@ export function RoomChat({
                 setSearching(false);
                 setSearchQuery('');
               }}
-              aria-label="Đóng tìm kiếm"
+              aria-label={t('Đóng tìm kiếm')}
               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -403,16 +405,16 @@ export function RoomChat({
 
         {/* Thanh tin ghim mỏng 1 dòng */}
         {pinned && !pinHidden && !editing && (
-          <aside aria-label="Tin ghim" className="flex items-center gap-2.5 border-b border-amber-100/70 bg-amber-50/70 px-4 py-2 text-xs">
+          <aside aria-label={t('Tin ghim')} className="flex items-center gap-2.5 border-b border-amber-100/70 bg-amber-50/70 px-4 py-2 text-xs">
             <Pin className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
             <p className="min-w-0 flex-1 truncate text-zinc-800">
-              <span className="font-bold text-amber-700">Ghim từ {pinned.name}: </span>
+              <span className="font-bold text-amber-700">{t('Ghim từ {name}:', { name: pinned.name })} </span>
               {pinned.text}
             </p>
             <button
               type="button"
               onClick={() => setPinHidden(true)}
-              aria-label="Ẩn thanh tin ghim"
+              aria-label={t('Ẩn thanh tin ghim')}
               className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-amber-700/70 hover:bg-amber-100 hover:text-amber-900"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -431,7 +433,7 @@ export function RoomChat({
         >
           {failed && <p role="alert" className="text-center text-xs font-semibold text-rose-600">{failed}</p>}
           {shownMessages === null && !failed && (
-            <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-zinc-400" aria-label="Đang tải" />
+            <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-zinc-400" aria-label={t('Đang tải')} />
           )}
           {shownMessages?.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
@@ -440,9 +442,9 @@ export function RoomChat({
               </span>
               <div>
                 <p className="text-sm font-bold text-zinc-900">
-                  {needle ? 'Không tìm thấy tin nhắn phù hợp' : 'Chưa ai nói gì'}
+                  {needle ? t('Không tìm thấy tin nhắn phù hợp') : t('Chưa ai nói gì')}
                 </p>
-                {!needle && <p className="mt-1 text-xs text-zinc-500">Bạn có thể là người mở đầu cho cả phòng.</p>}
+                {!needle && <p className="mt-1 text-xs text-zinc-500">{t('Bạn có thể là người mở đầu cho cả phòng.')}</p>}
               </div>
             </div>
           )}
@@ -452,7 +454,7 @@ export function RoomChat({
               onClick={older}
               className={`mx-auto mb-3 block cursor-pointer rounded-full bg-white px-3.5 py-1 text-xs font-semibold text-rose-600 shadow-2xs hover:bg-zinc-50 ${focusRing}`}
             >
-              Xem tin cũ hơn
+              {t('Xem tin cũ hơn')}
             </button>
           )}
           <ol aria-live="polite">
@@ -499,7 +501,7 @@ export function RoomChat({
                           <button
                             type="button"
                             onClick={(e) => openProfile(profileTarget, e.currentTarget)}
-                            aria-label={`Xem thông tin của ${m.name}`}
+                            aria-label={t('Xem thông tin của {name}', { name: m.name })}
                             className={`cursor-pointer rounded-full transition-transform hover:scale-105 ${focusRing}`}
                           >
                             <Avatar name={m.name} src={m.avatar} className="h-8 w-8 text-xs" />
@@ -528,7 +530,7 @@ export function RoomChat({
                               onClick={() => onSendFriendRequest(m.userId)}
                               className={`cursor-pointer text-[11px] font-semibold text-rose-500 hover:underline ${focusRing}`}
                             >
-                              + Kết bạn
+                              {t('+ Kết bạn')}
                             </button>
                           )}
                           {!isAdmin && !m.isAdmin && friendInfo.status === 'pending_received' && friendInfo.requestId && onAcceptFriendRequest && (
@@ -537,7 +539,7 @@ export function RoomChat({
                               onClick={() => onAcceptFriendRequest(friendInfo.requestId!, m.userId)}
                               className={`cursor-pointer rounded-full bg-emerald-50 px-2 py-px text-[10px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 ${focusRing}`}
                             >
-                              Chấp nhận kết bạn
+                              {t('Chấp nhận kết bạn')}
                             </button>
                           )}
                         </div>
@@ -556,7 +558,7 @@ export function RoomChat({
                             {m.replyTo && (
                               <ReplyQuote
                                 name={m.replyTo.name}
-                                text={stickerOf(m.replyTo.text) ? 'Nhãn dán' : m.replyTo.text || 'Tệp đính kèm'}
+                                text={stickerOf(m.replyTo.text) ? t('Nhãn dán') : m.replyTo.text || t('Tệp đính kèm')}
                                 mine={m.mine}
                               />
                             )}
@@ -570,8 +572,8 @@ export function RoomChat({
                           <button
                             type="button"
                             onClick={() => void react(m.id, '❤️')}
-                            aria-label="Thả tim"
-                            title="Thả tim ❤️"
+                            aria-label={t('Thả tim')}
+                            title={t('Thả tim ❤️')}
                             className={tool}
                           >
                             <Heart className="h-3.5 w-3.5" aria-hidden="true" />
@@ -579,9 +581,9 @@ export function RoomChat({
                           <button
                             type="button"
                             onClick={() => setReacting((id) => (id === m.id ? null : m.id))}
-                            aria-label="Thả biểu tượng"
+                            aria-label={t('Thả biểu tượng')}
                             aria-expanded={reacting === m.id}
-                            title="Biểu tượng khác"
+                            title={t('Biểu tượng khác')}
                             className={`${tool} ${reacting === m.id ? '!opacity-100' : ''}`}
                           >
                             <SmilePlus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -592,8 +594,8 @@ export function RoomChat({
                               setReplyTo(m);
                               input.current?.focus();
                             }}
-                            aria-label={`Trả lời ${m.name}`}
-                            title="Trả lời"
+                            aria-label={t('Trả lời {name}', { name: m.name })}
+                            title={t('Trả lời')}
                             className={tool}
                           >
                             <Reply className="h-3.5 w-3.5" aria-hidden="true" />
@@ -602,8 +604,8 @@ export function RoomChat({
                             <button
                               type="button"
                               onClick={() => onMessage(m)}
-                              aria-label={`Nhắn riêng cho ${m.name}`}
-                              title="Nhắn riêng"
+                              aria-label={t('Nhắn riêng cho {name}', { name: m.name })}
+                              title={t('Nhắn riêng')}
                               className={tool}
                             >
                               <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -613,8 +615,8 @@ export function RoomChat({
                             <button
                               type="button"
                               onClick={() => void remove(m.id)}
-                              aria-label="Thu hồi tin nhắn"
-                              title="Thu hồi"
+                              aria-label={t('Thu hồi tin nhắn')}
+                              title={t('Thu hồi')}
                               className={`${tool} hover:!text-rose-600`}
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -625,7 +627,7 @@ export function RoomChat({
                         {reacting === m.id && (
                           <div
                             role="group"
-                            aria-label="Chọn biểu tượng"
+                            aria-label={t('Chọn biểu tượng')}
                             className={`absolute bottom-full z-10 mb-1 flex gap-0.5 rounded-full border border-zinc-200 bg-white p-1 shadow-lg ${
                               m.mine ? 'right-0' : 'left-0'
                             }`}
@@ -635,7 +637,7 @@ export function RoomChat({
                                 key={e}
                                 type="button"
                                 onClick={() => void react(m.id, e)}
-                                aria-label={`Thả ${e}`}
+                                aria-label={t('Thả {emoji}', { emoji: e })}
                                 className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-lg hover:scale-110 hover:bg-zinc-100 ${focusRing}`}
                               >
                                 {e}
@@ -675,7 +677,7 @@ export function RoomChat({
                               className="text-[11px] tabular-nums text-zinc-400"
                             >
                               {clockLabel(m.createdAt, now)}
-                              {m.mine && i === shownMessages.length - 1 ? ' · Đã gửi' : ''}
+                              {m.mine && i === shownMessages.length - 1 ? ` · ${t('Đã gửi')}` : ''}
                             </span>
                           )}
                         </div>
@@ -690,7 +692,7 @@ export function RoomChat({
 
         {typing.length > 0 && (
           <div className="px-4 pb-1">
-            <TypingDots label={`${typing.join(', ')} đang nhắn tin…`} />
+            <TypingDots label={t('{names} đang nhắn tin…', { names: typing.join(', ') })} />
           </div>
         )}
 
@@ -699,16 +701,16 @@ export function RoomChat({
           {replyTo && (
             <ReplyBar
               name={replyTo.name}
-              text={stickerOf(replyTo.text) ? 'Nhãn dán' : replyTo.text || 'Tệp đính kèm'}
+              text={stickerOf(replyTo.text) ? t('Nhãn dán') : replyTo.text || t('Tệp đính kèm')}
               onCancel={() => setReplyTo(null)}
             />
           )}
           {panel && (
             <EmojiPanel
               onClose={() => setPanel(false)}
-              onSticker={(t) => void send(t)}
+              onSticker={(st) => void send(st)}
               onEmoji={(e) => {
-                setText((t) => t + e);
+                setText((prev) => prev + e);
                 input.current?.focus();
               }}
             />
@@ -719,7 +721,7 @@ export function RoomChat({
               <button
                 type="button"
                 onClick={() => setFile(null)}
-                aria-label={`Bỏ tệp ${file.name}`}
+                aria-label={t('Bỏ tệp {name}', { name: file.name })}
                 className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-zinc-100"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -741,8 +743,8 @@ export function RoomChat({
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              aria-label="Đính kèm ảnh hoặc tệp"
-              title="Đính kèm ảnh hoặc tệp"
+              aria-label={t('Đính kèm ảnh hoặc tệp')}
+              title={t('Đính kèm ảnh hoặc tệp')}
               className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-rose-600 ${focusRing}`}
             >
               <Paperclip className="h-4 w-4" aria-hidden="true" />
@@ -752,8 +754,8 @@ export function RoomChat({
               data-emoji-toggle
               onClick={() => setPanel((on) => !on)}
               aria-expanded={panel}
-              aria-label="Emoji và nhãn dán"
-              title="Emoji và nhãn dán"
+              aria-label={t('Emoji và nhãn dán')}
+              title={t('Emoji và nhãn dán')}
               className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-rose-600 ${focusRing}`}
             >
               <Smile className="h-5 w-5" aria-hidden="true" />
@@ -778,15 +780,15 @@ export function RoomChat({
                 e.preventDefault();
                 void attach(pasted);
               }}
-              placeholder="Trò chuyện với mọi người trong phòng..."
-              aria-label="Tin nhắn cho cả phòng"
+              placeholder={t('Trò chuyện với mọi người trong phòng...')}
+              aria-label={t('Tin nhắn cho cả phòng')}
               className="block min-h-9 max-h-28 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-zinc-900 outline-none [field-sizing:content] placeholder:text-zinc-400"
             />
             <button
               type="submit"
               disabled={(!text.trim() && !file) || sending}
-              aria-label="Gửi"
-              title="Gửi"
+              aria-label={t('Gửi')}
+              title={t('Gửi')}
               className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700 disabled:cursor-default disabled:opacity-40 ${focusRing}`}
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
@@ -799,8 +801,8 @@ export function RoomChat({
       {showInfo && (() => {
         const sidebarNode = (
           <RoomInfoSidebar
-            title="Phòng chat chung"
-            subtitle="Cả cộng đồng, không cần kết bạn"
+            title={t('Phòng chat chung')}
+            subtitle={t('Cả cộng đồng, không cần kết bạn')}
             isRoom
             muted={muted}
             saved={saved}
@@ -900,7 +902,7 @@ export function RoomChat({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Chỉnh sửa tin ghim"
+          aria-label={t('Chỉnh sửa tin ghim')}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
           onClick={() => setEditing(false)}
         >
@@ -913,11 +915,11 @@ export function RoomChat({
             className="w-full max-w-md space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">Tin ghim phòng chat</h3>
+              <h3 className="text-base font-bold">{t('Tin ghim phòng chat')}</h3>
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                aria-label="Đóng"
+                aria-label={t('Đóng')}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -929,7 +931,7 @@ export function RoomChat({
               maxLength={500}
               rows={3}
               autoFocus
-              placeholder="Chào mừng mọi người! Quy tắc của phòng..."
+              placeholder={t('Chào mừng mọi người! Quy tắc của phòng...')}
               className="w-full resize-none rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 focus:bg-white"
             />
             <div className="flex items-center justify-end gap-2">
@@ -939,7 +941,7 @@ export function RoomChat({
                   onClick={() => void unpin()}
                   className="mr-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold text-rose-600 hover:bg-rose-50"
                 >
-                  <PinOff className="h-3.5 w-3.5" aria-hidden="true" /> Gỡ ghim
+                  <PinOff className="h-3.5 w-3.5" aria-hidden="true" /> {t('Gỡ ghim')}
                 </button>
               )}
               <button
@@ -947,14 +949,14 @@ export function RoomChat({
                 onClick={() => setEditing(false)}
                 className="h-9 cursor-pointer rounded-full px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
               >
-                Hủy
+                {t('Hủy')}
               </button>
               <button
                 type="submit"
                 disabled={!draft.trim()}
                 className="h-9 cursor-pointer rounded-full bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-40"
               >
-                Lưu tin ghim
+                {t('Lưu tin ghim')}
               </button>
             </div>
           </form>

@@ -10,6 +10,7 @@ import { streakDays, todayMinutes } from '@/lib/focus/stats';
 import { clearRun, isFinished, isPaused, loadRun, pause as pauseRun, remainingMs, resume as resumeRun, saveRun, startRun } from '@/lib/focus/timer';
 import { extractYouTubeId } from '@/lib/youtubeUtils';
 import { toast } from '@/lib/toastStore';
+import { useT } from '@/lib/i18n/useT';
 import { CameraSelfView } from '../../../presence/CameraSelfView';
 import { FloatingTasks } from './FloatingTasks';
 import { JournalModal } from './JournalModal';
@@ -60,6 +61,7 @@ export function FocusStudio({
   dailyGoalMinutes?: number;
   initialSpace?: FocusMode;
 }) {
+  const t = useT();
   const [spaceId, setSpaceId] = useState<FocusMode>(initialSpace ?? 'library');
   const [preset, setPreset] = useState<TimerPreset>(TIMER_PRESETS[0]);
   const [secondsLeft, setSecondsLeft] = useState(TIMER_PRESETS[0].minutes * 60);
@@ -190,11 +192,11 @@ export function FocusStudio({
       focusApi.createSession({ mode: spaceId, targetMinutes: preset.minutes, actualMinutes: mins }).catch(() => {});
       toast.success(
         reason === 'timer'
-          ? `Hoàn thành phiên ${mins} phút tại ${space.name}!`
-          : `Đã cộng ${mins} phút vào mục tiêu ngày!`,
+          ? t('Hoàn thành phiên {mins} phút tại {name}!', { mins, name: space.name })
+          : t('Đã cộng {mins} phút vào mục tiêu ngày!', { mins }),
       );
     },
-    [intention, preset.minutes, space.name, spaceId],
+    [intention, preset.minutes, space.name, spaceId, t],
   );
 
   // Đếm ngược mỗi giây khi đang chạy (chờ video bắt đầu phát hình nếu đang dùng video nền)
@@ -236,7 +238,7 @@ export function FocusStudio({
     }
     if (hasStarted) pickFreshVideo(nextId, presetMinutes);
     const info = STUDIO_SPACES.find((s) => s.id === nextId);
-    if (info) toast.success(`Đã chuyển sang ${info.name}`);
+    if (info) toast.success(t('Đã chuyển sang {name}', { name: info.name }));
   };
 
   const handleSelectPreset = (next: TimerPreset) => {
@@ -265,9 +267,9 @@ export function FocusStudio({
           pickFreshVideo(spaceId, presetMinutes);
         }
         if (spaceId === 'free' && customVideoUrl.trim() && !extractYouTubeId(customVideoUrl.trim())) {
-          toast.error('Link YouTube chưa hợp lệ, dùng ảnh nền tĩnh.');
+          toast.error(t('Link YouTube chưa hợp lệ, dùng ảnh nền tĩnh.'));
         } else {
-          toast.info(hasStarted ? `Tiếp tục phiên ${preset.label}` : `Bắt đầu phiên ${preset.label} tại ${space.name}`);
+          toast.info(hasStarted ? t('Tiếp tục phiên {label}', { label: preset.label }) : t('Bắt đầu phiên {label} tại {name}', { label: preset.label, name: space.name }));
         }
       } else {
         const existing = loadRun(window.localStorage, owner);
@@ -300,18 +302,18 @@ export function FocusStudio({
     if (!url) {
       setCustomVideoUrl('');
       window.localStorage.removeItem(STORAGE_KEYS.customVideo);
-      toast.info('Đã trở về nền mặc định');
+      toast.info(t('Đã trở về nền mặc định'));
       return;
     }
     const ytId = extractYouTubeId(url);
     if (!ytId) {
-      toast.error('Link YouTube chưa hợp lệ.');
+      toast.error(t('Link YouTube chưa hợp lệ.'));
       return;
     }
     setCustomVideoUrl(url);
     if (hasStarted && spaceId === 'free') setPickedVideoId(ytId);
     window.localStorage.setItem(STORAGE_KEYS.customVideo, url);
-    toast.success('Đã đổi nền video YouTube');
+    toast.success(t('Đã đổi nền video YouTube'));
   };
 
   const addTask = (text: string) => {
@@ -345,7 +347,7 @@ export function FocusStudio({
 
   return (
     <section
-      aria-label="Không gian tập trung"
+      aria-label={t('Không gian tập trung')}
       className="relative flex h-[calc(100dvh-9rem)] min-h-[28rem] w-full flex-col justify-between overflow-hidden rounded-3xl border border-zinc-200/70 bg-zinc-950 text-white shadow-xl md:h-[calc(100dvh-3.5rem)]"
     >
       {/* Nền không gian: ảnh tĩnh trước khi bắt đầu, fade-in YouTube video khi đang học */}
@@ -379,7 +381,7 @@ export function FocusStudio({
               setBrokenIds(nextBroken);
               setVideoSynced(true);
               const fallback = spaceId !== 'free' ? pickFreshVideo(spaceId, presetMinutes, nextBroken) : null;
-              if (!fallback) toast.error('Video nền không phát được, giữ nguyên ảnh nền tĩnh.');
+              if (!fallback) toast.error(t('Video nền không phát được, giữ nguyên ảnh nền tĩnh.'));
             }}
           />
         )}
@@ -443,7 +445,7 @@ export function FocusStudio({
               onDelete={deleteTask}
               onPin={(text) => {
                 handleIntention(text);
-                toast.success('Đã ghim mục tiêu tập trung');
+                toast.success(t('Đã ghim mục tiêu tập trung'));
               }}
               onClose={() => setShowTasks(false)}
             />

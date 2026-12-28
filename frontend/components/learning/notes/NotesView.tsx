@@ -7,6 +7,7 @@ import { notesApi, type StudyNote } from '@/lib/notesApi';
 import { searchNotes, type NoteCategory } from '@/lib/notesFilter';
 import { takeNotesTab, type NotesTab } from '@/lib/notesTab';
 import { toast } from '@/lib/toastStore';
+import { useT } from '@/lib/i18n/useT';
 import { ConfirmDialog, type Question } from '../community/groups/ConfirmDialog';
 import type { ActiveTab } from '../types';
 import { AUDIO_NOTE } from './NoteAudio';
@@ -30,6 +31,7 @@ export function NotesView({
 }: {
   onNavigate?: (tab: ActiveTab, params?: Record<string, unknown>) => void;
 }) {
+  const t = useT();
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -89,9 +91,9 @@ export function NotesView({
       setSaveStatus('saved');
     } catch {
       setSaveStatus('saved');
-      toast.error('Không thể lưu thay đổi ghi chú.');
+      toast.error(t('Không thể lưu thay đổi ghi chú.'));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     return () => {
@@ -203,7 +205,7 @@ export function NotesView({
       setSaveStatus('saved');
       setMobileEditing(true);
     } catch {
-      toast.error('Không thể tạo ghi chú lúc này. Vui lòng thử lại.');
+      toast.error(t('Không thể tạo ghi chú lúc này. Vui lòng thử lại.'));
     }
   };
 
@@ -221,7 +223,15 @@ export function NotesView({
   };
 
   const applyTemplate = (tpl: QuickTemplate) => {
-    void createNoteWithDoc(tpl.category, { ...tpl.doc, category: tpl.category });
+    void createNoteWithDoc(tpl.category, {
+      ...tpl.doc,
+      title: t(tpl.doc.title),
+      blocks: tpl.doc.blocks.map((b) => ({
+        ...b,
+        text: b.kind === 'example' ? b.text : t(b.text),
+      })),
+      category: tpl.category,
+    });
   };
 
   const deleteNote = async (id: number) => {
@@ -240,10 +250,10 @@ export function NotesView({
     }
     try {
       await notesApi.deleteNote(id);
-      toast.info('Đã xóa trang ghi chú.');
+      toast.info(t('Đã xóa trang ghi chú.'));
     } catch {
       setNotes(previous);
-      toast.error('Không thể xóa ghi chú.');
+      toast.error(t('Không thể xóa ghi chú.'));
     }
   };
 
@@ -255,7 +265,7 @@ export function NotesView({
     setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, content: serialized } : n)));
     if (selectedId === noteId) setEditingDoc(nextDoc);
     void notesApi.updateNote(noteId, serialized).catch(() => {
-      toast.error('Chưa cập nhật được trạng thái ghi nhớ.');
+      toast.error(t('Chưa cập nhật được trạng thái ghi nhớ.'));
     });
   };
 
@@ -273,7 +283,7 @@ export function NotesView({
   if (load === 'loading') {
     return (
       <div className="flex h-[calc(100dvh-9rem)] min-h-[28rem] w-full items-center justify-center rounded-2xl border border-zinc-200/80 bg-white md:h-[calc(100dvh-3.5rem)]">
-        <Loader2 className="h-6 w-6 animate-spin text-zinc-400" aria-label="Đang tải sổ tay" />
+        <Loader2 className="h-6 w-6 animate-spin text-zinc-400" aria-label={t('Đang tải sổ tay')} />
       </div>
     );
   }
@@ -281,7 +291,7 @@ export function NotesView({
   if (load === 'failed') {
     return (
       <div className="flex h-[calc(100dvh-9rem)] min-h-[28rem] w-full flex-col items-center justify-center gap-3 rounded-2xl border border-zinc-200/80 bg-white p-8 text-center md:h-[calc(100dvh-3.5rem)]">
-        <p className="text-sm font-bold text-rose-600">Không tải được sổ tay lúc này.</p>
+        <p className="text-sm font-bold text-rose-600">{t('Không tải được sổ tay lúc này.')}</p>
         <button
           type="button"
           onClick={() => {
@@ -290,7 +300,7 @@ export function NotesView({
           }}
           className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-4 text-xs font-bold text-white hover:bg-zinc-800"
         >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Thử lại
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {t('Thử lại')}
         </button>
       </div>
     );
@@ -354,9 +364,9 @@ export function NotesView({
               onDelete={() => {
                 if (!selectedNote) return;
                 setQuestion({
-                  title: 'Xóa trang ghi chú này?',
-                  message: 'Nội dung sẽ bị xóa vĩnh viễn và không thể khôi phục.',
-                  confirmLabel: 'Xóa trang',
+                  title: t('Xóa trang ghi chú này?'),
+                  message: t('Nội dung sẽ bị xóa vĩnh viễn và không thể khôi phục.'),
+                  confirmLabel: t('Xóa trang'),
                   action: () => deleteNote(selectedNote.id),
                 });
               }}
@@ -383,13 +393,13 @@ export function NotesView({
           }}
           onCreateListeningNote={() => {
             const listeningTpl = {
-              title: 'Lỗi nghe dễ bẫy',
+              title: t('Lỗi nghe dễ bẫy'),
               tags: ['listening', 'part2'],
               pinned: false,
               mastered: false,
               blocks: [
-                { id: `blk-${Date.now()}-1`, kind: 'trap' as const, text: 'Bẫy lặp từ / từ đồng âm cần tránh' },
-                { id: `blk-${Date.now()}-2`, kind: 'tip' as const, text: 'Nghe kỹ từ để hỏi ở 2 giây đầu.' },
+                { id: `blk-${Date.now()}-1`, kind: 'trap' as const, text: t('Bẫy lặp từ / từ đồng âm cần tránh') },
+                { id: `blk-${Date.now()}-2`, kind: 'tip' as const, text: t('Nghe kỹ từ để hỏi ở 2 giây đầu.') },
                 { id: `blk-${Date.now()}-3`, kind: 'example' as const, text: 'Where did you put the quarterly report?' },
               ],
               body: '',

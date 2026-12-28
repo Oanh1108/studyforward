@@ -92,7 +92,7 @@ export function DailyHeroSlogan() {
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs sm:text-sm font-extrabold tracking-tight transition-transform hover:-translate-y-0.5 ${
                   isLast
                     ? 'bg-[var(--lp-brand)] text-[var(--lp-on-brand)] shadow-sm'
-                    : 'border border-[var(--lp-mark)] bg-[var(--lp-card)] text-[var(--lp-ink)]'
+                    : 'border border-[var(--lp-line)] bg-[var(--lp-card)] text-[var(--lp-ink)]'
                 }`}
               >
                 <span className={`text-[10px] tabular-nums ${isLast ? 'opacity-80' : 'text-[var(--lp-ink2)]'}`}>
@@ -167,10 +167,10 @@ function TetParticlesCanvas() {
         if (s.x < 0) s.x = 1;
         if (s.x > 1) s.x = 0;
 
-        const alpha = 0.45 + 0.4 * Math.sin(t * 0.002 + s.phase);
+        const alpha = 0.25 + 0.25 * Math.sin(t * 0.002 + s.phase);
         ctx.beginPath();
         ctx.arc(s.x * width, s.y * height, s.r * window.devicePixelRatio, 0, Math.PI * 2);
-        ctx.fillStyle = s.gold ? `rgba(251, 191, 36, ${alpha})` : `rgba(251, 113, 133, ${alpha})`;
+        ctx.fillStyle = s.gold ? `rgba(245, 240, 230, ${alpha})` : `rgba(200, 212, 188, ${alpha})`;
         ctx.fill();
       }
       raf = requestAnimationFrame(draw);
@@ -271,7 +271,7 @@ export function TetHeroBadge() {
   }, []);
 
   return (
-    <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--lp-mark)] bg-[var(--lp-soft)] px-4 py-1.5 text-xs sm:text-sm font-bold text-[var(--lp-brand)] shadow-xs">
+    <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--lp-line)] bg-[var(--lp-soft)] px-4 py-1.5 text-xs sm:text-sm font-semibold text-[var(--lp-ink2)]">
       <Sparkles className="h-4 w-4 text-[var(--lp-brand)] shrink-0" />
       <span className="lp-tet-shiny">{label}</span>
     </div>
@@ -290,7 +290,7 @@ const MARQUEE_TAGS = [
 /** Continuous scrolling ribbon (React Bits Velocity/Marquee style). */
 export function TetMarqueeRibbon() {
   return (
-    <div aria-hidden="true" className="relative overflow-hidden border-y border-[var(--lp-mark)] bg-[var(--lp-band)] py-2.5 text-xs sm:text-sm font-bold text-[var(--lp-band-ink)]">
+    <div aria-hidden="true" className="relative overflow-hidden border-y border-[var(--lp-line)] bg-[var(--lp-soft)] py-2.5 text-xs sm:text-sm font-semibold text-[var(--lp-ink2)]">
       <div className="lp-tet-marquee gap-10 whitespace-nowrap">
         {[...MARQUEE_TAGS, ...MARQUEE_TAGS].map((tag, i) => (
           <span key={i} className="inline-flex items-center gap-2 tracking-wide">
@@ -357,12 +357,12 @@ export function TetBentoGallery() {
             className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
           />
           <TetParticlesCanvas />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#2a0408]/92 via-[#2a0408]/35 to-black/15" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#181C19]/90 via-[#181C19]/40 to-black/15" />
 
           <div className="relative z-20 flex h-full flex-col justify-between p-5 text-white sm:p-6">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/40 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md">
-                <Flame className="h-3.5 w-3.5 text-amber-300" /> Không khí Xuân
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-3 py-1 text-[11px] font-bold text-[#EDE9DF] backdrop-blur-md">
+                <Flame className="h-3.5 w-3.5 text-[#D8DFCE]" /> Không khí Xuân
               </span>
             </div>
 
@@ -370,7 +370,7 @@ export function TetBentoGallery() {
               <h3 className="text-xl font-extrabold leading-snug text-white sm:text-2xl">
                 Đón Tết rộn ràng, giữ vững chuỗi ngày học
               </h3>
-              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-amber-50/85 sm:text-sm">
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#E6DFD3]/90 sm:text-sm">
                 Mỗi ngày một chút nghe chép và ôn từ, giữ chuỗi học xuyên suốt mùa Tết.
               </p>
             </div>
@@ -385,17 +385,17 @@ export function TetBentoGallery() {
             loading="lazy"
             className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#2a0408]/95 via-[#2a0408]/75 to-[#2a0408]/40" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#181C19]/92 via-[#181C19]/70 to-[#181C19]/35" />
           <div className="relative z-10 flex h-full flex-col justify-between p-5 text-white">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/35 px-3 py-1 text-[11px] font-bold text-amber-200">
-                <Headphones className="h-3.5 w-3.5 text-amber-300" /> Nghe chép trực tiếp
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-3 py-1 text-[11px] font-bold text-[#EDE9DF]">
+                <Headphones className="h-3.5 w-3.5 text-[#D8DFCE]" /> Nghe chép trực tiếp
               </span>
               <span className="flex h-4 items-end gap-0.5" aria-hidden="true">
                 {[0.5, 0.9, 0.4, 1, 0.65].map((h, i) => (
                   <span
                     key={i}
-                    className="w-1 rounded-full bg-amber-300"
+                    className="w-1 rounded-full bg-[#D8DFCE]"
                     style={{
                       height: `${h * 100}%`,
                       animation: 'lp-tet-eq 0.9s ease-in-out infinite',
@@ -406,15 +406,15 @@ export function TetBentoGallery() {
               </span>
             </div>
 
-            <div className="my-3 rounded-xl border border-white/15 bg-black/45 p-3 font-mono text-xs text-amber-100 backdrop-blur-md">
-              <span className="text-amber-300/80">&gt; </span>
+            <div className="my-3 rounded-xl border border-white/15 bg-black/45 p-3 font-mono text-xs text-[#F5F0E6] backdrop-blur-md">
+              <span className="text-[#D8DFCE]/80">&gt; </span>
               <span>{TYPING_SENTENCE.slice(0, Math.min(typedLen, TYPING_SENTENCE.length))}</span>
-              <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-amber-300 align-middle" />
+              <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[#D8DFCE] align-middle" />
             </div>
 
             <div>
               <h3 className="text-base font-extrabold text-white">Gõ lại &amp; chấm từng từ</h3>
-              <p className="mt-0.5 text-xs text-amber-50/80">Tự động ngắt câu YouTube và TOEIC 2023–2026.</p>
+              <p className="mt-0.5 text-xs text-[#E6DFD3]/85">Tự động ngắt câu YouTube và TOEIC 2023–2026.</p>
             </div>
           </div>
         </SpotlightTiltCard>
@@ -427,25 +427,25 @@ export function TetBentoGallery() {
             loading="lazy"
             className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#2a0408]/95 via-[#2a0408]/75 to-[#2a0408]/40" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#181C19]/92 via-[#181C19]/70 to-[#181C19]/35" />
           <div className="relative z-10 flex h-full flex-col justify-between p-5 text-white">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/35 px-3 py-1 text-[11px] font-bold text-amber-200">
-                <Mic className="h-3.5 w-3.5 text-amber-300 animate-pulse" /> Mic &amp; Tóm tắt AI
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-3 py-1 text-[11px] font-bold text-[#EDE9DF]">
+                <Mic className="h-3.5 w-3.5 text-[#D8DFCE] animate-pulse" /> Mic &amp; Tóm tắt AI
               </span>
-              <span className="rounded-full bg-emerald-500/25 border border-emerald-300/40 px-2.5 py-0.5 text-xs font-black tabular-nums text-emerald-200">
+              <span className="rounded-full bg-[#9BA685]/25 border border-[#D8DFCE]/40 px-2.5 py-0.5 text-xs font-black tabular-nums text-[#E6DFD3]">
                 Hiểu {scorePct}%
               </span>
             </div>
 
             <div className="my-2.5 space-y-1.5 rounded-xl border border-white/15 bg-black/40 p-3 backdrop-blur-md">
-              <div className="flex items-center justify-between text-[11px] font-bold text-amber-200">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#E6DFD3]">
                 <span>Tiến độ nắm ý chính</span>
                 <span className="tabular-nums">{scorePct}%</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-300 to-emerald-400 transition-all duration-700"
+                  className="h-full rounded-full bg-[#9BA685] transition-all duration-700"
                   style={{ width: `${scorePct}%` }}
                 />
               </div>
@@ -453,7 +453,7 @@ export function TetBentoGallery() {
 
             <div>
               <h3 className="text-base font-extrabold text-white">Nói hoặc viết tóm tắt</h3>
-              <p className="mt-0.5 text-xs text-amber-50/80">Hỗ trợ cả Tiếng Việt &amp; English kèm gợi ý ý thiếu.</p>
+              <p className="mt-0.5 text-xs text-[#E6DFD3]/85">Hỗ trợ cả Tiếng Việt &amp; English kèm gợi ý ý thiếu.</p>
             </div>
           </div>
         </SpotlightTiltCard>
@@ -466,26 +466,26 @@ export function TetBentoGallery() {
             loading="lazy"
             className="lp-tet-kenburns absolute inset-0 h-full w-full object-cover"
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#2a0408]/95 via-[#2a0408]/75 to-[#2a0408]/35" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#181C19]/92 via-[#181C19]/70 to-[#181C19]/30" />
           <div className="relative z-10 flex h-full flex-col justify-between gap-4 p-5 text-white sm:flex-row sm:items-center sm:p-6">
             <div className="max-w-xs space-y-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/35 px-3 py-1 text-[11px] font-bold text-amber-200">
-                <BookOpen className="h-3.5 w-3.5 text-amber-300" /> Từ vựng &amp; SRS động
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-3 py-1 text-[11px] font-bold text-[#EDE9DF]">
+                <BookOpen className="h-3.5 w-3.5 text-[#D8DFCE]" /> Từ vựng &amp; SRS động
               </span>
               <h3 className="text-lg font-extrabold leading-snug text-white">Hái lộc từ mới mỗi ngày</h3>
-              <p className="text-xs leading-relaxed text-amber-50/85">
+              <p className="text-xs leading-relaxed text-[#E6DFD3]/85">
                 6 trò chơi ôn tập sinh động giúp biến từ mới thành phản xạ nhớ lâu.
               </p>
             </div>
 
             <div
               key={currentCard.word}
-              className="w-full sm:w-64 rounded-2xl border border-amber-300/45 bg-black/50 p-4 backdrop-blur-md animate-fade-up"
+              className="w-full sm:w-64 rounded-2xl border border-white/25 bg-black/50 p-4 backdrop-blur-md animate-fade-up"
             >
-              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Thẻ tự động · {cardIdx + 1}/{FLASHCARDS.length}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8DFCE]">Thẻ tự động · {cardIdx + 1}/{FLASHCARDS.length}</p>
               <p className="mt-1 text-xl font-black text-white">{currentCard.word}</p>
-              <p className="text-xs font-mono text-amber-200/80">{currentCard.ipa}</p>
-              <p className="mt-2 border-t border-white/15 pt-2 text-xs font-semibold text-amber-50">{currentCard.vi}</p>
+              <p className="text-xs font-mono text-[#E6DFD3]/80">{currentCard.ipa}</p>
+              <p className="mt-2 border-t border-white/15 pt-2 text-xs font-semibold text-[#F5F0E6]">{currentCard.vi}</p>
             </div>
           </div>
         </SpotlightTiltCard>

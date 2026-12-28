@@ -48,13 +48,19 @@ export function useWordStudy() {
     player.play().catch(voice);
   };
 
-  return { word, sound, study };
+  /** Stops the sound and forgets the picked word. */
+  const clear = () => {
+    stop();
+    setWord(null);
+  };
+
+  return { word, sound, study, clear };
 }
 
 type Saving = { state: 'saving' | 'failed' } | { state: 'saved'; folderId: number; already: boolean };
 
 /** Every word kept from dictation goes into this notebook folder. */
-const FOLDER = 'Nghe chép';
+export const FOLDER = 'Nghe chép';
 
 function Row({ text, ipa, meaning, phrase, active, tight, alreadyInVocab, saving, onPlay, onSave }: {
   text: string;

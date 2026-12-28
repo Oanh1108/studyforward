@@ -39,16 +39,13 @@ const WORDS: Word[] = [
   { word: 'warranty', ipa: '/ˈwɔːrənti/', pos: 'danh từ', vi: 'bảo hành', example: 'The warranty covers repairs for one year.' },
 ];
 
-// Header-band and body tints, one per card (palette proposed by Antigravity, contrast re-checked with a script).
+// Harmonious muted Color Hunt swatches (Warm Cream, Soft Linen, Muted Sage, Pale Stone, Soft Sand).
 const SWATCHES = [
-  { band: ['#b9e0fa', '#1e3c5f'], body: ['#f0f7ff', '#121c2c'] }, // Sky Blue
-  { band: ['#c8d2ff', '#283264'], body: ['#f2f4ff', '#141830'] }, // Periwinkle Indigo
-  { band: ['#b4ebf2', '#18414b'], body: ['#eefcfe', '#101e22'] }, // Glacier Aqua
-  { band: ['#b4e4d7', '#184137'], body: ['#eefaf6', '#101e1a'] }, // Seafoam Teal
-  { band: ['#c3d2e1', '#28374b'], body: ['#f2f5fa', '#141a22'] }, // Slate Steel
-  { band: ['#c8e1c8', '#223728'], body: ['#f2f8f2', '#121c16'] }, // Eucalyptus Sage
-  { band: ['#f0e1c3', '#463722'], body: ['#fcf8f0', '#1e1a14'] }, // Vintage Cream
-  { band: ['#f8cdb9', '#502e2a'], body: ['#fef6f2', '#201616'] }, // Muted Peach
+  { band: ['#e5dfd3', '#2a2d28'], body: ['#faf8f4', '#1a1e1b'] }, // Warm Cream
+  { band: ['#d8dfce', '#243028'], body: ['#f6f8f4', '#181e1a'] }, // Muted Sage
+  { band: ['#e8e2d8', '#2f2b25'], body: ['#fbf9f6', '#1d1b18'] }, // Soft Linen
+  { band: ['#dce0da', '#262d28'], body: ['#f7f8f6', '#191d1a'] }, // Pale Stone
+  { band: ['#eae3d4', '#312c22'], body: ['#fcfaf5', '#1e1c17'] }, // Soft Sand
 ] as const;
 
 const SLOT = 62; // width a resting (edge-on) card takes on the rail

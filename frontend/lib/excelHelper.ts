@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { SupportedLanguage } from './languages';
 import { parseWordCellContent, normalizePartOfSpeech } from './wordParser';
+import { columnIs, isIpaOnly, isPosOnly } from './vocabulary/columns';
 
 export interface ColumnMapping {
   word: number; // Column index (0-based)
@@ -144,13 +145,14 @@ function normalizeHeader(str: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '') // remove diacritics
+    .replace(/đ/g, 'd') // not a diacritic to NFD: without this "đồng nghĩa" loses its "d"
     .replace(/[^a-z0-9]/g, '');
 }
 
 /**
  * Automatically detect column mapping based on headers for any supported language
  */
-export function autoDetectColumns(headers: string[]): ColumnMapping {
+export function autoDetectColumns(headers: string[], rows: string[][] = []): ColumnMapping {
   const mapping: ColumnMapping = {
     word: -1,
     meaning: -1,
@@ -186,6 +188,7 @@ export function autoDetectColumns(headers: string[]): ColumnMapping {
     // Meaning detection
     else if (
       mapping.meaning === -1 &&
+      !['dongnghia', 'trainghia', 'vidu', 'example'].some((k) => norm.includes(k)) &&
       ['meaning', 'translation', 'nghia', 'nghiatiengviet', 'dich', 'dichnghia', 'giainghia'].some((k) => norm.includes(k))
     ) {
       mapping.meaning = index;
@@ -268,7 +271,14 @@ export function autoDetectColumns(headers: string[]): ColumnMapping {
   // Default fallback if headers weren't named:
   // Col 0 = word, Col 1 = meaning if available
   if (mapping.word === -1 && headers.length > 0) mapping.word = 0;
-  if (mapping.meaning === -1 && headers.length > 1) mapping.meaning = 1;
+  // the meaning is the first column nothing else claimed; one full of transcriptions is the IPA column instead
+  const taken = () => new Set(Object.values(mapping));
+  if (mapping.ipa === -1) {
+    mapping.ipa = headers.findIndex((_, i) => !taken().has(i) && columnIs(rows, i, isIpaOnly));
+  }
+  if (mapping.meaning === -1) {
+    mapping.meaning = headers.findIndex((_, i) => !taken().has(i) && !columnIs(rows, i, isPosOnly));
+  }
 
   return mapping;
 }

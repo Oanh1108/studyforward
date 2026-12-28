@@ -2,13 +2,13 @@
 .fr {
   --card-bg: var(--lp-card); --border: var(--lp-line); --text: var(--lp-ink); --text-muted: var(--lp-ink2);
   --brand: var(--lp-brand); --logo-blue: var(--lp-mark); --surface-alt: var(--lp-soft); --mic-ink: var(--lp-on-brand);
-  --error: var(--lp-red); --success: var(--lp-ok); --error-bg: #fdecef; --success-bg: #e3f6ee;
-  --illus-1: #f0f7ff; --illus-2: #f2f4ff; --illus-3: #eefcfe; --illus-4: #eefaf6; --illus-5: #fcf8f0; --illus-6: #fef6f2;
+  --error: var(--lp-red); --success: var(--lp-ok); --error-bg: rgba(166, 75, 75, 0.12); --success-bg: rgba(59, 110, 82, 0.12);
+  --illus-1: #f4f0e8; --illus-2: #eff2ec; --illus-3: #f2efe7; --illus-4: #eef2ed; --illus-5: #f5f1e9; --illus-6: #f0f2ec;
   --font-display: var(--font-lp-display), var(--font-lp-body), system-ui, sans-serif;
 }
 .dark .fr {
-  --error-bg: #351821; --success-bg: #122d24;
-  --illus-1: #121c2c; --illus-2: #141830; --illus-3: #101e22; --illus-4: #101e1a; --illus-5: #1e1a14; --illus-6: #201616;
+  --error-bg: rgba(212, 122, 122, 0.16); --success-bg: rgba(111, 179, 141, 0.16);
+  --illus-1: #1e2420; --illus-2: #212824; --illus-3: #222621; --illus-4: #1f2622; --illus-5: #242520; --illus-6: #202622;
 }
 .fr .feature-card { width: 340px; height: 440px; border-radius: 24px; background: var(--card-bg); border: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
 .fr .card-illus { height: 242px; flex: 0 0 242px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: center; padding: 20px 22px; position: relative; overflow: hidden; }

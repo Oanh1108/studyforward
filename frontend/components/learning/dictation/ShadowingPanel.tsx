@@ -18,6 +18,7 @@ import { compareWords } from '@/lib/speechAudio';
 import { PASS_SCORE } from '@/lib/dictation/progress';
 import { bareWord } from '@/lib/dictation/words';
 import { useWordStudy } from './SentenceWords';
+import { WordPopover } from './WordPopover';
 import { useSpeechCapture } from '../useSpeechCapture';
 import type { PracticeSegment, SegmentOutcome } from './types';
 import type { NoteTarget } from './SentenceNote';
@@ -116,6 +117,8 @@ export function ShadowingPanel({
   const meaning = segment.translation ?? translation;
   const passed = !!result && result.score >= PASS_SCORE;
   const study = useWordStudy();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<{ x: number; width: number } | null>(null);
 
   // "sample, then me": the learner's take starts when the sample stops
   const mineRef = useRef<HTMLAudioElement>(null);
@@ -161,9 +164,9 @@ export function ShadowingPanel({
 
   return (
     <>
-    <div className="space-y-4 px-5 pt-4 md:px-8 lg:col-start-1 lg:row-start-2">
+    <div className="space-y-3 px-5 pt-3 md:px-8 lg:col-start-1 lg:row-start-2">
       {/* Transcript card for shadowing */}
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
+      <div ref={cardRef} className="relative rounded-2xl border border-[#E5C6CA] bg-white p-4 shadow-2xs dark:border-[var(--border)] dark:bg-[var(--bg-subtle)]">
         <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
         {result ? (
@@ -173,11 +176,20 @@ export function ShadowingPanel({
                 <button
                   key={i}
                   type="button"
-                  onClick={() => bareWord(word.text) && void study.study(bareWord(word.text))}
+                  data-word-button
+                  onClick={(e) => {
+                    const bare = bareWord(word.text);
+                    if (!bare) return;
+                    // where the card should point: the middle of the word, measured from the left edge of the card
+                    const w = e.currentTarget.getBoundingClientRect();
+                    const c = cardRef.current?.getBoundingClientRect();
+                    if (c) setAnchor({ x: w.left + w.width / 2 - c.left, width: c.width });
+                    void study.study(bare);
+                  }}
                   title="Bấm để nghe từ này"
-                  className={`cursor-pointer rounded px-0.5 hover:bg-[var(--brand-light)] ${focusRing} ${
+                  className={`cursor-pointer rounded px-0.5 ${study.word === bareWord(word.text) ? 'bg-[var(--brand-light)]' : 'hover:bg-[var(--bg-subtle)]'} ${focusRing} ${
                     word.status === 'wrong' && result.score > 0
-                      ? 'bg-amber-100 text-amber-800 underline decoration-amber-500 decoration-2 underline-offset-4 dark:bg-amber-500/15 dark:text-amber-300'
+                      ? 'text-amber-800 underline decoration-amber-500 decoration-2 underline-offset-4 dark:text-amber-300'
                       : word.status === 'correct'
                         ? 'text-emerald-700 dark:text-emerald-300'
                         : 'text-[var(--text-primary)]'
@@ -189,10 +201,15 @@ export function ShadowingPanel({
               ))}
             </p>
             {study.word && (
-              <p aria-live="polite" className="mt-1 text-sm text-[var(--text-secondary)]">
-                <strong lang="en" className="text-[var(--text-primary)]">{study.word}</strong>{' '}
-                {study.sound === undefined ? 'đang tra...' : study.sound?.ipa || 'chưa có phiên âm'}
-              </p>
+              <WordPopover
+                key={study.word}
+                word={study.word}
+                sentence={segment.text}
+                translation={segment.translation ?? translation}
+                study={study}
+                anchor={anchor}
+                onClose={study.clear}
+              />
             )}
           </>
         ) : hideText ? (
@@ -212,9 +229,10 @@ export function ShadowingPanel({
             onClick={() => setHideText((v) => !v)}
             aria-label={hideText ? 'Hiện chữ' : 'Ẩn chữ'}
             title={hideText ? 'Hiện chữ' : 'Ẩn chữ'}
-            className={`-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer ${focusRing}`}
           >
-            {hideText ? <Eye className="h-[18px] w-[18px]" /> : <EyeOff className="h-[18px] w-[18px]" />}
+            {hideText ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+            <span>{hideText ? 'Hiện chữ' : 'Ẩn chữ'}</span>
           </button>
         )}
         </div>
@@ -262,11 +280,11 @@ export function ShadowingPanel({
         {recordingUrl && !recording && (
           <div role="group" aria-label="Nghe lại" className="flex flex-wrap gap-2">
             <audio ref={mineRef} src={recordingUrl} />
-            <button type="button" onClick={playMine} className={`${quietButton} !min-h-11 flex-1 justify-center`}>
-              <Volume2 className="h-4 w-4" aria-hidden="true" /> Nghe giọng bạn
+            <button type="button" onClick={playMine} className={`${quietButton} !min-h-9 !px-3.5 !text-[13px]`}>
+              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" /> Nghe giọng bạn
             </button>
-            <button type="button" onClick={compare} disabled={isTranscribing} className={`${quietButton} !min-h-11 flex-1 justify-center`}>
-              <Repeat className="h-4 w-4" aria-hidden="true" /> Mẫu rồi đến bạn
+            <button type="button" onClick={compare} disabled={isTranscribing} className={`${quietButton} !min-h-9 !px-3.5 !text-[13px]`}>
+              <Repeat className="h-3.5 w-3.5" aria-hidden="true" /> Mẫu rồi đến bạn
             </button>
           </div>
         )}
@@ -308,11 +326,16 @@ export function ShadowingPanel({
             translation={segment.translation ?? translation}
             onRetryTranslation={onRetryTranslation}
           />
+          <p className="mt-4 rounded-xl bg-[var(--brand-light)] px-3 py-2 text-[13px] text-[var(--brand-text)]">
+            Mẹo: bấm vào từng từ trong câu bên trái để nghe và xem phiên âm.
+          </p>
         </div>
       ) : (
         <div className="flex h-full min-h-32 flex-col items-center justify-center gap-3 text-center text-sm text-[var(--text-muted)]">
-          <Mic className="h-8 w-8 opacity-40" aria-hidden="true" />
-          {before && <p className="rounded-full bg-[var(--bg-subtle)] px-4 py-1.5 font-semibold text-[var(--text-secondary)]">{before}</p>}
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--brand-light)] text-[var(--brand-text)]" aria-hidden="true">
+            <Mic className="h-7 w-7" />
+          </span>
+          {before && <p className="rounded-full border border-[var(--brand)]/30 bg-[var(--brand-light)] px-4 py-1.5 font-bold text-[var(--brand-text)]">{before}</p>}
           <div className="max-w-md space-y-1">
             <p className="text-xs font-semibold">Nghĩa tiếng Việt</p>
             {meaning === undefined ? (
@@ -328,14 +351,14 @@ export function ShadowingPanel({
               <p className="text-base text-[var(--text-primary)]">{meaning}</p>
             )}
           </div>
-          <p>Đọc to câu bên trái, điểm và chỗ cần sửa sẽ hiện ở đây.</p>
-          <p className="text-xs">Chỉ lần đọc được chấm bằng mic mới tính vào tiến độ đề.</p>
+          <p className="text-sm text-[var(--text-secondary)]">Đọc to câu bên trái, điểm và chỗ cần sửa sẽ hiện ở đây.</p>
+          <p className="text-[13px] text-[var(--text-secondary)]">Chỉ lần đọc được chấm bằng mic mới tính vào tiến độ đề.</p>
         </div>
       )}
     </div>
 
       {/* Footer controls */}
-      <div className={`flex flex-wrap items-center justify-between gap-2 ${actionsCell}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${actionsCell} !pt-3`}>
         <div className="flex items-center">
           <button
             type="button"
@@ -343,7 +366,7 @@ export function ShadowingPanel({
             disabled={!canPrev}
             aria-label="Đoạn trước"
             title="Đoạn trước"
-            className={`${quietButton} !px-3`}
+            className={`${quietButton} !border-transparent !px-3 !text-[var(--text-primary)] disabled:!opacity-60`}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -370,7 +393,7 @@ export function ShadowingPanel({
               </button>
             </>
           ) : (
-            <button type="button" onClick={onNext} disabled={busy} className={passed ? primaryButton : quietButton}>
+            <button type="button" onClick={onNext} disabled={busy} className={passed ? primaryButton : `${quietButton} !border-[var(--brand)] !text-[var(--brand-text)] font-bold`}>
               {isLast ? 'Xem kết quả' : 'Đoạn tiếp theo'}
             </button>
           )}

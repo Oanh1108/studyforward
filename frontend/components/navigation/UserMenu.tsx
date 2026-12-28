@@ -10,6 +10,7 @@ import { IconShield, IconUser } from '@/components/learning/icons';
 import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useSwitchCourse } from '@/components/course/useSwitchCourse';
+import { useT } from '@/lib/i18n/useT';
 
 interface UserMenuProps {
   stats: UserStats;
@@ -27,6 +28,7 @@ export function UserMenu({
   showName = false,
 }: UserMenuProps) {
   const { user, isAdmin, currentLanguage } = useAuth();
+  const t = useT();
   const switchCourse = useSwitchCourse();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -57,7 +59,7 @@ export function UserMenu({
         href="/login"
         className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-all whitespace-nowrap"
       >
-        Đăng nhập
+        {t('Đăng nhập')}
       </Link>
     );
   }
@@ -83,8 +85,8 @@ export function UserMenu({
             ? 'flex w-full min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer'
             : 'w-9 h-9 rounded-full border border-[var(--border)] hover:ring-2 hover:ring-[var(--brand)]/40 overflow-hidden shrink-0 transition-all active:scale-95 flex items-center justify-center bg-gradient-to-tr from-indigo-600 to-blue-500 text-white text-xs font-black cursor-pointer'
         }
-        title={user.name || 'Tài khoản'}
-        aria-label="Menu tài khoản"
+        title={user.name || t('Tài khoản')}
+        aria-label={t('Menu tài khoản')}
         aria-expanded={dropdownOpen}
       >
         <span
@@ -112,7 +114,7 @@ export function UserMenu({
         {showName && (
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-bold text-[var(--text-primary)]">{user.name}</span>
-            <span className="block truncate text-[11px] text-[var(--text-muted)]">Tài khoản</span>
+            <span className="block truncate text-[11px] text-[var(--text-muted)]">{t('Tài khoản')}</span>
           </span>
         )}
       </button>
@@ -156,7 +158,7 @@ export function UserMenu({
           {/* Language Switcher */}
           <div className="px-1">
             <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
-              Khóa đang học
+              {t('Khóa đang học')}
             </div>
             <div className="grid grid-cols-5 gap-1">
               {LANGUAGE_LIST.map((lang) => {
@@ -194,7 +196,7 @@ export function UserMenu({
                 className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-[var(--brand-text)] bg-[var(--brand-light)]/70 hover:bg-[var(--brand-light)] flex items-center gap-2.5 transition-colors cursor-pointer"
               >
                 <IconShield className="w-4 h-4 text-[var(--brand-text)] shrink-0" />
-                <span>Khu vực Quản trị</span>
+                <span>{t('Khu vực Quản trị')}</span>
               </button>
             )}
 
@@ -207,7 +209,7 @@ export function UserMenu({
               className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] flex items-center gap-2.5 transition-colors cursor-pointer"
             >
               <IconUser className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-              <span>Hồ sơ cá nhân</span>
+              <span>{t('Hồ sơ cá nhân')}</span>
             </button>
 
             <Link
@@ -216,12 +218,12 @@ export function UserMenu({
               className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] flex items-center gap-2.5 transition-colors"
             >
               <Settings className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-              <span>Cài đặt</span>
+              <span>{t('Cài đặt')}</span>
             </Link>
 
             {placement !== 'sidebar' && (
               <div className="sm:hidden flex items-center justify-between px-2.5 py-1.5 pt-2 border-t border-[var(--border)]">
-                <span className="text-xs text-[var(--text-secondary)]">Giao diện</span>
+                <span className="text-xs text-[var(--text-secondary)]">{t('Giao diện')}</span>
                 <ThemeToggle />
               </div>
             )}

@@ -19,7 +19,7 @@ import { RateLimit } from '../common/rate-limit.js';
 import { SentenceVocabularyService } from './sentence-vocabulary.service.js';
 import { MAX_TRANSCRIPT, VideoVocabularyService } from './video-vocabulary.service.js';
 import { MAX_LINE, MAX_LINES, SubtitleTranslationService } from './subtitle-translation.service.js';
-import { CustomWordProgressDto, MarkResultDto, MoveWordDto, ReanalyzeApplyDto, StudyWordDto, CreateFolderDto, CustomWordDto, CustomWordsBulkDto, RenameListDto, UpdateCustomWordDto, UpdateFolderDto } from './vocabulary.dto.js';
+import { MarkResultDto, MoveWordDto, ReanalyzeApplyDto, StudyWordDto, CreateFolderDto, CustomWordDto, CustomWordsBulkDto, RenameListDto, UpdateCustomWordDto, UpdateFolderDto } from './vocabulary.dto.js';
 
 /** An Excel import asks in batches of 20, so this covers a file of a couple of thousand rows. */
 const AI_CALLS_PER_WINDOW = 150;
@@ -185,6 +185,14 @@ export class VocabularyController {
     return this.service.deleteMyWord(userId, Number(id));
   }
 
+  // GET /api/vocabulary/my-words/:id/schedule (auth required): when each answer would bring the word back
+  @UseGuards(JwtAuthGuard)
+  @Get('my-words/:id/schedule')
+  previewStudy(@Request() req: any, @Param('id') id: string) {
+    const userId = req.user?.id ?? req.user?.sub;
+    return this.service.previewCustomWordStudy(userId, Number(id));
+  }
+
   // POST /api/vocabulary/my-words/:id/study (auth required)
   @UseGuards(JwtAuthGuard)
   @Post('my-words/:id/study')
@@ -196,6 +204,14 @@ export class VocabularyController {
     const userId = req.user?.id ?? req.user?.sub;
     const ratingVal = body.rating !== undefined ? body.rating : Boolean(body.remembered);
     return this.service.recordCustomWordStudy(userId, Number(id), ratingVal);
+  }
+
+  // POST /api/vocabulary/my-words/:id/undo-study (auth required): takes the last answer back
+  @UseGuards(JwtAuthGuard)
+  @Post('my-words/:id/undo-study')
+  undoStudy(@Request() req: any, @Param('id') id: string, @Body() body: { previous?: unknown }) {
+    const userId = req.user?.id ?? req.user?.sub;
+    return this.service.undoCustomWordStudy(userId, Number(id), body?.previous);
   }
 
   // POST /api/vocabulary/study/quiz-evaluate (auth required)
@@ -516,59 +532,14 @@ export class VocabularyController {
     return this.service.renameCustomList(userId, body.oldName, body.newName);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Patch('custom/:id/progress')
-  updateCustomWordProgress(
-    @Request() req: any,
-    @Param('id') id: string,
-    @Body() body: CustomWordProgressDto,
-  ) {
-    const userId = req.user?.id ?? req.user?.sub;
-    return this.service.updateCustomWordProgress(
-      userId,
-      Number(id),
-      Number(body.stage) || 1,
-      Number(body.intervalDays) || 1,
-    );
-  }
-
+  // An answer from the listening exercise: it goes through the same scheduler as the review page.
   @UseGuards(JwtAuthGuard)
   @Post('record-learning')
   recordWordLearning(
     @Request() req: any,
-    @Body()
-    body: {
-      word: string;
-      meaning?: string;
-      example?: string;
-      listName?: string;
-      stage?: number;
-      intervalDays?: number;
-      isCorrect?: boolean;
-    },
+    @Body() body: { word: string; meaning?: string; example?: string; isCorrect?: boolean },
   ) {
     const userId = req.user?.id ?? req.user?.sub;
     return this.service.recordWordLearning(userId, body);
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Post('record-learning/batch')
-  recordWordLearningBatch(
-    @Request() req: any,
-    @Body()
-    body: {
-      items: Array<{
-        word: string;
-        meaning?: string;
-        example?: string;
-        listName?: string;
-        stage?: number;
-        intervalDays?: number;
-        isCorrect?: boolean;
-      }>;
-    },
-  ) {
-    const userId = req.user?.id ?? req.user?.sub;
-    return this.service.recordWordsLearningBatch(userId, body.items ?? []);
   }
 }

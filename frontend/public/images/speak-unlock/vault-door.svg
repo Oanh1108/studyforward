@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Ambient room & bookshelf gradients -->
+    <linearGradient id="wallBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E0B0F"/>
+      <stop offset="55%" stop-color="#2D1117"/>
+      <stop offset="100%" stop-color="#16070A"/>
+    </linearGradient>
+    <radialGradient id="lanternGlowL" cx="0.13" cy="0.24" r="0.32">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.72"/>
+      <stop offset="35%" stop-color="#F59E0B" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lanternGlowR" cx="0.87" cy="0.24" r="0.32">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.72"/>
+      <stop offset="35%" stop-color="#F59E0B" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="centerAmbient" cx="0.5" cy="0.5" r="0.52">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.14"/>
+      <stop offset="60%" stop-color="#9F1239" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.45"/>
+    </radialGradient>
+
+    <!-- Burgundy lacquered wood gradients -->
+    <linearGradient id="doorWood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7A182D"/>
+      <stop offset="38%" stop-color="#5B1021"/>
+      <stop offset="78%" stop-color="#450A17"/>
+      <stop offset="100%" stop-color="#2E060F"/>
+    </linearGradient>
+    <linearGradient id="doorPanel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4E0C1B"/>
+      <stop offset="50%" stop-color="#681326"/>
+      <stop offset="100%" stop-color="#3B0813"/>
+    </linearGradient>
+    <linearGradient id="frameWood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2A1114"/>
+      <stop offset="50%" stop-color="#3F181D"/>
+      <stop offset="100%" stop-color="#240D10"/>
+    </linearGradient>
+
+    <!-- Aged bronze / brass gradients -->
+    <linearGradient id="brassMain" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="28%" stop-color="#D97706"/>
+      <stop offset="65%" stop-color="#92400E"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="brassDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B45309"/>
+      <stop offset="50%" stop-color="#78350F"/>
+      <stop offset="100%" stop-color="#451A03"/>
+    </linearGradient>
+    <radialGradient id="brassStud" cx="0.35" cy="0.3" r="0.65">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="45%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#78350F"/>
+    </radialGradient>
+    <radialGradient id="medallionFace" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0%" stop-color="#92400E"/>
+      <stop offset="55%" stop-color="#5C2D12"/>
+      <stop offset="100%" stop-color="#2B1206"/>
+    </radialGradient>
+    <linearGradient id="lanternBody" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#D97706"/>
+      <stop offset="30%" stop-color="#FCD34D"/>
+      <stop offset="55%" stop-color="#FEF3C7"/>
+      <stop offset="85%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+
+    <!-- Subtle wood grain pattern -->
+    <pattern id="woodGrain" width="120" height="240" patternUnits="userSpaceOnUse">
+      <path d="M12,0 Q18,60 10,120 T14,240 M42,0 Q36,80 44,160 T40,240 M84,0 Q90,70 82,140 T88,240" fill="none" stroke="#1E0409" stroke-width="1.6" opacity="0.28"/>
+    </pattern>
+
+    <!-- Shadow filter -->
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0C0305" flood-opacity="0.65"/>
+    </filter>
+  </defs>
+
+  <!-- Base Room Wall -->
+  <rect width="1920" height="1080" fill="url(#wallBg)"/>
+
+  <!-- Left & Right Antique Bookshelves -->
+  <g id="bookshelves-left">
+    <rect x="0" y="0" width="380" height="1080" fill="#1C0C0F"/>
+    <!-- Shelf planks -->
+    <rect x="20" y="180" width="340" height="18" fill="#32161A"/>
+    <rect x="20" y="400" width="340" height="18" fill="#32161A"/>
+    <rect x="20" y="620" width="340" height="18" fill="#32161A"/>
+    <rect x="20" y="840" width="340" height="18" fill="#32161A"/>
+    <!-- Books & Scrolls Row 1 -->
+    <rect x="44" y="65" width="28" height="115" rx="3" fill="#4A1721"/>
+    <rect x="76" y="80" width="24" height="100" rx="2" fill="#63261C"/>
+    <rect x="104" y="58" width="32" height="122" rx="3" fill="#3B1B18"/>
+    <rect x="140" y="74" width="22" height="106" rx="2" fill="#70421D"/>
+    <rect x="166" y="62" width="30" height="118" rx="3" fill="#521622"/>
+    <rect x="204" y="92" width="95" height="22" rx="11" fill="#8C6239"/>
+    <rect x="210" y="120" width="85" height="20" rx="10" fill="#A67C52"/>
+    <!-- Row 2 -->
+    <rect x="48" y="275" width="30" height="125" rx="3" fill="#3E1D19"/>
+    <rect x="82" y="290" width="26" height="110" rx="2" fill="#5B1B27"/>
+    <rect x="114" y="268" width="34" height="132" rx="3" fill="#6A3E1E"/>
+    <rect x="152" y="286" width="24" height="114" rx="2" fill="#42151E"/>
+    <rect x="182" y="295" width="28" height="105" rx="2" fill="#522619"/>
+    <!-- Row 3 -->
+    <rect x="52" y="495" width="32" height="125" rx="3" fill="#5B1926"/>
+    <rect x="88" y="510" width="24" height="110" rx="2" fill="#3D1917"/>
+    <rect x="118" y="488" width="30" height="132" rx="3" fill="#6B3E1B"/>
+    <rect x="154" y="505" width="28" height="115" rx="2" fill="#4A1721"/>
+    <!-- Row 4 -->
+    <rect x="48" y="715" width="28" height="125" rx="3" fill="#42151E"/>
+    <rect x="80" y="728" width="34" height="112" rx="3" fill="#693C19"/>
+    <rect x="118" y="708" width="26" height="132" rx="2" fill="#521622"/>
+    <rect x="148" y="725" width="30" height="115" rx="3" fill="#361614"/>
+  </g>
+
+  <g id="bookshelves-right">
+    <rect x="1540" y="0" width="380" height="1080" fill="#1C0C0F"/>
+    <rect x="1560" y="180" width="340" height="18" fill="#32161A"/>
+    <rect x="1560" y="400" width="340" height="18" fill="#32161A"/>
+    <rect x="1560" y="620" width="340" height="18" fill="#32161A"/>
+    <rect x="1560" y="840" width="340" height="18" fill="#32161A"/>
+    <!-- Books & Scrolls Row 1 (mirrored) -->
+    <rect x="1848" y="65" width="28" height="115" rx="3" fill="#4A1721"/>
+    <rect x="1820" y="80" width="24" height="100" rx="2" fill="#63261C"/>
+    <rect x="1784" y="58" width="32" height="122" rx="3" fill="#3B1B18"/>
+    <rect x="1758" y="74" width="22" height="106" rx="2" fill="#70421D"/>
+    <rect x="1724" y="62" width="30" height="118" rx="3" fill="#521622"/>
+    <rect x="1621" y="92" width="95" height="22" rx="11" fill="#8C6239"/>
+    <rect x="1625" y="120" width="85" height="20" rx="10" fill="#A67C52"/>
+    <!-- Row 2 -->
+    <rect x="1842" y="275" width="30" height="125" rx="3" fill="#3E1D19"/>
+    <rect x="1812" y="290" width="26" height="110" rx="2" fill="#5B1B27"/>
+    <rect x="1772" y="268" width="34" height="132" rx="3" fill="#6A3E1E"/>
+    <rect x="1744" y="286" width="24" height="114" rx="2" fill="#42151E"/>
+    <rect x="1710" y="295" width="28" height="105" rx="2" fill="#522619"/>
+    <!-- Row 3 -->
+    <rect x="1836" y="495" width="32" height="125" rx="3" fill="#5B1926"/>
+    <rect x="1808" y="510" width="24" height="110" rx="2" fill="#3D1917"/>
+    <rect x="1770" y="488" width="30" height="132" rx="3" fill="#6B3E1B"/>
+    <rect x="1738" y="505" width="28" height="115" rx="2" fill="#4A1721"/>
+    <!-- Row 4 -->
+    <rect x="1844" y="715" width="28" height="125" rx="3" fill="#42151E"/>
+    <rect x="1806" y="728" width="34" height="112" rx="3" fill="#693C19"/>
+    <rect x="1776" y="708" width="26" height="132" rx="2" fill="#521622"/>
+    <rect x="1742" y="725" width="30" height="115" rx="3" fill="#361614"/>
+  </g>
+
+  <!-- Outer Door Arch Frame -->
+  <rect x="345" y="0" width="1230" height="1080" fill="url(#frameWood)"/>
+  <rect x="368" y="24" width="1184" height="1056" fill="#180509" stroke="url(#brassDark)" stroke-width="4"/>
+
+  <!-- Left Door Leaf (x: 380 to 959) -->
+  <g id="door-left">
+    <rect x="380" y="36" width="579" height="1044" fill="url(#doorWood)"/>
+    <rect x="380" y="36" width="579" height="1044" fill="url(#woodGrain)"/>
+    <!-- Carved recessed panels -->
+    <rect x="435" y="95" width="465" height="250" rx="10" fill="url(#doorPanel)" stroke="#8B1E35" stroke-width="2"/>
+    <rect x="452" y="112" width="431" height="216" rx="6" fill="none" stroke="url(#brassDark)" stroke-width="2.5" opacity="0.75"/>
+    <rect x="435" y="385" width="465" height="310" rx="10" fill="url(#doorPanel)" stroke="#8B1E35" stroke-width="2"/>
+    <rect x="452" y="402" width="431" height="276" rx="6" fill="none" stroke="url(#brassDark)" stroke-width="2.5" opacity="0.75"/>
+    <rect x="435" y="735" width="465" height="285" rx="10" fill="url(#doorPanel)" stroke="#8B1E35" stroke-width="2"/>
+    <rect x="452" y="752" width="431" height="251" rx="6" fill="none" stroke="url(#brassDark)" stroke-width="2.5" opacity="0.75"/>
+    <!-- Brass corner brackets -->
+    <path d="M396,52 H455 V70 H414 V112 H396 Z" fill="url(#brassMain)" opacity="0.85"/>
+    <path d="M396,1064 H455 V1046 H414 V1004 H396 Z" fill="url(#brassMain)" opacity="0.85"/>
+    <!-- Left Door Brass Studs -->
+    <g fill="url(#brassStud)">
+      <circle cx="408" cy="180" r="8"/><circle cx="408" cy="280" r="8"/><circle cx="408" cy="380" r="8"/>
+      <circle cx="408" cy="480" r="8"/><circle cx="408" cy="580" r="8"/><circle cx="408" cy="680" r="8"/>
+      <circle cx="408" cy="780" r="8"/><circle cx="408" cy="880" r="8"/><circle cx="408" cy="960" r="8"/>
+      <circle cx="520" cy="64" r="7"/><circle cx="640" cy="64" r="7"/><circle cx="760" cy="64" r="7"/><circle cx="880" cy="64" r="7"/>
+    </g>
+    <!-- Left Door Ring Knocker -->
+    <g transform="translate(835, 540)" filter="url(#softShadow)">
+      <circle cx="0" cy="0" r="24" fill="url(#brassMain)" stroke="#451A03" stroke-width="2"/>
+      <circle cx="0" cy="26" r="36" fill="none" stroke="url(#brassMain)" stroke-width="9"/>
+      <circle cx="0" cy="0" r="10" fill="#451A03"/>
+    </g>
+  </g>
+
+  <!-- Right Door Leaf (x: 961 to 1540) -->
+  <g id="door-right">
+    <rect x="961" y="36" width="579" height="1044" fill="url(#doorWood)"/>
+    <rect x="961" y="36" width="579" height="1044" fill="url(#woodGrain)"/>
+    <!-- Carved recessed panels -->
+    <rect x="1020" y="95" width="465" height="250" rx="10" fill="url(#doorPanel)" stroke="#8B1E35" stroke-width="2"/>
+    <rect x="1037" y="112" width="431" height="216" rx="6" fill="none" stroke="url(#brassDark)" stroke-width="2.5" opacity="0.75"/>
+    <rect x="1020" y="385" width="465" height="310" rx="10" fill="url(#doorPanel)" stroke="#8B1E35" stroke-width="2"/>
+    <rect x="1037" y="402" width="431" height="276" rx="6" fill="none" stroke="url(#brassDark)" stroke-width="2.5" opacity="0.75"/>
+    <rect x="1020" y="735" width="465" height="285" rx="10" fill="url(#doorPanel)" stroke="#8B1E35" stroke-width="2"/>
+    <rect x="1037" y="752" width="431" height="251" rx="6" fill="none" stroke="url(#brassDark)" stroke-width="2.5" opacity="0.75"/>
+    <!-- Brass corner brackets -->
+    <path d="M1524,52 H1465 V70 H1506 V112 H1524 Z" fill="url(#brassMain)" opacity="0.85"/>
+    <path d="M1524,1064 H1465 V1046 H1506 V1004 H1524 Z" fill="url(#brassMain)" opacity="0.85"/>
+    <!-- Right Door Brass Studs -->
+    <g fill="url(#brassStud)">
+      <circle cx="1512" cy="180" r="8"/><circle cx="1512" cy="280" r="8"/><circle cx="1512" cy="380" r="8"/>
+      <circle cx="1512" cy="480" r="8"/><circle cx="1512" cy="580" r="8"/><circle cx="1512" cy="680" r="8"/>
+      <circle cx="1512" cy="780" r="8"/><circle cx="1512" cy="880" r="8"/><circle cx="1512" cy="960" r="8"/>
+      <circle cx="1040" cy="64" r="7"/><circle cx="1160" cy="64" r="7"/><circle cx="1280" cy="64" r="7"/><circle cx="1400" cy="64" r="7"/>
+    </g>
+    <!-- Right Door Ring Knocker -->
+    <g transform="translate(1085, 540)" filter="url(#softShadow)">
+      <circle cx="0" cy="0" r="24" fill="url(#brassMain)" stroke="#451A03" stroke-width="2"/>
+      <circle cx="0" cy="26" r="36" fill="none" stroke="url(#brassMain)" stroke-width="9"/>
+      <circle cx="0" cy="0" r="10" fill="#451A03"/>
+    </g>
+  </g>
+
+  <!-- Central Bronze Dragon Relief Medallion (centered at 960, 520) -->
+  <g transform="translate(960, 520)" filter="url(#softShadow)">
+    <circle r="196" fill="url(#brassDark)" stroke="url(#brassMain)" stroke-width="7"/>
+    <circle r="176" fill="url(#medallionFace)" stroke="url(#brassMain)" stroke-width="3"/>
+    <circle r="154" fill="none" stroke="url(#brassMain)" stroke-width="2" stroke-dasharray="10 8" opacity="0.8"/>
+    <!-- Symmetrical Dragon/Cloud Relief Motifs -->
+    <path d="M-125,-30 C-110,-105 -35,-135 0,-118 C-40,-85 -55,-50 -35,-18 C-60,-40 -95,-35 -105,5 C-115,45 -80,95 -20,108 C-75,112 -135,55 -125,-30 Z" fill="url(#brassMain)" opacity="0.88"/>
+    <path d="M125,-30 C110,-105 35,-135 0,-118 C40,-85 55,-50 35,-18 C60,-40 95,-35 105,5 C115,45 80,95 20,108 C75,112 135,55 125,-30 Z" fill="url(#brassMain)" opacity="0.88"/>
+    <!-- Flaming Pearl Center -->
+    <circle r="44" fill="url(#brassMain)" stroke="#451A03" stroke-width="3"/>
+    <circle r="24" fill="#FEF3C7" opacity="0.75"/>
+    <!-- Ornamental studs around medallion -->
+    <g fill="url(#brassStud)">
+      <circle cx="0" cy="-165" r="6"/><circle cx="0" cy="165" r="6"/>
+      <circle cx="-165" cy="0" r="6"/><circle cx="165" cy="0" r="6"/>
+      <circle cx="-117" cy="-117" r="6"/><circle cx="117" cy="-117" r="6"/>
+      <circle cx="-117" cy="117" r="6"/><circle cx="117" cy="117" r="6"/>
+    </g>
+  </g>
+
+  <!-- Center Vertical Seam -->
+  <rect x="958" y="36" width="4" height="1044" fill="#140307" opacity="0.9"/>
+
+  <!-- Left & Right Apricot-Gold Tết Paper Lanterns -->
+  <g id="lantern-left" transform="translate(245, 190)">
+    <line x1="0" y1="-190" x2="0" y2="-65" stroke="#B45309" stroke-width="4"/>
+    <rect x="-26" y="-68" width="52" height="14" rx="4" fill="url(#brassMain)"/>
+    <ellipse cx="0" cy="0" rx="68" ry="62" fill="url(#lanternBody)" stroke="#B45309" stroke-width="2.5"/>
+    <ellipse cx="0" cy="0" rx="38" ry="62" fill="none" stroke="#B45309" stroke-width="1.5" opacity="0.5"/>
+    <ellipse cx="0" cy="0" rx="16" ry="62" fill="none" stroke="#B45309" stroke-width="1.2" opacity="0.4"/>
+    <rect x="-26" y="54" width="52" height="14" rx="4" fill="url(#brassMain)"/>
+    <line x1="0" y1="68" x2="0" y2="128" stroke="#9F1239" stroke-width="5"/>
+    <line x1="-6" y1="74" x2="-10" y2="122" stroke="#D97706" stroke-width="2.5"/>
+    <line x1="6" y1="74" x2="10" y2="122" stroke="#D97706" stroke-width="2.5"/>
+  </g>
+
+  <g id="lantern-right" transform="translate(1675, 190)">
+    <line x1="0" y1="-190" x2="0" y2="-65" stroke="#B45309" stroke-width="4"/>
+    <rect x="-26" y="-68" width="52" height="14" rx="4" fill="url(#brassMain)"/>
+    <ellipse cx="0" cy="0" rx="68" ry="62" fill="url(#lanternBody)" stroke="#B45309" stroke-width="2.5"/>
+    <ellipse cx="0" cy="0" rx="38" ry="62" fill="none" stroke="#B45309" stroke-width="1.5" opacity="0.5"/>
+    <ellipse cx="0" cy="0" rx="16" ry="62" fill="none" stroke="#B45309" stroke-width="1.2" opacity="0.4"/>
+    <rect x="-26" y="54" width="52" height="14" rx="4" fill="url(#brassMain)"/>
+    <line x1="0" y1="68" x2="0" y2="128" stroke="#9F1239" stroke-width="5"/>
+    <line x1="-6" y1="74" x2="-10" y2="122" stroke="#D97706" stroke-width="2.5"/>
+    <line x1="6" y1="74" x2="10" y2="122" stroke="#D97706" stroke-width="2.5"/>
+  </g>
+
+  <!-- Warm Lighting Overlays -->
+  <rect width="1920" height="1080" fill="url(#lanternGlowL)" style="mix-blend-mode:screen"/>
+  <rect width="1920" height="1080" fill="url(#lanternGlowR)" style="mix-blend-mode:screen"/>
+  <rect width="1920" height="1080" fill="url(#centerAmbient)"/>
+</svg>

@@ -334,7 +334,6 @@ export default function ListeningPracticePage() {
       word: currentWordItem.word,
       meaning: currentWordItem.meaning,
       example: currentWordItem.example,
-      listName: currentWordItem.topic || selectedFolder,
       isCorrect: correct,
     });
   }, [currentWordItem, userInput, targetHeadword, targetStructure, soundEnabled, dictationIndex, selectedFolder, speakText, speechRate]);

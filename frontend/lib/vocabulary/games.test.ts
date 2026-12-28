@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eligible, shouldRecord, synonymPairs, toGameWords, unavailable, wordAndSynonyms, hideAnswer, scrambleGain } from './games.ts';
+import { eligible, recordsSchedule, shouldRecord, synonymPairs, toGameWords, unavailable, wordAndSynonyms, hideAnswer, scrambleGain } from './games.ts';
 
-const own = (id: number, word: string, extra: Record<string, string> = {}) => ({ id, word, meaning: `nghĩa ${word}`, ...extra });
+const own = (id: number, word: string, extra: Record<string, string | number> = {}) => ({ id, word, meaning: `nghĩa ${word}`, ...extra });
 const now = new Date(2026, 11, 7, 10);
 
 test('only words with a meaning are played', () => {
@@ -26,9 +26,12 @@ test('says what is missing before a game can start', () => {
   assert.equal(unavailable('scramble', pool), null);
 });
 
-test('a right answer counts once a day, a mistake once per game', () => {
+test('only words on the schedule move on a right answer; a mistake always counts, once per game', () => {
   const [fresh] = toGameWords([own(1, 'a')]);
-  const [today] = toGameWords([own(2, 'b', { lastReviewedAt: new Date(2026, 11, 7, 8).toISOString() })]);
+  // reviewed this morning and not due for another week: a right answer must not push it further
+  const [today] = toGameWords([own(2, 'b', { lastReviewedAt: new Date(2026, 11, 7, 8).toISOString(), nextReviewAt: new Date(2026, 11, 14).toISOString(), fsrsState: 2 })]);
+  const [steps] = toGameWords([own(3, 'c', { lastReviewedAt: new Date(2026, 11, 7, 9).toISOString(), nextReviewAt: new Date(2026, 11, 7, 9, 10).toISOString(), fsrsState: 1 })]);
+  assert.equal(shouldRecord(steps, true, new Map(), now), true);
   const none = new Map<string, boolean>();
   assert.equal(shouldRecord(fresh, true, none, now), true);
   assert.equal(shouldRecord(today, true, none, now), false);
@@ -36,6 +39,11 @@ test('a right answer counts once a day, a mistake once per game', () => {
   assert.equal(shouldRecord(fresh, false, new Map([[fresh.id, true]]), now), true);
   assert.equal(shouldRecord(fresh, true, new Map([[fresh.id, false]]), now), false);
   assert.equal(shouldRecord(fresh, false, new Map([[fresh.id, false]]), now), false);
+});
+
+test('typing practice never records, recall games do', () => {
+  assert.equal(recordsSchedule('typing10'), false);
+  assert.equal(recordsSchedule('fishshoot'), true);
 });
 
 test('answers about practice words never reach the account', () => {
@@ -62,4 +70,11 @@ test('clues never spell out the answer', () => {
 test('a hint costs points and never takes the score below zero', () => {
   assert.equal(scrambleGain(3, 1), 280);
   assert.equal(scrambleGain(1, 9), 0);
+});
+
+test('typing and fish games skip words with nothing left to type', () => {
+  const pool = toGameWords([own(1, '(n)'), own(2, 'cat (n)'), own(3, 'dog')]);
+  assert.deepEqual(eligible('typing10', pool).map((w) => w.id), ['custom-2', 'custom-3']);
+  assert.deepEqual(eligible('fishshoot', pool).map((w) => w.id), ['custom-2', 'custom-3']);
+  assert.equal(eligible('match', pool).length, 3);
 });

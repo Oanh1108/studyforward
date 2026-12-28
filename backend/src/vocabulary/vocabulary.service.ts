@@ -15,7 +15,8 @@ import { VocabularyStudySession } from './vocabulary-study-session.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { AiVocabularyService } from './ai-vocabulary.service.js';
 import { parseWordCellContent, normalizePartOfSpeech, parseMeaningCellContent } from './word-parser.js';
-import { fsrs, createEmptyCard, Card, Rating } from 'ts-fsrs';
+import { applyCard, isOnSchedule, preview, readSnapshot, restoreSnapshot, review, snapshotOf } from './fsrs-scheduler.js';
+import { isIpaOnly } from './ipa.js';
 
 
 const MAX_IMPORT_ROWS = 1000;
@@ -649,62 +650,36 @@ export class VocabularyService implements OnModuleInit {
       else ratingNum = parseInt(lower, 10) || 3;
     }
 
-    // Day-based scheduling only: with short-term steps a reviewed word was due again within minutes
-    const f = fsrs({ enable_short_term: false });
-    
-    // Construct current FSRS card
-    let card: Card;
-    if (word.fsrsReps > 0 || word.fsrsState !== 0) {
-      card = {
-        due: word.nextReviewAt || now,
-        stability: word.fsrsStability || 0,
-        difficulty: word.fsrsDifficulty || 0,
-        elapsed_days: word.fsrsElapsedDays || 0,
-        scheduled_days: word.fsrsScheduledDays || 0,
-        reps: word.fsrsReps || 0,
-        lapses: word.fsrsLapses || 0,
-        state: word.fsrsState as 0 | 1 | 2 | 3,
-        last_review: word.lastReviewedAt || undefined,
-        learning_steps: 0,
-      };
-    } else {
-      card = createEmptyCard(now);
-    }
+    // kept so the answer can be taken back (Ctrl+Z in a review session)
+    const previous = snapshotOf(word);
+    this.applyAnswer(word, ratingNum, now);
+    const saved = await this.customVocabRepo.save(word);
+    return Object.assign(saved, { previous });
+  }
 
-    const scheduling_cards = f.repeat(card, now);
-    let nextCard: Card;
-    
-    switch(ratingNum) {
-      case 1: nextCard = scheduling_cards[Rating.Again].card; break;
-      case 2: nextCard = scheduling_cards[Rating.Hard].card; break;
-      case 3: nextCard = scheduling_cards[Rating.Good].card; break;
-      case 4: nextCard = scheduling_cards[Rating.Easy].card; break;
-      default: nextCard = scheduling_cards[Rating.Good].card; break;
-    }
-
-    word.fsrsState = nextCard.state;
-    word.fsrsDifficulty = nextCard.difficulty;
-    word.fsrsStability = nextCard.stability;
-    word.fsrsReps = nextCard.reps;
-    word.fsrsLapses = nextCard.lapses;
-    word.fsrsElapsedDays = nextCard.elapsed_days;
-    word.fsrsScheduledDays = nextCard.scheduled_days;
-    word.lastReviewedAt = nextCard.last_review || now;
-    word.nextReviewAt = nextCard.due;
-    word.intervalDays = nextCard.scheduled_days; // Store for legacy fields
-
-    // Map FSRS state to CustomWordStatus (0: New, 1: Learning, 2: Review, 3: Relearning)
-    if (nextCard.state === 0) word.status = CustomWordStatus.NEW;
-    else if (nextCard.state === 1 || nextCard.state === 3) word.status = CustomWordStatus.LEARNING;
-    else if (nextCard.state === 2) {
-      word.status = nextCard.scheduled_days >= 21 ? CustomWordStatus.MASTERED : CustomWordStatus.LEARNING;
-    }
-
-    // Advance stage for legacy compatibility
-    if (ratingNum > 1 && word.stage < 6) word.stage += 1;
-    else if (ratingNum === 1) word.stage = 1;
-
+  /** Takes an answer back: the word goes to the schedule it had before, as sent back by the study call. */
+  async undoCustomWordStudy(userId: number, wordId: number, snapshot: unknown) {
+    const word = await this.customVocabRepo.findOne({ where: { id: wordId, userId } });
+    if (!word) throw new NotFoundException('Không tìm thấy từ vựng');
+    const snap = readSnapshot(snapshot);
+    if (!snap) throw new BadRequestException('Dữ liệu hoàn tác không hợp lệ');
+    restoreSnapshot(word, snap);
     return this.customVocabRepo.save(word);
+  }
+
+  /** Anki-style: learning steps in minutes for a new or forgotten word, days once it graduates (see fsrs-scheduler). */
+  private applyAnswer(word: CustomVocabulary, rating: number, now: Date) {
+    applyCard(word, review(word, rating, now), now);
+    // the old 1-6 stage is kept up to date for the screens that still show it
+    if (rating > 1 && word.stage < 6) word.stage += 1;
+    else if (rating === 1) word.stage = 1;
+  }
+
+  /** What each of the four answers would schedule, so the buttons can show "10m", "3d"... before the learner answers. */
+  async previewCustomWordStudy(userId: number, wordId: number) {
+    const word = await this.customVocabRepo.findOne({ where: { id: wordId, userId } });
+    if (!word) throw new NotFoundException('Không tìm thấy từ vựng');
+    return preview(word, new Date());
   }
 
   async evaluateQuiz(
@@ -1050,6 +1025,11 @@ export class VocabularyService implements OnModuleInit {
 
       if (!word) {
         // Skip empty row
+        continue;
+      }
+
+      if (isIpaOnly(meaning)) {
+        errors.push({ row: rowNumber, word, error: 'Cột nghĩa đang chứa phiên âm, hãy kiểm tra lại thứ tự cột' });
         continue;
       }
 
@@ -1576,40 +1556,18 @@ export class VocabularyService implements OnModuleInit {
     return { success: true, updatedCount: result.affected || 0 };
   }
 
-  async updateCustomWordProgress(
-    userId: number,
-    id: number,
-    stage: number,
-    intervalDays: number,
-  ) {
-    const item = await this.customVocabRepo.findOne({ where: { id, userId } });
-    if (!item) {
-      throw new NotFoundException('Từ vựng không tồn tại');
-    }
-    item.stage = stage;
-    item.intervalDays = intervalDays;
-    item.lastReviewedAt = new Date();
-    item.nextReviewAt = new Date(Date.now() + intervalDays * 86400000);
-    return this.customVocabRepo.save(item);
-  }
-
   /**
-   * The result of reviewing a word. It updates the word the learner already has (every copy of it), and only adds it
-   * when they do not have it yet. Adding a new row per review filled word lists with duplicates and lost the progress.
+   * An answer from outside the review page (the listening exercise). It goes through the same scheduler as every other
+   * answer, and moves the word already saved (every copy of it); it adds the word only when the learner has none.
+   * Adding a new row per answer filled word lists with duplicates and lost the progress. Practising must not push a
+   * word weeks ahead, so a right answer only counts for a word that is new, in its steps or due; a mistake always does.
    */
-  async recordWordLearning(userId: number, dto: any) {
+  async recordWordLearning(userId: number, dto: { word?: string; meaning?: string; example?: string; isCorrect?: boolean }) {
     const word = typeof dto?.word === 'string' ? dto.word.trim() : '';
     if (!word) throw new BadRequestException('Từ hoặc cụm từ không được để trống');
 
-    const intervalDays = Math.min(Math.max(Math.round(Number(dto.intervalDays) || (dto.isCorrect ? 3 : 1)), 1), 3650);
-    const stage = Math.min(Math.max(Math.round(Number(dto.stage) || (dto.isCorrect ? 2 : 1)), 1), 6);
-    const progress = {
-      stage,
-      intervalDays,
-      status: stage >= 6 || intervalDays >= 21 ? CustomWordStatus.MASTERED : CustomWordStatus.LEARNING,
-      lastReviewedAt: new Date(),
-      nextReviewAt: new Date(Date.now() + intervalDays * 86400000),
-    };
+    const rating = dto.isCorrect ? 3 : 1;
+    const now = new Date();
 
     const existing = await this.customVocabRepo
       .createQueryBuilder('cv')
@@ -1617,19 +1575,19 @@ export class VocabularyService implements OnModuleInit {
       .andWhere('LOWER(TRIM(cv.word)) = LOWER(:word)', { word })
       .getMany();
     if (existing.length > 0) {
-      await this.customVocabRepo.save(existing.map((row) => Object.assign(row, progress)));
-      return { isDuplicate: true, item: existing[0], message: 'Đã cập nhật tiến độ' };
+      const counted = existing.filter((row) => rating === 1 || isOnSchedule(row, now));
+      counted.forEach((row) => this.applyAnswer(row, rating, now));
+      if (counted.length > 0) await this.customVocabRepo.save(counted);
+      return {
+        isDuplicate: true,
+        item: existing[0],
+        message: counted.length > 0 ? 'Đã cập nhật tiến độ' : 'Chưa đến hạn ôn, giữ nguyên lịch',
+      };
     }
 
     const added = await this.addMyWord(userId, { word, meaning: dto.meaning || '', example: dto.example });
-    await this.customVocabRepo.save(Object.assign(added.item, progress));
+    this.applyAnswer(added.item, rating, now);
+    await this.customVocabRepo.save(added.item);
     return added;
-  }
-
-  async recordWordsLearningBatch(userId: number, items: any[]) {
-    return this.bulkImport(userId, {
-      items,
-      duplicateStrategy: 'update',
-    });
   }
 }

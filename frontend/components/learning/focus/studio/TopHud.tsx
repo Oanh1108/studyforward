@@ -72,7 +72,7 @@ export function TopHud({
       {/* Bên trái: Tên không gian */}
       <div className={`${glass} flex items-center gap-2.5 rounded-full px-4 py-2`}>
         <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" aria-hidden="true" />
-        <h1 className="text-sm font-black tracking-tight sm:text-base">{space.name}</h1>
+        <h1 className="text-sm font-black tracking-tight sm:text-base">{t(space.name)}</h1>
       </div>
 
       {/* Bên phải: Mục tiêu ngày, chuỗi học, âm thanh, việc cần làm, nhật ký, Zen */}
@@ -81,14 +81,14 @@ export function TopHud({
           <>
             <div className={`${glass} hidden items-center gap-3 rounded-full px-3.5 py-1.5 text-xs font-semibold sm:flex`}>
               <div className="flex items-center gap-2">
-                <span className="tabular-nums font-bold">{todayMinutes}/{goalMinutes} phút</span>
+                <span className="tabular-nums font-bold">{t('{today}/{goal} phút', { today: todayMinutes, goal: goalMinutes })}</span>
                 <div className="h-1.5 w-14 overflow-hidden rounded-full bg-white/15">
                   <div className="h-full rounded-full bg-emerald-400 transition-all" style={{ width: `${pct}%` }} />
                 </div>
               </div>
               <span className="h-3 w-px bg-white/20" aria-hidden="true" />
               <span className="inline-flex items-center gap-1 tabular-nums text-amber-300">
-                <Flame className="h-3.5 w-3.5" aria-hidden="true" /> {streak} ngày liên tiếp
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" /> {t('{streak} ngày liên tiếp', { streak })}
               </span>
             </div>
 
@@ -98,7 +98,7 @@ export function TopHud({
                 type="button"
                 onClick={() => setSoundOpen((o) => !o)}
                 aria-expanded={soundOpen}
-                aria-label="Âm thanh nền"
+                aria-label={t('Âm thanh nền')}
                 className={`${glass} flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors hover:bg-white/20 ${
                   soundOpen || activeSounds > 0 ? 'ring-1 ring-white/40' : ''
                 }`}
@@ -164,7 +164,7 @@ export function TopHud({
           type="button"
           onClick={onToggleZen}
           aria-pressed={zenMode}
-          title={zenMode ? 'Thoát chế độ Zen' : 'Chế độ Zen (ẩn bớt điều khiển)'}
+          title={zenMode ? t('Thoát chế độ Zen') : t('Chế độ Zen (ẩn bớt điều khiển)')}
           className={`${glass} flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors hover:bg-white/20 ${
             zenMode ? 'ring-1 ring-white/50 bg-white/20' : ''
           }`}

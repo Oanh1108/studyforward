@@ -112,6 +112,10 @@ export class CustomVocabulary {
   @Column({ type: 'int', default: 0 })
   fsrsScheduledDays: number;
 
+  // Which learning step a word in Learning/Relearning is at (0 = the first, 1 = the second...)
+  @Column({ type: 'int', default: 0 })
+  fsrsLearningSteps: number;
+
   @Column({ type: 'timestamp', nullable: true })
   lastReviewedAt: Date | null;
 

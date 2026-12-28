@@ -110,9 +110,9 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
       <header className="flex flex-wrap items-center justify-between gap-4 py-1">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">{t('Luyện giao tiếp AI')}</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">Đóng vai trong tình huống thật, nói hoặc gõ, được góp ý ngay.</p>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('Đóng vai trong tình huống thật, nói hoặc gõ, được góp ý ngay.')}</p>
         </div>
-        <div role="group" aria-label="Lọc theo trình độ" className="inline-flex gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-2xs">
+        <div role="group" aria-label={t('Lọc theo trình độ')} className="inline-flex gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-2xs">
           {FILTERS.map((f) => (
             <button
               key={f}
@@ -121,13 +121,13 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
               onClick={() => setLevel(f)}
               className={`min-h-9 rounded-full px-4 text-sm font-semibold transition-colors cursor-pointer ${focusRing} ${level === f ? 'bg-[var(--brand)] text-[var(--on-brand)] shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
             >
-              {f === 'all' ? 'Tất cả' : f}
+              {f === 'all' ? t('Tất cả') : f}
             </button>
           ))}
         </div>
       </header>
 
-      <div role="group" aria-label="Lọc theo chủ đề" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t('Lọc theo chủ đề')} className="flex flex-wrap gap-2">
         {(['all', ...Object.keys(SCENARIO_GROUPS)] as ('all' | ScenarioGroup)[]).map((g) => (
           <button
             key={g}
@@ -136,7 +136,7 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
             onClick={() => setGroup(g)}
             className={`min-h-9 rounded-full border px-4 text-sm font-semibold transition-colors cursor-pointer ${focusRing} ${group === g ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
           >
-            {g === 'all' ? 'Mọi chủ đề' : SCENARIO_GROUPS[g]}
+            {g === 'all' ? t('Mọi chủ đề') : t(SCENARIO_GROUPS[g])}
           </button>
         ))}
       </div>
@@ -156,7 +156,7 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--bg-subtle)]">
                   <Image
                     src={cover}
-                    alt={s.title}
+                    alt={t(s.title)}
                     width={480}
                     height={300}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -171,12 +171,12 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
 
                 <div className="flex flex-1 flex-col p-4 sm:p-5">
                   {currentLanguage === 'en' && <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{s.tag}</span>}
-                  <span className="mt-1 text-base font-bold text-[var(--text-primary)]">{s.title}</span>
-                  <span className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">{s.desc}</span>
+                  <span className="mt-1 text-base font-bold text-[var(--text-primary)]">{t(s.title)}</span>
+                  <span className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">{t(s.desc)}</span>
                   <span className="mt-auto flex w-full items-center justify-between pt-4 text-sm font-bold text-[var(--brand-text)]">
-                    <span className="text-xs">{running ? '● Đang trò chuyện dở' : ''}</span>
+                    <span className="text-xs">{running ? `● ${t('Đang trò chuyện dở')}` : ''}</span>
                     <span className="inline-flex items-center gap-1">
-                      {running ? 'Tiếp tục' : 'Bắt đầu'} <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      {running ? t('Tiếp tục') : t('Bắt đầu')} <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </span>
                 </div>
@@ -185,7 +185,7 @@ export function ScenarioList({ scenarios, unfinished, onOpen }: { scenarios: Sce
           );
         })}
       </ul>
-      {shown.length === 0 && <p className="py-10 text-center text-sm text-[var(--text-secondary)]">Chưa có tình huống nào ở trình độ này.</p>}
+      {shown.length === 0 && <p className="py-10 text-center text-sm text-[var(--text-secondary)]">{t('Chưa có tình huống nào ở trình độ này.')}</p>}
     </div>
   );
 }

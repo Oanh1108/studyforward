@@ -8,6 +8,7 @@ import { userStatsApi, ActivityHistoryItem } from '@/lib/userStatsApi';
 import { errorMessage } from '@/lib/errors';
 import { profileApi } from '@/lib/profileApi';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
 import { LogoutButton } from '@/components/LogoutButton';
 import { DonateDialog } from '@/components/donate/DonateDialog';
 import {
@@ -35,9 +36,9 @@ import {
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
-function validateImageFile(file: File): string | null {
-  if (!ALLOWED_TYPES.includes(file.type)) return 'Chỉ chấp nhận ảnh JPG, PNG, WebP hoặc GIF.';
-  if (file.size > MAX_FILE_SIZE) return 'File ảnh không được vượt quá 5 MB.';
+function validateImageFile(file: File, t: ReturnType<typeof useT>): string | null {
+  if (!ALLOWED_TYPES.includes(file.type)) return t('Chỉ chấp nhận ảnh JPG, PNG, WebP hoặc GIF.');
+  if (file.size > MAX_FILE_SIZE) return t('File ảnh không được vượt quá 5 MB.');
   return null;
 }
 
@@ -49,6 +50,7 @@ interface ProfileViewProps {
 
 export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewProps) {
   const { user, refreshSession } = useAuth();
+  const t = useT();
 
   // ─── States ───────────────────────────────────────────────────────────────
   const [loading, setLoading] = useState(true);
@@ -140,7 +142,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
   }, [user, stats.name, reloadKey]);
 
   // Calculated values
-  const displayName = nameValue || user?.name || stats.name || 'Người dùng';
+  const displayName = nameValue || user?.name || stats.name || t('Người dùng');
   const displayAvatar =
     avatarUrl ||
     stats.avatar ||
@@ -151,74 +153,77 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
     const items: { name: string; icon: React.ReactNode; percentage: number; detail: string }[] = [];
     if (stats.totalWordsGoal > 0) {
       items.push({
-        name: 'Từ vựng',
+        name: t('Từ vựng'),
         icon: <BookOpen className="w-3.5 h-3.5" />,
         percentage: Math.min(100, Math.round((stats.wordsLearned / stats.totalWordsGoal) * 100)),
-        detail: `${stats.wordsLearned} / ${stats.totalWordsGoal} từ`,
+        detail: t('{learned} / {total} từ', { learned: stats.wordsLearned, total: stats.totalWordsGoal }),
       });
     }
     if (stats.dailyGoalMinutes > 0) {
       items.push({
-        name: 'Mục tiêu hôm nay',
+        name: t('Mục tiêu hôm nay'),
         icon: <Target className="w-3.5 h-3.5" />,
         percentage: Math.min(100, Math.round((stats.todayMinutes / stats.dailyGoalMinutes) * 100)),
-        detail: `${stats.todayMinutes} / ${stats.dailyGoalMinutes} phút`,
+        detail: t('{done} / {total} phút', { done: stats.todayMinutes, total: stats.dailyGoalMinutes }),
       });
     }
     if (stats.weeklyTargetDays > 0) {
       items.push({
-        name: 'Mục tiêu tuần',
+        name: t('Mục tiêu tuần'),
         icon: <Calendar className="w-3.5 h-3.5" />,
         percentage: Math.min(100, Math.round((stats.weeklyCompletedDays / stats.weeklyTargetDays) * 100)),
-        detail: `${stats.weeklyCompletedDays} / ${stats.weeklyTargetDays} ngày`,
+        detail: t('{done} / {total} ngày', { done: stats.weeklyCompletedDays, total: stats.weeklyTargetDays }),
       });
     }
     return items;
-  }, [stats.wordsLearned, stats.totalWordsGoal, stats.todayMinutes, stats.dailyGoalMinutes, stats.weeklyCompletedDays, stats.weeklyTargetDays]);
+  }, [t, stats.wordsLearned, stats.totalWordsGoal, stats.todayMinutes, stats.dailyGoalMinutes, stats.weeklyCompletedDays, stats.weeklyTargetDays]);
 
   // Dynamic Achievements
   const dynamicAchievements = useMemo(
     () => [
       {
         id: 'ach-1',
-        title: 'Chiến binh Streak 7 ngày',
-        desc: 'Duy trì học liên tục trong 7 ngày không gián đoạn',
+        title: t('Chiến binh Streak 7 ngày'),
+        desc: t('Duy trì học liên tục trong 7 ngày không gián đoạn'),
         icon: <Flame className="w-6 h-6" />,
         unlocked: stats.streakDays >= 7,
         progress: Math.min(100, Math.round((stats.streakDays / 7) * 100)),
-        progressText: `${Math.min(7, stats.streakDays)} / 7 ngày`,
+        progressText: t('{done} / {total} ngày', { done: Math.min(7, stats.streakDays), total: 7 }),
       },
       {
         id: 'ach-2',
-        title: 'Nhà thông thái từ vựng',
-        desc: 'Làm chủ ít nhất 50 từ vựng cốt lõi',
+        title: t('Nhà thông thái từ vựng'),
+        desc: t('Làm chủ ít nhất 50 từ vựng cốt lõi'),
         icon: <BookOpen className="w-6 h-6" />,
         unlocked: stats.wordsLearned >= 50,
         progress: Math.min(100, Math.round((stats.wordsLearned / 50) * 100)),
-        progressText: `${stats.wordsLearned} / 50 từ`,
+        progressText: t('{learned} / {total} từ', { learned: stats.wordsLearned, total: 50 }),
       },
       {
         id: 'ach-3',
-        title: 'Chăm chỉ tích lũy',
-        desc: 'Học tập tích lũy đạt 5 giờ học hiệu quả',
+        title: t('Chăm chỉ tích lũy'),
+        desc: t('Học tập tích lũy đạt 5 giờ học hiệu quả'),
         icon: <Clock className="w-6 h-6" />,
         unlocked: stats.totalHours >= 5,
         progress: Math.min(100, Math.round((stats.totalHours / 5) * 100)),
-        progressText: `${stats.totalHours} / 5 giờ`,
+        progressText: t('{done} / {total} giờ', { done: stats.totalHours, total: 5 }),
       },
       {
         id: 'ach-4',
-        title: `Bậc thầy ${stats.totalWordsGoal || 500} từ`,
-        desc: `Làm chủ toàn bộ từ vựng mục tiêu (${stats.wordsLearned}/${stats.totalWordsGoal || 500})`,
+        title: t('Bậc thầy {count} từ', { count: stats.totalWordsGoal || 500 }),
+        desc: t('Làm chủ toàn bộ từ vựng mục tiêu ({learned}/{total})', {
+          learned: stats.wordsLearned,
+          total: stats.totalWordsGoal || 500,
+        }),
         icon: <GraduationCap className="w-6 h-6" />,
         unlocked: stats.wordsLearned >= (stats.totalWordsGoal || 500),
         progress: Math.min(100, Math.round((stats.wordsLearned / (stats.totalWordsGoal || 500)) * 100)),
-        progressText: `${stats.wordsLearned} / ${stats.totalWordsGoal || 500} từ`,
+        progressText: t('{learned} / {total} từ', { learned: stats.wordsLearned, total: stats.totalWordsGoal || 500 }),
       },
       {
         id: 'ach-5',
-        title: 'Cột mốc 1,000 XP',
-        desc: 'Tích lũy từ bài học, luyện nghe chép và phản xạ',
+        title: t('Cột mốc 1,000 XP'),
+        desc: t('Tích lũy từ bài học, luyện nghe chép và phản xạ'),
         icon: <Star className="w-6 h-6" />,
         unlocked: stats.xpPoints >= 1000,
         progress: Math.min(100, Math.round((stats.xpPoints / 1000) * 100)),
@@ -226,22 +231,25 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
       },
       {
         id: 'ach-6',
-        title: 'Người học kiên định',
-        desc: 'Hoàn thành trọn vẹn mục tiêu tuần',
+        title: t('Người học kiên định'),
+        desc: t('Hoàn thành trọn vẹn mục tiêu tuần'),
         icon: <Target className="w-6 h-6" />,
         unlocked: stats.streakDays >= (stats.weeklyTargetDays || 7),
         progress: Math.min(100, Math.round((stats.streakDays / (stats.weeklyTargetDays || 7)) * 100)),
-        progressText: `${Math.min(stats.weeklyTargetDays || 7, stats.streakDays)} / ${stats.weeklyTargetDays || 7} ngày`,
+        progressText: t('{done} / {total} ngày', {
+          done: Math.min(stats.weeklyTargetDays || 7, stats.streakDays),
+          total: stats.weeklyTargetDays || 7,
+        }),
       },
     ],
-    [stats.streakDays, stats.wordsLearned, stats.totalHours, stats.totalWordsGoal, stats.xpPoints, stats.weeklyTargetDays]
+    [t, stats.streakDays, stats.wordsLearned, stats.totalHours, stats.totalWordsGoal, stats.xpPoints, stats.weeklyTargetDays]
   );
 
   // ─── Handlers ─────────────────────────────────────────────────────────────
   const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const err = validateImageFile(file);
+    const err = validateImageFile(file, t);
     if (err) {
       setAvatarError(err);
       return;
@@ -254,7 +262,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
       onUpdateStats({ avatar: url });
       await refreshSession();
     } catch (err) {
-      setAvatarError(errorMessage(err, 'Tải ảnh đại diện thất bại'));
+      setAvatarError(errorMessage(err, t('Tải ảnh đại diện thất bại')));
     } finally {
       setAvatarUploading(false);
       if (avatarInputRef.current) avatarInputRef.current.value = '';
@@ -264,7 +272,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
   const handleCoverChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const err = validateImageFile(file);
+    const err = validateImageFile(file, t);
     if (err) {
       setCoverError(err);
       return;
@@ -275,7 +283,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
       const { coverUrl: url } = await profileApi.uploadCover(file);
       setCoverUrl(url);
     } catch (err) {
-      setCoverError(errorMessage(err, 'Tải ảnh nền thất bại'));
+      setCoverError(errorMessage(err, t('Tải ảnh nền thất bại')));
     } finally {
       setCoverUploading(false);
       if (coverInputRef.current) coverInputRef.current.value = '';
@@ -285,11 +293,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
   const handleSaveName = async (e: FormEvent) => {
     e.preventDefault();
     if (!nameValue.trim()) {
-      setNameError('Tên không được để trống.');
+      setNameError(t('Tên không được để trống.'));
       return;
     }
     if (nameValue.trim().length > 50) {
-      setNameError('Tối đa 50 ký tự.');
+      setNameError(t('Tối đa 50 ký tự.'));
       return;
     }
     setNameError('');
@@ -334,11 +342,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
     const errors: { current?: string; new?: string; confirm?: string } = {};
-    if (!currentPass) errors.current = 'Vui lòng nhập mật khẩu hiện tại.';
-    if (!newPass) errors.new = 'Vui lòng nhập mật khẩu mới.';
-    else if (newPass.length < 8) errors.new = 'Mật khẩu mới phải có ít nhất 8 ký tự.';
-    if (!confirmPass) errors.confirm = 'Vui lòng xác nhận mật khẩu.';
-    else if (confirmPass !== newPass) errors.confirm = 'Mật khẩu xác nhận không khớp.';
+    if (!currentPass) errors.current = t('Vui lòng nhập mật khẩu hiện tại.');
+    if (!newPass) errors.new = t('Vui lòng nhập mật khẩu mới.');
+    else if (newPass.length < 8) errors.new = t('Mật khẩu mới phải có ít nhất 8 ký tự.');
+    if (!confirmPass) errors.confirm = t('Vui lòng xác nhận mật khẩu.');
+    else if (confirmPass !== newPass) errors.confirm = t('Mật khẩu xác nhận không khớp.');
     setPassErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
@@ -352,7 +360,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
       setConfirmPass('');
       setTimeout(() => setPassStatus('idle'), 3000);
     } catch (err) {
-      setPassError(errorMessage(err, 'Đổi mật khẩu thất bại'));
+      setPassError(errorMessage(err, t('Đổi mật khẩu thất bại')));
       setPassStatus('error');
     }
   };
@@ -387,13 +395,13 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
         <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <p className="text-sm font-bold text-[var(--text-primary)]">Không thể tải thông tin hồ sơ.</p>
+        <p className="text-sm font-bold text-[var(--text-primary)]">{t('Không thể tải thông tin hồ sơ.')}</p>
         <button
           type="button"
           onClick={() => setReloadKey((k) => k + 1)}
           className="inline-flex items-center gap-2 min-h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold focus-visible:outline-2 focus-visible:outline-indigo-500"
         >
-          <RefreshCw className="w-4 h-4" /> Thử lại
+          <RefreshCw className="w-4 h-4" /> {t('Thử lại')}
         </button>
       </div>
     );
@@ -446,12 +454,12 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
               {coverUploading ? (
                 <>
                   <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Đang tải...</span>
+                  <span>{t('Đang tải...')}</span>
                 </>
               ) : (
                 <>
                   <Camera className="w-3.5 h-3.5" />
-                  <span>Đổi ảnh nền</span>
+                  <span>{t('Đổi ảnh nền')}</span>
                 </>
               )}
             </button>
@@ -492,8 +500,8 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                 onClick={() => avatarInputRef.current?.click()}
                 disabled={avatarUploading}
                 className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-md ring-2 ring-[var(--bg-card)] transition-all active:scale-95 cursor-pointer"
-                title="Đổi ảnh đại diện"
-                aria-label="Đổi ảnh đại diện"
+                title={t('Đổi ảnh đại diện')}
+                aria-label={t('Đổi ảnh đại diện')}
               >
                 <Camera className="w-4 h-4" />
               </button>
@@ -529,7 +537,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer"
                   >
                     <Edit3 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    <span>Chỉnh sửa hồ sơ</span>
+                    <span>{t('Chỉnh sửa hồ sơ')}</span>
                   </button>
                 </div>
               </div>
@@ -538,7 +546,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1 text-xs">
                 <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-extrabold">
                   <Flame className="w-3.5 h-3.5 text-amber-500" />
-                  <span>{stats.streakDays} ngày Streak</span>
+                  <span>{t('{count} ngày Streak', { count: stats.streakDays })}</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-yellow-600 dark:text-yellow-400 font-extrabold">
                   <Star className="w-3.5 h-3.5 text-yellow-500" />
@@ -566,8 +574,8 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
       <button type="button" onClick={() => setDonating(true)} aria-haspopup="dialog" className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-left md:hidden">
         <span aria-hidden="true" className="text-xl">❤️</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-[var(--text-primary)]">Ủng hộ StudyForward</span>
-          <span className="block text-xs text-[var(--text-muted)]">Quét mã QR, tùy tâm</span>
+          <span className="block text-sm font-bold text-[var(--text-primary)]">{t('Ủng hộ StudyForward')}</span>
+          <span className="block text-xs text-[var(--text-muted)]">{t('Quét mã QR, tùy tâm')}</span>
         </span>
       </button>
       <DonateDialog isOpen={donating} onClose={() => setDonating(false)} />
@@ -577,7 +585,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
          ========================================================================= */}
       <div>
         <h2 className="font-bold text-base md:text-lg text-[var(--text-primary)] mb-3.5 flex items-center gap-2">
-          <span>Tổng quan học tập</span>
+          <span>{t('Tổng quan học tập')}</span>
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 md:gap-4">
           {/* Card 1: Study Time */}
@@ -585,11 +593,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
             <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3">
               <Clock className="w-5 h-5" />
             </div>
-            <div className="text-xs font-semibold text-[var(--text-secondary)]">Thời gian học</div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">{t('Thời gian học')}</div>
             <div className="text-2xl md:text-3xl font-black text-[var(--text-primary)] mt-1">
-              {stats.totalHours} <span className="text-sm font-medium text-[var(--text-muted)]">giờ</span>
+              {stats.totalHours} <span className="text-sm font-medium text-[var(--text-muted)]">{t('giờ')}</span>
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">Tích lũy từ bài học</div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">{t('Tích lũy từ bài học')}</div>
           </div>
 
           {/* Card 2: Vocabulary Learned */}
@@ -597,11 +605,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
               <BookOpen className="w-5 h-5" />
             </div>
-            <div className="text-xs font-semibold text-[var(--text-secondary)]">Từ vựng đã học</div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">{t('Từ vựng đã học')}</div>
             <div className="text-2xl md:text-3xl font-black text-[var(--text-primary)] mt-1">
-              {stats.wordsLearned} <span className="text-sm font-medium text-[var(--text-muted)]">từ</span>
+              {stats.wordsLearned} <span className="text-sm font-medium text-[var(--text-muted)]">{t('từ')}</span>
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">/{stats.totalWordsGoal || 600} từ cốt lõi</div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">{t('/{count} từ cốt lõi', { count: stats.totalWordsGoal || 600 })}</div>
           </div>
 
           {/* Card 3: Accuracy */}
@@ -609,11 +617,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
             <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
               <Target className="w-5 h-5" />
             </div>
-            <div className="text-xs font-semibold text-[var(--text-secondary)]">Độ chính xác</div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">{t('Độ chính xác')}</div>
             <div className="text-2xl md:text-3xl font-black text-[var(--text-primary)] mt-1">
               —
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">Chưa có dữ liệu</div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">{t('Chưa có dữ liệu')}</div>
           </div>
 
           {/* Card 4: Streak */}
@@ -621,11 +629,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
             <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3">
               <Flame className="w-5 h-5" />
             </div>
-            <div className="text-xs font-semibold text-[var(--text-secondary)]">Chuỗi học tập</div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">{t('Chuỗi học tập')}</div>
             <div className="text-2xl md:text-3xl font-black text-[var(--text-primary)] mt-1">
-              {stats.streakDays} <span className="text-sm font-medium text-[var(--text-muted)]">ngày</span>
+              {stats.streakDays} <span className="text-sm font-medium text-[var(--text-muted)]">{t('ngày')}</span>
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">Duy trì liên tục</div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">{t('Duy trì liên tục')}</div>
           </div>
         </div>
       </div>
@@ -642,13 +650,13 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
         <div className="lg:col-span-4 xl:col-span-3">
           <div className="flex h-full flex-col gap-4 p-5 md:p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] shadow-xs">
             <div>
-              <h3 className="font-bold text-base text-[var(--text-primary)]">Mục tiêu & từ vựng</h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">Tiến độ theo dữ liệu học tập thực tế của bạn</p>
+              <h3 className="font-bold text-base text-[var(--text-primary)]">{t('Mục tiêu & từ vựng')}</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">{t('Tiến độ theo dữ liệu học tập thực tế của bạn')}</p>
             </div>
 
             <div className="flex flex-1 flex-col justify-around gap-3.5">
               {progressMetrics.length === 0 && (
-                <p className="text-sm text-[var(--text-muted)]">Chưa có dữ liệu mục tiêu.</p>
+                <p className="text-sm text-[var(--text-muted)]">{t('Chưa có dữ liệu mục tiêu.')}</p>
               )}
               {progressMetrics.map((m) => (
                 <div key={m.name} className="space-y-1.5">
@@ -677,14 +685,17 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
           <div>
             <h2 className="font-bold text-base md:text-lg text-[var(--text-primary)]">
-              Bộ sưu tập Huy hiệu
+              {t('Bộ sưu tập Huy hiệu')}
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Đạt các cột mốc để mở khóa danh hiệu vinh danh.
+              {t('Đạt các cột mốc để mở khóa danh hiệu vinh danh.')}
             </p>
           </div>
           <span className="self-start sm:self-auto text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-3 py-1 rounded-full border border-indigo-200 dark:border-indigo-800/40">
-            {dynamicAchievements.filter((a) => a.unlocked).length} / {dynamicAchievements.length} đã mở khóa
+            {t('{unlocked} / {total} đã mở khóa', {
+              unlocked: dynamicAchievements.filter((a) => a.unlocked).length,
+              total: dynamicAchievements.length,
+            })}
           </span>
         </div>
 
@@ -710,11 +721,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                 </div>
                 {ach.unlocked ? (
                   <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full uppercase">
-                    <CheckCircle2 className="w-3 h-3" /> Đã mở khóa
+                    <CheckCircle2 className="w-3 h-3" /> {t('Đã mở khóa')}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--text-muted)] bg-[var(--bg-card)] border border-[var(--border)] px-2.5 py-0.5 rounded-full">
-                    <Lock className="w-3 h-3" /> Chưa mở
+                    <Lock className="w-3 h-3" /> {t('Chưa mở')}
                   </span>
                 )}
               </div>
@@ -727,7 +738,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
               {/* Progress bar */}
               <div className="space-y-1 pt-1">
                 <div className="flex justify-between text-[11px] font-semibold text-[var(--text-muted)]">
-                  <span>Tiến độ</span>
+                  <span>{t('Tiến độ')}</span>
                   <span className={ach.unlocked ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}>
                     {ach.progressText || `${ach.progress}%`}
                   </span>
@@ -762,14 +773,14 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
             {/* Modal Header */}
             <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-lg text-[var(--text-primary)]">Chỉnh sửa hồ sơ & Cài đặt</h3>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">Quản lý thông tin tài khoản và lộ trình học tập</p>
+                <h3 className="font-bold text-lg text-[var(--text-primary)]">{t('Chỉnh sửa hồ sơ & Cài đặt')}</h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">{t('Quản lý thông tin tài khoản và lộ trình học tập')}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsEditOpen(false)}
                 className="p-1.5 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
-                aria-label="Đóng"
+                aria-label={t('Đóng')}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -787,7 +798,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                       : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
                   }`}
                 >
-                  Thông tin học tập
+                  {t('Thông tin học tập')}
                 </button>
                 <button
                   type="button"
@@ -798,7 +809,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                       : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
                   }`}
                 >
-                  Mật khẩu & Bảo mật
+                  {t('Mật khẩu & Bảo mật')}
                 </button>
               </div>
             </div>
@@ -810,7 +821,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                   {/* Display Name */}
                   <form onSubmit={handleSaveName} className="space-y-1.5">
                     <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                      Tên hiển thị
+                      {t('Tên hiển thị')}
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -826,7 +837,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                         className={`input flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-sm ${
                           nameError ? 'border-rose-500' : ''
                         }`}
-                        placeholder="Tên hiển thị của bạn"
+                        placeholder={t('Tên hiển thị của bạn')}
                       />
                       <button
                         type="submit"
@@ -838,13 +849,13 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                         ) : (
                           <Check className="w-3.5 h-3.5" />
                         )}
-                        <span>Lưu tên</span>
+                        <span>{t('Lưu tên')}</span>
                       </button>
                     </div>
                     {nameError && <p className="text-xs text-rose-600 dark:text-rose-400">{nameError}</p>}
                     {nameSaveStatus === 'saved' && (
                       <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" /> Đã cập nhật tên thành công!
+                        <Check className="w-3.5 h-3.5" /> {t('Đã cập nhật tên thành công!')}
                       </p>
                     )}
                   </form>
@@ -852,14 +863,14 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                   {/* Study Purpose */}
                   <div className="border-t border-[var(--border)] pt-4 space-y-2">
                     <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                      Mục tiêu học tập chính:
+                      {t('Mục tiêu học tập chính:')}
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                       {[
-                        { id: 'communication', label: 'Giao tiếp', icon: '🗣️' },
-                        { id: 'studying', label: 'Học tập', icon: '📚' },
-                        { id: 'work', label: 'Công việc', icon: '💼' },
-                        { id: 'exams', label: 'Thi cử', icon: '🎓' },
+                        { id: 'communication', label: t('Giao tiếp'), icon: '🗣️' },
+                        { id: 'studying', label: t('Học tập'), icon: '📚' },
+                        { id: 'work', label: t('Công việc'), icon: '💼' },
+                        { id: 'exams', label: t('Thi cử'), icon: '🎓' },
                       ].map((purpose) => (
                         <button
                           key={purpose.id}
@@ -881,10 +892,10 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                   {/* Daily & Weekly Goals */}
                   <div className="border-t border-[var(--border)] pt-4 space-y-3">
                     <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                      Kế hoạch học tập:
+                      {t('Kế hoạch học tập:')}
                     </label>
                     <div>
-                      <div className="text-xs font-semibold mb-1.5 text-[var(--text-secondary)]">Số phút học mỗi ngày:</div>
+                      <div className="text-xs font-semibold mb-1.5 text-[var(--text-secondary)]">{t('Số phút học mỗi ngày:')}</div>
                       <div className="grid grid-cols-3 gap-2.5">
                         {[15, 25, 40].map((mins) => (
                           <button
@@ -897,9 +908,9 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                                 : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
                             }`}
                           >
-                            <div>{mins} phút</div>
+                            <div>{t('{mins} phút', { mins })}</div>
                             <span className="text-[10px] font-normal text-[var(--text-muted)]">
-                              {mins === 15 ? 'Vừa vặn' : mins === 25 ? 'Tiêu chuẩn' : 'Tăng tốc'}
+                              {mins === 15 ? t('Vừa vặn') : mins === 25 ? t('Tiêu chuẩn') : t('Tăng tốc')}
                             </span>
                           </button>
                         ))}
@@ -907,7 +918,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                     </div>
 
                     <div>
-                      <div className="text-xs font-semibold mb-1.5 text-[var(--text-secondary)]">Số ngày học mỗi tuần:</div>
+                      <div className="text-xs font-semibold mb-1.5 text-[var(--text-secondary)]">{t('Số ngày học mỗi tuần:')}</div>
                       <div className="flex flex-wrap gap-2">
                         {[1, 2, 3, 4, 5, 6, 7].map((days) => (
                           <button
@@ -935,8 +946,8 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                           <Bell className="w-4 h-4" />
                         </div>
                         <div>
-                          <div className="text-xs font-bold text-[var(--text-primary)]">Nhắc nhở học hàng ngày</div>
-                          <div className="text-[11px] text-[var(--text-muted)]">Giữ vững chuỗi Streak không bị ngắt</div>
+                          <div className="text-xs font-bold text-[var(--text-primary)]">{t('Nhắc nhở học hàng ngày')}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">{t('Giữ vững chuỗi Streak không bị ngắt')}</div>
                         </div>
                       </div>
                       <button
@@ -955,7 +966,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                     </div>
                     {reminderEnabled && (
                       <div className="flex items-center gap-2.5">
-                        <span className="text-xs font-semibold text-[var(--text-secondary)]">Giờ nhắc:</span>
+                        <span className="text-xs font-semibold text-[var(--text-secondary)]">{t('Giờ nhắc:')}</span>
                         <input
                           type="time"
                           value={reminderTime}
@@ -977,15 +988,15 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                       {isSavingSettings ? (
                         <>
                           <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span>Đang lưu...</span>
+                          <span>{t('Đang lưu...')}</span>
                         </>
                       ) : (
-                        'Lưu cài đặt'
+                        t('Lưu cài đặt')
                       )}
                     </button>
                     {settingsToast && (
                       <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <Check className="w-4 h-4 text-emerald-500" /> Đã lưu cài đặt!
+                        <Check className="w-4 h-4 text-emerald-500" /> {t('Đã lưu cài đặt!')}
                       </span>
                     )}
                   </div>
@@ -995,11 +1006,11 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                 <div className="space-y-4">
                   {!hasPassword && (
                     <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs">
-                      <strong className="block font-bold">Tài khoản đăng nhập qua Google</strong>
+                      <strong className="block font-bold">{t('Tài khoản đăng nhập qua Google')}</strong>
                       <p className="mt-0.5">
-                        Bạn có thể đặt mật khẩu qua trang{' '}
+                        {t('Bạn có thể đặt mật khẩu qua trang')}{' '}
                         <Link href="/forgot-password" className="underline font-bold">
-                          quên mật khẩu
+                          {t('quên mật khẩu')}
                         </Link>
                         .
                       </p>
@@ -1008,7 +1019,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
 
                   {passStatus === 'saved' && (
                     <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" /> Đổi mật khẩu thành công!
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" /> {t('Đổi mật khẩu thành công!')}
                     </div>
                   )}
                   {passStatus === 'error' && (
@@ -1021,7 +1032,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                     <form onSubmit={handleChangePassword} noValidate className="space-y-3">
                       <div>
                         <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                          Mật khẩu hiện tại
+                          {t('Mật khẩu hiện tại')}
                         </label>
                         <div className="relative">
                           <input
@@ -1049,7 +1060,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
 
                       <div>
                         <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                          Mật khẩu mới
+                          {t('Mật khẩu mới')}
                         </label>
                         <div className="relative">
                           <input
@@ -1062,7 +1073,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                             className={`w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-sm pr-10 ${
                               passErrors.new ? 'border-rose-500' : ''
                             }`}
-                            placeholder="Tối thiểu 8 ký tự"
+                            placeholder={t('Tối thiểu 8 ký tự')}
                           />
                           <button
                             type="button"
@@ -1077,7 +1088,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
 
                       <div>
                         <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                          Xác nhận mật khẩu mới
+                          {t('Xác nhận mật khẩu mới')}
                         </label>
                         <div className="relative">
                           <input
@@ -1090,7 +1101,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                             className={`w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-sm pr-10 ${
                               passErrors.confirm ? 'border-rose-500' : ''
                             }`}
-                            placeholder="Nhập lại mật khẩu mới"
+                            placeholder={t('Nhập lại mật khẩu mới')}
                           />
                           <button
                             type="button"
@@ -1109,7 +1120,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
                           disabled={passStatus === 'saving'}
                           className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-all"
                         >
-                          {passStatus === 'saving' ? 'Đang lưu...' : 'Đổi mật khẩu'}
+                          {passStatus === 'saving' ? t('Đang lưu...') : t('Đổi mật khẩu')}
                         </button>
                       </div>
                     </form>
@@ -1120,7 +1131,7 @@ export function ProfileView({ stats, onUpdateStats, onNavigate }: ProfileViewPro
               {/* Session / Logout Info */}
               <div className="border-t border-[var(--border)] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-[var(--text-primary)]">Phiên làm việc</div>
+                  <div className="text-xs font-bold text-[var(--text-primary)]">{t('Phiên làm việc')}</div>
                   <div className="text-[11px] text-[var(--text-muted)]">{user?.email}</div>
                 </div>
                 <LogoutButton className="bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 font-bold" />

@@ -1,8 +1,25 @@
 /** What the vocabulary games play with, and which of their answers count towards the review schedule. */
 
 import type { SpacedWordItem } from '../spacedRepetition';
+import { isIpaOnly } from './columns.ts';
+import { shouldRecordAnswer } from './srs.ts';
 
-export type GameId = 'match' | 'quiz' | 'scramble' | 'listen' | 'blockblast' | 'multichoice';
+export type GameId =
+  | 'match'
+  | 'quiz'
+  | 'scramble'
+  | 'listen'
+  | 'blockblast'
+  | 'multichoice'
+  | 'wordrain'
+  | 'fishshoot'
+  | 'typing10'
+  | 'savebobi'
+  | 'vocabtower'
+  | 'voiceflash'
+  | 'millionaire'
+  | 'magicwheel'
+  | 'lightning';
 
 export interface SynonymPair {
   w1: string;
@@ -16,11 +33,19 @@ export interface OwnWord {
   id: number;
   word: string;
   meaning?: string | null;
+  ipa?: string | null;
+  reading?: string | null;
+  pinyin?: string | null;
+  kana?: string | null;
+  romaji?: string | null;
+  romaja?: string | null;
+  thaiReading?: string | null;
   example?: string | null;
   synonyms?: string | null;
   listName?: string | null;
   lastReviewedAt?: string | null;
   nextReviewAt?: string | null;
+  fsrsState?: number;
 }
 
 export const ownId = (id: string): number | null => {
@@ -28,20 +53,32 @@ export const ownId = (id: string): number | null => {
   return match ? Number(match[1]) : null;
 };
 
-/** The learner's words as the games take them. Words without a meaning cannot be asked about. */
+/** The learner's words as the games take them. Words need either a meaning or a phonetic reading. */
 export function toGameWords(words: OwnWord[]): SpacedWordItem[] {
   return words
-    .filter((w) => w.word.trim() && w.meaning?.trim())
-    .map((w) => ({
-      id: `custom-${w.id}`,
-      word: w.word.trim(),
-      meaning: w.meaning!.trim(),
-      example: w.example ?? '',
-      synonyms: w.synonyms ?? undefined,
-      topic: w.listName || 'Chưa phân loại',
-      lastReviewedAt: w.lastReviewedAt ?? undefined,
-      nextReviewAt: w.nextReviewAt ?? undefined,
-    }));
+    .filter((w) => {
+      if (!w.word.trim()) return false;
+      const hasMeaning = Boolean(w.meaning?.trim() && !isIpaOnly(w.meaning));
+      const hasPhonetic = Boolean(w.ipa?.trim() || w.reading?.trim() || w.pinyin?.trim() || w.kana?.trim() || w.romaji?.trim() || w.romaja?.trim() || w.thaiReading?.trim() || (w.meaning?.trim() && isIpaOnly(w.meaning)));
+      return hasMeaning || hasPhonetic;
+    })
+    .map((w) => {
+      const ipaFromMeaning = w.meaning?.trim() && isIpaOnly(w.meaning) ? w.meaning.trim() : undefined;
+      const phonetic = (w.ipa || w.reading || w.pinyin || w.kana || w.romaji || w.romaja || w.thaiReading || ipaFromMeaning || '').trim() || undefined;
+      const cleanMeaning = w.meaning?.trim() && !isIpaOnly(w.meaning) ? w.meaning.trim() : '';
+      return {
+        id: `custom-${w.id}`,
+        word: w.word.trim(),
+        meaning: cleanMeaning || phonetic || '',
+        phonetic,
+        example: w.example ?? '',
+        synonyms: w.synonyms ?? undefined,
+        topic: w.listName || 'Chưa phân loại',
+        lastReviewedAt: w.lastReviewedAt ?? undefined,
+        nextReviewAt: w.nextReviewAt ?? undefined,
+        fsrsState: w.fsrsState,
+      };
+    });
 }
 
 const splitList = (v: string) => v.split(/[=,;/]+/).map((s) => s.replace(/\([^)]*\)/g, '').trim().toLowerCase()).filter(Boolean);
@@ -77,7 +114,9 @@ export const MIN_PAIRS = 4;
 /** The words a game can actually use: a session is drawn from these, not from the whole list. */
 export function eligible(game: GameId, pool: SpacedWordItem[]): SpacedWordItem[] {
   if (game === 'blockblast') return pool.filter((w) => wordAndSynonyms(w).synonyms.length > 0);
-  if (game === 'scramble') return pool.filter((w) => /^[a-z]{3,15}$/.test(wordAndSynonyms(w).head));
+  if (game === 'scramble' || game === 'savebobi' || game === 'magicwheel') return pool.filter((w) => /^[a-z]{3,15}$/.test(wordAndSynonyms(w).head));
+  // nothing left to type or shoot at once the notes in brackets are taken away
+  if (game === 'typing10' || game === 'fishshoot' || game === 'voiceflash') return pool.filter((w) => wordAndSynonyms(w).head !== '');
   return pool;
 }
 
@@ -85,22 +124,25 @@ export function eligible(game: GameId, pool: SpacedWordItem[]): SpacedWordItem[]
 export function unavailable(game: GameId, pool: SpacedWordItem[]): string | null {
   const need = (have: number, min: number, what: string) => (have >= min ? null : `Cần thêm ${min - have} ${what}`);
   if (game === 'blockblast') return need(synonymPairs(pool).length, MIN_PAIRS, 'từ có từ đồng nghĩa');
-  if (game === 'scramble') return need(eligible('scramble', pool).length, 1, 'từ đơn (3–15 chữ cái)');
-  if (game === 'listen') return need(pool.length, 1, 'từ');
+  if (game === 'scramble' || game === 'savebobi' || game === 'magicwheel') return need(eligible(game, pool).length, 1, 'từ đơn (3–15 chữ cái)');
+  if (game === 'listen' || game === 'voiceflash') return need(eligible(game, pool).length, 1, 'từ');
   return need(new Set(pool.map((w) => w.meaning.toLowerCase())).size, 4, 'từ khác nghĩa nhau');
 }
 
 export const sameDay = (iso: string | undefined, now: Date) => !!iso && new Date(iso).toDateString() === now.toDateString();
 
+/** Games that test recall. Typing a word that is on screen only trains the fingers, so it never touches the schedule. */
+export const recordsSchedule = (game: GameId): boolean => game !== 'typing10';
+
 /**
- * Whether an answer changes the schedule. Playing the same words again and again must not push them weeks ahead, so a
- * right answer counts once a day; a mistake is always worth knowing, once per game.
+ * Whether an answer changes the schedule: the same rule as the other practice modes (see shouldRecordAnswer). Words that
+ * are new, in their steps or due count; a word that is not due yet counts only when it is forgotten, so playing the same
+ * words again and again cannot push them weeks ahead. Within one game a word counts once, unless right is followed by wrong.
  */
 export function shouldRecord(item: SpacedWordItem, correct: boolean, answeredThisGame: Map<string, boolean>, now: Date): boolean {
   if (ownId(item.id) === null) return false; // practice words are not the learner's
-  const earlier = answeredThisGame.get(item.id);
-  if (earlier === undefined) return !correct || !sameDay(item.lastReviewedAt, now);
-  return earlier && !correct;
+  const word = { id: 0, lastReviewedAt: item.lastReviewedAt, nextReviewAt: item.nextReviewAt, fsrsState: item.fsrsState };
+  return shouldRecordAnswer(word, correct, answeredThisGame.get(item.id), now);
 }
 
 /** How many single-letter changes turn one word into the other. */

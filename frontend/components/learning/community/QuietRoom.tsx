@@ -9,6 +9,7 @@ import { countedTo, minutesSince, progressOf } from '@/lib/focus/studyRoom';
 import { formatClock } from '@/lib/focus/timer';
 import { stopCamera } from '@/lib/focus/camera';
 import { writeSession } from '@/lib/sessionState';
+import { useT } from '@/lib/i18n/useT';
 import { BlurToggle, CameraButton, useCamera } from '../../presence/CameraButton';
 import { SelfVideo } from '../../presence/CameraSelfView';
 import { Avatar } from '../leaderboard/Avatar';
@@ -41,6 +42,7 @@ function Hero({
   onReport: () => void;
   onBlock?: () => void;
 }) {
+  const t = useT();
   const camera = useCamera();
   const self = Boolean(l.isMe && camera.on);
   const [now, setNow] = useState(() => Date.now());
@@ -54,45 +56,45 @@ function Hero({
   const leftMs = Math.max(0, l.startedAt + l.targetMinutes * 60_000 - until);
   const studied = Math.min(l.targetMinutes, minutesSince(l.startedAt, until));
   const pct = Math.round(progressOf(l.startedAt, l.targetMinutes, until) * 100);
-  const name = `${l.name}${l.isMe ? ' (bạn)' : ''}`;
-  const doing = l.paused ? 'Đang nghỉ' : l.topic || 'Đang tập trung học';
+  const name = `${l.name}${l.isMe ? ` (${t('bạn')})` : ''}`;
+  const doing = l.paused ? t('Đang nghỉ') : l.topic || t('Đang tập trung học');
 
   return (
     <li data-testid="room-learner" className="relative flex min-h-80 flex-col justify-between gap-4 overflow-hidden rounded-3xl bg-slate-900 p-4 text-white lg:min-h-0">
       {self ? (
         <SelfVideo className="absolute inset-0 h-full w-full" />
       ) : (
-        <img src={picture?.frame ?? `/images/focus/${mode}.jpg`} alt={picture ? `Camera của ${l.name}` : ''} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={picture?.frame ?? `/images/focus/${mode}.jpg`} alt={picture ? t('Camera của {name}', { name: l.name }) : ''} className="absolute inset-0 h-full w-full object-cover" />
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/55" />
       {/* under the badges and buttons, which keep their own clicks */}
-      {onOpen && <button type="button" onClick={onOpen} aria-label={`Xem to: ${name}`} title="Bấm để xem to" className={`absolute inset-0 cursor-zoom-in rounded-3xl ${focusRing} !outline-offset-[-3px]`} />}
+      {onOpen && <button type="button" onClick={onOpen} aria-label={t('Xem to: {name}', { name })} title={t('Bấm để xem to')} className={`absolute inset-0 cursor-zoom-in rounded-3xl ${focusRing} !outline-offset-[-3px]`} />}
 
       <div className="pointer-events-none relative flex items-start justify-between gap-2">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-black/55 px-3 py-1 text-xs font-bold">{modeInfo(mode).name}</span>
+          <span className="rounded-full bg-black/55 px-3 py-1 text-xs font-bold">{t(modeInfo(mode).name)}</span>
           {(picture || self) && (
             <span className="flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-500" />
-              {self || !picture ? 'Đang phát' : <Freshness takenAt={picture.takenAt} />}
+              {self || !picture ? t('Đang phát') : <Freshness takenAt={picture.takenAt} />}
             </span>
           )}
         </span>
         <span className="pointer-events-auto flex gap-1.5">
           {self && <BlurToggle />}
           {self && (
-            <button type="button" onClick={() => stopCamera()} aria-label="Tắt camera" title="Tắt camera" className={roundButton}>
+            <button type="button" onClick={() => stopCamera()} aria-label={t('Tắt camera')} title={t('Tắt camera')} className={roundButton}>
               <CameraOff className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
           {!l.isMe && <MessageLink learner={l} className={roundButton} />}
           {picture && !l.isMe && (
-            <button type="button" onClick={onReport} aria-label="Báo cáo" title="Báo cáo camera này" className={roundButton}>
+            <button type="button" onClick={onReport} aria-label={t('Báo cáo')} title={t('Báo cáo camera này')} className={roundButton}>
               <Flag className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
           {picture && !l.isMe && onBlock && (
-            <button type="button" onClick={onBlock} aria-label="Tắt camera của người này" title="Tắt camera của người này" className={roundButton}>
+            <button type="button" onClick={onBlock} aria-label={t('Tắt camera của người này')} title={t('Tắt camera của người này')} className={roundButton}>
               <CameraOff className="h-4 w-4" aria-hidden="true" />
               {Boolean(picture.reports) && (
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold">{picture.reports}</span>
@@ -105,16 +107,16 @@ function Hero({
       <div className="pointer-events-none relative mx-auto w-full max-w-xs text-center">
         {leftMs > 0 ? (
           <>
-            <p className="text-sm font-semibold text-white/85">còn</p>
+            <p className="text-sm font-semibold text-white/85">{t('còn')}</p>
             <p role="timer" aria-live="off" className={`font-black leading-none tabular-nums ${pair ? 'text-5xl' : 'text-6xl sm:text-7xl'}`}>{formatClock(leftMs)}</p>
           </>
         ) : (
-          <p className="text-3xl font-black">Đã đạt mục tiêu</p>
+          <p className="text-3xl font-black">{t('Đã đạt mục tiêu')}</p>
         )}
-        <div role="progressbar" aria-label={`Tiến độ của ${l.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-3 h-2 overflow-hidden rounded-full bg-white/25">
+        <div role="progressbar" aria-label={t('Tiến độ của {name}', { name: l.name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-3 h-2 overflow-hidden rounded-full bg-white/25">
           <div className={`h-full rounded-full transition-all ${l.paused ? 'bg-white/60' : 'bg-emerald-400'}`} style={{ width: `${pct}%` }} />
         </div>
-        <p className="mt-1.5 text-xs font-bold tabular-nums text-white/85">{studied} / {l.targetMinutes} phút</p>
+        <p className="mt-1.5 text-xs font-bold tabular-nums text-white/85">{t('{studied} / {target} phút', { studied, target: l.targetMinutes })}</p>
       </div>
 
       <div className="pointer-events-none relative flex flex-wrap items-end justify-between gap-3">
@@ -132,7 +134,7 @@ function Hero({
           {l.isMe && !l.paused && !self && <CameraButton className={`${quietButton} !min-h-9 !border-transparent !bg-white !text-xs !text-slate-900`} />}
           {join && (
             <Link href="/flights" onClick={() => writeSession('focus:scene', mode)} className={`${quietButton} !min-h-9 !border-transparent !bg-white !text-xs !text-slate-900`}>
-              Ngồi cùng <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {t('Ngồi cùng')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           )}
         </span>
@@ -160,6 +162,7 @@ export function QuietRoom({
   copied: boolean;
   onInvite: () => void;
 }) {
+  const t = useT();
   const studying = learners.some((l) => l.isMe);
   // one's own card comes first
   const shown = [...learners].sort((a, b) => Number(Boolean(b.isMe)) - Number(Boolean(a.isMe)));
@@ -186,7 +189,7 @@ export function QuietRoom({
 
       <div className="flex min-h-0 flex-col gap-3">
         <section aria-labelledby="room-invite" className={`${card} space-y-2 p-3.5`}>
-          <h2 id="room-invite" className="text-sm font-extrabold text-[var(--text-primary)]">Rủ bạn vào học cùng</h2>
+          <h2 id="room-invite" className="text-sm font-extrabold text-[var(--text-primary)]">{t('Rủ bạn vào học cùng')}</h2>
           <div className="flex gap-2" aria-hidden="true">
             {[0, 1, 2].map((seat) => (
               <span key={seat} className="flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-[var(--brand)]/40 bg-[var(--brand-light)] text-[var(--brand-text)]">
@@ -194,15 +197,15 @@ export function QuietRoom({
               </span>
             ))}
           </div>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">Gửi link để bạn bè vào ngồi học cùng bạn.</p>
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{t('Gửi link để bạn bè vào ngồi học cùng bạn.')}</p>
           <button type="button" onClick={onInvite} className={`${quietButton} !min-h-9 w-full justify-center`}>
             {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-            {copied ? 'Đã sao chép link' : 'Sao chép link mời'}
+            {copied ? t('Đã sao chép link') : t('Sao chép link mời')}
           </button>
         </section>
 
         <section aria-labelledby="room-places" className={`${card} space-y-2 p-3.5`}>
-          <h2 id="room-places" className="text-sm font-extrabold text-[var(--text-primary)]">Góc học khác</h2>
+          <h2 id="room-places" className="text-sm font-extrabold text-[var(--text-primary)]">{t('Góc học khác')}</h2>
           <ul className="space-y-1">
             {others.map(({ mode }) => {
               const here = learners.filter((l) => placeOf(l) === mode).length;
@@ -210,8 +213,8 @@ export function QuietRoom({
                 <>
                   <img src={`/images/focus/${mode}.jpg`} alt="" className="h-8 w-11 shrink-0 rounded-xl object-cover" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-extrabold text-[var(--text-primary)]">{modeInfo(mode).name}</span>
-                    <span className="block text-[11px] text-[var(--text-muted)]">{here ? `${here} bạn đang học` : 'Chưa có ai'}</span>
+                    <span className="block truncate text-xs font-extrabold text-[var(--text-primary)]">{t(modeInfo(mode).name)}</span>
+                    <span className="block text-[11px] text-[var(--text-muted)]">{here ? t('{count} bạn đang học', { count: here }) : t('Chưa có ai')}</span>
                   </span>
                 </>
               );

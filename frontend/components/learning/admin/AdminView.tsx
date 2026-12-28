@@ -9,6 +9,8 @@ import {
   AdminUserItem,
 } from '@/lib/adminApi';
 import { useAuth } from '@/lib/authContext';
+import { useT } from '@/lib/i18n/useT';
+import { UI_LOCALE } from '@/lib/i18n';
 import { Select } from '@/components/ui/Select';
 import { errorMessage } from '@/lib/errors';
 import { AdminThemeManager } from './AdminThemeManager';
@@ -19,7 +21,8 @@ import { AdminStudyTable } from './AdminStudyTable';
 const USERS_PER_PAGE = 10;
 
 export function AdminView() {
-  const { user } = useAuth();
+  const { user, currentLanguage } = useAuth();
+  const t = useT();
 
   // Active sub-tab
   const [activeTab, setActiveTab] = useState<'overview' | 'study' | 'users' | 'content' | 'themes'>(() => {
@@ -81,11 +84,11 @@ export function AdminView() {
       const data = await adminApi.getStats();
       setStats(data);
     } catch (err) {
-      showToast(errorMessage(err, 'Không thể tải thống kê'), 'error');
+      showToast(errorMessage(err, t('Không thể tải thống kê')), 'error');
     } finally {
       setStatsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // Fetch Users
   const fetchUsers = useCallback(async () => {
@@ -102,11 +105,11 @@ export function AdminView() {
       setUsersTotal(data.total);
       setUsersTotalPages(data.totalPages);
     } catch (err) {
-      showToast(errorMessage(err, 'Không thể tải danh sách tài khoản'), 'error');
+      showToast(errorMessage(err, t('Không thể tải danh sách tài khoản')), 'error');
     } finally {
       setUsersLoading(false);
     }
-  }, [userSearch, userRoleFilter, userStatusFilter, usersPage]);
+  }, [userSearch, userRoleFilter, userStatusFilter, usersPage, t]);
 
   // Initial & Tab Switch Loader
   useEffect(() => {
@@ -119,21 +122,21 @@ export function AdminView() {
     const isLocking = !targetUser.isLocked;
     setConfirmModal({
       isOpen: true,
-      title: isLocking ? 'Xác nhận khóa tài khoản' : 'Xác nhận mở khóa tài khoản',
+      title: isLocking ? t('Xác nhận khóa tài khoản') : t('Xác nhận mở khóa tài khoản'),
       message: isLocking
-        ? `Bạn có chắc chắn muốn khóa tài khoản "${targetUser.name}" (${targetUser.email})? Người dùng này sẽ bị chấm dứt phiên đăng nhập ngay lập tức.`
-        : `Bạn có muốn mở khóa cho tài khoản "${targetUser.name}" (${targetUser.email}) để họ có thể đăng nhập bình thường?`,
-      actionLabel: isLocking ? 'Khóa tài khoản' : 'Mở khóa',
+        ? t('Bạn có chắc chắn muốn khóa tài khoản "{name}" ({email})? Người dùng này sẽ bị chấm dứt phiên đăng nhập ngay lập tức.', { name: targetUser.name, email: targetUser.email })
+        : t('Bạn có muốn mở khóa cho tài khoản "{name}" ({email}) để họ có thể đăng nhập bình thường?', { name: targetUser.name, email: targetUser.email }),
+      actionLabel: isLocking ? t('Khóa tài khoản') : t('Mở khóa'),
       actionType: isLocking ? 'danger' : 'primary',
       onConfirm: async () => {
         try {
           setIsSubmittingAction(true);
           await adminApi.setUserLock(targetUser.id, isLocking);
-          showToast(isLocking ? `Đã khóa tài khoản ${targetUser.email}` : `Đã mở khóa tài khoản ${targetUser.email}`);
+          showToast(isLocking ? t('Đã khóa tài khoản {email}', { email: targetUser.email }) : t('Đã mở khóa tài khoản {email}', { email: targetUser.email }));
           fetchUsers();
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         } catch (err) {
-          showToast(errorMessage(err, 'Thao tác thất bại'), 'error');
+          showToast(errorMessage(err, t('Thao tác thất bại')), 'error');
         } finally {
           setIsSubmittingAction(false);
         }
@@ -146,19 +149,24 @@ export function AdminView() {
     const newRole = targetUser.role === 'admin' ? 'user' : 'admin';
     setConfirmModal({
       isOpen: true,
-      title: `Xác nhận đổi vai trò tài khoản`,
-      message: `Bạn có chắc muốn chuyển vai trò của "${targetUser.name}" (${targetUser.email}) từ ${targetUser.role.toUpperCase()} sang ${newRole.toUpperCase()}? Quyền hạn mới sẽ có hiệu lực ngay lập tức.`,
-      actionLabel: `Chuyển thành ${newRole.toUpperCase()}`,
+      title: t('Xác nhận đổi vai trò tài khoản'),
+      message: t('Bạn có chắc muốn chuyển vai trò của "{name}" ({email}) từ {oldRole} sang {newRole}? Quyền hạn mới sẽ có hiệu lực ngay lập tức.', {
+        name: targetUser.name,
+        email: targetUser.email,
+        oldRole: targetUser.role.toUpperCase(),
+        newRole: newRole.toUpperCase(),
+      }),
+      actionLabel: t('Chuyển thành {role}', { role: newRole.toUpperCase() }),
       actionType: newRole === 'user' ? 'danger' : 'primary',
       onConfirm: async () => {
         try {
           setIsSubmittingAction(true);
           await adminApi.setUserRole(targetUser.id, newRole);
-          showToast(`Đã đổi vai trò của ${targetUser.email} thành ${newRole.toUpperCase()}`);
+          showToast(t('Đã đổi vai trò của {email} thành {role}', { email: targetUser.email, role: newRole.toUpperCase() }));
           fetchUsers();
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         } catch (err) {
-          showToast(errorMessage(err, 'Thao tác thất bại'), 'error');
+          showToast(errorMessage(err, t('Thao tác thất bại')), 'error');
         } finally {
           setIsSubmittingAction(false);
         }
@@ -170,20 +178,20 @@ export function AdminView() {
   const handleDeleteUser = (targetUser: AdminUserItem) => {
     setConfirmModal({
       isOpen: true,
-      title: 'Xác nhận xóa tài khoản',
-      message: `Xóa vĩnh viễn tài khoản "${targetUser.name}" (${targetUser.email}) cùng toàn bộ dữ liệu học của họ: từ vựng, ghi chú, tiến độ, lộ trình, ảnh đại diện. Không thể khôi phục. Nếu chỉ muốn chặn đăng nhập, hãy dùng nút Khóa.`,
-      actionLabel: 'Xóa vĩnh viễn',
+      title: t('Xác nhận xóa tài khoản'),
+      message: t('Xóa vĩnh viễn tài khoản "{name}" ({email}) cùng toàn bộ dữ liệu học của họ: từ vựng, ghi chú, tiến độ, lộ trình, ảnh đại diện. Không thể khôi phục. Nếu chỉ muốn chặn đăng nhập, hãy dùng nút Khóa.', { name: targetUser.name, email: targetUser.email }),
+      actionLabel: t('Xóa vĩnh viễn'),
       actionType: 'danger',
       onConfirm: async () => {
         try {
           setIsSubmittingAction(true);
           const res = await adminApi.deleteUser(targetUser.id);
-          showToast(res.message || `Đã xóa tài khoản ${targetUser.email}`);
+          showToast(res.message || t('Đã xóa tài khoản {email}', { email: targetUser.email }));
           fetchUsers();
           fetchStats();
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         } catch (err) {
-          showToast(errorMessage(err, 'Không thể xóa tài khoản'), 'error');
+          showToast(errorMessage(err, t('Không thể xóa tài khoản')), 'error');
         } finally {
           setIsSubmittingAction(false);
         }
@@ -211,13 +219,13 @@ export function AdminView() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-xl md:text-2xl font-black text-[var(--text-primary)] flex items-center gap-2">
-            <span>🛡️ Trung tâm Quản trị (Admin Portal)</span>
+            <span>🛡️ {t('Trung tâm Quản trị (Admin Portal)')}</span>
             <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
               Admin: {user?.email}
             </span>
           </h1>
           <p className="text-xs md:text-sm text-[var(--text-secondary)] mt-0.5">
-            Quản lý tài khoản người dùng, nội dung bài học và giám sát an toàn hệ thống.
+            {t('Quản lý tài khoản người dùng, nội dung bài học và giám sát an toàn hệ thống.')}
           </p>
         </div>
       </div>
@@ -241,7 +249,7 @@ export function AdminView() {
             }`}
           >
             <span>{tab.icon}</span>
-            <span>{tab.label}</span>
+            <span>{t(tab.label)}</span>
           </button>
         ))}
       </div>
@@ -254,22 +262,22 @@ export function AdminView() {
           {statsLoading ? (
             <div className="p-12 text-center bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl space-y-2">
               <span className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin inline-block" />
-              <p className="text-xs text-[var(--text-muted)]">Đang tải số liệu thống kê...</p>
+              <p className="text-xs text-[var(--text-muted)]">{t('Đang tải số liệu thống kê...')}</p>
             </div>
           ) : stats ? (
             <>
               {/* KPI Cards Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
-                  <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase">Tổng tài khoản</div>
+                  <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase">{t('Tổng tài khoản')}</div>
                   <div className="text-2xl md:text-3xl font-black text-blue-600 mt-1">{stats.totalUsers}</div>
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Người học đăng ký</div>
+                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">{t('Người học đăng ký')}</div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-sm text-center">
-                  <div className="text-[11px] font-bold text-rose-500 uppercase">Tài khoản bị khóa</div>
+                  <div className="text-[11px] font-bold text-rose-500 uppercase">{t('Tài khoản bị khóa')}</div>
                   <div className="text-2xl md:text-3xl font-black text-rose-600 mt-1">{stats.totalLockedUsers}</div>
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Đã thu hồi phiên</div>
+                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">{t('Đã thu hồi phiên')}</div>
                 </div>
               </div>
 
@@ -296,7 +304,7 @@ export function AdminView() {
                   setUserSearch(e.target.value);
                   setUsersPage(1);
                 }}
-                placeholder="Tìm kiếm theo họ tên hoặc email..."
+                placeholder={t('Tìm kiếm theo họ tên hoặc email...')}
                 className="w-full pl-8 pr-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
               />
             </div>
@@ -310,9 +318,9 @@ export function AdminView() {
                   setUsersPage(1);
                 }}
                 options={[
-                  { value: 'all', label: 'Tất cả vai trò' },
-                  { value: 'admin', label: 'Quản trị viên (ADMIN)' },
-                  { value: 'user', label: 'Người dùng (USER)' },
+                  { value: 'all', label: t('Tất cả vai trò') },
+                  { value: 'admin', label: t('Quản trị viên (ADMIN)') },
+                  { value: 'user', label: t('Người dùng (USER)') },
                 ]}
                 className="w-full text-xs md:text-sm font-medium"
               />
@@ -327,9 +335,9 @@ export function AdminView() {
                   setUsersPage(1);
                 }}
                 options={[
-                  { value: 'all', label: 'Tất cả trạng thái' },
-                  { value: 'active', label: 'Hoạt động bình thường' },
-                  { value: 'locked', label: 'Bị khóa (Locked)' },
+                  { value: 'all', label: t('Tất cả trạng thái') },
+                  { value: 'active', label: t('Hoạt động bình thường') },
+                  { value: 'locked', label: t('Bị khóa (Locked)') },
                 ]}
                 className="w-full text-xs md:text-sm font-medium"
               />
@@ -340,24 +348,24 @@ export function AdminView() {
           {usersLoading ? (
             <div className="p-8 text-center space-y-2">
               <span className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin inline-block" />
-              <p className="text-xs text-[var(--text-muted)]">Đang tải danh sách tài khoản...</p>
+              <p className="text-xs text-[var(--text-muted)]">{t('Đang tải danh sách tài khoản...')}</p>
             </div>
           ) : users.length === 0 ? (
             <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-              Không tìm thấy tài khoản nào phù hợp với bộ lọc.
+              {t('Không tìm thấy tài khoản nào phù hợp với bộ lọc.')}
             </div>
           ) : (
             <div className="overflow-x-auto border border-[var(--border)] rounded-xl">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-bold border-b border-[var(--border)]">
                   <tr>
-                    <th className="p-3 w-12 text-center">STT</th>
-                    <th className="p-3 min-w-[160px]">Họ và Tên</th>
+                    <th className="p-3 w-12 text-center">{t('STT')}</th>
+                    <th className="p-3 min-w-[160px]">{t('Họ và Tên')}</th>
                     <th className="p-3 min-w-[180px]">Email</th>
-                    <th className="p-3 min-w-[100px]">Vai trò</th>
-                    <th className="p-3 min-w-[110px]">Trạng thái</th>
-                    <th className="p-3 min-w-[120px]">Ngày tạo</th>
-                    <th className="p-3 min-w-[140px] text-center">Thao tác</th>
+                    <th className="p-3 min-w-[100px]">{t('Vai trò')}</th>
+                    <th className="p-3 min-w-[110px]">{t('Trạng thái')}</th>
+                    <th className="p-3 min-w-[120px]">{t('Ngày tạo')}</th>
+                    <th className="p-3 min-w-[140px] text-center">{t('Thao tác')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -392,15 +400,15 @@ export function AdminView() {
                           }`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${u.isLocked ? 'bg-rose-500' : 'bg-emerald-500'}`} />
-                          <span>{u.isLocked ? 'Bị khóa' : 'Hoạt động'}</span>
+                          <span>{u.isLocked ? t('Bị khóa') : t('Hoạt động')}</span>
                         </span>
                       </td>
                       <td className="p-3 text-[var(--text-muted)] whitespace-nowrap">
-                        {new Date(u.createdAt).toLocaleDateString('vi-VN')}
+                        {new Date(u.createdAt).toLocaleDateString(UI_LOCALE[currentLanguage])}
                       </td>
                       <td className="p-3 text-center">
                         {user?.id === u.id ? (
-                          <span className="text-[11px] font-semibold text-[var(--text-muted)]">Tài khoản của bạn</span>
+                          <span className="text-[11px] font-semibold text-[var(--text-muted)]">{t('Tài khoản của bạn')}</span>
                         ) : (
                         <div className="flex items-center justify-center gap-1.5">
                           {/* Toggle Lock Button */}
@@ -412,8 +420,8 @@ export function AdminView() {
                                 ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600'
                                 : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600'
                             }`}
-                            title={u.isLocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
-                            aria-label={u.isLocked ? `Mở khóa ${u.email}` : `Khóa ${u.email}`}
+                            title={u.isLocked ? t('Mở khóa tài khoản') : t('Khóa tài khoản')}
+                            aria-label={u.isLocked ? t('Mở khóa {email}', { email: u.email }) : t('Khóa {email}', { email: u.email })}
                           >
                             {u.isLocked ? <LockOpen className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
                           </button>
@@ -423,8 +431,8 @@ export function AdminView() {
                             type="button"
                             onClick={() => handleChangeRole(u)}
                             className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg transition-all focus-visible:outline-2 focus-visible:outline-[var(--brand)] bg-[var(--bg-subtle)] hover:bg-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                            title={u.role === 'admin' ? 'Hạ quyền xuống USER' : 'Nâng lên ADMIN'}
-                            aria-label={u.role === 'admin' ? `Hạ quyền ${u.email} xuống USER` : `Nâng ${u.email} lên ADMIN`}
+                            title={u.role === 'admin' ? t('Hạ quyền xuống USER') : t('Nâng lên ADMIN')}
+                            aria-label={u.role === 'admin' ? t('Hạ quyền {email} xuống USER', { email: u.email }) : t('Nâng {email} lên ADMIN', { email: u.email })}
                           >
                             {u.role === 'admin' ? <ShieldMinus className="h-4 w-4" aria-hidden="true" /> : <ShieldPlus className="h-4 w-4" aria-hidden="true" />}
                           </button>
@@ -434,8 +442,8 @@ export function AdminView() {
                             type="button"
                             onClick={() => handleDeleteUser(u)}
                             className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg transition-all focus-visible:outline-2 focus-visible:outline-[var(--brand)] border border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
-                            title="Xóa vĩnh viễn tài khoản và dữ liệu của họ"
-                            aria-label={`Xóa ${u.email}`}
+                            title={t('Xóa vĩnh viễn tài khoản và dữ liệu của họ')}
+                            aria-label={t('Xóa {email}', { email: u.email })}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -452,7 +460,7 @@ export function AdminView() {
           {/* Pagination */}
           <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs text-[var(--text-secondary)]">
             <div>
-              Tổng số: <strong>{usersTotal}</strong> tài khoản
+              {t('Tổng số:')} <strong>{usersTotal}</strong> {t('tài khoản')}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -460,17 +468,17 @@ export function AdminView() {
                 onClick={() => setUsersPage((p) => Math.max(p - 1, 1))}
                 className="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 font-semibold"
               >
-                ← Trước
+                {t('← Trước')}
               </button>
               <span className="font-bold">
-                Trang {usersPage} / {usersTotalPages || 1}
+                {t('Trang {page} / {total}', { page: usersPage, total: usersTotalPages || 1 })}
               </span>
               <button
                 disabled={usersPage >= usersTotalPages}
                 onClick={() => setUsersPage((p) => p + 1)}
                 className="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 font-semibold"
               >
-                Sau →
+                {t('Sau →')}
               </button>
             </div>
           </div>
@@ -509,7 +517,7 @@ export function AdminView() {
                 disabled={isSubmittingAction}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
-                Hủy bỏ
+                {t('Hủy bỏ')}
               </button>
               <button
                 type="button"
@@ -524,7 +532,7 @@ export function AdminView() {
                 {isSubmittingAction ? (
                   <>
                     <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Đang xử lý...</span>
+                    <span>{t('Đang xử lý...')}</span>
                   </>
                 ) : (
                   confirmModal.actionLabel

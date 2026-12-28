@@ -4,7 +4,10 @@ import React from 'react';
 import { Check, PanelLeft, Search, SquarePen, Star } from 'lucide-react';
 import type { StudyNote } from '@/lib/notesApi';
 import type { NoteCategory } from '@/lib/notesFilter';
-import { DRAWERS, formatShortTime, parseNoteDoc, previewOfDoc } from './noteDoc';
+import { useAuth } from '@/lib/authContext';
+import { UI_LOCALE } from '@/lib/i18n';
+import { useT } from '@/lib/i18n/useT';
+import { DRAWERS, formatShortTime, parseNoteDoc } from './noteDoc';
 import { focusRing } from './noteStyle';
 
 interface NotesListPaneProps {
@@ -32,7 +35,9 @@ export function NotesListPane({
   onOpenSidebar,
   hiddenOnMobile,
 }: NotesListPaneProps) {
-  const drawerLabel = DRAWERS.find((d) => d.id === drawer)?.label ?? 'Tất cả ghi chú';
+  const t = useT();
+  const { currentLanguage } = useAuth();
+  const drawerLabel = t(DRAWERS.find((d) => d.id === drawer)?.label ?? 'Tất cả ghi chú');
 
   const sorted = [...notes].sort((a, b) => {
     const docA = parseNoteDoc(a);
@@ -43,7 +48,7 @@ export function NotesListPane({
 
   return (
     <section
-      aria-label="Danh sách ghi chú"
+      aria-label={t('Danh sách ghi chú')}
       className={`h-full w-full shrink-0 flex-col border-r border-zinc-100 bg-[#FAFAFB] md:w-[308px] ${
         hiddenOnMobile ? 'hidden md:flex' : 'flex'
       }`}
@@ -54,8 +59,8 @@ export function NotesListPane({
           <button
             type="button"
             onClick={onOpenSidebar}
-            aria-label="Mở ngăn ghi chú"
-            title="Mở ngăn ghi chú"
+            aria-label={t('Mở ngăn ghi chú')}
+            title={t('Mở ngăn ghi chú')}
             className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 ${
               sidebarCollapsed ? '' : 'lg:hidden'
             } ${focusRing}`}
@@ -68,8 +73,8 @@ export function NotesListPane({
         <button
           type="button"
           onClick={onCreateBlank}
-          aria-label="Tạo trang mới"
-          title="Tạo trang mới"
+          aria-label={t('Tạo trang mới')}
+          title={t('Tạo trang mới')}
           className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-50 text-rose-600 transition-colors hover:bg-rose-600 hover:text-white ${focusRing}`}
         >
           <SquarePen className="h-4 w-4" aria-hidden="true" />
@@ -79,13 +84,13 @@ export function NotesListPane({
       {/* Ô tìm kiếm */}
       <div className="border-b border-zinc-100 px-3 py-2.5">
         <label className="relative block">
-          <span className="sr-only">Tìm kiếm ghi chú</span>
+          <span className="sr-only">{t('Tìm kiếm ghi chú')}</span>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" aria-hidden="true" />
           <input
             type="search"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Tìm tiêu đề, #tag, nội dung..."
+            placeholder={t('Tìm tiêu đề, #tag, nội dung...')}
             className="h-10 w-full rounded-lg border border-zinc-200/80 bg-zinc-50 pl-8 pr-2.5 text-[13.5px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-rose-300 focus:bg-white"
           />
         </label>
@@ -96,7 +101,7 @@ export function NotesListPane({
         {sorted.length === 0 ? (
           <div className="px-4 py-12 text-center">
             <p className="text-[13.5px] font-medium text-zinc-400">
-              {search.trim() ? 'Không tìm thấy ghi chú phù hợp.' : 'Ngăn này chưa có ghi chú nào.'}
+              {search.trim() ? t('Không tìm thấy ghi chú phù hợp.') : t('Ngăn này chưa có ghi chú nào.')}
             </p>
           </div>
         ) : (
@@ -104,9 +109,12 @@ export function NotesListPane({
             {sorted.map((note) => {
               const doc = parseNoteDoc(note);
               const active = note.id === selectedId;
-              const preview = previewOfDoc(doc);
+              const preview =
+                doc.body.replace(/\s+/g, ' ').trim() ||
+                doc.blocks.find((b) => b.text.trim())?.text.replace(/\s+/g, ' ').trim() ||
+                t('Chưa có nội dung...');
               const firstTag = doc.tags[0];
-              const time = formatShortTime(note.updatedAt || note.createdAt);
+              const time = formatShortTime(note.updatedAt || note.createdAt, UI_LOCALE[currentLanguage]);
 
               return (
                 <li key={note.id}>
@@ -122,10 +130,10 @@ export function NotesListPane({
 
                     <div className="flex items-center justify-between gap-2">
                       <span className={`min-w-0 flex-1 truncate text-[14.5px] font-semibold ${active ? 'text-rose-700' : 'text-zinc-900'}`}>
-                        {doc.title || 'Ghi chú chưa đặt tên'}
+                        {doc.title || t('Ghi chú chưa đặt tên')}
                       </span>
                       {doc.pinned && (
-                        <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label="Đã ghim" />
+                        <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label={t('Đã ghim')} />
                       )}
                     </div>
 
@@ -140,7 +148,7 @@ export function NotesListPane({
                         )}
                         {doc.mastered && (
                           <span className="inline-flex items-center gap-0.5 font-bold text-emerald-600">
-                            <Check className="h-3 w-3" aria-hidden="true" /> Đã nhớ
+                            <Check className="h-3 w-3" aria-hidden="true" /> {t('Đã nhớ')}
                           </span>
                         )}
                       </div>

@@ -1,18 +1,17 @@
 import type { ColumnMapping, ParsedExcelRow } from './excelHelper.ts';
 import type { BulkImportPayload } from './myVocabApi.ts';
 import type { SupportedLanguage } from './languages.ts';
+import { columnIs, isIpaOnly, isPosOnly } from './vocabulary/columns.ts';
 
 /** The rules of the word import dialog that do not depend on the screen: pasted-text columns, AI fill-in, the request body. */
 
 /** Column titles for pasted text, which has no header row of its own. */
-export function pasteHeaders(maxCols: number): string[] {
-  return Array.from({ length: maxCols }, (_, i) => {
-    if (i === 0) return 'Từ vựng (Word)';
-    if (i === 1) return 'Nghĩa (Meaning)';
-    if (i === 2) return 'Từ loại (POS)';
-    if (i === 3) return 'Đồng nghĩa (Synonyms)';
-    return `Cột ${i + 1}`;
-  });
+export function pasteHeaders(maxCols: number, mapping: ColumnMapping = pasteMapping(maxCols)): string[] {
+  const titles: [keyof ColumnMapping, string][] = [
+    ['word', 'Từ vựng (Word)'], ['meaning', 'Nghĩa (Meaning)'], ['partOfSpeech', 'Từ loại (POS)'],
+    ['synonyms', 'Đồng nghĩa (Synonyms)'], ['ipa', 'Phiên âm (IPA)'],
+  ];
+  return Array.from({ length: maxCols }, (_, i) => titles.find(([field]) => mapping[field] === i)?.[1] ?? `Cột ${i + 1}`);
 }
 
 /** Pasted text: word, meaning, part of speech and synonyms are the first four columns, when they exist. */
@@ -35,6 +34,20 @@ export function pasteMapping(maxCols: number): ColumnMapping {
     folder: -1,
     notes: -1,
   };
+}
+
+/**
+ * The mapping for pasted rows. Transcription and part-of-speech columns are recognised by what they hold; the meaning
+ * and synonyms are then the next columns in order. A table with neither keeps the positional layout above.
+ */
+export function pasteMappingFromRows(rows: string[][]): ColumnMapping {
+  const maxCols = Math.max(0, ...rows.map((r) => r.length));
+  const columns = Array.from({ length: maxCols }, (_, i) => i).slice(1);
+  const ipa = columns.find((i) => columnIs(rows, i, isIpaOnly)) ?? -1;
+  const partOfSpeech = columns.find((i) => columnIs(rows, i, isPosOnly)) ?? -1;
+  if (ipa === -1 && partOfSpeech === -1) return pasteMapping(maxCols);
+  const [meaning = -1, synonyms = -1] = columns.filter((i) => i !== ipa && i !== partOfSpeech && rows.some((r) => r[i]?.trim()));
+  return { ...pasteMapping(maxCols), ipa, partOfSpeech, meaning, synonyms };
 }
 
 /** What the AI returns for one word (every field may be missing). */

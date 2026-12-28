@@ -1,20 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowDown, ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowRight, ChevronDown } from 'lucide-react';
 import { siteUrl } from '@/lib/siteUrl';
 import { contactEmail } from '@/lib/siteConfig';
 import { TOEIC_TESTS } from '@/lib/dictation/toeic';
 import { landingFontClasses } from '@/components/landing/fonts';
 import LandingHeader from '@/components/landing/LandingHeader';
 import AuthRedirect from '@/components/landing/AuthRedirect';
+import StartLink from '@/components/landing/StartLink';
 import HeroSheet from '@/components/landing/HeroSheet';
-import WordRail from '@/components/landing/WordRail';
 import DictationDemo from '@/components/landing/DictationDemo';
-import FeatureRing from '@/components/landing/FeatureRing';
+import BentoFeatures from '@/components/landing/BentoFeatures';
 import ProductShots from '@/components/landing/ProductShots';
-import CountStat from '@/components/landing/CountStat';
 import Testimonials from '@/components/landing/Testimonials';
-import { DailyHeroSlogan, TetBentoGallery, TetHeroBadge, TetMarqueeRibbon, TetOnly, TetScrollProgress } from '@/components/landing/TetLandingShowcase';
 
 const TITLE = 'Học tiếng Anh và luyện nghe TOEIC bằng nghe chép | StudyForward';
 const DESCRIPTION =
@@ -41,25 +39,16 @@ const TEST_COUNT = TOEIC_TESTS.length;
 const CLIP_COUNT = TOEIC_TESTS.reduce((sum, t) => sum + t.items.reduce((s, i) => s + i.segments.length, 0), 0);
 
 const STATS = [
-  { value: TEST_COUNT, label: 'đề TOEIC nghe chép', note: 'Part 1 và Part 2, 2023 đến 2026' },
-  { value: CLIP_COUNT, label: 'đoạn nghe chép', note: 'cắt sẵn từ các đề, nghe lại tùy ý' },
-  { value: 6, label: 'trò chơi ôn từ', note: 'ghép cặp, xếp chữ, nổ khối…' },
-  { value: 4, label: 'chế độ học từ', note: 'thẻ, trắc nghiệm, gõ, nghe' },
+  { value: `${TEST_COUNT}`, label: 'đề TOEIC nghe chép', note: 'Part 1 và Part 2, 2023–2026' },
+  { value: `${CLIP_COUNT}`, label: 'đoạn nghe chép', note: 'cắt sẵn theo câu, nghe lại tùy ý' },
+  { value: '4', label: 'chế độ học từ', note: 'thẻ, trắc nghiệm, gõ, nghe' },
+  { value: '6', label: 'trò chơi ôn từ', note: 'ghép cặp, xếp chữ, nổ khối…' },
 ];
 
 const METHOD = [
-  { n: '01', title: 'Nghe', text: 'Mở một đề TOEIC và nghe từng câu. Nghe lại bao nhiêu lần tùy ý, chậm hay nhanh tùy bạn.' },
-  { n: '02', title: 'Chép', text: 'Gõ lại đúng những gì nghe được. Hệ thống gạch từ sai, hiện từ đúng và cho bạn điểm từng câu.' },
-  { n: '03', title: 'Nhớ', text: 'Từ chưa biết vào sổ từ vựng, AI điền nghĩa và ví dụ. SRS nhắc bạn ôn đúng lúc sắp quên.' },
-];
-
-const FEATURES = [
-  { n: '01', title: 'Nghe chép TOEIC', text: `${TEST_COUNT} đề, Part 1 và Part 2. Đối chiếu từng từ, lưu tiến độ để học tiếp lần sau.`, tag: 'Nghe' },
-  { n: '02', title: 'Sổ từ vựng có AI', text: 'Dán danh sách hoặc nhập Excel. AI điền nghĩa, từ loại, phiên âm và câu ví dụ.', tag: 'Từ vựng' },
-  { n: '03', title: 'Ôn tập ngắt quãng', text: 'SRS nhắc ôn đúng lúc. Học bằng thẻ, trắc nghiệm, gõ, nghe hoặc 6 trò chơi.', tag: 'Ghi nhớ' },
-  { n: '04', title: 'Luyện nói theo tình huống', text: 'Nói theo câu mẫu của từng chủ đề và nghe lại chính mình ngay trên trình duyệt.', tag: 'Nói' },
-  { n: '05', title: 'Hội thoại với AI', text: 'Trò chuyện theo tình huống như sân bay, khách sạn, công sở và nhận gợi ý sửa câu.', tag: 'Nói' },
-  { n: '06', title: 'Lộ trình và tập trung', text: 'Kiểm tra đầu vào, lộ trình cá nhân, đồng hồ tập trung, ghi chú và việc cần làm.', tag: 'Kế hoạch' },
+  { n: '01', title: 'Nghe', text: 'Mở một đề TOEIC và nghe từng câu. Nghe lại bao nhiêu lần tùy ý, chỉnh tốc độ chậm hay nhanh tùy bạn.' },
+  { n: '02', title: 'Chép', text: 'Gõ lại đúng những gì nghe được. Hệ thống gạch từ sai, hiện từ đúng và chấm điểm từng câu.' },
+  { n: '03', title: 'Nhớ', text: 'Lưu từ mới vào sổ có AI điền nghĩa và ví dụ. Thuật toán SRS nhắc bạn ôn đúng lúc sắp quên.' },
 ];
 
 const FAQS = [
@@ -83,137 +72,167 @@ const structuredData = [
 export default function LandingPage() {
   return (
     <div className={`lp ${landingFontClasses} min-h-dvh`}>
-      <TetOnly><TetScrollProgress /></TetOnly>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
       <AuthRedirect />
       <LandingHeader />
 
       <main>
         {/* HERO */}
-        <div className="relative isolate">
-        <div aria-hidden className="lp-mesh absolute inset-0 -z-10" />
-        <section className="mx-auto grid w-full max-w-[1920px] items-center gap-14 px-5 pb-10 pt-28 sm:px-8 md:pt-32 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:pb-12">
-          <div>
-            <TetOnly otherwise={<p className="lp-shine mb-7 inline-block text-sm font-semibold">Nghe chép TOEIC · Ôn tập SRS · Luyện nói với AI</p>}>
-              <TetHeroBadge />
-            </TetOnly>
-
-            <DailyHeroSlogan />
-
-            <div className="mt-7 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-              <a href="#demo" className="inline-flex items-center gap-2 rounded-full bg-[var(--lp-soft)] px-6 py-3.5 text-base font-bold text-[var(--lp-ink)] transition-colors hover:bg-[var(--lp-mark)] hover:text-[var(--lp-markink)]">
-                Thử nghe chép ngay <ArrowDown className="h-4 w-4" aria-hidden />
-              </a>
-            </div>
-          </div>
-
-          {/* on wide screens the worksheet is scaled up so it fills the space beside the headline */}
-          <div className="relative lg:pl-4 min-[1300px]:[zoom:1.15] min-[1500px]:[zoom:1.3] min-[1800px]:[zoom:1.5]">
-            <HeroSheet />
-          </div>
-        </section>
-        </div>
-
-        {/* TRY IT */}
-        <TetOnly>
-          <TetMarqueeRibbon />
-          <TetBentoGallery />
-        </TetOnly>
-        <section id="demo" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
-          <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
+        <section className="relative isolate border-b border-[var(--lp-line)]">
+          <div aria-hidden className="lp-mesh absolute inset-0 -z-10" />
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pb-14 pt-28 sm:px-8 md:pb-20 md:pt-32 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
             <div>
-              <h2 className="lp-h2">Nghe một câu. Gõ lại. Xem mình sai ở đâu.</h2>
-              <p className="mt-5 max-w-md text-lg leading-relaxed text-[var(--lp-ink2)]">
-                Đây chính là cách bạn luyện mỗi ngày trong StudyForward, thu nhỏ vào một câu. Giọng đọc do trình duyệt của bạn tạo ra.
+              <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--lp-line)] bg-[var(--lp-card)] px-3.5 py-1 text-xs font-semibold text-[var(--lp-ink2)]">
+                Nghe chép TOEIC · Ôn tập SRS · Luyện nói với AI
+              </p>
+
+              <h1 className="lp-display text-[clamp(2.25rem,3.6vw,3.5rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-[var(--lp-ink)]">
+                Nghe từng câu. Chép từng từ. Nhớ lâu hơn.
+              </h1>
+
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--lp-ink2)] sm:text-lg">
+                Học tiếng Anh bằng cách nghe từng câu TOEIC, gõ lại để thấy mình sai ở đâu, rồi lưu từ mới vào sổ có AI điền nghĩa và ôn đúng lúc sắp quên.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <StartLink
+                  source="hero"
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--lp-brand)] px-6 py-3.5 text-sm font-bold text-[var(--lp-on-brand)] transition-colors hover:bg-[var(--lp-brand-hover)] sm:text-base"
+                >
+                  Bắt đầu học miễn phí <ArrowRight className="h-4 w-4" aria-hidden />
+                </StartLink>
+                <a
+                  href="#demo"
+                  className="inline-flex items-center gap-2 rounded-full border border-[var(--lp-line)] bg-[var(--lp-card)] px-6 py-3.5 text-sm font-semibold text-[var(--lp-ink)] transition-colors hover:bg-[var(--lp-soft)] sm:text-base"
+                >
+                  Thử nghe chép ngay <ArrowDown className="h-4 w-4 text-[var(--lp-ink2)]" aria-hidden />
+                </a>
+              </div>
+
+              <p className="mt-7 text-xs font-semibold tracking-wide text-[var(--lp-ink2)]">
+                {TEST_COUNT} đề TOEIC (2023–2026) · {CLIP_COUNT} đoạn nghe chép · Miễn phí các tính năng cốt lõi
               </p>
             </div>
-            <div className="lp-frame rounded-[2rem] border border-[var(--lp-line)] p-3 sm:p-5">
-              <DictationDemo />
+
+            <div className="relative">
+              <HeroSheet />
             </div>
           </div>
         </section>
 
-        {/* WORD RAIL */}
-        <WordRail />
+        {/* INTERACTIVE DEMO */}
+        <section id="demo" className="mx-auto w-full max-w-6xl px-5 py-14 sm:px-8 md:py-20">
+          <div className="mx-auto mb-10 max-w-2xl text-center">
+            <p className="lp-eyebrow mb-2">Trải nghiệm trực tiếp</p>
+            <h2 className="lp-h2">Nghe một câu. Gõ lại. Xem mình sai ở đâu.</h2>
+            <p className="mt-3 text-base leading-relaxed text-[var(--lp-ink2)]">
+              Đây chính là cách bạn luyện mỗi ngày trong StudyForward, thu nhỏ vào một câu ngay trên trình duyệt.
+            </p>
+          </div>
+          <div className="mx-auto max-w-4xl rounded-3xl border border-[var(--lp-line)] bg-[var(--lp-soft)] p-3 sm:p-5">
+            <DictationDemo />
+          </div>
+        </section>
 
+        {/* BENTO FEATURES */}
+        <section id="features" className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 md:py-16">
+          <div className="mb-10 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="lp-eyebrow mb-2">Hệ thống học tập</p>
+              <h2 className="lp-h2">Một nơi gọn gàng cho cả nghe, từ vựng và nói.</h2>
+            </div>
+            <p className="max-w-md text-base leading-relaxed text-[var(--lp-ink2)]">
+              Mọi công cụ được nối liền với nhau để từ bạn nghe hôm nay trở thành vốn từ bạn dùng được ngày mai.
+            </p>
+          </div>
+          <BentoFeatures testCount={TEST_COUNT} clipCount={CLIP_COUNT} />
+        </section>
+
+        {/* PRODUCT SCREENSHOTS */}
         <ProductShots />
 
-        {/* METHOD */}
-        <section id="how" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
-          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-            <div className="lg:sticky lg:top-28 lg:self-start">
-              <h2 className="lp-h2">Mỗi ngày 15 phút, ba việc nhỏ.</h2>
-              <p className="mt-5 max-w-md text-lg leading-relaxed text-[var(--lp-ink2)]">
-                Một vòng học đủ gọn để duy trì, và đủ rõ để bạn thấy mình nghe được nhiều hơn mỗi tuần.
-              </p>
-            </div>
-            <ol className="divide-y divide-[var(--lp-line)] border-y border-[var(--lp-line)]">
-              {METHOD.map((m) => (
-                <li key={m.n} className="grid grid-cols-[3.25rem_1fr] gap-4 py-5 sm:grid-cols-[5.5rem_1fr] sm:gap-8 sm:py-7">
-                  <span className="lp-display text-3xl font-extrabold tabular-nums text-[var(--lp-brand)] sm:text-5xl">{m.n}</span>
-                  <div>
-                    <h3 className="lp-display text-2xl font-bold sm:text-3xl">{m.title}</h3>
-                    <p className="mt-2 max-w-lg text-base leading-relaxed text-[var(--lp-ink2)] sm:text-lg">{m.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+        {/* 3-STEP METHOD & NUMBERS */}
+        <section id="how" className="mx-auto w-full max-w-6xl px-5 py-14 sm:px-8 md:py-20">
+          <div className="mb-10 max-w-xl">
+            <p className="lp-eyebrow mb-2">Lộ trình 3 bước</p>
+            <h2 className="lp-h2">Mỗi ngày 15 phút, ba việc nhỏ.</h2>
+            <p className="mt-3 text-base leading-relaxed text-[var(--lp-ink2)]">
+              Một vòng học đủ gọn để duy trì lâu dài, và đủ rõ để bạn thấy mình nghe được nhiều hơn mỗi tuần.
+            </p>
           </div>
-        </section>
 
-        {/* FEATURES */}
-        <section id="features" className="overflow-hidden py-8 md:py-10">
-          <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
-            <h2 className="lp-h2 mb-6 text-center">Một nơi, sáu cách học.</h2>
-            <FeatureRing features={FEATURES} />
-          </div>
-        </section>
+          <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {METHOD.map((m) => (
+              <li key={m.n} className="rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-card)] p-6">
+                <span className="lp-display text-sm font-extrabold tabular-nums text-[var(--lp-brand)]">{m.n}</span>
+                <h3 className="lp-display mt-3 text-xl font-bold text-[var(--lp-ink)]">{m.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--lp-ink2)]">{m.text}</p>
+              </li>
+            ))}
+          </ol>
 
-        {/* NUMBERS */}
-        <section className="bg-[var(--lp-band)] py-10 md:py-14">
-          <div className="mx-auto w-full max-w-[1920px] px-5 sm:px-8 lg:px-10">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-4 md:gap-x-10">
-              {STATS.map((s) => (
-                <CountStat key={s.label} value={s.value} label={s.label} note={s.note} />
-              ))}
-            </div>
+          <div className="mt-12 grid grid-cols-2 gap-6 border-y border-[var(--lp-line)] py-8 md:grid-cols-4">
+            {STATS.map((s) => (
+              <div key={s.label}>
+                <div className="lp-display text-3xl font-extrabold tabular-nums text-[var(--lp-ink)] sm:text-4xl">{s.value}</div>
+                <div className="mt-1 text-sm font-bold text-[var(--lp-ink)]">{s.label}</div>
+                <div className="mt-0.5 text-xs text-[var(--lp-ink2)]">{s.note}</div>
+              </div>
+            ))}
           </div>
         </section>
 
         <Testimonials />
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto w-full max-w-[1920px] px-5 py-8 sm:px-8 md:py-10 lg:px-10">
-          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <section id="faq" className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 md:py-16">
+          <div className="grid gap-10 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
             <div>
+              <p className="lp-eyebrow mb-2">Hỏi đáp</p>
               <h2 className="lp-h2">Những điều bạn hay hỏi.</h2>
             </div>
             <div className="divide-y divide-[var(--lp-line)] border-y border-[var(--lp-line)]">
               {FAQS.map((faq) => (
                 <details key={faq.q} className="group py-1">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-lg font-bold [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-4 text-base font-bold text-[var(--lp-ink)] sm:text-lg [&::-webkit-details-marker]:hidden">
                     {faq.q}
                     <ChevronDown className="h-5 w-5 shrink-0 text-[var(--lp-ink2)] transition-transform group-open:rotate-180" aria-hidden />
                   </summary>
-                  <p className="max-w-2xl pb-6 text-base leading-relaxed text-[var(--lp-ink2)]">{faq.a}</p>
+                  <p className="max-w-2xl pb-5 text-sm leading-relaxed text-[var(--lp-ink2)] sm:text-base">{faq.a}</p>
                 </details>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* FINAL CTA */}
+        <section className="mx-auto w-full max-w-6xl px-5 pb-16 pt-4 sm:px-8 md:pb-20">
+          <div className="rounded-3xl border border-[var(--lp-line)] bg-[var(--lp-soft)] px-6 py-10 text-center sm:px-12 sm:py-14">
+            <h2 className="lp-h2 mx-auto max-w-xl">Bắt đầu 15 phút nghe chép mỗi ngày.</h2>
+            <p className="mx-auto mt-3 max-w-md text-base text-[var(--lp-ink2)]">
+              Tạo tài khoản miễn phí để lưu tiến độ, xây sổ từ vựng cá nhân và giữ nhịp ôn tập SRS.
+            </p>
+            <div className="mt-7 flex justify-center">
+              <StartLink
+                source="footer_cta"
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--lp-brand)] px-7 py-3.5 text-base font-bold text-[var(--lp-on-brand)] transition-colors hover:bg-[var(--lp-brand-hover)]"
+              >
+                Tạo tài khoản miễn phí <ArrowRight className="h-4 w-4" aria-hidden />
+              </StartLink>
             </div>
           </div>
         </section>
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-[var(--lp-band)] text-slate-300">
-        <div className="mx-auto w-full max-w-[1920px] px-5 py-6 sm:px-8 lg:px-10">
-          <div className="flex flex-col gap-3 text-sm text-slate-400 md:flex-row md:items-center md:justify-between">
-            <p>&copy; {new Date().getFullYear()} StudyForward</p>
-            <nav aria-label="Pháp lý" className="flex flex-wrap gap-x-6 gap-y-2">
-              <Link href="/privacy" className="transition-colors hover:text-white">Chính sách bảo mật</Link>
-              <Link href="/terms" className="transition-colors hover:text-white">Điều khoản</Link>
-              {contactEmail && <a href={`mailto:${contactEmail}`} className="transition-colors hover:text-white">Liên hệ</a>}
-            </nav>
-          </div>
+      <footer className="border-t border-[var(--lp-line)] bg-[var(--lp-paper)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 py-7 text-sm text-[var(--lp-ink2)] sm:px-8 md:flex-row md:items-center md:justify-between">
+          <p>&copy; {new Date().getFullYear()} StudyForward</p>
+          <nav aria-label="Pháp lý" className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link href="/privacy" className="transition-colors hover:text-[var(--lp-ink)]">Chính sách bảo mật</Link>
+            <Link href="/terms" className="transition-colors hover:text-[var(--lp-ink)]">Điều khoản</Link>
+            {contactEmail && <a href={`mailto:${contactEmail}`} className="transition-colors hover:text-[var(--lp-ink)]">Liên hệ</a>}
+          </nav>
         </div>
       </footer>
     </div>

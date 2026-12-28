@@ -49,6 +49,7 @@ export interface SpacedWordItem {
   id: string;
   word: string;
   meaning: string;
+  phonetic?: string;
   example: string;
   synonyms?: string;
   topic?: string;
@@ -59,6 +60,8 @@ export interface SpacedWordItem {
   createdAt?: string;
   lastReviewedAt?: string;
   nextReviewAt?: string;
+  /** The scheduler's state of the learner's own word: 0 new, 1 learning, 2 review, 3 relearning. */
+  fsrsState?: number;
 }
 
 export function isDueForReview(item: {
@@ -864,49 +867,31 @@ export const SPACED_REPETITION_PRESET_WORDS: SpacedWordItem[] = [
   },
 ];
 
-// Helper to record learning progress for ANY word into database backend across all modes
+// Tell the server a word was answered. The server decides the schedule (FSRS), so
+// only the answer is sent; a right answer on a word that is not due yet is ignored there.
 export async function recordWordProgressToDb(payload: {
   word: string;
   meaning?: string;
   example?: string;
-  listName?: string;
-  stage?: number;
-  intervalDays?: number;
   isCorrect?: boolean;
 }): Promise<boolean> {
-  // Update local spaced_vocab_stages cache immediately
-  if (typeof window !== "undefined" && payload.word) {
-    try {
-      const raw = localStorage.getItem("spaced_vocab_stages") || "{}";
-      const parsed = JSON.parse(raw);
-      const nowStr = new Date().toISOString();
-      const intervalDays = payload.intervalDays ?? (payload.isCorrect ? 3 : 1);
-      const stage = payload.stage ?? (payload.isCorrect ? 2 : 1);
-      const nextReviewStr = new Date(Date.now() + intervalDays * 86400000).toISOString();
-
-      const wordKey = `word-${payload.word.trim().toLowerCase()}`;
-      parsed[wordKey] = {
-        intervalDays,
-        stage,
-        lastReviewedAt: nowStr,
-        nextReviewAt: nextReviewStr,
-      };
-      localStorage.setItem("spaced_vocab_stages", JSON.stringify(parsed));
-    } catch {}
-  }
-
+  if (typeof window === "undefined" || !payload.word) return false;
   const token = getAccessToken() || localStorage.getItem("token");
   if (!token) return true;
 
-  const apiUrl = API_BASE;
   try {
-    const res = await fetch(`${apiUrl}/api/vocabulary/record-learning`, {
+    const res = await fetch(`${API_BASE}/api/vocabulary/record-learning`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        word: payload.word,
+        meaning: payload.meaning,
+        example: payload.example,
+        isCorrect: payload.isCorrect,
+      }),
     });
     return res.ok;
   } catch (err) {
@@ -914,36 +899,3 @@ export async function recordWordProgressToDb(payload: {
     return false;
   }
 }
-
-export async function recordWordsBatchToDb(
-  items: Array<{
-    word: string;
-    meaning?: string;
-    example?: string;
-    listName?: string;
-    stage?: number;
-    intervalDays?: number;
-    isCorrect?: boolean;
-  }>
-): Promise<boolean> {
-  if (typeof window === "undefined" || items.length === 0) return false;
-  const token = getAccessToken() || localStorage.getItem("token");
-  if (!token) return false;
-
-  const apiUrl = API_BASE;
-  try {
-    const res = await fetch(`${apiUrl}/api/vocabulary/record-learning/batch`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ items }),
-    });
-    return res.ok;
-  } catch (err) {
-    console.warn("Failed to record words batch to DB:", err);
-    return false;
-  }
-}
-

@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, RotateCcw, Volume2, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Dumbbell, RotateCcw, Volume2, X } from 'lucide-react';
 import type { PracticeSegment, SegmentOutcome } from './types';
 import { MarkedSentence } from './WeakWords';
+import { useT } from '@/lib/i18n/useT';
+import { translateSubtitle } from './PracticeParts';
 
 interface PracticeSummaryProps {
   title: string;
@@ -54,6 +56,7 @@ export function PracticeSummary({
   player,
   unit = 'câu',
 }: PracticeSummaryProps) {
+  const t = useT();
   const [open, setOpen] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const left = remaining?.count ? remaining : undefined;
@@ -62,18 +65,23 @@ export function PracticeSummary({
 
   const scoreOf = (s: PracticeSegment) => outcomes.find((o) => o.segmentId === s.id)?.score ?? 0;
   const total = queue.length;
-  const redo = selfRated ? 'Đọc lại' : 'Gõ lại';
   const average = total ? Math.round(queue.reduce((n, s) => n + scoreOf(s), 0) / total) : 0;
   const weak = queue.filter((s) => scoreOf(s) < 100);
   const perfect = total - weak.length;
   const worstFirst = [...weak].sort((a, b) => scoreOf(a) - scoreOf(b));
-  const { label, hint, good } = selfRated
+  const rawVerdict = selfRated
     ? {
-        label: weak.length ? 'Đang tiến bộ' : 'Xuất sắc',
-        hint: weak.length ? `Luyện đọc lại những ${unit} bạn đã đánh dấu khó.` : `Bạn đọc theo được tất cả các ${unit}.`,
+        label: weak.length ? t('Đang tiến bộ') : t('Xuất sắc'),
+        hint: weak.length
+          ? t('Luyện đọc lại những {unit} bạn đã đánh dấu khó.', { unit: t(unit) })
+          : t('Bạn đọc theo được tất cả các {unit}.', { unit: t(unit) }),
         good: weak.length === 0,
       }
-    : verdict(average);
+    : (() => {
+        const v = verdict(average);
+        return { label: t(v.label), hint: t(v.hint), good: v.good };
+      })();
+  const { label, hint, good } = rawVerdict;
   const Icon = good ? CheckCircle2 : AlertCircle;
 
   return (
@@ -90,8 +98,8 @@ export function PracticeSummary({
               <p className="truncate text-base font-extrabold text-[#231F20]">{title}</p>
               {subtitle && (
                 <p className="mt-0.5 truncate text-xs font-medium text-zinc-500">
-                  {subtitle}
-                  {left && ` · còn ${left.count} ${unit}`}
+                  {translateSubtitle(subtitle, t)}
+                  {left && ` · ${t('còn {n} {unit}', { n: left.count, unit: t(unit) })}`}
                 </p>
               )}
             </div>
@@ -108,7 +116,7 @@ export function PracticeSummary({
             <div className="flex items-center gap-3">
               <div
                 role="progressbar"
-                aria-label="Tiến độ cả bài"
+                aria-label={t('Tiến độ cả bài')}
                 aria-valuemin={0}
                 aria-valuemax={left.total}
                 aria-valuenow={left.total - left.count}
@@ -133,25 +141,25 @@ export function PracticeSummary({
                 <span className="text-2xl font-bold text-zinc-400">%</span>
               </p>
               <p className="text-xs font-semibold text-zinc-500">
-                {selfRated ? (unit === 'câu' ? 'Câu đọc ổn' : 'Đoạn đọc ổn') : 'Từ đúng (trung bình)'}
+                {selfRated ? (unit === 'câu' ? t('Câu đọc ổn') : t('Đoạn đọc ổn')) : t('Từ đúng (trung bình)')}
               </p>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-semibold text-[#231F20]">
-                <span>{selfRated ? 'Đọc ổn' : 'Đúng hoàn toàn'}</span>
+                <span>{selfRated ? t('Đọc ổn') : t('Đúng hoàn toàn')}</span>
                 <span className="tabular-nums">
-                  {perfect}/{total} {unit}
+                  {unit === 'đoạn' ? t('{a}/{b} đoạn', { a: perfect, b: total }) : t('{a}/{b} câu', { a: perfect, b: total })}
                 </span>
               </div>
-              <ol className={`flex ${total > 60 ? 'gap-0' : 'gap-1.5'}`} aria-label={`Kết quả từng ${unit}`}>
+              <ol className={`flex ${total > 60 ? 'gap-0' : 'gap-1.5'}`} aria-label={t('Kết quả từng {unit}', { unit: t(unit) })}>
                 {queue.map((s, i) => {
                   const ok = scoreOf(s) >= 100;
                   return (
                     <li
                       key={s.id}
                       className={`h-2 flex-1 rounded-full ${ok ? 'bg-[#15803D]' : 'bg-amber-400'}`}
-                      aria-label={`${unit === 'câu' ? 'Câu' : 'Đoạn'} ${i + 1}: ${ok ? 'đúng hoàn toàn' : `${scoreOf(s)}%`}`}
+                      aria-label={t('{unit} {n}: {status}', { unit: unit === 'câu' ? t('Câu') : t('Đoạn'), n: i + 1, status: ok ? t('đúng hoàn toàn') : `${scoreOf(s)}%` })}
                     />
                   );
                 })}
@@ -168,57 +176,42 @@ export function PracticeSummary({
               className="flex items-center gap-2 text-base font-extrabold text-[#231F20] outline-none"
             >
               <Icon className={`h-5 w-5 shrink-0 ${good ? 'text-[#15803D]' : 'text-amber-600'}`} aria-hidden="true" />
-              <span>{left ? 'Xong lượt này' : 'Hoàn thành bài luyện'}</span>
+              <span>{left ? t('Xong lượt này') : t('Hoàn thành bài luyện')}</span>
             </h2>
             <p className="text-xs leading-relaxed text-zinc-500">{hint}</p>
 
-            {(left || weak.length > 0) && (
+            {left && (
               <div className="flex flex-col gap-2 pt-1">
-                {left && (
-                  <button
-                    type="button"
-                    onClick={left.onContinue}
-                    className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#8C2332] px-5 text-sm font-bold text-white transition-all hover:brightness-110 ${focusRing}`}
-                  >
-                    Học tiếp từ {unit} {left.from} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                )}
-                {weak.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onRestartWeak(weak)}
-                    className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-bold transition-all ${
-                      left
-                        ? 'border border-[#8C2332] bg-white text-[#8C2332] hover:bg-[#FAF3F3]'
-                        : 'bg-[#8C2332] text-white hover:brightness-110'
-                    } ${focusRing}`}
-                  >
-                    {selfRated ? `Luyện lại ${unit} khó` : `Luyện lại ${unit} sai`} ({weak.length})
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={left.onContinue}
+                  className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#8C2332] px-5 text-sm font-bold text-white transition-all hover:brightness-110 ${focusRing}`}
+                >
+                  {t('Học tiếp từ {unit} {from}', { unit: t(unit), from: left.from })} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>
         </div>
 
-        {/* Hàng 2 nút phụ: Về danh sách | Làm lại từ đầu */}
+        {/* Một hàng ba nút, chỉ có biểu tượng: Luyện lại đoạn sai | Về danh sách | Làm lại từ đầu */}
         <footer className="border-t border-[#EFE4E4] pt-4">
           {confirming ? (
             <div
               role="group"
-              aria-label="Xác nhận làm lại từ đầu"
+              aria-label={t('Xác nhận làm lại từ đầu')}
               onKeyDown={(e) => e.key === 'Escape' && setConfirming(false)}
               className="flex flex-wrap items-center gap-2"
             >
               <p className="w-full text-xs font-semibold text-[#231F20]">
-                Xoá kết quả {left ? left.total - left.count : total} {unit} đã làm?
+                {t('Xoá kết quả {n} {unit} đã làm?', { n: left ? left.total - left.count : total, unit: t(unit) })}
               </p>
               <button
                 type="button"
                 onClick={onRestartAll}
                 className={`h-9 cursor-pointer rounded-full bg-rose-600 px-3.5 text-xs font-bold text-white hover:bg-rose-700 ${focusRing}`}
               >
-                Xoá và làm lại
+                {t('Xoá và làm lại')}
               </button>
               <button
                 type="button"
@@ -226,24 +219,44 @@ export function PracticeSummary({
                 onClick={() => setConfirming(false)}
                 className={`h-9 cursor-pointer rounded-full px-3 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 ${focusRing}`}
               >
-                Huỷ
+                {t('Huỷ')}
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={onExit}
-                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#EFE4E4] bg-white px-3 text-xs font-bold text-zinc-700 transition-colors hover:bg-[#FAF3F3] ${focusRing}`}
+                aria-label={t('Về danh sách')}
+                title={t('Về danh sách')}
+                className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full border border-[#EFE4E4] bg-white px-3 text-zinc-700 transition-colors hover:bg-[#FAF3F3] ${focusRing}`}
               >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Về danh sách
+                <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
+              {weak.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onRestartWeak(weak)}
+                  aria-label={`${selfRated ? t('Luyện lại {unit} khó', { unit: t(unit) }) : t('Luyện lại {unit} sai', { unit: t(unit) })} (${weak.length})`}
+                  title={`${selfRated ? t('Luyện lại {unit} khó', { unit: t(unit) }) : t('Luyện lại {unit} sai', { unit: t(unit) })} (${weak.length})`}
+                  className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-sm font-bold transition-all ${
+                    left
+                      ? 'border border-[#8C2332] bg-white text-[#8C2332] hover:bg-[#FAF3F3]'
+                      : 'bg-[#8C2332] text-white hover:brightness-110'
+                  } ${focusRing}`}
+                >
+                  <Dumbbell className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <span className="tabular-nums" aria-hidden="true">{weak.length}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#EFE4E4] bg-white px-3 text-xs font-bold text-zinc-700 transition-colors hover:bg-[#FAF3F3] ${focusRing}`}
+                aria-label={t('Làm lại từ đầu')}
+                title={t('Làm lại từ đầu')}
+                className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full border border-[#EFE4E4] bg-white px-3 text-zinc-700 transition-colors hover:bg-[#FAF3F3] ${focusRing}`}
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Làm lại từ đầu
+                <RotateCcw className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -256,11 +269,11 @@ export function PracticeSummary({
       {weak.length > 0 && (
         <div className="rounded-2xl bg-[#FDF7F7] p-6 lg:col-span-7">
           <h3 className="text-sm font-extrabold text-[#231F20]">
-            Các {unit} cần luyện lại ({weak.length})
+            {unit === 'đoạn' ? t('Các đoạn cần luyện lại ({n})', { n: weak.length }) : t('Các câu cần luyện lại ({n})', { n: weak.length })}
           </h3>
           {!selfRated && typedFor && weak.some((s) => typedFor(s) === undefined) && (
             <p className="mt-1 text-xs text-zinc-500">
-              {unit === 'câu' ? 'Câu' : 'Đoạn'} không tô màu được làm từ trước, khi app chưa lưu chữ bạn gõ. Bấm “{redo}” để xem chỗ sai.
+              {t('{unit} không tô màu được làm từ trước, khi app chưa lưu chữ bạn gõ. Bấm “Luyện lại đoạn sai” để xem chỗ sai.', { unit: unit === 'câu' ? t('Câu') : t('Đoạn') })}
             </p>
           )}
 
@@ -271,8 +284,8 @@ export function PracticeSummary({
               const sentence = typed === undefined ? <span>{s.text}</span> : <MarkedSentence target={s.text} typed={typed} />;
               const playing = player?.id === s.id;
               const score = (
-                <span data-score className="shrink-0 text-xs font-extrabold tabular-nums text-amber-700">
-                  {selfRated ? 'Khó' : `${scoreOf(s)}%`}
+                <span data-score className="shrink-0 text-xs font-extrabold leading-6 tabular-nums text-amber-700">
+                  {selfRated ? t('Khó') : `${scoreOf(s)}%`}
                 </span>
               );
 
@@ -285,9 +298,9 @@ export function PracticeSummary({
                     <button
                       type="button"
                       onClick={() => onReplay(s)}
-                      aria-label={`Nghe lại: ${s.text}`}
-                      title="Nghe lại câu này"
-                      className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-[#8C2332] shadow-2xs transition-colors hover:bg-[#8C2332] hover:text-white ${focusRing}`}
+                      aria-label={t('Nghe lại: {text}', { text: s.text })}
+                      title={t('Nghe lại câu này')}
+                      className={`-mt-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-[#8C2332] shadow-2xs transition-colors hover:bg-[#8C2332] hover:text-white ${focusRing}`}
                     >
                       <Volume2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -307,7 +320,7 @@ export function PracticeSummary({
                         className={`flex w-full cursor-pointer items-start justify-between gap-3 rounded-lg text-left ${focusRing}`}
                       >
                         <div className="min-w-0 flex-1 leading-6">{sentence}</div>
-                        <div className="flex shrink-0 items-center gap-1 pt-0.5">
+                        <div className="flex h-6 shrink-0 items-center gap-1">
                           {score}
                           <ChevronDown
                             className={`h-4 w-4 text-zinc-400 transition-transform ${expanded ? 'rotate-180' : ''}`}
@@ -326,23 +339,14 @@ export function PracticeSummary({
                       <p className="pt-0.5 text-xs text-zinc-500">
                         {typed.trim() ? (
                           <>
-                            Bạn gõ: <span className="font-medium text-zinc-700">{typed}</span>
+                            {t('Bạn gõ:')} <span className="font-medium text-zinc-700">{typed}</span>
                           </>
                         ) : (
-                          `Bạn đã xem đáp án mà chưa gõ ${unit} này.`
+                          t('Bạn đã xem đáp án mà chưa gõ {unit} này.', { unit: t(unit) })
                         )}
                       </p>
                     )}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onRestartWeak([s])}
-                    aria-label={`${redo} ${unit}: ${s.text}`}
-                    className={`h-8 shrink-0 cursor-pointer rounded-full bg-white px-3 text-xs font-bold text-[#8C2332] shadow-2xs transition-colors hover:bg-[#8C2332] hover:text-white ${focusRing}`}
-                  >
-                    {redo}
-                  </button>
 
                   {playing && (
                     <div
@@ -353,8 +357,8 @@ export function PracticeSummary({
                       <button
                         type="button"
                         onClick={player.onClose}
-                        aria-label="Đóng video"
-                        title="Đóng video"
+                        aria-label={t('Đóng video')}
+                        title={t('Đóng video')}
                         className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-white ${focusRing}`}
                       >
                         <X className="h-4 w-4" aria-hidden="true" />

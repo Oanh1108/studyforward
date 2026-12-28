@@ -1,7 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogoutButton } from "@/components/LogoutButton";
 import { EnglishOnly } from "@/components/course/EnglishOnly";
+import { useT } from "@/lib/i18n/useT";
 
 const exams = [
   { id: 1, name: "TOEIC Practice Test 1", questions: 200, duration: 120, level: "Trung cấp", attempts: 1250, avgScore: 680 },
@@ -21,6 +24,7 @@ const levelStyle: Record<string, { bg: string; text: string }> = {
 const filters = ["Tất cả", "Cơ bản", "Trung cấp", "Nâng cao", "Mini Test"];
 
 export default function ExamsPage() {
+  const t = useT();
   return (
     <div className="min-h-dvh" style={{ background: "var(--bg-subtle)" }}>
       <header style={{ background: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}
@@ -31,7 +35,7 @@ export default function ExamsPage() {
               <span>🎓</span>
               <span className="font-bold text-sm" style={{ color: "var(--brand)" }}>StudyForward</span>
             </Link>
-            <Link href="/dashboard" className="text-sm" style={{ color: "var(--text-muted)" }} aria-label="Về trang chủ" title="Về trang chủ">
+            <Link href="/dashboard" className="text-sm" style={{ color: "var(--text-muted)" }} aria-label={t('Về trang chủ')} title={t('Về trang chủ')}>
               ←
             </Link>
           </div>
@@ -44,9 +48,9 @@ export default function ExamsPage() {
 
       <div className="max-w-6xl mx-auto px-6 py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>Đề thi</h1>
+          <h1 className="text-2xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>{t('Đề thi')}</h1>
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Chọn đề thi phù hợp với trình độ của bạn
+            {t('Chọn đề thi phù hợp với trình độ của bạn')}
           </p>
         </div>
 
@@ -60,7 +64,7 @@ export default function ExamsPage() {
                 ? { background: "var(--brand)", color: "white" }
                 : { background: "var(--bg-card)", color: "var(--text-secondary)", border: "1px solid var(--border)" }
               }>
-              {f}
+              {f === "Mini Test" ? f : t(f)}
             </button>
           ))}
         </div>
@@ -76,19 +80,19 @@ export default function ExamsPage() {
                       {exam.name}
                     </h3>
                     <span className="badge flex-shrink-0" style={{ background: ls.bg, color: ls.text }}>
-                      {exam.level}
+                      {t(exam.level)}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap gap-3 text-xs mb-4" style={{ color: "var(--text-muted)" }}>
-                    <span>📝 {exam.questions} câu</span>
-                    <span>⏱ {exam.duration} phút</span>
-                    <span>👥 {exam.attempts.toLocaleString()} lượt</span>
+                    <span>📝 {t('{n} câu', { n: exam.questions })}</span>
+                    <span>⏱ {t('{n} phút', { n: exam.duration })}</span>
+                    <span>👥 {t('{count} lượt', { count: exam.attempts.toLocaleString() })}</span>
                   </div>
 
                   <div className="flex items-center justify-between text-xs"
                     style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 12 }}>
-                    <span style={{ color: "var(--text-muted)" }}>Điểm TB cộng đồng</span>
+                    <span style={{ color: "var(--text-muted)" }}>{t('Điểm TB cộng đồng')}</span>
                     <span className="font-bold" style={{ color: "var(--brand)" }}>{exam.avgScore}</span>
                   </div>
                 </div>
@@ -96,7 +100,7 @@ export default function ExamsPage() {
                 <div className="px-5 pb-5">
                   <Link href={`/exams/${exam.id}`}
                     className="btn-primary block text-center py-2 text-sm">
-                    Bắt đầu làm bài
+                    {t('Bắt đầu làm bài')}
                   </Link>
                 </div>
               </div>

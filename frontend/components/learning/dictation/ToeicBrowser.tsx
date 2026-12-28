@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Check, Headphones, ListChecks, Mic, Play } from 
 import { PART_INFO, partsOf, toeicYears, type DictationItem, type ToeicPart, type ToeicTest } from '@/lib/dictation/toeic';
 import { progressKey, specForItem, specForPart } from '@/lib/dictation/toeic/practice';
 import { PASS_SCORE, summarize, type ProgressMap } from '@/lib/dictation/progress';
+import { useT } from '@/lib/i18n/useT';
 import type { PracticeSpec } from './types';
 
 const SHOWN_PARTS: ToeicPart[] = [1, 2];
@@ -97,6 +98,7 @@ export function ToeicBrowser({
   onPracticeTypeChange?: (type: 'dictation' | 'shadowing') => void;
   toolbar?: React.ReactNode;
 }) {
+  const t = useT();
   const years = toeicYears();
   const test = nav.testId ? years.flatMap((y) => y.tests).find((t) => t.id === nav.testId) : undefined;
   const year = years.find((y) => y.tests.some((t) => t.id === nav.testId))?.year ?? nav.year ?? years[0]?.year;
@@ -112,16 +114,16 @@ export function ToeicBrowser({
 
   // ---------- Trang 1: Lưới thẻ bài tập Test 1 – Test 10 ----------
   if (!test) {
-    if (tests.length === 0) return <p className="text-sm text-zinc-500">Chưa có đề TOEIC nào.</p>;
+    if (tests.length === 0) return <p className="text-sm text-zinc-500">{t('Chưa có đề TOEIC nào.')}</p>;
 
-    const testSummaries = tests.map((t) => {
-      const items = shownItemsOf(t);
-      const s = summarize(progress, items.map((i) => progressKey(t, i)));
+    const testSummaries = tests.map((toeicTest) => {
+      const items = shownItemsOf(toeicTest);
+      const s = summarize(progress, items.map((i) => progressKey(toeicTest, i)));
       const nextItem = items.find((i) => {
-        const entry = progress[progressKey(t, i)];
+        const entry = progress[progressKey(toeicTest, i)];
         return !entry || entry.best < PASS_SCORE;
       });
-      return { t, items, s, nextItem };
+      return { toeicTest, items, s, nextItem };
     });
 
     const totalPractised = testSummaries.reduce((acc, x) => acc + x.s.practised, 0);
@@ -137,22 +139,22 @@ export function ToeicBrowser({
     return (
       <div className="space-y-5">
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-          {testSummaries.map(({ t, s, nextItem }) => {
+          {testSummaries.map(({ toeicTest, s, nextItem }) => {
             const pct = Math.round((s.practised / Math.max(1, s.total)) * 100);
             const isDone = s.total > 0 && s.passed === s.total;
             const isActive = s.practised > 0 && !isDone;
             const tone = isDone ? 'done' : isActive ? 'active' : 'idle';
 
             return (
-              <li key={t.id}>
+              <li key={toeicTest.id}>
                 <div
-                  onClick={() => open(t.id)}
+                  onClick={() => open(toeicTest.id)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      open(t.id);
+                      open(toeicTest.id);
                     }
                   }}
                   className={`group relative flex h-full min-h-[10.5rem] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-md ${focusRing} ${
@@ -164,30 +166,30 @@ export function ToeicBrowser({
                   <div className="relative flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-extrabold tracking-tight text-[#231F20]">Test {t.test}</h2>
+                        <h2 className="text-lg font-extrabold tracking-tight text-[#231F20]">Test {toeicTest.test}</h2>
                         {isActive && <SoundBars />}
                       </div>
                       <p className="mt-0.5 text-xs font-medium text-zinc-400">
-                        ETS {year} • {s.total} câu
+                        {t('ETS {year} • {total} câu', { year: year ?? '', total: s.total })}
                       </p>
                     </div>
                     {isDone ? (
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#DCF2E4] px-2.5 py-0.5 text-[11px] font-bold text-[#146C32]">
-                        <Check className="h-3 w-3" aria-hidden="true" /> Hoàn thành
+                        <Check className="h-3 w-3" aria-hidden="true" /> {t('Hoàn thành')}
                       </span>
                     ) : isActive ? (
                       <span className="inline-flex shrink-0 items-center rounded-full bg-[#F8DADF] px-2.5 py-0.5 text-[11px] font-bold text-[#8C2332]">
-                        Đang luyện
+                        {t('Đang luyện')}
                       </span>
                     ) : (
                       <span className="inline-flex shrink-0 items-center rounded-full border border-[#E3D4D6] bg-[#EDE2E3] px-2.5 py-0.5 text-[11px] font-semibold text-[#524345]">
-                        Chưa luyện
+                        {t('Chưa luyện')}
                       </span>
                     )}
                   </div>
 
                   <div className="relative mt-6 space-y-2.5">
-                    <Meter value={pct} label={`Tiến độ Test ${t.test}`} tone={tone} />
+                    <Meter value={pct} label={t('Tiến độ Test {test}', { test: toeicTest.test })} tone={tone} />
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold tabular-nums text-zinc-500">
                         {isDone ? '100%' : `${s.practised}/${s.total}`}
@@ -197,15 +199,15 @@ export function ToeicBrowser({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onStart({ ...specForItem(t, nextItem), initialMode: practiceType });
+                            onStart({ ...specForItem(toeicTest, nextItem), initialMode: practiceType });
                           }}
                           className={`inline-flex cursor-pointer items-center gap-1 rounded-full font-bold text-[#8C2332] hover:underline ${focusRing}`}
                         >
-                          Tiếp tục {nextItem.label} <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                          {t('Tiếp tục {label}', { label: nextItem.label })} <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         </button>
                       ) : !isDone ? (
                         <span className="inline-flex items-center gap-1 font-semibold text-rose-600 opacity-0 transition-opacity group-hover:opacity-100">
-                          Bắt đầu <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                          {t('Bắt đầu')} <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         </span>
                       ) : null}
                     </div>
@@ -218,30 +220,30 @@ export function ToeicBrowser({
 
         {/* Thống kê tổng quan gọn nhẹ */}
         <section
-          aria-label="Tổng quan tiến độ luyện nghe"
+          aria-label={t('Tổng quan tiến độ luyện nghe')}
           className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#EFE4E4] bg-white/90 px-5 py-3.5 shadow-2xs"
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
             <div>
-              <span className="text-zinc-500">Tổng số câu đã luyện: </span>
+              <span className="text-zinc-500">{t('Tổng số câu đã luyện:')} </span>
               <strong className="font-extrabold tabular-nums text-[#231F20]">
-                {totalPractised}/{totalItems} câu
+                {t('{practised}/{total} câu', { practised: totalPractised, total: totalItems })}
               </strong>
               <span className="ml-1.5 font-semibold tabular-nums text-rose-600">({overallPctLabel})</span>
             </div>
             <div>
-              <span className="text-zinc-500">Đang luyện: </span>
-              <strong className="font-extrabold tabular-nums text-[#8C2332]">{activeTestsCount} đề</strong>
+              <span className="text-zinc-500">{t('Đang luyện:')} </span>
+              <strong className="font-extrabold tabular-nums text-[#8C2332]">{t('{count} đề', { count: activeTestsCount })}</strong>
             </div>
             <div>
-              <span className="text-zinc-500">Hoàn thành: </span>
+              <span className="text-zinc-500">{t('Hoàn thành:')} </span>
               <strong className="font-extrabold tabular-nums text-[#146C32]">
-                {doneTestsCount}/{tests.length} đề
+                {t('{done}/{total} đề', { done: doneTestsCount, total: tests.length })}
               </strong>
             </div>
           </div>
           <div className="w-full sm:w-44">
-            <Meter value={overallBarValue} label="Tiến độ tổng thể" tone={overallPct === 100 ? 'done' : totalPractised > 0 ? 'active' : 'idle'} />
+            <Meter value={overallBarValue} label={t('Tiến độ tổng thể')} tone={overallPct === 100 ? 'done' : totalPractised > 0 ? 'active' : 'idle'} />
           </div>
         </section>
       </div>
@@ -266,13 +268,13 @@ export function ToeicBrowser({
     <div className="space-y-5">
       {/* Breadcrumb & Tiêu đề */}
       <div className="space-y-2">
-        <nav aria-label="Đường dẫn" className="flex items-center gap-2 text-xs font-semibold text-[#524345]">
+        <nav aria-label={t('Đường dẫn')} className="flex items-center gap-2 text-xs font-semibold text-[#524345]">
           <button
             type="button"
             onClick={() => onNavChange({ testId: null, part: 1, year })}
             className={`cursor-pointer hover:text-[#8C2332] ${focusRing}`}
           >
-            Luyện nghe
+            {t('Luyện nghe')}
           </button>
           <span>/</span>
           <span className="text-[#231F20]">{test.title}</span>
@@ -282,7 +284,7 @@ export function ToeicBrowser({
           <button
             type="button"
             onClick={() => onNavChange({ testId: null, part: 1, year })}
-            aria-label="Quay lại danh sách đề"
+            aria-label={t('Quay lại danh sách đề')}
             className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-transparent text-[#231F20] transition-colors hover:bg-[#F3E4E6]/60 ${focusRing}`}
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -293,7 +295,7 @@ export function ToeicBrowser({
 
       {/* Hàng điều khiển */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Chế độ luyện tập" className="inline-flex h-10 items-center rounded-xl border border-[#DFC7CA] bg-[#EAD6D8] p-1">
+        <div role="group" aria-label={t('Chế độ luyện tập')} className="inline-flex h-10 items-center rounded-xl border border-[#DFC7CA] bg-[#EAD6D8] p-1">
           {(
             [
               { id: 'dictation', label: 'Chép chính tả', icon: Headphones },
@@ -309,7 +311,7 @@ export function ToeicBrowser({
                 practiceType === id ? 'bg-white text-[#8C2332] shadow-xs' : 'text-[#524345] hover:text-[#231F20]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" /> {label}
+              <Icon className="h-3.5 w-3.5" /> {id === 'dictation' ? t('Chép chính tả') : label}
             </button>
           ))}
         </div>
@@ -320,7 +322,7 @@ export function ToeicBrowser({
             onClick={() => onStart({ ...specForItem(test, nextItem), initialMode: practiceType })}
             className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-[#8C2332] to-[#B03244] px-5 text-sm font-bold text-white shadow-sm transition-all hover:brightness-110 ${focusRing}`}
           >
-            <span>Tiếp tục luyện tập</span>
+            <span>{t('Tiếp tục luyện tập')}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
@@ -343,8 +345,8 @@ export function ToeicBrowser({
                     <span className="text-xs font-semibold text-zinc-500">{PART_INFO[p].subtitle}</span>
                   </h3>
                   <p className="text-xs font-semibold tabular-nums text-zinc-500">
-                    Đã luyện {stats.practised}/{stats.total} câu
-                    {stats.practised > 0 && ` · TB ${stats.averageBest}%`}
+                    {t('Đã luyện {practised}/{total} câu', { practised: stats.practised, total: stats.total })}
+                    {stats.practised > 0 && ` · ${t('TB {score}%', { score: stats.averageBest })}`}
                   </p>
                 </div>
               </div>
@@ -353,10 +355,10 @@ export function ToeicBrowser({
                 onClick={() => onStart({ ...specForPart(test, p), initialMode: practiceType })}
                 className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#F8E7E9] px-4 text-xs font-bold text-[#8C2332] transition-colors hover:bg-[#8C2332] hover:text-white ${focusRing}`}
               >
-                <ListChecks className="h-3.5 w-3.5" /> Luyện cả {PART_INFO[p].title}
+                <ListChecks className="h-3.5 w-3.5" /> {t('Luyện cả {part}', { part: PART_INFO[p].title })}
               </button>
             </div>
-            <Meter value={pct} label={`Tiến độ ${PART_INFO[p].title}`} tone={stats.passed === stats.total && stats.total > 0 ? 'done' : stats.practised > 0 ? 'active' : 'idle'} />
+            <Meter value={pct} label={t('Tiến độ {part}', { part: PART_INFO[p].title })} tone={stats.passed === stats.total && stats.total > 0 ? 'done' : stats.practised > 0 ? 'active' : 'idle'} />
             <ul className="grid grid-cols-3 gap-2 pt-1 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
               {shownItems
                 .filter((i) => i.part === p)

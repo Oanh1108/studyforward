@@ -70,8 +70,3 @@ export class MarkResultDto {
   @IsInt() vocabularyId!: number;
   @IsBoolean() correct!: boolean;
 }
-
-export class CustomWordProgressDto {
-  @IsOptional() @Type(() => Number) @IsNumber() stage?: number;
-  @IsOptional() @Type(() => Number) @IsNumber() intervalDays?: number;
-}

@@ -14,6 +14,9 @@ export interface VocabularyFolder {
   updatedAt?: string;
 }
 
+/** A word's schedule before an answer, kept so the answer can be taken back; opaque to the client. */
+export type WordScheduleSnapshot = Record<string, unknown>;
+
 export interface MyVocabularyWord {
   id: number;
   userId: number;
@@ -38,10 +41,28 @@ export interface MyVocabularyWord {
   status: 'new' | 'learning' | 'mastered';
   stage: number;
   intervalDays: number;
+  /** The scheduler's state: 0 new, 1 learning (minute steps), 2 review (days), 3 relearning. */
+  fsrsState?: number;
+  /** Times the word was forgotten while in review. */
+  fsrsLapses?: number;
   lastReviewedAt?: string | null;
   nextReviewAt?: string | null;
   createdAt: string;
   updatedAt?: string;
+}
+
+/** One answer's outcome: when the word is due again, and the scheduler state it would be in. */
+export interface ScheduleOutcome {
+  due: string;
+  scheduledDays: number;
+  state: number;
+}
+
+export interface WordSchedulePreview {
+  again: ScheduleOutcome;
+  hard: ScheduleOutcome;
+  good: ScheduleOutcome;
+  easy: ScheduleOutcome;
 }
 
 export interface MeaningSuggestion {
@@ -275,9 +296,22 @@ export const myVocabApi = {
     });
   },
 
-  async recordWordStudy(id: number, ratingOrRemembered: boolean | string | number): Promise<MyVocabularyWord> {
+  /** When each of the four answers would bring the word back; nothing is saved. */
+  async previewWordSchedule(id: number): Promise<WordSchedulePreview> {
+    return requestApi<WordSchedulePreview>(`/api/vocabulary/my-words/${id}/schedule`);
+  },
+
+  /** Takes an answer back by restoring the schedule the study call returned as `previous`. */
+  async undoWordStudy(id: number, previous: WordScheduleSnapshot): Promise<MyVocabularyWord> {
+    return requestApi<MyVocabularyWord>(`/api/vocabulary/my-words/${id}/undo-study`, {
+      method: 'POST',
+      body: JSON.stringify({ previous }),
+    });
+  },
+
+  async recordWordStudy(id: number, ratingOrRemembered: boolean | string | number): Promise<MyVocabularyWord & { previous?: WordScheduleSnapshot }> {
     const isBool = typeof ratingOrRemembered === 'boolean';
-    return requestApi<MyVocabularyWord>(`/api/vocabulary/my-words/${id}/study`, {
+    return requestApi<MyVocabularyWord & { previous?: WordScheduleSnapshot }>(`/api/vocabulary/my-words/${id}/study`, {
       method: 'POST',
       body: JSON.stringify({
         rating: ratingOrRemembered,

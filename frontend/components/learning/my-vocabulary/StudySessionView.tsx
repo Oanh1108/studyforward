@@ -10,7 +10,7 @@ import {
   getLanguageInfo,
   getPrimaryReading,
 } from '@/lib/languages';
-import { isDueForReview } from '@/lib/spacedRepetition';
+import { inSteps, isDue, isNew, shouldRecordAnswer } from '@/lib/vocabulary/srs';
 import { getWordMeaning, normalizeInputString, progressOf } from '@/lib/vocabStudy';
 import type { StudyMode, StudyScope, WordCountOption, QuizType } from '@/lib/vocabStudy';
 
@@ -215,6 +215,17 @@ export function StudySessionView({
   const [typingSubmitted, setTypingSubmitted] = useState(false);
   const [isTypingCorrect, setIsTypingCorrect] = useState(false);
   const isComposingRef = useRef(false);
+  // How each word was answered in this run (true = right), to decide which answers change its schedule
+  const answeredRef = useRef(new Map<number, boolean>());
+
+  /** Saves an answer to the schedule when it should count, and says nothing otherwise (see shouldRecordAnswer). */
+  const recordAnswer = (w: MyVocabularyWord, rating: number): Promise<unknown> => {
+    const right = rating >= 2;
+    const earlier = answeredRef.current.get(w.id);
+    const counts = shouldRecordAnswer(w, right, earlier, new Date());
+    answeredRef.current.set(w.id, (earlier ?? true) && right);
+    return counts ? myVocabApi.recordWordStudy(w.id, rating) : Promise.resolve(null);
+  };
   const lastGeneratedWordId = useRef<number | null>(null);
   const typingInputRef = useRef<HTMLInputElement>(null);
   const lastPronouncedWordId = useRef<number | null>(null);
@@ -461,15 +472,10 @@ export function StudySessionView({
   const scopedWords = useMemo(() => {
     return folderFilteredWords.filter((w: MyVocabularyWord) => {
       if (scope === 'all') return true;
-      if (scope === 'new') {
-        return w.status === 'new' || (!w.lastReviewedAt && (w.stage || 1) <= 1);
-      }
-      if (scope === 'learning') {
-        return w.status === 'learning' || ((w.stage || 1) < 4 && w.status !== 'mastered');
-      }
-      if (scope === 'due') {
-        return isDueForReview(w);
-      }
+      // the same meaning of new / learning / due as the review page, so the two never count differently
+      if (scope === 'new') return isNew(w);
+      if (scope === 'learning') return !isNew(w) && w.status !== 'mastered';
+      if (scope === 'due') return isDue(w, new Date());
       return true;
     });
   }, [folderFilteredWords, scope]);
@@ -571,6 +577,7 @@ export function StudySessionView({
     setCurrentIndex(0);
     setIsFlipped(false);
     setStudyHistory([]);
+    answeredRef.current = new Map();
     setActiveSeconds(0);
     setTypingInput("");
     setTypingSubmitted(false);
@@ -747,7 +754,7 @@ export function StudySessionView({
 
       // Save to backend with 4-level SRS
       try {
-        await myVocabApi.recordWordStudy(currentWord.id, rating);
+        await recordAnswer(currentWord, rating);
       } catch (err) {
         console.warn('Could not save word progress to server:', err);
       }
@@ -828,16 +835,19 @@ export function StudySessionView({
 
     const result = gradeQuiz(currentWord, quizSelections, quizGroupChoices);
     const isPerfect = result.isPerfect;
+    // Everything right is Good. Knowing the meaning but missing a synonym or an antonym is Hard, not forgotten: only a
+    // wrong meaning is Again, so one slip in a side list does not count as a lapse.
+    const rating = isPerfect ? 3 : result.meaning.isCorrect ? 2 : 1;
 
     setQuizEvalResult(result);
     setStudyHistory((prev) => [
       ...prev,
-      { word: currentWord, rating: isPerfect ? 3 : 1, isCorrect: isPerfect, userAnswer: JSON.stringify(quizSelections) },
+      { word: currentWord, rating, isCorrect: isPerfect, userAnswer: JSON.stringify(quizSelections) },
     ]);
 
     // Record SRS progress with the verdict shown to the user (the server must not re-grade it differently)
     try {
-      await myVocabApi.recordWordStudy(currentWord.id, isPerfect ? 3 : 1);
+      await recordAnswer(currentWord, rating);
     } catch (err) {
       console.warn('Could not save quiz result', err);
     } finally {
@@ -909,7 +919,7 @@ export function StudySessionView({
     handlePronounce(currentWord.word, currentWord.language);
 
     // Save to DB
-    myVocabApi.recordWordStudy(currentWord.id, isCorrect ? 3 : 1).catch(() => {});
+    recordAnswer(currentWord, isCorrect ? 3 : 1).catch(() => {});
 
     setStudyHistory((prev) => [
       ...prev,
