@@ -39,10 +39,18 @@ export function toWav(pcm: Buffer, rate: number): Buffer {
   return Buffer.concat([header, pcm]);
 }
 
+/**
+ * What the voice is given. Speech models read out everything they receive, so it holds only the words
+ * themselves (each said twice, a blank line between for a pause), never an instruction.
+ */
+export function script(items: string[]): string {
+  return items.map((item) => `${item}.\n\n${item}.`).join('\n\n');
+}
+
 /** Reads the items aloud, each twice, and returns a WAV file as base64. */
 export async function readAloud(items: string[], apiKey: string | undefined, fetchFn: typeof fetch = fetch): Promise<string> {
   if (!apiKey) throw new ServiceUnavailableException('Máy chủ chưa cấu hình giọng đọc.');
-  const text = `Read this English vocabulary list in a clear, calm voice. Say every item twice, with a short pause after each. Read only the items.\n\n${items.map((i) => `${i}.`).join('\n')}`;
+  const text = script(items);
   const body = JSON.stringify({
     contents: [{ parts: [{ text }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
