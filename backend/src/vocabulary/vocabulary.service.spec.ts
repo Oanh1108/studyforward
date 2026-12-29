@@ -176,3 +176,44 @@ describe('VocabularyService - Custom Vocabulary Bulk', () => {
     expect(result.unassignedCount).toBe(2);
   });
 });
+
+describe('VocabularyService - XP from study sessions', () => {
+  const build = (xpAlready: number) => {
+    const saved: any[] = [];
+    const sessionRepo: any = {
+      findOne: vi.fn(async () => null),
+      create: vi.fn((x) => x),
+      save: vi.fn(async (x) => (saved.push(x), { id: 1, ...x })),
+      createQueryBuilder: vi.fn(() => {
+        const qb: any = { select: () => qb, where: () => qb, andWhere: () => qb, getRawOne: async () => ({ sum: String(xpAlready) }) };
+        return qb;
+      }),
+    };
+    const usersService = { logActivity: vi.fn(), getUserStats: vi.fn(async () => ({})) };
+    const service = new VocabularyService(
+      {} as never, {} as never, {} as never, {} as never, sessionRepo, usersService as never, {} as never,
+    );
+    return { service, saved, usersService };
+  };
+  const session = (n: number) => ({ sessionId: `s${n}`, mode: 'game', totalWords: 2000, correctCount: 2000, durationSeconds: 3600 });
+
+  it('pays what the session earned while the day still has room', async () => {
+    const { service } = build(0);
+    const res = await service.completeStudySession(1, { ...session(1), totalWords: 10, correctCount: 10 });
+    expect(res.xpEarned).toBe(10 * 2 + 5 + 10);
+  });
+
+  it('stops paying at the daily limit, however large the reported session is', async () => {
+    const { service, usersService } = build(0);
+    const first = await service.completeStudySession(1, session(1));
+    expect(first.xpEarned).toBe(2000);
+    const { service: later } = build(1990);
+    const second = await later.completeStudySession(1, session(2));
+    expect(second.xpEarned).toBe(10);
+    const { service: over, usersService: u3 } = build(2000);
+    const third = await over.completeStudySession(1, session(3));
+    expect(third.xpEarned).toBe(0);
+    expect(usersService.logActivity).toHaveBeenCalled();
+    expect(u3.logActivity).toHaveBeenCalledTimes(1); // the minutes and words are still counted
+  });
+});

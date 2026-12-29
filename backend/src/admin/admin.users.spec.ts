@@ -115,7 +115,8 @@ describe('purgeUserData', () => {
     };
     await purgeUserData(manager as never, 42);
     const owned = calls.filter((c) => 'userId' in c.where);
-    expect(owned).toHaveLength(USER_OWNED.length);
+    // the list, plus the community reactions and messages the function clears itself
+    expect(owned).toHaveLength(USER_OWNED.length + 2);
     expect(owned.every((c) => c.where.userId === 42)).toBe(true);
     // friendships, messages and their files name two accounts: both sides are cleared
     const sides = calls.filter((c) => !('userId' in c.where)).map((c) => Object.entries(c.where)[0]);

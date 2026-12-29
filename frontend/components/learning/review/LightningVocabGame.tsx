@@ -15,13 +15,14 @@ import type { SpacedWordItem } from "@/lib/spacedRepetition";
 import { useT } from "@/lib/i18n/useT";
 import { shuffle } from "@/lib/shuffle";
 import { wordAndSynonyms } from "@/lib/vocabulary/games";
+import { sharesMeaning, spacedPasses } from "@/lib/vocabulary/multiChoice";
 
 const TOTAL_SECONDS = 120;
 const GOAL_STREAK = 10;
 
-// Locked 16:9 rail coordinates (%)
-const RAIL_START = { x: 14, y: 82 };
-const RAIL_END = { x: 76.5, y: 35.5 };
+// Locked 16:9 rail coordinates (%) aligned to /images/game-covers/lightning.jpg
+const RAIL_START = { x: 12, y: 91 };
+const RAIL_END = { x: 73, y: 53 };
 
 function getRailPos(step: number) {
   const t = Math.max(0, Math.min(1, step / GOAL_STREAK));
@@ -93,11 +94,13 @@ function playRampSfx(type: "up" | "slide" | "win", step: number, enabled: boolea
 
 function buildDeck(pool: SpacedWordItem[]): Question[] {
   const allMeanings = [...new Set(pool.map((w) => w.meaning.trim()).filter(Boolean))];
-  const expanded = [...shuffle(pool), ...shuffle(pool), ...shuffle(pool)];
+  const expanded = spacedPasses(pool, 3, (a, b) => a.id === b.id);
   return expanded.map((item) => {
-    const distractors = shuffle(
-      allMeanings.filter((m) => m.toLowerCase() !== item.meaning.trim().toLowerCase()),
-    ).slice(0, 3);
+    // a wrong option must not list a meaning the word also has ("trèo, leo" next to "leo"), or two options are right
+    const own = item.meaning.trim();
+    const clear = allMeanings.filter((m) => m.toLowerCase() !== own.toLowerCase() && !sharesMeaning(m, own));
+    const near = allMeanings.filter((m) => m.toLowerCase() !== own.toLowerCase() && sharesMeaning(m, own));
+    const distractors = [...shuffle(clear), ...shuffle(near)].slice(0, 3);
     const options = shuffle([item.meaning.trim(), ...distractors]);
     return {
       item,
@@ -138,6 +141,19 @@ export function LightningVocabGame({
   const [endState, setEndState] = useState<"won" | "timeout" | null>(null);
 
   const nextTimerRef = useRef<number | null>(null);
+  // the round ends once: by the clock or by reaching the top, never both
+  const endedRef = useRef(false);
+  const remainingRef = useRef(TOTAL_SECONDS * 1000);
+  const flashingRef = useRef(false);
+  const finish = useCallback(
+    (how: "won" | "timeout") => {
+      if (endedRef.current) return;
+      endedRef.current = true;
+      setEndState(how);
+      onGameComplete?.();
+    },
+    [onGameComplete],
+  );
 
   const startRound = useCallback((pool: SpacedWordItem[]) => {
     if (nextTimerRef.current) window.clearTimeout(nextTimerRef.current);
@@ -152,6 +168,8 @@ export function LightningVocabGame({
     setStatusText("");
     setShake(false);
     setEndState(null);
+    endedRef.current = false;
+    remainingRef.current = TOTAL_SECONDS * 1000;
   }, []);
 
   useEffect(() => {
@@ -163,21 +181,27 @@ export function LightningVocabGame({
 
   useEffect(() => {
     if (endState !== null) return;
+    // The clock is not counted from interval ticks: a tick that is restarted at every answer could be postponed forever
+    // by answering fast. It adds up the time actually played, and does not run while an answer is being shown.
+    let last = performance.now();
     const id = window.setInterval(() => {
-      setSecondsLeft((s) => {
-        if (s <= 1) {
-          window.clearInterval(id);
-          setEndState("timeout");
-          onGameComplete?.();
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
+      const now = performance.now();
+      if (!flashingRef.current) remainingRef.current = Math.max(0, remainingRef.current - (now - last));
+      last = now;
+      setSecondsLeft(Math.ceil(remainingRef.current / 1000));
+    }, 200);
     return () => window.clearInterval(id);
-  }, [endState, onGameComplete]);
+  }, [endState]);
+
+  // the end is decided here and not inside the state update above, which React may run twice
+  useEffect(() => {
+    if (secondsLeft === 0 && endState === null) finish("timeout");
+  }, [secondsLeft, endState, finish]);
 
   const currentQ = questions[index];
+  useEffect(() => {
+    flashingRef.current = flash !== null;
+  }, [flash]);
   const currentHead = useMemo(
     () => (currentQ ? wordAndSynonyms(currentQ.item).head : ""),
     [currentQ],
@@ -201,10 +225,7 @@ export function LightningVocabGame({
 
         if (nextStreak >= GOAL_STREAK) {
           playRampSfx("win", nextStreak, soundEnabled);
-          nextTimerRef.current = window.setTimeout(() => {
-            setEndState("won");
-            onGameComplete?.();
-          }, 550);
+          nextTimerRef.current = window.setTimeout(() => finish("won"), 550);
           return;
         }
         playRampSfx("up", nextStreak, soundEnabled);
@@ -222,14 +243,17 @@ export function LightningVocabGame({
         setFlash(null);
       }, 360);
     },
-    [currentQ, endState, flash, onGameComplete, onWordAnswered, questions.length, soundEnabled, streak, t],
+    [currentQ, endState, finish, flash, onWordAnswered, questions.length, soundEnabled, streak, t],
   );
 
   const handleSkip = useCallback(() => {
     if (!currentQ || flash !== null || endState !== null) return;
-    setStatusText(t("Đã bỏ qua · Giữ nguyên chuỗi."));
+    // skipping is not free: choosing only the words you know would make the climb easy and hide the ones you do not
+    onWordAnswered?.(currentQ.item, false);
+    setStreak(0);
+    setStatusText(t("Đã bỏ qua · Chuỗi về 0."));
     setIndex((i) => (i + 1) % Math.max(1, questions.length));
-  }, [currentQ, endState, flash, questions.length, t]);
+  }, [currentQ, endState, flash, onWordAnswered, questions.length, t]);
 
   useEffect(() => {
     if (flash !== null || endState !== null) return;
@@ -267,42 +291,42 @@ export function LightningVocabGame({
       `}</style>
 
       {/* Broadcast Frosted Header */}
-      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between border-b border-amber-300/20 bg-[#260C16]/80 px-4 backdrop-blur-md sm:px-6">
+      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between border-b border-amber-300/15 bg-[#260C16]/80 px-4 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-2.5 sm:gap-3">
           {onBackToSetup && (
             <button
               type="button"
               onClick={onBackToSetup}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/25 bg-black/25 text-amber-100 hover:bg-black/45"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-amber-100 transition-colors hover:bg-white/10"
               title={t("Quay lại")}
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
           )}
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-[#9F1239] px-3 py-1 text-xs font-extrabold text-amber-50">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#9F1239] px-3 py-1 text-xs font-extrabold text-amber-50">
             <Zap className="h-3.5 w-3.5 text-[#FDE047]" />
             <span>{t("Nhanh như chớp")}</span>
           </div>
           <div
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold tabular-nums ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums ${
               secondsLeft <= 20
-                ? "timer-urgent animate-pulse border-rose-400 bg-rose-600 text-white"
-                : "border-amber-300/30 bg-black/40 text-amber-200"
+                ? "timer-urgent animate-pulse bg-rose-600 text-white"
+                : "text-amber-200"
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
             <span>{secondsLeft}s</span>
           </div>
-          <span className="rounded-full border border-amber-300/25 bg-black/35 px-3 py-1 text-xs font-bold text-[#FDE047] tabular-nums">
+          <span className="px-2 py-1 text-xs font-bold text-[#FDE047] tabular-nums">
             {t("Chuỗi")}: {streak}/{GOAL_STREAK}
           </span>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <span className="hidden rounded-full border border-amber-300/25 bg-black/35 px-3 py-1 text-xs font-bold text-amber-200 sm:inline-flex tabular-nums">
+          <span className="hidden px-2 py-1 text-xs font-bold text-amber-200 sm:inline-flex tabular-nums">
             {t("Đỉnh")}: {peak}/{GOAL_STREAK}
           </span>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-black/40 px-3 py-1 text-xs font-bold text-[#FDE047] tabular-nums">
+          <div className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-bold text-[#FDE047] tabular-nums">
             <Trophy className="h-3.5 w-3.5" />
             <span>{xp.toLocaleString("vi-VN")} XP</span>
           </div>
@@ -310,7 +334,7 @@ export function LightningVocabGame({
             <button
               type="button"
               onClick={onToggleSound}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/25 bg-black/25 text-amber-100 hover:bg-black/45"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-amber-100 transition-colors hover:bg-white/10"
               title={soundEnabled ? t("Tắt âm thanh") : t("Bật âm thanh")}
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-amber-200/50" />}
@@ -323,7 +347,7 @@ export function LightningVocabGame({
       <div className="relative flex flex-1 items-center justify-center overflow-hidden px-3 py-2">
         <div className="relative h-full max-h-[560px] w-auto max-w-full aspect-[16/9] overflow-hidden rounded-2xl border border-amber-300/25 shadow-2xl">
           <img
-            src="/images/lightning-quiz/ramp-stage.svg"
+            src="/images/game-covers/lightning.jpg"
             alt=""
             className="h-full w-full object-cover"
           />
@@ -355,7 +379,7 @@ export function LightningVocabGame({
             style={{
               left: `${podPos.x}%`,
               top: `${podPos.y}%`,
-              transform: "translate(-50%, -84%) rotate(-23deg)",
+              transform: "translate(-50%, -84%) rotate(-20deg)",
             }}
             className={`pointer-events-none absolute w-[12%] min-w-[64px] max-w-[116px] pod-glide ${
               slidingDown ? "is-sliding-down" : ""

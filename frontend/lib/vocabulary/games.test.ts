@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eligible, recordsSchedule, shouldRecord, synonymPairs, toGameWords, unavailable, wordAndSynonyms, hideAnswer, scrambleGain } from './games.ts';
+import { eligible, ratingOf, recordsSchedule, shouldRecord, synonymPairs, toGameWords, unavailable, wordAndSynonyms, hideAnswer, scrambleGain } from './games.ts';
 
 const own = (id: number, word: string, extra: Record<string, string | number> = {}) => ({ id, word, meaning: `nghĩa ${word}`, ...extra });
 const now = new Date(2026, 11, 7, 10);
@@ -39,6 +39,13 @@ test('only words on the schedule move on a right answer; a mistake always counts
   assert.equal(shouldRecord(fresh, false, new Map([[fresh.id, true]]), now), true);
   assert.equal(shouldRecord(fresh, true, new Map([[fresh.id, false]]), now), false);
   assert.equal(shouldRecord(fresh, false, new Map([[fresh.id, false]]), now), false);
+});
+
+test('a partly right answer is graded Hard', () => {
+  assert.equal(ratingOf(false), 1);
+  assert.equal(ratingOf(false, true), 1);
+  assert.equal(ratingOf(true, true), 2);
+  assert.equal(ratingOf(true), 3);
 });
 
 test('typing practice never records, recall games do', () => {

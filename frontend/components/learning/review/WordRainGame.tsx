@@ -563,13 +563,16 @@ export function WordRainGame({
       </header>
 
       {/* 2. Tết Night Sky Arena (flex-1 min-h-0) */}
-      <div
-        className="relative min-h-0 flex-1 overflow-hidden select-none"
-        style={{
-          background:
-            "radial-gradient(60% 45% at 50% 8%, rgba(245, 158, 11, 0.14), transparent 70%), radial-gradient(70% 35% at 50% 100%, rgba(159, 18, 57, 0.25), transparent 70%), linear-gradient(180deg, #1A0A0E 0%, #2C1018 55%, #3E1520 100%)",
-        }}
-      >
+      <div className="relative min-h-0 flex-1 overflow-hidden select-none bg-[#1A0A0E]">
+        <img
+          src="/images/game-covers/wordrain.jpg"
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#1A0A0E]/55 via-[#1A0A0E]/25 to-[#2C1018]/65"
+        />
         {/* Subtle slanted rain streaks */}
         {RAIN_STREAKS.map((r, i) => (
           <span

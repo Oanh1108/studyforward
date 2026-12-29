@@ -11,7 +11,7 @@ const logRepo = () => {
 };
 const usersService = (user: object) => {
   const service = Object.create(UsersService.prototype) as any;
-  Object.assign(service, { repo: { save: async () => {} }, activityRepo: logRepo(), findById: async () => user });
+  Object.assign(service, { repo: { findOne: async () => user, save: async () => {} }, activityRepo: logRepo(), findById: async () => user });
   return service;
 };
 

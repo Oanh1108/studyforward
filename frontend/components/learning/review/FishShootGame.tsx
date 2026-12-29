@@ -3,378 +3,198 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
-  CheckCircle2,
+  Crosshair,
   Flame,
   Heart,
   Lightbulb,
-  Pause,
-  Play,
   RotateCcw,
+  Sparkles,
   Trophy,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import type { SpacedWordItem } from "@/lib/spacedRepetition";
-import { shuffle } from "@/lib/shuffle";
 import { useT } from "@/lib/i18n/useT";
+import { shuffle } from "@/lib/shuffle";
+import { wordAndSynonyms } from "@/lib/vocabulary/games";
 
-type SpeciesId = "bluetang" | "clownfish" | "redsnapper" | "emeraldwrasse";
+type SpeciesInfo = {
+  id: string;
+  name: string;
+  src: string;
+  size: number;
+};
 
-interface FishEntity {
+const SPECIES: SpeciesInfo[] = [
+  { id: "turtle", name: "Rùa biển xanh", src: "/images/games/fish-shooter/turtle.svg", size: 102 },
+  { id: "clown", name: "Cá hề", src: "/images/games/fish-shooter/clown.svg", size: 86 },
+  { id: "octopus", name: "Bạch tuộc san hô", src: "/images/games/fish-shooter/octopus.svg", size: 96 },
+  { id: "ray", name: "Cá đuối đốm", src: "/images/games/fish-shooter/ray.svg", size: 108 },
+  { id: "jelly", name: "Sứa phát sáng", src: "/images/games/fish-shooter/jelly.svg", size: 88 },
+  { id: "angel", name: "Cá bướm hoàng gia", src: "/images/games/fish-shooter/angel.svg", size: 92 },
+  { id: "dolphin", name: "Cá heo xanh", src: "/images/games/fish-shooter/dolphin.svg", size: 114 },
+  { id: "seahorse", name: "Cá ngựa vàng", src: "/images/games/fish-shooter/seahorse.svg", size: 84 },
+  { id: "koi", name: "Cá koi gấm Tết", src: "/images/games/fish-shooter/koi.svg", size: 100 },
+  { id: "shark", name: "Cá mập voi", src: "/images/games/fish-shooter/shark.svg", size: 118 },
+];
+
+type CreatureEntity = {
   uid: string;
+  species: SpeciesInfo;
   item: SpacedWordItem;
-  species: SpeciesId;
-  x: number; // px in CSS coords
-  y: number; // px in CSS coords
-  vx: number;
-  vy: number;
-  phase: number;
-  scale: number;
   isTarget: boolean;
-  darting: boolean;
-  flashUntil: number;
-}
+  x: number; // % 0..100
+  y: number; // % 0..100
+  vx: number; // % per frame (0.025..0.057)
+  phase: number;
+};
 
-interface Projectile {
+type MermaidState = {
+  active: boolean;
   x: number;
   y: number;
   vx: number;
-  vy: number;
-  targetUid: string | null;
-}
+  dir: 1 | -1;
+  secondsLeft: number;
+};
 
-interface Shockwave {
-  x: number;
-  y: number;
-  r: number;
-  maxR: number;
-  color: string;
-  alpha: number;
-}
+type BeamShot = {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  gold?: boolean;
+};
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
-  color: string;
-  alpha: number;
-}
-
-interface Floater {
+type RippleEffect = {
+  id: number;
   x: number;
   y: number;
   text: string;
-  sub?: string;
   color: string;
-  alpha: number;
-}
+};
 
-interface BgBubble {
-  x: number;
-  y: number;
-  r: number;
-  speed: number;
-  phase: number;
-  alpha: number;
-}
-
-interface BgSilhouette {
-  x: number;
-  y: number;
-  vx: number;
-  scale: number;
-  alpha: number;
-}
-
-const MAX_LIVES = 3;
-const SPECIES_LIST: SpeciesId[] = ["bluetang", "clownfish", "redsnapper", "emeraldwrasse"];
-
-const cleanHead = (word: string) =>
-  word.split("=>")[0].split("=")[0].replace(/\([^)]*\)/g, "").trim();
-
-// Lightweight Web Audio API synth for underwater shoot / hit / miss
-function playOceanSynth(kind: "shoot" | "hit" | "miss") {
+function playOceanSfx(
+  kind: "shoot" | "hit" | "miss" | "mermaid_appear" | "mermaid_hit",
+  enabled: boolean,
+) {
+  if (!enabled || typeof window === "undefined") return;
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const Ctor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    const ctx = new Ctor();
     const now = ctx.currentTime;
 
     if (kind === "shoot") {
       const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const g = ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(190, now + 0.09);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(gain).connect(ctx.destination);
+      osc.frequency.setValueAtTime(540, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.09);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.connect(g).connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.11);
     } else if (kind === "hit") {
-      [523.25, 659.25, 783.99].forEach((freq, i) => {
+      [523.25, 659.25, 783.99].forEach((f, i) => {
         const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const g = ctx.createGain();
         osc.type = "triangle";
-        const t0 = now + i * 0.055;
-        osc.frequency.setValueAtTime(freq, t0);
-        gain.gain.setValueAtTime(0.11, t0);
-        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.19);
+        osc.frequency.setValueAtTime(f, now + i * 0.06);
+        g.gain.setValueAtTime(0.09, now + i * 0.06);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.22);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now + i * 0.06);
+        osc.stop(now + i * 0.06 + 0.23);
+      });
+    } else if (kind === "mermaid_appear") {
+      [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, now + i * 0.09);
+        g.gain.setValueAtTime(0.08, now + i * 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.4);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.42);
+      });
+    } else if (kind === "mermaid_hit") {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(f, now + i * 0.065);
+        g.gain.setValueAtTime(0.11, now + i * 0.065);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.35);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.36);
       });
     } else {
       const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const g = ctx.createGain();
       osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(160, now);
-      osc.frequency.linearRampToValueAtTime(105, now + 0.18);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-      osc.connect(gain).connect(ctx.destination);
+      osc.frequency.setValueAtTime(200, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.2);
+      g.gain.setValueAtTime(0.07, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(g).connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.21);
+      osc.stop(now + 0.23);
     }
-    window.setTimeout(() => ctx.close().catch(() => {}), 500);
   } catch {
-    /* audio blocked */
+    // Ignore audio context restrictions
   }
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
-
-function drawTropicalFish(
-  ctx: CanvasRenderingContext2D,
-  f: FishEntity,
-  t: number,
-  hovered: boolean,
-) {
-  const facing = f.vx >= 0 ? 1 : -1;
-  const wag = Math.sin(t * 7 + f.phase) * 0.28;
-  const s = f.scale;
-
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.scale(facing * s, s);
-
-  if (f.flashUntil > t) {
-    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 45);
-  }
-
-  // Soft belly shadow
-  ctx.save();
-  ctx.fillStyle = "rgba(3, 18, 30, 0.24)";
-  ctx.beginPath();
-  ctx.ellipse(0, 26, 30, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Species palette
-  const palette =
-    f.species === "bluetang"
-      ? { bodyA: "#60A5FA", bodyB: "#2563EB", bodyC: "#1D4ED8", fin: "#FACC15", stripe: "#0F172A" }
-      : f.species === "clownfish"
-        ? { bodyA: "#FDBA74", bodyB: "#F97316", bodyC: "#C2410C", fin: "#FB923C", stripe: "#FFFFFF" }
-        : f.species === "redsnapper"
-          ? { bodyA: "#FDA4AF", bodyB: "#BE123C", bodyC: "#7F1D1D", fin: "#F59E0B", stripe: "rgba(253,224,71,0.35)" }
-          : { bodyA: "#6EE7B7", bodyB: "#10B981", bodyC: "#065F46", fin: "#2DD4BF", stripe: "rgba(255,255,255,0.22)" };
-
-  // Animated tail fin with translucent rays
-  ctx.save();
-  ctx.translate(-30, 0);
-  ctx.rotate(wag);
-  ctx.fillStyle = palette.fin;
-  ctx.globalAlpha *= 0.92;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-18, -16, -24, -14);
-  ctx.quadraticCurveTo(-17, 0, -24, 14);
-  ctx.quadraticCurveTo(-18, 16, 0, 0);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.35)";
-  ctx.lineWidth = 0.8;
-  for (let r = -8; r <= 8; r += 4) {
-    ctx.beginPath();
-    ctx.moveTo(-2, 0);
-    ctx.lineTo(-20, r);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // Dorsal & pelvic fins
-  ctx.fillStyle = palette.fin;
-  ctx.beginPath();
-  ctx.moveTo(-12, -14);
-  ctx.quadraticCurveTo(-2, -28, 12, -13);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(-8, 14);
-  ctx.quadraticCurveTo(-12, 23, 2, 14);
-  ctx.closePath();
-  ctx.fill();
-
-  // Teardrop body
-  const grad = ctx.createLinearGradient(0, -18, 0, 18);
-  grad.addColorStop(0, palette.bodyA);
-  grad.addColorStop(0.5, palette.bodyB);
-  grad.addColorStop(1, palette.bodyC);
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.moveTo(34, 0);
-  ctx.bezierCurveTo(26, -20, -14, -20, -32, 0);
-  ctx.bezierCurveTo(-14, 20, 26, 20, 34, 0);
-  ctx.closePath();
-  ctx.fill();
-
-  // Species markings (clipped to body)
-  ctx.save();
-  ctx.clip();
-  if (f.species === "clownfish") {
-    [-14, 2, 16].forEach((sx) => {
-      ctx.fillStyle = "#FFFFFF";
-      ctx.strokeStyle = "#18181B";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.rect(sx - 3, -22, 6, 44);
-      ctx.fill();
-      ctx.stroke();
-    });
-  } else if (f.species === "bluetang") {
-    ctx.fillStyle = "#0F172A";
-    ctx.beginPath();
-    ctx.ellipse(-2, -7, 20, 6, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    ctx.strokeStyle = palette.stripe;
-    ctx.lineWidth = 1.5;
-    for (let sx = -16; sx <= 10; sx += 8) {
-      ctx.beginPath();
-      ctx.moveTo(sx, -16);
-      ctx.quadraticCurveTo(sx + 4, 0, sx, 16);
-      ctx.stroke();
+function buildWave(target: SpacedWordItem, allPool: SpacedWordItem[]): CreatureEntity[] {
+  const others = shuffle(allPool.filter((w) => w.id !== target.id));
+  const distractors: SpacedWordItem[] = [];
+  for (let i = 0; i < 9; i++) {
+    if (others.length > 0) {
+      distractors.push(others[i % others.length]);
+    } else {
+      distractors.push(target);
     }
   }
+  const items = shuffle([
+    { item: target, isTarget: true },
+    ...distractors.map((d) => ({ item: d, isTarget: false })),
+  ]);
+  const shuffledSpecies = shuffle([...SPECIES]);
 
-  // Subtle scale mesh
-  ctx.strokeStyle = "rgba(255,255,255,0.1)";
-  ctx.lineWidth = 0.7;
-  for (let gx = -18; gx <= 12; gx += 7) {
-    for (let gy = -8; gy <= 8; gy += 7) {
-      ctx.beginPath();
-      ctx.arc(gx, gy, 3.2, -Math.PI * 0.4, Math.PI * 0.4);
-      ctx.stroke();
-    }
-  }
+  // 10 staggered starting slots (5 cols x 2 rows) so labels don't overlap
+  const slots = shuffle(
+    Array.from({ length: 10 }, (_, idx) => {
+      const col = idx % 5;
+      const row = Math.floor(idx / 5);
+      return {
+        x: 10 + col * 19 + (row === 1 ? 6 : 0) + (Math.random() * 4 - 2),
+        y: 18 + row * 24 + (idx % 2 === 0 ? -3 : 4) + (Math.random() * 4 - 2),
+      };
+    }),
+  );
 
-  // Dorsal specular highlight
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.beginPath();
-  ctx.ellipse(4, -10, 18, 4.5, 0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Pectoral fin (fluttering)
-  ctx.save();
-  ctx.translate(6, 4);
-  ctx.rotate(Math.sin(t * 9 + f.phase) * 0.22);
-  ctx.fillStyle = palette.fin;
-  ctx.globalAlpha = 0.85;
-  ctx.beginPath();
-  ctx.ellipse(-4, 4, 8, 4.5, -0.45, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Gill curve
-  ctx.strokeStyle = "rgba(0,0,0,0.25)";
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.arc(13, 0, 9, Math.PI * 0.7, Math.PI * 1.3);
-  ctx.stroke();
-
-  // Glossy eye
-  ctx.fillStyle = "#FFFFFF";
-  ctx.beginPath();
-  ctx.arc(21, -4, 4.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#090D16";
-  ctx.beginPath();
-  ctx.arc(22.2, -4, 2.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
-  ctx.beginPath();
-  ctx.arc(23, -5, 0.9, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-
-  // Rotating dashed targeting reticle on hover
-  if (hovered) {
-    ctx.save();
-    ctx.translate(f.x, f.y);
-    ctx.rotate(t * 1.8);
-    ctx.strokeStyle = "#F59E0B";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 44 * s, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Floating horizontal English word pill above fish
-  const wordText = cleanHead(f.item.word);
-  ctx.save();
-  ctx.font = "700 13px Inter, system-ui, sans-serif";
-  const metrics = ctx.measureText(wordText);
-  const pw = Math.min(180, Math.max(64, metrics.width + 24));
-  const ph = 28;
-  const px = f.x - pw / 2;
-  const py = f.y - 54 * s;
-
-  // Connector line down to fish back
-  ctx.strokeStyle = hovered ? "rgba(245, 158, 11, 0.9)" : "rgba(255, 255, 255, 0.45)";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(f.x, py + ph);
-  ctx.lineTo(f.x, f.y - 18 * s);
-  ctx.stroke();
-
-  drawRoundedRect(ctx, px, py, pw, ph, 14);
-  if (hovered) {
-    ctx.fillStyle = "#FAF5F0";
-    ctx.fill();
-    ctx.strokeStyle = "#F59E0B";
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    ctx.fillStyle = "#8C2332";
-  } else {
-    ctx.fillStyle = "rgba(6, 28, 46, 0.72)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.fillStyle = "#FAF5F0";
-  }
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(wordText, f.x, py + ph / 2 + 0.5, pw - 14);
-  ctx.restore();
+  return items.map((entry, idx) => {
+    const dir = idx % 2 === 0 ? 1 : -1;
+    const speed = 0.025 + Math.random() * 0.032; // 0.025..0.057 %/frame
+    return {
+      uid: `${entry.item.id}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      species: shuffledSpecies[idx % shuffledSpecies.length],
+      item: entry.item,
+      isTarget: entry.isTarget,
+      x: slots[idx].x,
+      y: slots[idx].y,
+      vx: dir * speed,
+      phase: Math.random() * Math.PI * 2,
+    };
+  });
 }
 
 export function FishShootGame({
@@ -383,6 +203,7 @@ export function FishShootGame({
   onToggleSound,
   onSpeech,
   onWordAnswered,
+  onGameComplete,
   onBackToSetup,
 }: {
   wordPool: SpacedWordItem[];
@@ -390,884 +211,653 @@ export function FishShootGame({
   onToggleSound?: () => void;
   onSpeech: (word: string) => void;
   onWordAnswered?: (wordItem: SpacedWordItem, isCorrect: boolean) => void;
+  onGameComplete?: () => void;
   onBackToSetup?: () => void;
 }) {
   const t = useT();
-  const [deck, setDeck] = useState<SpacedWordItem[]>(() => shuffle(wordPool));
+  const [deck, setDeck] = useState<SpacedWordItem[]>([]);
   const [roundIdx, setRoundIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [lives, setLives] = useState(MAX_LIVES);
-  const [score, setScore] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [maxStreak, setMaxStreak] = useState(0);
-  const [rightCount, setRightCount] = useState(0);
-  const [weak, setWeak] = useState<SpacedWordItem[]>([]);
+  const [creatures, setCreatures] = useState<CreatureEntity[]>([]);
+  const [hearts, setHearts] = useState(3);
+  const [xp, setXp] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [mermaidsCaught, setMermaidsCaught] = useState(0);
+  const [showIpa, setShowIpa] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [showIpaHint, setShowIpaHint] = useState(false);
-  const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
-  const [shaking, setShaking] = useState(false);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sizeRef = useRef({ w: 1200, h: 720 });
-  const pointerRef = useRef({ x: 600, y: 300, active: false });
-  const hoveredUidRef = useRef<string | null>(null);
-  const cannonRef = useRef({ angle: 0, recoil: 0, flashUntil: 0 });
-  const fishesRef = useRef<FishEntity[]>([]);
-  const projectilesRef = useRef<Projectile[]>([]);
-  const shockwavesRef = useRef<Shockwave[]>([]);
-  const particlesRef = useRef<Particle[]>([]);
-  const floatersRef = useRef<Floater[]>([]);
-  const bgBubblesRef = useRef<BgBubble[]>([]);
-  const bgSilhouettesRef = useRef<BgSilhouette[]>([]);
-  const pendingAdvanceRef = useRef<number | null>(null);
+  const [cannonAngle, setCannonAngle] = useState(0);
+  const [barrelRecoil, setBarrelRecoil] = useState(false);
+  const [muzzleFlash, setMuzzleFlash] = useState(false);
+  const [aimPoint, setAimPoint] = useState<{ x: number; y: number } | null>(null);
+  const [beams, setBeams] = useState<BeamShot[]>([]);
+  const [ripples, setRipples] = useState<RippleEffect[]>([]);
+  const [mermaid, setMermaid] = useState<MermaidState>({
+    active: false,
+    x: -10,
+    y: 36,
+    vx: 0.25,
+    dir: 1,
+    secondsLeft: 12,
+  });
 
-  const livesRef = useRef(MAX_LIVES);
-  const roundIdxRef = useRef(0);
-  const deckRef = useRef(deck);
-  const streakRef = useRef(0);
-  const pausedRef = useRef(paused);
-  const finishedRef = useRef(finished);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const bubbleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cannonRef = useRef<HTMLDivElement | null>(null);
   const soundRef = useRef(soundEnabled);
+  const roundLockRef = useRef(false);
 
-  useEffect(() => {
-    deckRef.current = deck;
-  }, [deck]);
-  useEffect(() => {
-    pausedRef.current = paused;
-  }, [paused]);
-  useEffect(() => {
-    finishedRef.current = finished;
-  }, [finished]);
   useEffect(() => {
     soundRef.current = soundEnabled;
   }, [soundEnabled]);
 
-  const spawnWave = useCallback(
-    (target: SpacedWordItem) => {
-      const { w, h } = sizeRef.current;
-      const distractors = shuffle(
-        wordPool.filter(
-          (item) =>
-            item.id !== target.id &&
-            cleanHead(item.word).toLowerCase() !== cleanHead(target.word).toLowerCase(),
-        ),
-      ).slice(0, 3);
-      const items = shuffle([target, ...distractors]);
-      const speciesOrder = shuffle([...SPECIES_LIST]);
-      const minY = Math.max(120, h * 0.18);
-      const maxY = Math.max(minY + 120, h - 195);
-      const stepY = (maxY - minY) / Math.max(1, items.length);
-
-      fishesRef.current = items.map((item, i) => {
-        const goRight = i % 2 === 0;
-        return {
-          uid: `${item.id}-${i}-${Date.now()}`,
-          item,
-          species: speciesOrder[i % speciesOrder.length],
-          x: goRight ? 110 + Math.random() * (w * 0.3) : w - 110 - Math.random() * (w * 0.3),
-          y: minY + stepY * (i + 0.5),
-          vx: (goRight ? 1 : -1) * (58 + Math.random() * 44),
-          vy: (Math.random() - 0.5) * 14,
-          phase: Math.random() * Math.PI * 2,
-          scale: w < 640 ? 0.85 : 1.02,
-          isTarget: item.id === target.id,
-          darting: false,
-          flashUntil: 0,
-        };
-      });
-    },
-    [wordPool],
-  );
-
-  const showToastMsg = useCallback((text: string, ok: boolean) => {
-    setToast({ text, ok });
-    window.setTimeout(() => setToast(null), 2200);
+  const startRound = useCallback((pool: SpacedWordItem[]) => {
+    const shuffled = shuffle(pool);
+    setDeck(shuffled);
+    setRoundIdx(0);
+    setHearts(3);
+    setXp(0);
+    setCombo(0);
+    setCorrectCount(0);
+    setMermaidsCaught(0);
+    setShowIpa(false);
+    setFinished(false);
+    roundLockRef.current = false;
+    setMermaid({ active: false, x: -10, y: 36, vx: 0.25, dir: 1, secondsLeft: 12 });
+    if (shuffled[0]) {
+      setCreatures(buildWave(shuffled[0], pool));
+    }
   }, []);
 
-  const startRound = useCallback(
-    (customDeck?: SpacedWordItem[]) => {
-      if (pendingAdvanceRef.current) {
-        window.clearTimeout(pendingAdvanceRef.current);
-        pendingAdvanceRef.current = null;
-      }
-      const nextDeck = shuffle(customDeck && customDeck.length > 0 ? customDeck : wordPool);
-      setDeck(nextDeck);
-      deckRef.current = nextDeck;
-      roundIdxRef.current = 0;
-      setRoundIdx(0);
-      livesRef.current = MAX_LIVES;
-      setLives(MAX_LIVES);
-      streakRef.current = 0;
-      setStreak(0);
-      setMaxStreak(0);
-      setScore(0);
-      setRightCount(0);
-      setWeak([]);
-      setFinished(false);
-      setPaused(false);
-      setShowIpaHint(false);
-      setToast(null);
-      projectilesRef.current = [];
-      shockwavesRef.current = [];
-      particlesRef.current = [];
-      floatersRef.current = [];
-      if (nextDeck[0]) spawnWave(nextDeck[0]);
-    },
-    [wordPool, spawnWave],
+  useEffect(() => {
+    startRound(wordPool);
+  }, [wordPool, startRound]);
+
+  const currentTarget = deck[roundIdx];
+  const targetHead = useMemo(
+    () => (currentTarget ? wordAndSynonyms(currentTarget).head : ""),
+    [currentTarget],
   );
 
-  // Initialize background elements & first wave on mount
+  // Rising bubbles canvas (60fps)
   useEffect(() => {
-    const updateSize = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      sizeRef.current = { w: rect.width, h: rect.height };
-    };
-    updateSize();
-
-    const { w, h } = sizeRef.current;
-    bgBubblesRef.current = Array.from({ length: 34 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: 2 + Math.random() * 4.5,
-      speed: 24 + Math.random() * 34,
-      phase: Math.random() * Math.PI * 2,
-      alpha: 0.25 + Math.random() * 0.45,
-    }));
-    bgSilhouettesRef.current = Array.from({ length: 14 }, (_, i) => ({
-      x: Math.random() * w,
-      y: 90 + Math.random() * (h * 0.55),
-      vx: (i % 2 === 0 ? 1 : -1) * (12 + Math.random() * 14),
-      scale: 0.35 + Math.random() * 0.35,
-      alpha: 0.1 + Math.random() * 0.12,
-    }));
-
-    if (deckRef.current[0] && fishesRef.current.length === 0) {
-      spawnWave(deckRef.current[0]);
-    }
-
-    window.addEventListener("resize", updateSize);
-    return () => window.removeEventListener("resize", updateSize);
-  }, [spawnWave]);
-
-  const handleProjectileImpact = useCallback(
-    (fish: FishEntity, nowSec: number) => {
-      const currentTarget = deckRef.current[roundIdxRef.current];
-      if (!currentTarget) return;
-
-      if (fish.isTarget) {
-        if (soundRef.current) playOceanSynth("hit");
-        onWordAnswered?.(currentTarget, true);
-        setRightCount((c) => c + 1);
-
-        const ns = streakRef.current + 1;
-        streakRef.current = ns;
-        setStreak(ns);
-        setMaxStreak((m) => Math.max(m, ns));
-        const gained = 15 + ns * 3;
-        setScore((sc) => sc + gained);
-
-        shockwavesRef.current.push(
-          { x: fish.x, y: fish.y, r: 10, maxR: 88, color: "#FACC15", alpha: 0.9 },
-          { x: fish.x, y: fish.y, r: 4, maxR: 62, color: "#22D3EE", alpha: 0.85 },
-        );
-        for (let i = 0; i < 18; i++) {
-          const ang = (Math.PI * 2 * i) / 18;
-          const spd = 80 + Math.random() * 130;
-          particlesRef.current.push({
-            x: fish.x,
-            y: fish.y,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            r: 2.5 + Math.random() * 3.5,
-            color: i % 2 === 0 ? "#FDE047" : "#67E8F9",
-            alpha: 1,
-          });
-        }
-        floatersRef.current.push({
-          x: fish.x,
-          y: fish.y - 16,
-          text: `+${gained} XP`,
-          sub: ns >= 2 ? `Combo ${ns}x!` : undefined,
-          color: "#FCD34D",
-          alpha: 1,
-        });
-
-        const wordClean = cleanHead(currentTarget.word);
-        showToastMsg(`${wordClean} ✓`, true);
-        onSpeech(wordClean);
-        fishesRef.current = fishesRef.current.filter((f) => f.uid !== fish.uid);
-
-        pendingAdvanceRef.current = window.setTimeout(() => {
-          const nextIdx = roundIdxRef.current + 1;
-          if (nextIdx >= deckRef.current.length) {
-            setFinished(true);
-          } else {
-            roundIdxRef.current = nextIdx;
-            setRoundIdx(nextIdx);
-            setShowIpaHint(false);
-            spawnWave(deckRef.current[nextIdx]);
-          }
-        }, 550);
-      } else {
-        if (soundRef.current) playOceanSynth("miss");
-        onWordAnswered?.(currentTarget, false);
-        streakRef.current = 0;
-        setStreak(0);
-        setWeak((w) => (w.some((x) => x.id === currentTarget.id) ? w : [...w, currentTarget]));
-        setShaking(true);
-        window.setTimeout(() => setShaking(false), 300);
-
-        shockwavesRef.current.push({
-          x: fish.x,
-          y: fish.y,
-          r: 8,
-          maxR: 70,
-          color: "#FB7185",
-          alpha: 0.9,
-        });
-        fish.flashUntil = nowSec + 0.5;
-        fish.darting = true;
-        fish.vx = (fish.vx >= 0 ? 1 : -1) * 320;
-
-        const wrongWord = cleanHead(fish.item.word);
-        showToastMsg(`${t("Sai rồi")} (${wrongWord}: ${fish.item.meaning})`, false);
-
-        const nl = Math.max(0, livesRef.current - 1);
-        livesRef.current = nl;
-        setLives(nl);
-        if (nl <= 0) {
-          pendingAdvanceRef.current = window.setTimeout(() => setFinished(true), 450);
-        }
-      }
-    },
-    [onWordAnswered, onSpeech, showToastMsg, spawnWave, t],
-  );
-
-  // Main 60fps Canvas Render & Physics Loop
-  useEffect(() => {
-    let raf = 0;
-    let lastMs = performance.now();
-
-    const render = (nowMs: number) => {
-      const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
-      lastMs = nowMs;
-      const tSec = nowMs / 1000;
-
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d");
-      if (!canvas || !ctx) {
-        raf = requestAnimationFrame(render);
-        return;
-      }
-
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const { w, h } = sizeRef.current;
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      // 1. Deep turquoise coral reef ocean backdrop
-      const seaGrad = ctx.createLinearGradient(0, 0, 0, h);
-      seaGrad.addColorStop(0, "#0E6B8A");
-      seaGrad.addColorStop(0.45, "#084D6E");
-      seaGrad.addColorStop(0.82, "#063651");
-      seaGrad.addColorStop(1, "#042338");
-      ctx.fillStyle = seaGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Sunlit surface glow
-      const sunGrad = ctx.createRadialGradient(w * 0.5, 0, 10, w * 0.5, h * 0.1, w * 0.6);
-      sunGrad.addColorStop(0, "rgba(125, 211, 252, 0.42)");
-      sunGrad.addColorStop(0.5, "rgba(34, 211, 238, 0.14)");
-      sunGrad.addColorStop(1, "rgba(6, 54, 81, 0)");
-      ctx.fillStyle = sunGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      // 2. Swaying caustic god rays (screen blend)
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      for (let i = 0; i < 6; i++) {
-        const baseX = w * (0.14 + i * 0.15) + Math.sin(tSec * 0.45 + i) * 24;
-        const rayW = 50 + (i % 3) * 26;
-        const rayGrad = ctx.createLinearGradient(baseX, 0, baseX + 60, h * 0.85);
-        rayGrad.addColorStop(0, "rgba(186, 230, 253, 0.16)");
-        rayGrad.addColorStop(1, "rgba(186, 230, 253, 0)");
-        ctx.fillStyle = rayGrad;
-        ctx.beginPath();
-        ctx.moveTo(baseX - rayW * 0.3, 0);
-        ctx.lineTo(baseX + rayW * 0.3, 0);
-        ctx.lineTo(baseX + rayW * 1.35, h * 0.88);
-        ctx.lineTo(baseX - rayW * 0.6, h * 0.88);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // 3. White sandy ocean floor with caustic ripples
-      const sandGrad = ctx.createLinearGradient(0, h - 105, 0, h);
-      sandGrad.addColorStop(0, "rgba(216, 198, 168, 0)");
-      sandGrad.addColorStop(0.35, "rgba(216, 198, 168, 0.28)");
-      sandGrad.addColorStop(1, "rgba(194, 173, 140, 0.62)");
-      ctx.fillStyle = sandGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, h - 78);
-      ctx.quadraticCurveTo(w * 0.35, h - 98, w * 0.65, h - 80);
-      ctx.quadraticCurveTo(w * 0.85, h - 70, w, h - 88);
-      ctx.lineTo(w, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // 4. Framing coral clusters along left & right edges (leaving center water open)
-      const drawCoralCluster = (cx: number, cy: number, flip: number) => {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(flip, 1);
-        const colors = ["#0F766E", "#115E59", "#9F1239", "#D97706"];
-        colors.forEach((col, idx) => {
-          ctx.fillStyle = col;
-          ctx.globalAlpha = 0.55;
-          ctx.beginPath();
-          ctx.ellipse(idx * 22, -idx * 18, 18, 44, -0.25 + idx * 0.14, 0, Math.PI * 2);
-          ctx.fill();
-        });
-        ctx.restore();
-      };
-      drawCoralCluster(18, h - 42, 1);
-      drawCoralCluster(w - 18, h - 42, -1);
-
-      // 5. Distant silhouette fish
-      for (const s of bgSilhouettesRef.current) {
-        if (!pausedRef.current && !finishedRef.current) {
-          s.x += s.vx * dt;
-          if (s.x > w + 40) s.x = -40;
-          if (s.x < -40) s.x = w + 40;
-        }
-        ctx.save();
-        ctx.translate(s.x, s.y);
-        ctx.scale((s.vx >= 0 ? 1 : -1) * s.scale, s.scale);
-        ctx.fillStyle = `rgba(3, 22, 38, ${s.alpha})`;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 18, 7, 0, 0, Math.PI * 2);
-        ctx.moveTo(-16, 0);
-        ctx.lineTo(-26, -7);
-        ctx.lineTo(-26, 7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // 6. Rising translucent bubbles
-      for (const b of bgBubblesRef.current) {
-        if (!pausedRef.current && !finishedRef.current) {
-          b.y -= b.speed * dt;
-          b.x += Math.sin(tSec * 2 + b.phase) * 10 * dt;
-          if (b.y < -12) {
-            b.y = h + 12;
-            b.x = Math.random() * w;
-          }
-        }
-        ctx.save();
-        ctx.strokeStyle = `rgba(224, 242, 254, ${b.alpha})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = `rgba(255, 255, 255, ${b.alpha * 0.9})`;
-        ctx.beginPath();
-        ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.25, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // 7. Update & draw tropical target/distractor fish
-      const minY = Math.max(120, h * 0.18);
-      const maxY = Math.max(minY + 120, h - 195);
-      let nextHovered: string | null = null;
-
-      for (const f of fishesRef.current) {
-        if (!pausedRef.current && !finishedRef.current) {
-          f.x += f.vx * dt;
-          f.y += f.vy * dt + Math.sin(tSec * 2.2 + f.phase) * 10 * dt;
-          if (f.darting) {
-            if (f.x < -90 || f.x > w + 90) {
-              f.darting = false;
-              f.vx = (f.x < 0 ? 1 : -1) * 75;
-            }
-          } else {
-            if (f.x > w - 75) {
-              f.x = w - 75;
-              f.vx = -Math.abs(f.vx);
-            } else if (f.x < 75) {
-              f.x = 75;
-              f.vx = Math.abs(f.vx);
-            }
-          }
-          if (f.y < minY) {
-            f.y = minY;
-            f.vy = Math.abs(f.vy);
-          } else if (f.y > maxY) {
-            f.y = maxY;
-            f.vy = -Math.abs(f.vy);
-          }
-        }
-
-        // Hover hit test (fish body or word pill above fish)
-        const px = pointerRef.current.x;
-        const py = pointerRef.current.y;
-        const hitBody = Math.hypot(px - f.x, py - f.y) < 42 * f.scale;
-        const hitPill = Math.abs(px - f.x) < 76 && Math.abs(py - (f.y - 40 * f.scale)) < 20;
-        if (hitBody || hitPill) nextHovered = f.uid;
-      }
-      hoveredUidRef.current = nextHovered;
-
-      for (const f of fishesRef.current) {
-        drawTropicalFish(ctx, f, tSec, f.uid === nextHovered);
-      }
-
-      // 8. Cannon at bottom center (above target bar)
-      const cannonX = w / 2;
-      const cannonY = h - 108;
-      const dx = pointerRef.current.x - cannonX;
-      const dy = Math.max(20, cannonY - pointerRef.current.y);
-      const targetAngle = Math.max(-1.25, Math.min(1.25, Math.atan2(dx, dy)));
-      cannonRef.current.angle += (targetAngle - cannonRef.current.angle) * 0.22;
-      cannonRef.current.recoil *= 0.82;
-
-      // Dashed aiming line
-      if (pointerRef.current.active && !pausedRef.current && !finishedRef.current) {
-        ctx.save();
-        ctx.strokeStyle = nextHovered ? "rgba(250, 204, 21, 0.85)" : "rgba(255, 255, 255, 0.35)";
-        ctx.lineWidth = nextHovered ? 2 : 1.3;
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath();
-        ctx.moveTo(cannonX + Math.sin(cannonRef.current.angle) * 42, cannonY - Math.cos(cannonRef.current.angle) * 42);
-        ctx.lineTo(pointerRef.current.x, pointerRef.current.y);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Update & draw projectiles
-      const nextProjectiles: Projectile[] = [];
-      for (const p of projectilesRef.current) {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        let hitFish: FishEntity | undefined;
-        for (const f of fishesRef.current) {
-          if (Math.hypot(p.x - f.x, p.y - f.y) < 38 * f.scale) {
-            hitFish = f;
-            break;
-          }
-        }
-        if (hitFish) {
-          handleProjectileImpact(hitFish, tSec);
-          continue;
-        }
-        if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue;
-
-        ctx.save();
-        const pg = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 11);
-        pg.addColorStop(0, "#FFFFFF");
-        pg.addColorStop(0.4, "#22D3EE");
-        pg.addColorStop(1, "rgba(245, 158, 11, 0)");
-        ctx.fillStyle = pg;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        nextProjectiles.push(p);
-      }
-      projectilesRef.current = nextProjectiles;
-
-      // Draw cannon barrel & stone-brass pedestal
-      ctx.save();
-      ctx.translate(cannonX, cannonY);
-      // Barrel
-      ctx.save();
-      ctx.rotate(cannonRef.current.angle);
-      ctx.translate(0, cannonRef.current.recoil);
-      drawRoundedRect(ctx, -11, -46, 22, 46, 8);
-      ctx.fillStyle = "#9F1239";
-      ctx.fill();
-      ctx.strokeStyle = "#D97706";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      // Brass bands & cyan core
-      ctx.fillStyle = "#D97706";
-      ctx.fillRect(-11, -38, 22, 5);
-      ctx.fillRect(-11, -18, 22, 5);
-      ctx.fillStyle = "#22D3EE";
-      ctx.beginPath();
-      ctx.arc(0, -28, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      // Muzzle flash
-      if (cannonRef.current.flashUntil > tSec) {
-        ctx.fillStyle = "rgba(253, 224, 71, 0.85)";
-        ctx.beginPath();
-        ctx.arc(0, -52, 13, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // Stone pedestal + brass ring
-      ctx.fillStyle = "#1E293B";
-      ctx.beginPath();
-      ctx.arc(0, 4, 24, Math.PI, 0);
-      ctx.fill();
-      ctx.strokeStyle = "#D97706";
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.restore();
-
-      // 9. Shockwaves, Particles & Floating XP
-      shockwavesRef.current = shockwavesRef.current.filter((sw) => {
-        sw.r += 190 * dt;
-        sw.alpha -= 1.6 * dt;
-        if (sw.alpha <= 0 || sw.r >= sw.maxR) return false;
-        ctx.save();
-        ctx.strokeStyle = sw.color;
-        ctx.globalAlpha = Math.max(0, sw.alpha);
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-        return true;
-      });
-
-      particlesRef.current = particlesRef.current.filter((pt) => {
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.alpha -= 1.8 * dt;
-        if (pt.alpha <= 0) return false;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, pt.alpha);
-        ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        return true;
-      });
-
-      floatersRef.current = floatersRef.current.filter((fl) => {
-        fl.y -= 44 * dt;
-        fl.alpha -= 1.05 * dt;
-        if (fl.alpha <= 0) return false;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, fl.alpha);
-        ctx.font = "800 18px Inter, system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = fl.color;
-        ctx.fillText(fl.text, fl.x, fl.y);
-        if (fl.sub) {
-          ctx.font = "800 13px Inter, system-ui, sans-serif";
-          ctx.fillStyle = "#67E8F9";
-          ctx.fillText(fl.sub, fl.x, fl.y - 20);
-        }
-        ctx.restore();
-        return true;
-      });
-
-      ctx.restore();
-      raf = requestAnimationFrame(render);
-    };
-
-    raf = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(raf);
-  }, [handleProjectileImpact]);
-
-  const fireAt = (clientX: number, clientY: number) => {
-    if (paused || finished) return;
-    const canvas = canvasRef.current;
+    const canvas = bubbleCanvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const px = clientX - rect.left;
-    const py = clientY - rect.top;
-    pointerRef.current = { x: px, y: py, active: true };
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-    const { w, h } = sizeRef.current;
-    const cannonX = w / 2;
-    const cannonY = h - 108;
-    const dx = px - cannonX;
-    const dy = py - cannonY;
-    const dist = Math.max(1, Math.hypot(dx, dy));
-    const speed = 980;
+    let rafId = 0;
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
 
-    if (soundRef.current) playOceanSynth("shoot");
-    cannonRef.current.recoil = 10;
-    cannonRef.current.flashUntil = performance.now() / 1000 + 0.08;
+    const bubbles = Array.from({ length: 34 }, () => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 2 + Math.random() * 5,
+      vy: 0.5 + Math.random() * 1.1,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.2 + Math.random() * 0.45,
+    }));
 
-    projectilesRef.current.push({
-      x: cannonX + (dx / dist) * 42,
-      y: cannonY + (dy / dist) * 42,
-      vx: (dx / dist) * speed,
-      vy: (dy / dist) * speed,
-      targetUid: hoveredUidRef.current,
+    const draw = (time: number) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+      for (const b of bubbles) {
+        b.y -= b.vy;
+        const bx = b.x + Math.sin(time * 0.002 + b.phase) * 8;
+        if (b.y < -16) {
+          b.y = h + 16;
+          b.x = Math.random() * w;
+        }
+        ctx.beginPath();
+        ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(224, 242, 254, ${b.alpha})`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 255, 255, ${(b.alpha * 0.6).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(bx - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      rafId = window.requestAnimationFrame(draw);
+    };
+    rafId = window.requestAnimationFrame(draw);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+
+  // Creature + Mermaid movement loop (60fps)
+  useEffect(() => {
+    if (finished || galleryOpen) return;
+    let rafId = 0;
+    const tick = () => {
+      setCreatures((prev) =>
+        prev.map((c) => {
+          let nx = c.x + c.vx;
+          let nvx = c.vx;
+          if (nx < 6) {
+            nx = 6;
+            nvx = Math.abs(c.vx);
+          } else if (nx > 94) {
+            nx = 94;
+            nvx = -Math.abs(c.vx);
+          }
+          return { ...c, x: nx, vx: nvx };
+        }),
+      );
+
+      setMermaid((m) => {
+        if (!m.active) return m;
+        const nx = m.x + m.vx;
+        if (m.dir === 1 && nx > 114) {
+          return { ...m, x: -10 };
+        }
+        if (m.dir === -1 && nx < -14) {
+          return { ...m, x: 110 };
+        }
+        return { ...m, x: nx };
+      });
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [finished, galleryOpen]);
+
+  // Mermaid 12-second countdown
+  useEffect(() => {
+    if (!mermaid.active) return;
+    const id = window.setInterval(() => {
+      setMermaid((m) => {
+        if (!m.active) return m;
+        if (m.secondsLeft <= 1) {
+          return { ...m, active: false, secondsLeft: 0 };
+        }
+        return { ...m, secondsLeft: m.secondsLeft - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [mermaid.active]);
+
+  // Tab key for audio hint
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && currentTarget && !finished) {
+        e.preventDefault();
+        onSpeech(targetHead);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [currentTarget, finished, onSpeech, targetHead]);
+
+  const spawnMermaid = useCallback(() => {
+    const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+    const speed = 0.22 + Math.random() * 0.06;
+    playOceanSfx("mermaid_appear", soundRef.current);
+    setMermaid({
+      active: true,
+      x: dir === 1 ? -10 : 110,
+      y: 24 + Math.random() * 32,
+      vx: dir * speed,
+      dir,
+      secondsLeft: 12,
     });
+  }, []);
+
+  const getCannonPivot = useCallback(() => {
+    const rect = cannonRef.current?.getBoundingClientRect();
+    if (!rect) return { x: window.innerWidth / 2, y: window.innerHeight - 130 };
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.62 };
+  }, []);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pivot = getCannonPivot();
+    const dx = e.clientX - pivot.x;
+    const dy = pivot.y - e.clientY;
+    const deg = Math.max(-68, Math.min(68, (Math.atan2(dx, Math.max(20, dy)) * 180) / Math.PI));
+    setCannonAngle(deg);
+    setAimPoint({ x: e.clientX, y: e.clientY });
   };
 
-  const currentTarget = deck[roundIdx] ?? null;
+  const fireEffect = useCallback(
+    (clientX: number, clientY: number, label: string, color: string, gold = false) => {
+      const pivot = getCannonPivot();
+      setBarrelRecoil(true);
+      setMuzzleFlash(true);
+      window.setTimeout(() => setBarrelRecoil(false), 140);
+      window.setTimeout(() => setMuzzleFlash(false), 110);
 
-  // Keyboard shortcuts: Esc/Space pause, Tab speak
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (finished) return;
-      if (e.key === "Escape" || e.key === " ") {
-        e.preventDefault();
-        setPaused((p) => !p);
-      } else if (e.key === "Tab" && currentTarget && !paused) {
-        e.preventDefault();
-        onSpeech(cleanHead(currentTarget.word));
+      const id = Date.now() + Math.random();
+      setBeams((b) => [...b, { id, x1: pivot.x, y1: pivot.y, x2: clientX, y2: clientY, gold }]);
+      setRipples((r) => [...r, { id, x: clientX, y: clientY, text: label, color }]);
+      window.setTimeout(() => {
+        setBeams((b) => b.filter((item) => item.id !== id));
+        setRipples((r) => r.filter((item) => item.id !== id));
+      }, 650);
+    },
+    [getCannonPivot],
+  );
+
+  const advanceRound = useCallback(
+    (nextHearts: number) => {
+      if (nextHearts <= 0 || roundIdx + 1 >= deck.length) {
+        setFinished(true);
+        onGameComplete?.();
+        return;
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [finished, paused, currentTarget, onSpeech]);
+      const nextIdx = roundIdx + 1;
+      setRoundIdx(nextIdx);
+      setShowIpa(false);
+      roundLockRef.current = false;
+      setCreatures(buildWave(deck[nextIdx], wordPool));
+    },
+    [deck, onGameComplete, roundIdx, wordPool],
+  );
 
-  const ipaText = currentTarget?.phonetic?.trim();
-  const twoLetters = currentTarget ? cleanHead(currentTarget.word).slice(0, 2) : "";
+  const handleShootCreature = (c: CreatureEntity, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (roundLockRef.current || finished || !currentTarget) return;
+
+    playOceanSfx("shoot", soundRef.current);
+
+    if (c.isTarget) {
+      roundLockRef.current = true;
+      const nextCombo = combo + 1;
+      const gained = 100 + nextCombo * 20;
+      const nextCorrect = correctCount + 1;
+      setCombo(nextCombo);
+      setCorrectCount(nextCorrect);
+      setXp((v) => v + gained);
+      playOceanSfx("hit", soundRef.current);
+      fireEffect(e.clientX, e.clientY, `+${gained} XP`, "#6EE7B7");
+      onWordAnswered?.(currentTarget, true);
+
+      if (nextCorrect % 10 === 0) {
+        spawnMermaid();
+      }
+
+      window.setTimeout(() => {
+        advanceRound(hearts);
+      }, 520);
+    } else {
+      const nextHearts = hearts - 1;
+      setCombo(0);
+      setHearts(nextHearts);
+      playOceanSfx("miss", soundRef.current);
+      fireEffect(e.clientX, e.clientY, t("Trượt mục tiêu!"), "#FDA4AF");
+      onWordAnswered?.(currentTarget, false);
+
+      if (nextHearts <= 0) {
+        roundLockRef.current = true;
+        window.setTimeout(() => advanceRound(0), 550);
+      }
+    }
+  };
+
+  const handleShootMermaid = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!mermaid.active || finished) return;
+    playOceanSfx("mermaid_hit", soundRef.current);
+    setXp((v) => v + 500);
+    setMermaidsCaught((m) => m + 1);
+    setMermaid((m) => ({ ...m, active: false }));
+    fireEffect(e.clientX, e.clientY, "+500 XP 🧜‍♀️", "#FDE047", true);
+  };
+
+  if (!currentTarget && !finished) return null;
 
   return (
-    <div className={`relative h-dvh w-screen overflow-hidden bg-[#042338] ${shaking ? "translate-x-1" : ""} transition-transform duration-75`}>
-      {/* Full-screen Coral Reef <canvas> */}
-      <canvas
-        ref={canvasRef}
-        onMouseMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          pointerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top, active: true };
-        }}
-        onMouseLeave={() => {
-          pointerRef.current.active = false;
-        }}
-        onClick={(e) => fireAt(e.clientX, e.clientY)}
-        className="block h-full w-full cursor-crosshair"
+    <div
+      ref={stageRef}
+      onPointerMove={handlePointerMove}
+      className="relative flex h-dvh w-screen flex-col overflow-hidden select-none bg-[#042336] text-[#FFFDF9]"
+    >
+      {/* Reef Background */}
+      <img
+        src="/images/games/fish-shooter/reef-bg.jpg"
+        alt=""
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
       />
+      <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[#041d2e]/45 via-transparent to-[#041d2e]/55" />
 
-      {/* 1. Single Floating Frosted-Glass HUD (h-12) */}
-      <header className="absolute inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-white/16 bg-[rgba(6,28,46,0.56)] px-3 backdrop-blur-md sm:px-5">
-        <div className="flex items-center gap-3 sm:gap-4">
+      {/* Rising Bubbles Canvas */}
+      <canvas ref={bubbleCanvasRef} className="pointer-events-none absolute inset-0 z-[1] h-full w-full" />
+
+      {/* SVG Dashed Aim Line & Laser Harpoon Beams */}
+      <svg className="pointer-events-none fixed inset-0 z-30 h-full w-full">
+        {aimPoint && !finished && !galleryOpen && (() => {
+          const pivot = getCannonPivot();
+          return (
+            <line
+              x1={pivot.x}
+              y1={pivot.y}
+              x2={aimPoint.x}
+              y2={aimPoint.y}
+              stroke="#FDE047"
+              strokeOpacity="0.45"
+              strokeWidth="2"
+              strokeDasharray="6 6"
+            />
+          );
+        })()}
+        {beams.map((b) => (
+          <line
+            key={b.id}
+            x1={b.x1}
+            y1={b.y1}
+            x2={b.x2}
+            y2={b.y2}
+            stroke={b.gold ? "#FDE047" : "#6EE7B7"}
+            strokeWidth={b.gold ? "5" : "3.5"}
+            strokeLinecap="round"
+          />
+        ))}
+      </svg>
+
+      {/* Hit / Miss Ripple Floaters */}
+      {ripples.map((r) => (
+        <div
+          key={r.id}
+          style={{ left: r.x, top: r.y, color: r.color }}
+          className="pointer-events-none fixed z-30 -translate-x-1/2 -translate-y-1/2 text-sm font-extrabold drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] animate-bounce"
+        >
+          {r.text}
+        </div>
+      ))}
+
+      {/* Top Frosted HUD */}
+      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between border-b border-amber-200/20 bg-[#051F30]/65 px-4 backdrop-blur-md sm:px-6">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           {onBackToSetup && (
             <button
               type="button"
               onClick={onBackToSetup}
-              aria-label={t("Quay lại")}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/85 hover:bg-white/15 hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-amber-100 hover:bg-white/10"
+              title={t("Quay lại")}
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
           )}
-          <h1 className="hidden text-sm font-extrabold text-white sm:block">
-            {t("Bắn cá từ vựng")}
-          </h1>
-          <div className="flex items-center gap-1" aria-label={t("Mạng còn")}>
-            {Array.from({ length: MAX_LIVES }).map((_, i) => (
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#9F1239] px-3 py-1 text-xs font-extrabold text-amber-50">
+            <Crosshair className="h-3.5 w-3.5 text-[#FDE047]" />
+            <span>{t("Bắn cá từ vựng")}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: 3 }, (_, i) => (
               <Heart
                 key={i}
-                className={`h-4 w-4 ${i < lives ? "fill-[#FB7185] text-[#FB7185]" : "text-white/25"}`}
+                className={`h-4 w-4 ${i < hearts ? "fill-rose-400 text-rose-400" : "text-white/25"}`}
               />
             ))}
           </div>
-          <span className="text-xs font-extrabold tabular-nums text-[#FCD34D] sm:text-sm">
-            {score} XP
+          <span className="font-mono text-xs font-bold text-[#FDE047] tabular-nums">
+            {xp.toLocaleString("vi-VN")} XP
           </span>
-          {streak >= 2 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/25 px-2 py-0.5 text-[11px] font-extrabold text-[#FCD34D] ring-1 ring-amber-400/50">
-              <Flame className="h-3 w-3" /> {streak}x
+          {combo >= 2 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-xs font-extrabold text-[#FDE047]">
+              <Flame className="h-3.5 w-3.5" />
+              {combo}x
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <span className="rounded-full bg-white/12 px-2.5 py-0.5 text-xs font-bold tabular-nums text-white/90">
-            {roundIdx + 1}/{deck.length}
+          <span className="hidden rounded-full bg-black/35 px-3 py-1 text-xs font-bold text-emerald-200 sm:inline-flex tabular-nums">
+            🧜‍♀️ {correctCount % 10}/10
+          </span>
+          <button
+            type="button"
+            onClick={() => setGalleryOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-black/35 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-black/55"
+          >
+            🐠 {t("10 loài")}
+          </button>
+          <span className="font-mono text-xs font-bold text-amber-100 tabular-nums">
+            {Math.min(roundIdx + 1, deck.length)}/{deck.length}
           </span>
           {onToggleSound && (
             <button
               type="button"
               onClick={onToggleSound}
-              aria-label={t("Bật/tắt âm thanh")}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/85 hover:bg-white/15 hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-amber-100 hover:bg-white/10"
+              title={soundEnabled ? t("Tắt âm thanh") : t("Bật âm thanh")}
             >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-white/45" />}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? t("Tiếp tục") : t("Tạm dừng")}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/85 hover:bg-white/15 hover:text-white"
-          >
-            {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-          </button>
         </div>
       </header>
 
-      {/* Top-left subtle hint */}
-      <div className="pointer-events-none absolute left-3 top-14 z-20 sm:left-5">
-        <span className="inline-block rounded-full bg-[rgba(6,28,46,0.45)] px-3 py-1 text-[11px] font-semibold text-white/80 backdrop-blur-xs">
-          {t("Ngắm và bấm bắn vào chú cá mang từ đúng")}
-        </span>
+      {/* Mermaid Bonus Banner */}
+      {mermaid.active && (
+        <div className="pointer-events-none absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#FDE047] bg-[#580C20]/90 px-4 py-1.5 text-xs font-extrabold text-[#FDE047] shadow-xl backdrop-blur-md">
+          <Sparkles className="h-4 w-4 animate-spin" />
+          <span>{t("Nàng tiên cá xuất hiện! Bắn trúng +500 XP")}</span>
+          <span className="rounded-full bg-[#FDE047] px-2 py-0.5 font-mono text-[#580C20] tabular-nums">
+            {mermaid.secondsLeft}s
+          </span>
+        </div>
+      )}
+
+      {/* Ocean Playfield: 10 Simultaneous Creatures + Mermaid */}
+      <div className="relative z-10 flex-1 overflow-hidden">
+        {creatures.map((c) => {
+          const facing = c.vx >= 0 ? 1 : -1;
+          const label = wordAndSynonyms(c.item).head;
+          return (
+            <button
+              key={c.uid}
+              type="button"
+              onClick={(e) => handleShootCreature(c, e)}
+              style={{
+                left: `${c.x}%`,
+                top: `${c.y}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+              className="group absolute flex cursor-crosshair flex-col items-center focus:outline-none"
+            >
+              <span className="mb-1 rounded-full border border-amber-200/50 bg-[#18060E]/80 px-2.5 py-0.5 text-xs font-extrabold text-[#FFFDF9] shadow-md backdrop-blur-xs transition-transform group-hover:scale-110 group-hover:border-[#FDE047]">
+                {label}
+              </span>
+              <img
+                src={c.species.src}
+                alt={c.species.name}
+                style={{
+                  width: `${c.species.size}px`,
+                  transform: `scaleX(${facing})`,
+                }}
+                className="pointer-events-none h-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)] transition-transform group-hover:scale-105"
+              />
+            </button>
+          );
+        })}
+
+        {/* Mermaid Bonus Sprite */}
+        {mermaid.active && (
+          <button
+            type="button"
+            onClick={handleShootMermaid}
+            style={{
+              left: `${mermaid.x}%`,
+              top: `${mermaid.y}%`,
+              transform: "translate(-50%, -50%)",
+            }}
+            className="absolute z-20 flex cursor-crosshair flex-col items-center focus:outline-none"
+          >
+            <span className="mb-1 rounded-full border border-[#FDE047] bg-[#9F1239] px-3 py-0.5 text-xs font-extrabold text-[#FDE047] shadow-lg">
+              +500 XP
+            </span>
+            <img
+              src="/images/games/fish-shooter/mermaid.svg"
+              alt="Nàng tiên cá"
+              style={{ transform: `scaleX(${mermaid.dir})` }}
+              className="pointer-events-none h-24 w-auto drop-shadow-[0_0_18px_rgba(253,224,71,0.75)]"
+            />
+          </button>
+        )}
       </div>
 
-      {/* Top-right feedback toast */}
-      {toast && (
-        <div
-          className={`pointer-events-none absolute right-3 top-14 z-20 rounded-full px-3.5 py-1.5 text-xs font-extrabold text-white shadow-lg backdrop-blur-md sm:right-5 ${
-            toast.ok ? "bg-emerald-600/90" : "bg-[#9F1239]/90"
-          }`}
-        >
-          {toast.text}
+      {/* Bottom 2-Part Brass-Mahogany Cannon + Cream Target Card */}
+      <div className="relative z-20 flex flex-col items-center px-4 pb-3 sm:pb-4">
+        {/* 2-Part Cannon anchored right above Target Card */}
+        <div ref={cannonRef} className="pointer-events-none relative -mb-3 flex h-24 w-32 items-end justify-center">
+          <div
+            style={{
+              transformOrigin: "50% 68%",
+              transform: `rotate(${cannonAngle}deg) translateY(${barrelRecoil ? "8px" : "0px"})`,
+              transition: "transform 0.08s ease-out",
+            }}
+            className="relative z-10 flex items-center justify-center"
+          >
+            {muzzleFlash && (
+              <span className="absolute -top-3 h-8 w-8 rounded-full bg-[#FDE047] opacity-90 blur-[2px]" />
+            )}
+            <img
+              src="/images/games/fish-shooter/cannon-barrel.svg"
+              alt=""
+              className="h-20 w-auto drop-shadow-lg"
+            />
+          </div>
+          <img
+            src="/images/games/fish-shooter/cannon-base.svg"
+            alt=""
+            className="absolute bottom-0 z-20 h-11 w-auto drop-shadow-md"
+          />
         </div>
-      )}
 
-      {/* 5. Bottom Target Bar (Tết Cream Paper) */}
-      {currentTarget && (
-        <div className="absolute inset-x-3 bottom-3 z-20 mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5D5C5] bg-[#FAF5F0]/95 px-4 py-3 shadow-xl backdrop-blur-md sm:inset-x-6 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="rounded-md bg-[#9F1239]/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#9F1239]">
-                {t("MỤC TIÊU CẦN BẮN")}
-              </span>
-              {showIpaHint && (
-                <span className="rounded-full bg-[#F3EAE3] px-2.5 py-0.5 text-xs font-bold text-[#7A1B2E]">
-                  {ipaText ? `${ipaText} · ` : ""}{twoLetters}…
+        {/* Cream Paper Target Card */}
+        {currentTarget && (
+          <div className="w-full max-w-[780px] rounded-2xl border-2 border-[#D4B07F] bg-gradient-to-b from-[#FFFDF9] to-[#F5EBDF] px-5 py-3 text-[#2A1519] shadow-[0_6px_0_#9E7E57,0_16px_36px_rgba(0,0,0,0.45)]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239]">
+                  {t("MỤC TIÊU CẦN BẮN")}
                 </span>
-              )}
-            </div>
-            <p className="mt-1 truncate text-lg font-extrabold text-[#1F1215] sm:text-xl">
-              {currentTarget.meaning}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowIpaHint((v) => !v)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#F3EAE3] px-3.5 text-xs font-bold text-[#7A1B2E] transition-colors hover:bg-[#E9DDD3]"
-            >
-              <Lightbulb className="h-3.5 w-3.5" /> {t("Gợi ý IPA")}
-            </button>
-            <button
-              type="button"
-              onClick={() => onSpeech(cleanHead(currentTarget.word))}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#9F1239] px-4 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#7A1B2E]"
-            >
-              <Volume2 className="h-4 w-4" /> {t("Nghe gợi ý")} (Tab)
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Pause / Finished / Out-of-lives Tết Modal */}
-      {(paused || finished) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          {paused && !finished ? (
-            <div className="w-full max-w-sm rounded-3xl border border-[#E5D5C5] bg-[#FAF5F0] p-6 text-center shadow-2xl">
-              <p className="text-xl font-extrabold text-[#1F1215]">{t("Đang tạm dừng")}</p>
-              <p className="mt-1 text-sm text-[#6E5659]">
-                {roundIdx + 1}/{deck.length}
-              </p>
-              <div className="mt-5 flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h2 className="font-serif text-xl font-extrabold sm:text-2xl">{currentTarget.meaning}</h2>
+                  {showIpa && currentTarget.phonetic && (
+                    <span className="font-mono text-xs font-semibold text-[#7A5C58]">{currentTarget.phonetic}</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setPaused(false)}
-                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#9F1239] text-sm font-bold text-white hover:bg-[#7A1B2E]"
+                  onClick={() => setShowIpa((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4B07F] bg-white px-3 py-2 text-xs font-bold text-[#580C20] hover:bg-amber-50"
                 >
-                  <Play className="h-4 w-4 fill-current" /> {t("Tiếp tục")}
+                  <Lightbulb className="h-3.5 w-3.5 text-[#D97706]" />
+                  {t("Gợi ý IPA")}
                 </button>
-                {onBackToSetup && (
-                  <button
-                    type="button"
-                    onClick={onBackToSetup}
-                    className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-[#F3EAE3] text-sm font-bold text-[#7A1B2E] hover:bg-[#E9DDD3]"
-                  >
-                    {t("Chọn trò khác")}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onSpeech(targetHead)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#9F1239] px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#580C20]"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  {t("Nghe gợi ý (Tab)")}
+                </button>
               </div>
             </div>
-          ) : (
-            <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-[#E5D5C5] bg-[#FAF5F0] shadow-2xl">
-              <div className="border-b border-[#E6D6C8] bg-gradient-to-br from-[#F3EAE3] via-[#FAF5F0] to-amber-50/70 px-6 py-6 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#9F1239] text-white shadow-md">
-                  {lives === 0 ? <Heart className="h-7 w-7" /> : <Trophy className="h-7 w-7 text-[#FDE68A]" />}
+          </div>
+        )}
+      </div>
+
+      {/* 10 Species Collection Modal */}
+      {galleryOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl rounded-3xl border-2 border-[#D4B07F] bg-gradient-to-b from-[#FFFDF9] to-[#FAF5F0] p-6 text-[#2A1519] shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif text-xl font-extrabold">{t("Bộ sưu tập 10 sinh vật biển")}</h3>
+              <button
+                type="button"
+                onClick={() => setGalleryOpen(false)}
+                className="rounded-full p-1.5 text-stone-500 hover:bg-stone-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {SPECIES.map((sp) => (
+                <div
+                  key={sp.id}
+                  className="flex flex-col items-center rounded-2xl border border-[#E5D6C3] bg-white p-3 text-center"
+                >
+                  <img src={sp.src} alt={sp.name} className="h-14 w-auto object-contain" />
+                  <span className="mt-2 text-xs font-bold text-[#2A1519]">{t(sp.name)}</span>
                 </div>
-                <h2 className="mt-3 text-2xl font-extrabold text-[#1F1215]">
-                  {lives === 0 ? t("Ôn thêm một lượt nhé!") : rightCount === deck.length ? t("Trọn vẹn!") : t("Làm tốt lắm!")}
-                </h2>
-                <p className="mt-1 text-sm text-[#6E5659]">
-                  {weak.length ? t("Còn {n} từ nên xem lại.", { n: weak.length }) : t("Bạn nhớ hết các từ trong lượt này.")}
+              ))}
+            </div>
+            <div className="mt-4 flex items-center gap-4 rounded-2xl border border-[#D97706]/50 bg-gradient-to-r from-[#580C20] to-[#9F1239] p-4 text-[#FFFDF9]">
+              <img src="/images/games/fish-shooter/mermaid.svg" alt="Nàng tiên cá" className="h-16 w-auto" />
+              <div>
+                <p className="text-sm font-extrabold text-[#FDE047]">
+                  {t("Sự kiện Nàng tiên cá (+500 XP)")}
+                </p>
+                <p className="mt-0.5 text-xs text-amber-100/85">
+                  {t("Xuất hiện mỗi 10 câu trả lời đúng trong 12 giây — bắn trúng để nhận ngay +500 XP!")}
                 </p>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
 
-              <div className="space-y-4 p-6">
-                <dl className="grid grid-cols-3 gap-3 text-center">
-                  <div className="rounded-2xl border border-[#E5D5C5] bg-white p-3">
-                    <dt className="text-[11px] font-bold uppercase text-[#6E5659]">{t("Điểm")}</dt>
-                    <dd className="mt-0.5 text-xl font-black tabular-nums text-[#8C2332]">{score}</dd>
-                  </div>
-                  <div className="rounded-2xl border border-[#E5D5C5] bg-white p-3">
-                    <dt className="text-[11px] font-bold uppercase text-[#6E5659]">{t("Đã bắn")}</dt>
-                    <dd className="mt-0.5 text-xl font-black tabular-nums text-[#1F1215]">
-                      {rightCount}/{deck.length}
-                    </dd>
-                  </div>
-                  <div className="rounded-2xl border border-[#E5D5C5] bg-white p-3">
-                    <dt className="text-[11px] font-bold uppercase text-[#6E5659]">{t("Combo tối đa")}</dt>
-                    <dd className="mt-0.5 text-xl font-black tabular-nums text-[#D97706]">{maxStreak}x</dd>
-                  </div>
-                </dl>
-
-                {weak.length > 0 ? (
-                  <ul className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
-                    {weak.map((w, i) => (
-                      <li key={`${w.id}-${i}`} className="flex items-center gap-3 rounded-xl border border-[#E5D5C5] bg-white px-3.5 py-2 text-sm">
-                        <span className="font-bold text-[#1F1215]">{w.word}</span>
-                        <span className="min-w-0 flex-1 truncate text-[#6E5659]">{w.meaning}</span>
-                        <button
-                          type="button"
-                          onClick={() => onSpeech(cleanHead(w.word))}
-                          className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F3EAE3] text-[#8C2332]"
-                        >
-                          <Volume2 className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>{t("Tuyệt vời — không có từ nào bị bỏ sót!")}</span>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap gap-2.5 pt-1">
-                  {onBackToSetup && (
-                    <button
-                      type="button"
-                      onClick={onBackToSetup}
-                      className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-xl bg-[#F3EAE3] px-4 text-sm font-bold text-[#7A1B2E] hover:bg-[#E9DDD3]"
-                    >
-                      {t("Chọn trò khác")}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => startRound(weak.length > 0 ? weak : undefined)}
-                    className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#9F1239] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#7A1B2E]"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    {weak.length ? t("Chơi lại từ cần xem") : t("Chơi lại")}
-                  </button>
-                </div>
+      {/* Completion Modal */}
+      {finished && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border-2 border-[#D4B07F] bg-gradient-to-b from-[#FFFDF9] to-[#FAF5F0] p-6 text-center text-[#2A1519] shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#9F1239] text-[#FDE047] shadow-lg">
+              <Trophy className="h-7 w-7" />
+            </div>
+            <h3 className="mt-4 font-serif text-2xl font-extrabold">
+              {hearts <= 0 ? t("Hết tim rồi!") : t("Hoàn thành Bắn cá từ vựng!")}
+            </h3>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-[#E5D6C3] bg-white p-3">
+                <p className="text-xs font-semibold text-stone-500">{t("Tổng XP")}</p>
+                <p className="mt-1 font-mono text-xl font-extrabold text-[#9F1239] tabular-nums">
+                  {xp.toLocaleString("vi-VN")}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#E5D6C3] bg-white p-3">
+                <p className="text-xs font-semibold text-stone-500">{t("Nàng tiên cá")}</p>
+                <p className="mt-1 font-mono text-xl font-extrabold text-[#D97706] tabular-nums">
+                  {mermaidsCaught} 🧜‍♀️
+                </p>
               </div>
             </div>
-          )}
+            <div className="mt-6 flex items-center justify-center gap-3">
+              {onBackToSetup && (
+                <button
+                  type="button"
+                  onClick={onBackToSetup}
+                  className="rounded-xl border border-[#D4B07F] bg-white px-4 py-2.5 text-sm font-bold text-[#580C20] hover:bg-amber-50"
+                >
+                  {t("Chọn trò khác")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => startRound(wordPool)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#9F1239] px-5 py-2.5 text-sm font-extrabold text-white shadow-md hover:bg-[#580C20]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {t("Chơi lại")}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -26,13 +26,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: number; email: string }) {
+  async validate(payload: { sub: number; email: string; tv?: number }) {
     const user = await this.usersService.findById(payload.sub);
     if (!user) throw new UnauthorizedException('Phiên đăng nhập đã hết hạn hoặc không hợp lệ');
     if (user.isLocked) {
       throw new UnauthorizedException('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.');
     }
-    const { password: _, ...result } = user;
+    // a password change raised the version: tokens signed before it are no longer accepted
+    if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      throw new UnauthorizedException('Phiên đăng nhập đã hết hạn hoặc không hợp lệ');
+    }
+    const { password: _, tokenVersion: __, ...result } = user;
     return result;
   }
 }

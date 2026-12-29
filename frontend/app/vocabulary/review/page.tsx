@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/Select";
 import type { ActiveTab, UserStats } from "@/components/learning/types";
 import { myVocabApi, type MyVocabularyWord } from "@/lib/myVocabApi";
 import { SPACED_REPETITION_PRESET_WORDS, analyzeWordStructure, type SpacedWordItem } from "@/lib/spacedRepetition";
-import { eligible, ownId, recordsSchedule, shouldRecord, toGameWords, unavailable, type GameId } from "@/lib/vocabulary/games";
+import { eligible, ownId, ratingOf, recordsSchedule, shouldRecord, toGameWords, unavailable, type GameId } from "@/lib/vocabulary/games";
 import { isDue } from "@/lib/vocabulary/srs";
 import { shuffle } from "@/lib/shuffle";
 import { timeId } from "@/lib/ids";
@@ -338,11 +338,11 @@ function Games() {
     [report],
   );
 
-  const onWordAnswered = useCallback((item: SpacedWordItem, correct: boolean) => {
+  const onWordAnswered = useCallback((item: SpacedWordItem, correct: boolean, partial = false) => {
     const id = ownId(item.id);
     const counts = gameInPlay.current === null || recordsSchedule(gameInPlay.current);
     if (counts && id !== null && shouldRecord(item, correct, answered.current, new Date())) {
-      myVocabApi.recordWordStudy(id, correct ? 3 : 1).then(
+      myVocabApi.recordWordStudy(id, ratingOf(correct, partial)).then(
         (updated) => setWords((list) => list?.map((w) => (w.id === id ? updated : w)) ?? list),
         () => setUnsaved((n) => n + 1),
       );
@@ -614,7 +614,7 @@ function Games() {
               href="/vocabulary/srs"
               aria-label="Quay lại ôn tập"
               title="Quay lại ôn tập"
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#d9c3a9] bg-[#FFFDF9] text-[#5B3D40] shadow-xs transition-colors hover:border-[#9F1239] hover:text-[#9F1239] ${focusRing}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#5B3D40] transition-colors hover:bg-[#9F1239]/10 hover:text-[#9F1239] ${focusRing}`}
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>

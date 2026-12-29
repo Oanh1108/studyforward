@@ -17,44 +17,7 @@ import type { SpacedWordItem } from "@/lib/spacedRepetition";
 import { useT } from "@/lib/i18n/useT";
 import { shuffle } from "@/lib/shuffle";
 import { wordAndSynonyms } from "@/lib/vocabulary/games";
-
-type SpeechRecognitionAlternativeLike = {
-  transcript: string;
-  confidence?: number;
-};
-
-type SpeechRecognitionResultLike = {
-  0: SpeechRecognitionAlternativeLike;
-  length: number;
-  [index: number]: SpeechRecognitionAlternativeLike;
-};
-
-type SpeechRecognitionEventLike = {
-  results: {
-    length: number;
-    [index: number]: SpeechRecognitionResultLike;
-  };
-};
-
-type SpeechRecognitionErrorEventLike = {
-  error: string;
-};
-
-type SpeechRecognitionInstance = {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  continuous: boolean;
-  onstart: (() => void) | null;
-  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-};
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
+import { useSpeechCapture } from "../useSpeechCapture";
 
 type DustParticle = {
   x: number;
@@ -160,18 +123,16 @@ export function VoiceVocabGame({
   const [deck, setDeck] = useState<SpacedWordItem[]>([]);
   const [index, setIndex] = useState(0);
   const [openedFlags, setOpenedFlags] = useState<boolean[]>([]);
-  const [isListening, setIsListening] = useState(false);
   const [isDoorOpen, setIsDoorOpen] = useState(false);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
-  const [statusKind, setStatusKind] = useState<"idle" | "listening" | "unlocked" | "wrong" | "error">("idle");
+  const [statusKind, setStatusKind] = useState<"idle" | "listening" | "checking" | "unlocked" | "wrong" | "error">("idle");
   const [transcriptText, setTranscriptText] = useState("");
   const [errorText, setErrorText] = useState("");
   const [finished, setFinished] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
   const isDoorOpenRef = useRef(false);
 
@@ -179,17 +140,16 @@ export function VoiceVocabGame({
     isDoorOpenRef.current = isDoorOpen;
   }, [isDoorOpen]);
 
+  // The same microphone path as the speaking exercises: record, then transcribe on the device or on the server.
+  // The browser's own SpeechRecognition is not used: it needs the browser's online speech service, which Edge and
+  // others often refuse ("Không thể thu âm lúc này"), and it cannot pick another microphone.
+  const speech = useSpeechCapture("en", true);
+  const { cancel: cancelCapture, stop: stopCapture, start: startCapture } = speech;
+  const isListening = speech.isRecording;
+
   const stopListening = useCallback(() => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // Ignore abort errors
-      }
-      recognitionRef.current = null;
-    }
-    setIsListening(false);
-  }, []);
+    cancelCapture();
+  }, [cancelCapture]);
 
   const startRound = useCallback(
     (pool: SpacedWordItem[]) => {
@@ -306,8 +266,9 @@ export function VoiceVocabGame({
     [deck.length, onGameComplete],
   );
 
+  /** Opens the door. Only a word that was really said counts; the "Thử nói đúng" shortcut opens it without score or schedule. */
   const handleUnlockSuccess = useCallback(
-    (spokenLabel: string) => {
+    (spokenLabel: string, counted = true) => {
       if (!currentItem || isDoorOpen) return;
       stopListening();
       setIsDoorOpen(true);
@@ -316,16 +277,18 @@ export function VoiceVocabGame({
       setErrorText("");
       playVaultSfx("unlock", soundEnabled);
 
-      const nextStreak = streak + 1;
-      setStreak(nextStreak);
-      setMaxStreak((m) => Math.max(m, nextStreak));
-      setScore((s) => s + 100 + nextStreak * 20);
-      setOpenedFlags((prev) => {
-        const next = [...prev];
-        next[index] = true;
-        return next;
-      });
-      onWordAnswered?.(currentItem, true);
+      if (counted) {
+        const nextStreak = streak + 1;
+        setStreak(nextStreak);
+        setMaxStreak((m) => Math.max(m, nextStreak));
+        setScore((s) => s + 100 + nextStreak * 20);
+        setOpenedFlags((prev) => {
+          const next = [...prev];
+          next[index] = true;
+          return next;
+        });
+        onWordAnswered?.(currentItem, true);
+      }
 
       advanceTimerRef.current = window.setTimeout(() => {
         advanceToNext(index);
@@ -335,83 +298,50 @@ export function VoiceVocabGame({
   );
 
   const handleSpeakClick = useCallback(() => {
-    if (!currentItem || isDoorOpen || finished) return;
+    if (!currentItem || isDoorOpen || finished || speech.isTranscribing) return;
     if (isListening) {
-      stopListening();
-      setStatusKind("idle");
+      // the learner is done speaking: the recording is transcribed and checked below
+      setStatusKind("checking");
+      void stopCapture();
       return;
     }
-
-    const SpeechRec =
-      (window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor })
-        .SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: SpeechRecognitionCtor }).webkitSpeechRecognition;
-
-    if (!SpeechRec) {
+    if (!speech.supported) {
       setStatusKind("error");
-      setErrorText(t("Trình duyệt chưa hỗ trợ nhận diện giọng nói. Hãy dùng Chrome/Edge hoặc bấm \"Thử nói đúng\"."));
+      setErrorText(t("Trình duyệt chưa cho thu âm. Hãy dùng Chrome/Edge bản mới hoặc bấm \"Thử nói đúng\"."));
       return;
     }
+    setTranscriptText("");
+    setErrorText("");
+    setStatusKind("listening");
+    playVaultSfx("ping", soundEnabled);
+    void startCapture();
+  }, [currentItem, finished, isDoorOpen, isListening, soundEnabled, speech.isTranscribing, speech.supported, startCapture, stopCapture, t]);
 
-    try {
-      const rec = new SpeechRec();
-      rec.lang = "en-US";
-      rec.interimResults = false;
-      rec.maxAlternatives = 3;
-      rec.continuous = false;
-
-      rec.onstart = () => {
-        setIsListening(true);
-        setStatusKind("listening");
-        setTranscriptText("");
-        setErrorText("");
-        playVaultSfx("ping", soundEnabled);
-      };
-
-      rec.onresult = (event) => {
-        const alts: string[] = [];
-        for (let i = 0; i < event.results.length; i++) {
-          const res = event.results[i];
-          for (let j = 0; j < res.length; j++) {
-            if (res[j]?.transcript) alts.push(res[j].transcript);
-          }
-        }
-        const bestTranscript = alts[0]?.trim() || "";
-        if (matchesVaultWord(alts, currentItem)) {
-          handleUnlockSuccess(bestTranscript || targetHead);
-        } else {
-          setIsListening(false);
-          setStatusKind("wrong");
-          setTranscriptText(bestTranscript);
-          setStreak(0);
-          playVaultSfx("wrong", soundEnabled);
-        }
-      };
-
-      rec.onerror = (event) => {
-        setIsListening(false);
-        setStatusKind("error");
-        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setErrorText(t("Chưa có quyền micro. Vui lòng cho phép truy cập micro trong trình duyệt."));
-        } else if (event.error === "no-speech") {
-          setErrorText(t("Chưa nghe rõ giọng nói. Hãy bấm micro và đọc to hơn nhé."));
-        } else {
-          setErrorText(t("Không thể thu âm lúc này. Thử lại hoặc dùng nút \"Thử nói đúng\"."));
-        }
-      };
-
-      rec.onend = () => {
-        setIsListening(false);
-      };
-
-      recognitionRef.current = rec;
-      rec.start();
-    } catch {
-      setIsListening(false);
-      setStatusKind("error");
-      setErrorText(t("Không thể khởi động micro. Thử lại hoặc dùng nút \"Thử nói đúng\"."));
+  // What was said arrives after the recording is stopped. It is checked against the word on screen at that moment.
+  const latest = useRef({ currentItem, handleUnlockSuccess, soundEnabled });
+  useEffect(() => {
+    latest.current = { currentItem, handleUnlockSuccess, soundEnabled };
+  });
+  const heard = speech.finalTranscript;
+  useEffect(() => {
+    if (!heard) return;
+    const { currentItem: item, handleUnlockSuccess: unlock, soundEnabled: sound } = latest.current;
+    if (!item) return;
+    if (matchesVaultWord([heard], item)) {
+      unlock(heard);
+    } else {
+      setStatusKind("wrong");
+      setTranscriptText(heard);
+      setStreak(0);
+      playVaultSfx("wrong", sound);
     }
-  }, [currentItem, finished, handleUnlockSuccess, isDoorOpen, isListening, soundEnabled, stopListening, t, targetHead]);
+  }, [heard]);
+  const captureError = speech.error;
+  useEffect(() => {
+    if (!captureError) return;
+    setStatusKind("error");
+    setErrorText(captureError);
+  }, [captureError]);
 
   const handleSkip = useCallback(() => {
     if (!currentItem || isDoorOpen || finished) return;
@@ -457,7 +387,7 @@ export function VoiceVocabGame({
       {/* z-1: Symmetrical Split Double Doors */}
       <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
         <img
-          src="/images/speak-unlock/vault-door.svg"
+          src="/images/game-covers/voiceflash.jpg"
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
           style={{
@@ -467,7 +397,7 @@ export function VoiceVocabGame({
           }}
         />
         <img
-          src="/images/speak-unlock/vault-door.svg"
+          src="/images/game-covers/voiceflash.jpg"
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
           style={{
@@ -615,7 +545,7 @@ export function VoiceVocabGame({
             <button
               type="button"
               onClick={handleSpeakClick}
-              disabled={isDoorOpen}
+              disabled={isDoorOpen || speech.isTranscribing}
               className={`pointer-events-auto relative flex h-24 w-24 flex-col items-center justify-center rounded-full border-[3px] border-[#fbbf24] text-white transition-all duration-300 sm:h-28 sm:w-28 ${
                 isDoorOpen
                   ? "scale-105 bg-gradient-to-b from-emerald-500 to-emerald-700 shadow-[0_0_32px_rgba(16,185,129,0.85),inset_0_2px_6px_rgba(255,255,255,0.4)]"
@@ -632,7 +562,7 @@ export function VoiceVocabGame({
               ) : isListening ? (
                 <>
                   <Mic className="h-8 w-8 animate-pulse sm:h-9 sm:w-9" />
-                  <span className="mt-1 text-xs font-extrabold tracking-wide">{t("Nghe…")}</span>
+                  <span className="mt-1 text-xs font-extrabold tracking-wide">{t("Bấm để dừng")}</span>
                 </>
               ) : (
                 <>
@@ -700,7 +630,12 @@ export function VoiceVocabGame({
                 )}
                 {statusKind === "listening" && (
                   <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-800">
-                    {t("Đang lắng nghe giọng nói của bạn...")}
+                    {t("Đang thu âm: đọc từ rồi bấm micro lần nữa để dừng")}
+                  </span>
+                )}
+                {statusKind === "checking" && (
+                  <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-800">
+                    {t("Đang nhận diện giọng nói...")}
                   </span>
                 )}
                 {statusKind === "unlocked" && (
@@ -741,7 +676,7 @@ export function VoiceVocabGame({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleUnlockSuccess(targetHead)}
+                  onClick={() => handleUnlockSuccess(targetHead, false)}
                   disabled={isDoorOpen}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/80 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 disabled:opacity-50"
                 >

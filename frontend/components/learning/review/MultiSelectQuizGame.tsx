@@ -7,6 +7,8 @@ import { useT } from "@/lib/i18n/useT";
 import { playEffectSound } from "./shared";
 import { TOEIC_SYNONYM_PAIRS } from "./SynonymBlockBlastGame";
 import { ownId, wordAndSynonyms } from "@/lib/vocabulary/games";
+import { chooseDistractors, meaningParts, speakOnPick, type OptionLang } from "@/lib/vocabulary/multiChoice";
+import { shuffle } from "@/lib/shuffle";
 
 function playClipboardSound(kind: "tick" | "right" | "wrong") {
   try {
@@ -236,6 +238,8 @@ export interface MultiSelectOption {
   phonetic?: string;
   isCorrect: boolean;
   type: "meaning" | "synonym" | "distractor";
+  /** What the option is written in; its label follows this, so a label never tells right from wrong. */
+  lang: OptionLang;
   badgeLabel?: string;
 }
 
@@ -260,7 +264,8 @@ export function MultiSelectQuizGame({
   onSpeech: (word: string) => void;
   gameInfo?: { gameName: string; folderName: string; totalWords: number };
   onBackToSetup?: () => void;
-  onWordAnswered?: (wordItem: SpacedWordItem, isCorrect: boolean) => void;
+  /** `partial`: some right answers found and none wrong. It still counts as known, but only as Hard. */
+  onWordAnswered?: (wordItem: SpacedWordItem, isCorrect: boolean, partial?: boolean) => void;
   onGameComplete?: () => void;
 }) {
   const t = useT();
@@ -280,7 +285,7 @@ export function MultiSelectQuizGame({
     if (!wordPool || wordPool.length === 0) return;
 
     // Use full wordPool selected by user (e.g. 5, 10, 20, 30, 50, or all 65+)
-    const chosenTargets = [...wordPool].sort(() => Math.random() - 0.5);
+    const chosenTargets = shuffle(wordPool);
 
     const generated: MultiSelectQuestion[] = chosenTargets.map((target) => {
       const analysis = analyzeWordStructure(target.word);
@@ -291,11 +296,7 @@ export function MultiSelectQuizGame({
 
       // A. Meaning chunks from target.meaning
       if (target.meaning) {
-        const parts = target.meaning
-          .split(/[,;/]|(\s+hoặc\s+)|(\s+và\s+)/)
-          .map((p) => (p || "").trim())
-          .filter((p) => p.length >= 2 && !["hoặc", "và"].includes(p.toLowerCase()));
-        parts.forEach((p) => {
+        meaningParts(target.meaning).forEach((p) => {
           if (!correctPool.some((c) => c.text.toLowerCase() === p.toLowerCase())) {
             correctPool.push({
               text: p,
@@ -406,48 +407,27 @@ export function MultiSelectQuizGame({
 
       // Genuine correct answers: If the word has 1 meaning/synonym, only 1 answer is correct!
       // If it has multiple real meanings or synonyms, pick up to 3.
-      const shuffledCorrect = [...uniqueCorrect].sort(() => Math.random() - 0.5);
+      const shuffledCorrect = shuffle(uniqueCorrect);
       const chosenCorrect = shuffledCorrect.slice(0, Math.min(3, uniqueCorrect.length));
 
-      // Collect distractors from other words in pool
-      const distractorCandidates: { text: string; englishWord: string; phonetic?: string }[] = [];
+      // Wrong options come from the other words of the pool: each of their meanings, and their headwords
+      const candidates: { text: string; lang: OptionLang; englishWord: string; phonetic?: string }[] = [];
       wordPool.forEach((other) => {
         if (other.id === target.id) return;
         const otherAnalysis = analyzeWordStructure(other.word);
         const otherHead = otherAnalysis.headword.toLowerCase().trim();
         if (otherHead === headLower) return;
-
-        if (other.meaning && !chosenCorrect.some((c) => c.text.toLowerCase() === other.meaning.toLowerCase().trim())) {
-          distractorCandidates.push({
-            text: other.meaning.trim(),
-            englishWord: other.word,
-            phonetic: otherAnalysis.phonetic,
-          });
-        }
-        if (otherHead && !chosenCorrect.some((c) => c.text.toLowerCase() === otherHead)) {
-          distractorCandidates.push({
-            text: otherHead,
-            englishWord: other.word,
-            phonetic: otherAnalysis.phonetic,
-          });
-        }
+        meaningParts(other.meaning || "").forEach((part) =>
+          candidates.push({ text: part, lang: "vi", englishWord: other.word, phonetic: otherAnalysis.phonetic }),
+        );
+        if (otherHead) candidates.push({ text: otherHead, lang: "en", englishWord: other.word, phonetic: otherAnalysis.phonetic });
       });
 
-      // Dedup distractors: 3 distractors if 1 correct answer (4 total options); 2-3 if multiple
-      const uniqueDistractors: { text: string; englishWord: string; phonetic?: string }[] = [];
-      const seenDistractors = new Set<string>();
-      [...distractorCandidates].sort(() => Math.random() - 0.5).forEach((d) => {
-        const lower = d.text.toLowerCase();
-        if (!seenDistractors.has(lower)) {
-          seenDistractors.add(lower);
-          uniqueDistractors.push(d);
-        }
-      });
+      // 3 wrong options for a single answer (4 in all); 2-3 when there are several right ones
       const neededDistractors = chosenCorrect.length === 1 ? 3 : Math.min(3, Math.max(2, 5 - chosenCorrect.length));
+      const rightLangs = new Set<OptionLang>(chosenCorrect.map((c) => (c.type === "meaning" ? "vi" : "en")));
       const taken = new Set(uniqueCorrect.map((c) => c.text.toLowerCase()));
-      const chosenDistractors = uniqueDistractors
-        .filter((d) => !d.text.toLowerCase().split(/[,;/]/).some((part) => taken.has(part.trim())))
-        .slice(0, neededDistractors);
+      const chosenDistractors = chooseDistractors(candidates, rightLangs, taken, neededDistractors);
 
       // Combine options
       const finalOptions: MultiSelectOption[] = [
@@ -458,6 +438,7 @@ export function MultiSelectQuizGame({
           phonetic: c.phonetic,
           isCorrect: true,
           type: c.type,
+          lang: (c.type === "meaning" ? "vi" : "en") as OptionLang,
           badgeLabel: c.badgeLabel,
         })),
         ...chosenDistractors.map((d, i) => ({
@@ -467,16 +448,19 @@ export function MultiSelectQuizGame({
           phonetic: d.phonetic,
           isCorrect: false,
           type: "distractor" as const,
+          lang: d.lang,
           badgeLabel: "Đáp án nhiễu",
         })),
-      ].sort(() => Math.random() - 0.5);
+      ];
 
       return {
         targetWord: target,
-        options: finalOptions,
+        options: shuffle(finalOptions),
         correctAnswersCount: chosenCorrect.length,
       };
-    });
+    })
+      // a question with nothing wrong to pick would be answered by selecting everything
+      .filter((q) => q.options.some((o) => !o.isCorrect));
 
     setQuestions(generated);
     setCurrentIndex(0);
@@ -514,17 +498,15 @@ export function MultiSelectQuizGame({
     if (currentQ?.correctAnswersCount === 1) {
       const willBeSelected = !selectedIds.includes(id);
       setSelectedIds(willBeSelected ? [id] : []);
-      if (willBeSelected && targetOpt) {
-        onSpeech(targetOpt.englishWord || targetOpt.text);
-      }
+      const spoken = willBeSelected && targetOpt ? speakOnPick(targetOpt) : null;
+      if (spoken) onSpeech(spoken);
     } else {
       const willBeSelected = !selectedIds.includes(id);
       setSelectedIds((prev) =>
         prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
       );
-      if (willBeSelected && targetOpt) {
-        onSpeech(targetOpt.englishWord || targetOpt.text);
-      }
+      const spoken = willBeSelected && targetOpt ? speakOnPick(targetOpt) : null;
+      if (spoken) onSpeech(spoken);
     }
   };
 
@@ -556,7 +538,7 @@ export function MultiSelectQuizGame({
       setSubmissionResult("perfect");
     } else if (isPartial) {
       if (soundEnabled) playClipboardSound("right");
-      setStreak(1);
+      setStreak(0); // only a perfect answer keeps the combo
       setScore((s) => s + 50);
       setSubmissionResult("partial");
     } else {
@@ -566,7 +548,8 @@ export function MultiSelectQuizGame({
     }
 
     if (currentQ?.targetWord) {
-      onWordAnswered?.(currentQ.targetWord, isAllCorrect);
+      const partialOnly = isPartial && !isAllCorrect;
+      onWordAnswered?.(currentQ.targetWord, isAllCorrect || partialOnly, partialOnly);
     }
   };
 
@@ -648,7 +631,7 @@ export function MultiSelectQuizGame({
               type="button"
               onClick={onBackToSetup}
               aria-label={t("Quay lại")}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/75 text-[#24191C] transition-colors hover:bg-white"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#24191C] transition-colors hover:bg-black/5"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -791,6 +774,8 @@ export function MultiSelectQuizGame({
                     {currentQ.options.map((opt, idx) => {
                       const selected = selectedIds.includes(opt.id);
                       const isCorrect = opt.isCorrect;
+                      // a right answer the learner did not pick is shown, but as missed, never as if it had been chosen
+                      const missed = isSubmitted && isCorrect && !selected;
 
                       let rowClass =
                         "border-[#DFD1C2] bg-white hover:border-[#9F1239]/50 text-[#24191C]";
@@ -800,7 +785,10 @@ export function MultiSelectQuizGame({
                         rowClass = "border-[#9F1239] bg-rose-50/45 text-[#24191C]";
                         boxClass = "border-[#9F1239] bg-[#9F1239] text-white";
                       } else if (isSubmitted) {
-                        if (isCorrect) {
+                        if (missed) {
+                          rowClass = "border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-[0_0_0_3px_rgba(245,158,11,0.22)]";
+                          boxClass = "border-amber-500 bg-amber-500 text-white";
+                        } else if (isCorrect) {
                           rowClass = "border-emerald-600 bg-emerald-50 text-emerald-950";
                           boxClass = "border-emerald-600 bg-emerald-600 text-white";
                         } else if (selected && !isCorrect) {
@@ -811,7 +799,7 @@ export function MultiSelectQuizGame({
                         }
                       }
 
-                      const isMeaning = opt.type === "meaning";
+                      const isMeaning = opt.lang === "vi";
 
                       return (
                         <li key={opt.id}>
@@ -828,7 +816,9 @@ export function MultiSelectQuizGame({
                               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border-2 transition-colors ${boxClass}`}
                             >
                               {isSubmitted ? (
-                                isCorrect ? (
+                                missed ? (
+                                  <span className="text-xs font-black leading-none">!</span>
+                                ) : isCorrect ? (
                                   <Check className="h-3.5 w-3.5" />
                                 ) : selected ? (
                                   <X className="h-3.5 w-3.5" />
@@ -848,16 +838,11 @@ export function MultiSelectQuizGame({
                               {opt.text}
                             </span>
 
-                            {/* Type Badge */}
-                            <span
-                              className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
-                                isMeaning
-                                  ? "bg-[#9F1239]/10 text-[#9F1239]"
-                                  : "bg-amber-100 text-amber-800"
-                              }`}
-                            >
-                              {isMeaning ? t("VI · NGHĨA") : t("EN · ĐỒNG NGHĨA")}
-                            </span>
+                            {missed && (
+                              <span className="shrink-0 rounded-md bg-amber-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                                {t("Bỏ sót")}
+                              </span>
+                            )}
                           </button>
                         </li>
                       );
@@ -866,12 +851,31 @@ export function MultiSelectQuizGame({
 
                   {/* Footer Action Bar */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6D6C8] pt-3">
-                    <span className="text-xs font-semibold text-[#6E5D57]">
-                      {t("Đã chọn {a}/{b} đáp án · phím 1–4", {
-                        a: selectedIds.length,
-                        b: currentQ.correctAnswersCount,
-                      })}
-                    </span>
+                    {isSubmitted && submissionResult ? (
+                      <span
+                        role="status"
+                        className={`text-xs font-bold ${
+                          submissionResult === "perfect" ? "text-emerald-700" : submissionResult === "partial" ? "text-amber-700" : "text-rose-700"
+                        }`}
+                      >
+                        {submissionResult === "perfect"
+                          ? t("Chính xác: đủ {b} đáp án", { b: currentQ.correctAnswersCount })
+                          : submissionResult === "partial"
+                            ? t("Đúng một phần: bạn tìm được {a}/{b} đáp án, còn bỏ sót {missing}", {
+                                a: selectedIds.length,
+                                b: currentQ.correctAnswersCount,
+                                missing: currentQ.correctAnswersCount - selectedIds.length,
+                              })
+                            : t("Chưa đúng: có đáp án bạn chọn sai")}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-[#6E5D57]">
+                        {t("Đã chọn {a}/{b} đáp án · phím 1–4", {
+                          a: selectedIds.length,
+                          b: currentQ.correctAnswersCount,
+                        })}
+                      </span>
+                    )}
 
                     {!isSubmitted ? (
                       <button

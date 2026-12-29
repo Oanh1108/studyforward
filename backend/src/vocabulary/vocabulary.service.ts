@@ -17,11 +17,14 @@ import { AiVocabularyService } from './ai-vocabulary.service.js';
 import { parseWordCellContent, normalizePartOfSpeech, parseMeaningCellContent } from './word-parser.js';
 import { applyCard, isOnSchedule, preview, readSnapshot, restoreSnapshot, review, snapshotOf } from './fsrs-scheduler.js';
 import { isIpaOnly } from './ipa.js';
+import { startOfDay } from '../common/day.js';
 
 
 const MAX_IMPORT_ROWS = 1000;
 const MAX_SESSION_WORDS = 2000;
 const MAX_SESSION_SECONDS = 4 * 60 * 60;
+/** XP that vocabulary sessions can give in one day. The session figures come from the browser and cannot be checked, so what they can pay out is limited. */
+export const VOCAB_XP_PER_DAY = 2000;
 
 const PRESET_TOPIC_NAMES = new Set([
   'thoát cảnh thất nghiệp',
@@ -881,7 +884,8 @@ export class VocabularyService implements OnModuleInit {
     // Award XP: 2 XP per correct word + completion bonus + accuracy bonus, once the session is finished
     const baseBonus = totalWords >= 5 ? 5 : 2;
     const accuracyBonus = totalWords > 0 && correctCount / totalWords >= 0.8 ? 10 : 0;
-    const earnedXp = finished ? correctCount * 2 + baseBonus + accuracyBonus : 0;
+    const wanted = finished ? correctCount * 2 + baseBonus + accuracyBonus : 0;
+    const earnedXp = wanted > 0 ? Math.min(wanted, await this.vocabXpLeftToday(userId, session?.id)) : 0;
 
     // A session saved half way has already counted part of its time and words: only the rest is new.
     const newMinutes = Math.max(0, Math.round(durationSeconds / 60) - Math.round((session?.durationSeconds ?? 0) / 60));
@@ -921,6 +925,18 @@ export class VocabularyService implements OnModuleInit {
       xpEarned: earnedXp,
       stats,
     };
+  }
+
+  /** What is left of today's XP from vocabulary sessions, not counting the session being saved. */
+  private async vocabXpLeftToday(userId: number, exceptSessionId?: number): Promise<number> {
+    const qb = this.studySessionRepo
+      .createQueryBuilder('s')
+      .select('COALESCE(SUM(s.xpEarned), 0)', 'sum')
+      .where('s.userId = :userId', { userId })
+      .andWhere('s.createdAt >= :start', { start: startOfDay() });
+    if (exceptSessionId) qb.andWhere('s.id != :exceptSessionId', { exceptSessionId });
+    const row = await qb.getRawOne<{ sum: string | number }>();
+    return Math.max(0, VOCAB_XP_PER_DAY - Number(row?.sum ?? 0));
   }
 
   async getStudySession(userId: number, sessionId: string) {

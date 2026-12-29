@@ -166,8 +166,15 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Throttle(STRICT)
   @Post('change-password')
-  async changePassword(@Request() req: any, @Body() dto: ChangePasswordDto) {
-    return this.authService.changePassword(req.user.id, dto);
+  async changePassword(
+    @Request() req: any,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.changePassword(req.user.id, dto);
+    // the old token no longer works: this device carries on with the new one
+    if (result.accessToken) res.cookie(AUTH_COOKIE, result.accessToken, authCookieOptions(7 * DAY_MS));
+    return cookieOnly() ? { ...result, accessToken: undefined } : result;
   }
 
   // POST /api/auth/upload/avatar

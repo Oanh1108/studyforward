@@ -30,6 +30,8 @@ export class AuthService {
   private readonly MAX_ATTEMPTS = 5;
   private readonly BLOCK_TIME_MS = 15 * 60 * 1000; // 15 minutes
   private readonly RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+  /** Most emails kept in the failed-attempts list: a script trying random addresses cannot grow it without limit. */
+  private readonly MAX_TRACKED_EMAILS = 5000;
 
   constructor(
     private usersService: UsersService,
@@ -40,7 +42,7 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const user = await this.usersService.create(dto.name, dto.email, dto.password, dto.goal);
-    const token = this.signToken(user.id, user.email, '1d');
+    const token = this.signToken(user, '1d');
     return {
       accessToken: token,
       user: {
@@ -62,24 +64,21 @@ export class AuthService {
     this.checkRateLimit(normalizedEmail);
 
     const user = await this.usersService.findByEmail(normalizedEmail);
-    // Generic error message to prevent account enumeration
-    if (!user) {
+    // One message for every way a sign-in can fail (no such account, wrong password, an account that only has Google
+    // sign-in), so the answer never tells whether an address has an account. The hint is for the Google case.
+    const failed = () => {
       this.recordFailedAttempt(normalizedEmail);
-      throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
-    }
-
-    // Handle Google/OAuth users who have no password set
-    if (!user.password) {
-      throw new UnauthorizedException(
-        'Tài khoản này đăng nhập qua mạng xã hội. Vui lòng dùng tính năng quên mật khẩu để đặt mật khẩu.',
+      return new UnauthorizedException(
+        'Email hoặc mật khẩu không chính xác. Nếu bạn đăng ký bằng Google, hãy dùng nút đăng nhập bằng Google hoặc "Quên mật khẩu" để đặt mật khẩu.',
       );
-    }
+    };
+    if (!user) throw failed();
+
+    // Google/OAuth users who have no password set cannot sign in with one
+    if (!user.password) throw failed();
 
     const valid = await bcrypt.compare(dto.password, user.password);
-    if (!valid) {
-      this.recordFailedAttempt(normalizedEmail);
-      throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
-    }
+    if (!valid) throw failed();
 
     if (user.isLocked) {
       throw new UnauthorizedException('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.');
@@ -90,7 +89,7 @@ export class AuthService {
 
     // 30 days if rememberMe, else 1 day
     const tokenExpiresIn = dto.rememberMe ? '30d' : '1d';
-    const token = this.signToken(user.id, user.email, tokenExpiresIn);
+    const token = this.signToken(user, tokenExpiresIn);
 
     return {
       accessToken: token,
@@ -146,7 +145,7 @@ export class AuthService {
   }
 
   generateGoogleToken(user: any) {
-    const token = this.signToken(user.id, user.email, '30d');
+    const token = this.signToken(user, '30d');
     return {
       accessToken: token,
       user: {
@@ -220,13 +219,16 @@ export class AuthService {
       throw new NotFoundException('Người dùng không tồn tại');
     }
 
-    // Hash and save new password
+    // Use the token up first, in one conditional step: of two requests sent together with the same link, only the
+    // one that really flips it from unused gets to set the password.
+    const claimed = await this.resetTokenRepo.update({ id: record.id, used: false }, { used: true });
+    if (!claimed.affected) {
+      throw new BadRequestException('Liên kết đặt lại mật khẩu không hợp lệ hoặc đã được sử dụng.');
+    }
+
+    // Hash and save new password (this also signs the account out everywhere)
     const hashed = await bcrypt.hash(dto.newPassword, 10);
     await this.usersService.updatePasswordDirect(user.id, hashed);
-
-    // Mark token as used
-    record.used = true;
-    await this.resetTokenRepo.save(record);
 
     // Invalidate all other pending tokens for this user
     await this.resetTokenRepo.update(
@@ -262,7 +264,12 @@ export class AuthService {
     const hashed = await bcrypt.hash(dto.newPassword, 10);
     await this.usersService.updatePasswordDirect(userId, hashed);
 
-    return { message: 'Đổi mật khẩu thành công.' };
+    // every other device is signed out; this one gets a new token so the person who changed it stays in
+    const fresh = await this.usersService.findById(userId);
+    return {
+      message: 'Đổi mật khẩu thành công.',
+      accessToken: fresh ? this.signToken(fresh, '7d') : undefined,
+    };
   }
 
   // ─── Private Helpers ────────────────────────────────────────────────────────
@@ -285,7 +292,22 @@ export class AuthService {
     }
   }
 
+  /** Drops entries whose block is over; if the list is still full, the oldest entries go. */
+  private pruneFailedAttempts() {
+    if (this.failedAttempts.size < this.MAX_TRACKED_EMAILS) return;
+    const now = Date.now();
+    for (const [email, rec] of this.failedAttempts) {
+      if (rec.blockedUntil && rec.blockedUntil <= now) this.failedAttempts.delete(email);
+    }
+    // a Map keeps insertion order, so the first keys are the oldest
+    for (const email of this.failedAttempts.keys()) {
+      if (this.failedAttempts.size < this.MAX_TRACKED_EMAILS) break;
+      this.failedAttempts.delete(email);
+    }
+  }
+
   private recordFailedAttempt(email: string) {
+    this.pruneFailedAttempts();
     const record = this.failedAttempts.get(email) || { count: 0, blockedUntil: null };
     record.count += 1;
 
@@ -296,8 +318,9 @@ export class AuthService {
     this.failedAttempts.set(email, record);
   }
 
-  private signToken(userId: number, email: string, expiresIn: string = '1d'): string {
-    return this.jwtService.sign({ sub: userId, email }, { expiresIn } as any);
+  /** `tv` is the account's token version: a password change raises it and so cancels every token signed before. */
+  private signToken(user: { id: number; email: string; tokenVersion?: number }, expiresIn: string = '1d'): string {
+    return this.jwtService.sign({ sub: user.id, email: user.email, tv: user.tokenVersion ?? 0 }, { expiresIn } as any);
   }
 
   private async sendPasswordResetEmail(

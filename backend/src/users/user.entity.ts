@@ -37,6 +37,10 @@ export class User {
   @Column({ type: 'boolean', default: false })
   isLocked: boolean;
 
+  /** Raised when the password changes: every login token signed before that stops working. */
+  @Column({ type: 'int', default: 0 })
+  tokenVersion: number;
+
   /** The learner's own choice to stay off the public leaderboard. */
   @Column({ type: 'boolean', default: false })
   hideFromLeaderboard: boolean;

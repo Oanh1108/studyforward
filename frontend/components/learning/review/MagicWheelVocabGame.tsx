@@ -400,7 +400,7 @@ export function MagicWheelVocabGame({
 
     rafId = window.requestAnimationFrame(draw);
     return () => window.cancelAnimationFrame(rafId);
-  }, []);
+  }, [deck.length]);
 
   const handleSpin = useCallback(() => {
     if (spinningRef.current || canGuessLetter || isWordRevealed || finished || !currentItem) return;
@@ -508,7 +508,7 @@ export function MagicWheelVocabGame({
     <div className="relative flex h-dvh w-screen flex-col overflow-hidden select-none bg-[#17060D] text-[#FFFDF9]">
       {/* Gala Stage Background */}
       <img
-        src="/images/wheel-fortune/gala-stage.svg"
+        src="/images/game-covers/magicwheel.jpg"
         alt=""
         className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
       />

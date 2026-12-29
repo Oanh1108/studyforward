@@ -482,7 +482,7 @@ export function MillionaireVocabGame({
 
       {/* Studio Background Layer */}
       <img
-        src="/images/millionaire/studio-bg.svg"
+        src="/images/game-covers/millionaire.jpg"
         alt=""
         className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_42%]"
       />
@@ -504,7 +504,7 @@ export function MillionaireVocabGame({
                 stopVoiceCall();
                 onBackToSetup();
               }}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/25 bg-black/25 text-amber-100 transition-colors hover:bg-black/45"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-amber-100 transition-colors hover:bg-black/35"
               title={t("Quay lại")}
             >
               <ArrowLeft className="h-4 w-4" />
@@ -528,7 +528,7 @@ export function MillionaireVocabGame({
             <button
               type="button"
               onClick={onToggleSound}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/25 bg-black/25 text-amber-100 transition-colors hover:bg-black/45"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-amber-100 transition-colors hover:bg-black/35"
               title={soundEnabled ? t("Tắt âm thanh") : t("Bật âm thanh")}
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-amber-200/50" />}
@@ -652,7 +652,7 @@ export function MillionaireVocabGame({
         </section>
 
         {/* Right Column: Prize Ladder */}
-        <aside className="hidden flex-col justify-center rounded-3xl border border-[#D97706]/40 bg-[#1B070F]/85 p-4 backdrop-blur-md lg:flex">
+        <aside className="hidden h-fit self-center flex-col justify-center rounded-3xl border border-[#D97706]/40 bg-[#1B070F]/85 p-4 backdrop-blur-md lg:flex">
           <p className="mb-3 text-center text-xs font-extrabold uppercase tracking-widest text-amber-300">
             {t("THANG TIỀN THƯỞNG")}
           </p>

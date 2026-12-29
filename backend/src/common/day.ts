@@ -13,3 +13,6 @@ export function weekOf(day: string): string[] {
   const sinceMonday = (new Date(noon).getUTCDay() + 6) % 7;
   return Array.from({ length: 7 }, (_, i) => new Date(noon + (i - sinceMonday) * 86400000).toISOString().slice(0, 10));
 }
+
+/** The first moment of the learners' current calendar day, as a Date. */
+export const startOfDay = (at: number = Date.now()): Date => new Date(`${dayKey(at)}T00:00:00+07:00`);

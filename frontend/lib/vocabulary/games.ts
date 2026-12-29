@@ -131,6 +131,9 @@ export function unavailable(game: GameId, pool: SpacedWordItem[]): string | null
 
 export const sameDay = (iso: string | undefined, now: Date) => !!iso && new Date(iso).toDateString() === now.toDateString();
 
+/** The scheduler's grade for an answer: forgotten 1, partly right ("Khó") 2, right 3. */
+export const ratingOf = (correct: boolean, partial = false): 1 | 2 | 3 => (!correct ? 1 : partial ? 2 : 3);
+
 /** Games that test recall. Typing a word that is on screen only trains the fingers, so it never touches the schedule. */
 export const recordsSchedule = (game: GameId): boolean => game !== 'typing10';
 

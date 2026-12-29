@@ -8,8 +8,8 @@ import { UserActivityLog } from './user-activity-log.entity.js';
 import { CustomVocabulary, CustomWordStatus } from '../vocabulary/custom-vocabulary.entity.js';
 import { UserVocabulary, LearningStatus } from '../vocabulary/user-vocabulary.entity.js';
 import { dayKey, weekOf } from '../common/day.js';
-import { addStudyMinutes, shownHours } from '../common/study-hours.js';
-import { creditStars, streakBonus } from '../companion/companion.logic.js';
+import { shownHours } from '../common/study-hours.js';
+import { creditStudy } from '../common/award-study.js';
 
 export class UpdateUserProfileDto {
   @IsOptional()
@@ -181,8 +181,14 @@ export class UsersService {
     return this.repo.save(user);
   }
 
+  /** Saves a new password and signs out everywhere: tokens signed before this carry the old version. */
   async updatePasswordDirect(userId: number, hashedPassword: string): Promise<void> {
-    await this.repo.update(userId, { password: hashedPassword });
+    await this.repo
+      .createQueryBuilder()
+      .update(User)
+      .set({ password: hashedPassword, tokenVersion: () => '"tokenVersion" + 1' })
+      .where('id = :userId', { userId })
+      .execute();
   }
 
   async linkGoogleAccount(userId: number, googleId: string, avatar?: string): Promise<User> {
@@ -310,50 +316,8 @@ export class UsersService {
   }
 
   async logActivity(userId: number, minutes: number, xp: number = 0, wordsCount: number = 0) {
-    const user = await this.findById(userId);
+    const user = await creditStudy(this.repo, this.activityRepo, userId, { minutes, xp, words: wordsCount });
     if (!user) throw new NotFoundException('Người dùng không tồn tại');
-
-    const todayStr = dayKey();
-    const yesterday = dayKey(Date.now() - 86400000);
-    const firstToday = user.lastActiveDate !== todayStr;
-
-    // Update streak
-    if (!user.lastActiveDate || user.lastActiveDate === '') {
-      user.streakDays = 1;
-    } else if (user.lastActiveDate === yesterday) {
-      user.streakDays = (user.streakDays || 0) + 1;
-    } else if (user.lastActiveDate !== todayStr) {
-      user.streakDays = 1;
-    }
-    user.lastActiveDate = todayStr;
-
-    user.todayMinutes = (user.todayMinutes || 0) + minutes;
-    user.totalHours = addStudyMinutes(user.totalHours, minutes);
-    user.xpPoints = (user.xpPoints || 0) + xp;
-    // Stars to spend on the character and pet: one per few minutes studied, plus a bonus for keeping a streak.
-    creditStars(user, minutes);
-    user.stars = (user.stars || 0) + streakBonus(user.streakDays, firstToday);
-
-    await this.repo.save(user);
-
-    // Record activity log in DB
-    let activity = await this.activityRepo.findOne({
-      where: { userId, date: todayStr },
-    });
-    if (!activity) {
-      activity = this.activityRepo.create({
-        userId,
-        date: todayStr,
-        minutes,
-        xpEarned: xp,
-        wordsLearned: wordsCount,
-      });
-    } else {
-      activity.minutes += minutes;
-      activity.xpEarned += xp;
-      activity.wordsLearned += wordsCount;
-    }
-    await this.activityRepo.save(activity);
 
     return {
       success: true,

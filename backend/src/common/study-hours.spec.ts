@@ -27,7 +27,7 @@ describe('study hours', () => {
   it('counts sixty one-minute reports from practice as one hour', async () => {
     const user = learner();
     const service = Object.create(UsersService.prototype) as any;
-    Object.assign(service, { repo: { save: async () => {} }, activityRepo: logRepo(), findById: async () => user });
+    Object.assign(service, { repo: { findOne: async () => user, save: async () => {} }, activityRepo: logRepo(), findById: async () => user });
     let answer: any;
     for (let i = 0; i < 60; i++) answer = await service.logActivity(1, 1, 2);
     expect(user.totalHours).toBe(1);

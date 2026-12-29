@@ -8,9 +8,7 @@ import { DEFAULT_LESSON_CONTENT } from './lesson-content.js';
 import { UserLessonProgress } from './user-lesson-progress.entity.js';
 import { User } from '../users/user.entity.js';
 import { UserActivityLog } from '../users/user-activity-log.entity.js';
-import { dayKey } from '../common/day.js';
-import { addStudyMinutes } from '../common/study-hours.js';
-import { creditStars, streakBonus } from '../companion/companion.logic.js';
+import { creditStudy } from '../common/award-study.js';
 
 const BASE_LESSONS: Partial<Lesson>[] = [
   {
@@ -434,6 +432,9 @@ export class CoursesService implements OnModuleInit {
   }
 
   async completeLesson(userId: number, lessonId: string, score: number = 100, stars: number = 3) {
+    // the page reports its own result: keep it to what a lesson can give
+    score = Math.min(100, Math.max(0, Math.round(Number(score) || 0)));
+    stars = Math.min(3, Math.max(0, Math.round(Number(stars) || 0)));
     const lesson = await this.lessonRepo.findOne({ where: { id: lessonId } });
     if (!lesson) {
       throw new NotFoundException(`Lesson not found: ${lessonId}`);
@@ -466,60 +467,15 @@ export class CoursesService implements OnModuleInit {
     }
     await this.progressRepo.save(userProgress);
 
-    // Update user stats in database
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    let earnedXp = 0;
-    if (user) {
-      // Award XP once (prevent duplicate exploit)
-      if (isFirstTimeCompleted) {
-        earnedXp = lesson.xpReward || 30;
-        user.xpPoints = (user.xpPoints || 0) + earnedXp;
-      }
-
-      // Add minutes and total hours
-      const studyMins = lesson.durationMin || 10;
-      user.todayMinutes = (user.todayMinutes || 0) + studyMins;
-      user.totalHours = addStudyMinutes(user.totalHours, studyMins);
-
-      // Calculate streak
-      const todayStr = dayKey();
-      const yesterday = dayKey(Date.now() - 86400000);
-      const firstToday = user.lastActiveDate !== todayStr;
-
-      if (!user.lastActiveDate || user.lastActiveDate === '') {
-        user.streakDays = 1;
-      } else if (user.lastActiveDate === yesterday) {
-        user.streakDays = (user.streakDays || 0) + 1;
-      } else if (user.lastActiveDate !== todayStr) {
-        user.streakDays = 1;
-      }
-      user.lastActiveDate = todayStr;
-      // Stars only the first time a lesson is finished: doing the same one again must not be a way to farm them.
-      if (isFirstTimeCompleted) {
-        creditStars(user, studyMins);
-        user.stars = (user.stars || 0) + streakBonus(user.streakDays, firstToday);
-      }
-
-      await this.userRepo.save(user);
-
-      // Record daily activity log
-      let activity = await this.activityRepo.findOne({
-        where: { userId, date: todayStr },
-      });
-      if (!activity) {
-        activity = this.activityRepo.create({
-          userId,
-          date: todayStr,
-          minutes: studyMins,
-          xpEarned: earnedXp,
-          wordsLearned: 0,
-        });
-      } else {
-        activity.minutes += studyMins;
-        activity.xpEarned += earnedXp;
-      }
-      await this.activityRepo.save(activity);
-    }
+    // XP, study time and stars are credited once per lesson: finishing the same lesson again takes no time, so
+    // repeating it cannot be a way to fill the daily goal and unlock the entertainment corner. The streak still counts the day.
+    const earnedXp = isFirstTimeCompleted ? lesson.xpReward || 30 : 0;
+    const studyMins = isFirstTimeCompleted ? lesson.durationMin || 10 : 0;
+    const user = await creditStudy(this.userRepo, this.activityRepo, userId, {
+      minutes: studyMins,
+      xp: earnedXp,
+      stars: isFirstTimeCompleted,
+    });
 
     return {
       success: true,
