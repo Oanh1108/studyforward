@@ -1,6 +1,6 @@
 import { API_BASE } from './apiBase.ts';
 import { getAccessToken } from './authToken.ts';
-const CACHE = 'note-audio';
+const CACHE = 'note-audio-v2';
 
 /** Where a list's file is kept in the browser, so listening again costs nothing. */
 const cacheKey = (words: string[]) => `/note-audio/${encodeURIComponent(words.join('|').toLowerCase()).slice(0, 1500)}`;

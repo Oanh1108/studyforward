@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanItems, readAloud, toWav } from './note-audio.js';
+import { cleanItems, readAloud, script, toWav } from './note-audio.js';
 
 describe('cleanItems', () => {
   it('keeps English words once and drops the rest', () => {
@@ -30,5 +30,18 @@ describe('readAloud', () => {
     expect(await readAloud(['a'], 'key', fetchFn)).toBe(wav.toString('base64'));
     await expect(readAloud(['a'], 'key', vi.fn(async () => ({ ok: false }) as Response))).rejects.toMatchObject({ status: 503 });
     await expect(readAloud(['a'], undefined)).rejects.toMatchObject({ status: 503 });
+  });
+});
+
+describe('script', () => {
+  it('holds only the words, each twice, and no instruction to read out', () => {
+    expect(script(['schedule'])).toBe('schedule.\n\nschedule.');
+    expect(script(['a', 'b'])).toBe('a.\n\na.\n\nb.\n\nb.');
+  });
+  it('sends that script to the voice', async () => {
+    const fetchFn = vi.fn(async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: 'AAAA' } }] } }] }) }) as Response);
+    await readAloud(['schedule'], 'key', fetchFn);
+    const sent = JSON.parse((fetchFn.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(sent.contents[0].parts[0].text).toBe('schedule.\n\nschedule.');
   });
 });
