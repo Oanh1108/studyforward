@@ -10,6 +10,8 @@ export type GameId =
   | 'scramble'
   | 'listen'
   | 'blockblast'
+  | 'synonymlantern'
+  | 'synonymduel'
   | 'multichoice'
   | 'wordrain'
   | 'fishshoot'
@@ -126,6 +128,7 @@ export function unavailable(game: GameId, pool: SpacedWordItem[]): string | null
   if (game === 'blockblast') return need(synonymPairs(pool).length, MIN_PAIRS, 'từ có từ đồng nghĩa');
   if (game === 'scramble' || game === 'savebobi' || game === 'magicwheel') return need(eligible(game, pool).length, 1, 'từ đơn (3–15 chữ cái)');
   if (game === 'listen' || game === 'voiceflash') return need(eligible(game, pool).length, 1, 'từ');
+  if (game === 'synonymlantern' || game === 'synonymduel') return null;
   return need(new Set(pool.map((w) => w.meaning.toLowerCase())).size, 4, 'từ khác nghĩa nhau');
 }
 

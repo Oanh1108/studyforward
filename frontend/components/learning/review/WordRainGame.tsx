@@ -419,9 +419,21 @@ export function WordRainGame({
 
   return (
     <div className={`flex h-dvh w-full flex-col overflow-hidden bg-[#1A0A0E] ${shaking ? "translate-x-1" : ""} transition-transform duration-75`}>
-      {/* 1. Single Unified Tết HUD (h-16) */}
-      <header className="z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[#F59E0B]/15 bg-[#2A0F16]/85 px-3 backdrop-blur-md sm:px-5">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+      {/* 1 & 2. Tết Night Sky Arena with Blended Floating HUD */}
+      <div className="relative min-h-0 flex-1 overflow-hidden select-none bg-[#1A0A0E]">
+        <img
+          src="/images/game-covers/wordrain.jpg"
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#1A0A0E]/55 via-[#1A0A0E]/25 to-[#2C1018]/65"
+        />
+
+        {/* Single Unified Tết HUD blended into night sky */}
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-16 items-center justify-between gap-2 bg-gradient-to-b from-[#1A0A0E]/50 via-[#1A0A0E]/15 to-transparent px-3 sm:px-5">
+          <div className="pointer-events-auto flex min-w-0 items-center gap-2.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)] sm:gap-4">
           {onBackToSetup && (
             <button
               type="button"
@@ -467,7 +479,7 @@ export function WordRainGame({
         </div>
 
         {/* Right Controls */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)] sm:gap-2">
           {/* Mode: Chọn đáp án | Gõ từ */}
           <div className="inline-flex rounded-xl border border-white/10 bg-black/25 p-0.5 text-[11px] font-bold">
             <button
@@ -561,18 +573,6 @@ export function WordRainGame({
           </button>
         </div>
       </header>
-
-      {/* 2. Tết Night Sky Arena (flex-1 min-h-0) */}
-      <div className="relative min-h-0 flex-1 overflow-hidden select-none bg-[#1A0A0E]">
-        <img
-          src="/images/game-covers/wordrain.jpg"
-          alt=""
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#1A0A0E]/55 via-[#1A0A0E]/25 to-[#2C1018]/65"
-        />
         {/* Subtle slanted rain streaks */}
         {RAIN_STREAKS.map((r, i) => (
           <span

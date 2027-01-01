@@ -2,96 +2,39 @@
 
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { shuffle } from "@/lib/shuffle";
-import { Bomb, Lightbulb, Shuffle, Star, Zap } from "lucide-react";
+import { ArrowLeft, Bomb, Flame, Lightbulb, RotateCcw, Shuffle, Trophy, Volume2, VolumeX } from "lucide-react";
 import { SpacedWordItem, analyzeWordStructure } from "@/lib/spacedRepetition";
 import { playEffectSound } from "./shared";
 import { ownId, synonymPairs, type SynonymPair } from "@/lib/vocabulary/games";
+import { BUILTIN_SYNONYM_BANK } from "@/lib/vocabulary/synonymBank";
 
-// ==========================================
-// GAME: SYNONYM BLOCK BLAST (NỔ KHỐI ĐỒNG NGHĨA)
-// ==========================================
-
-// Built-in English & TOEIC Synonym Dictionary for guaranteed high-quality gameplay
-export const TOEIC_SYNONYM_PAIRS: { w1: string; w2: string; meaning: string }[] = [
-  { w1: "opening", w2: "vacancy", meaning: "vị trí trống, việc làm cần tuyển" },
-  { w1: "requirement", w2: "prerequisite", meaning: "điều kiện tiên quyết, yêu cầu" },
-  { w1: "meet", w2: "satisfy", meaning: "thỏa mãn, đáp ứng yêu cầu" },
-  { w1: "qualified", w2: "certified", meaning: "đủ trình độ, có chứng nhận" },
-  { w1: "candidate", w2: "applicant", meaning: "ứng viên xin việc" },
-  { w1: "purchase", w2: "buy", meaning: "mua sắm, mua hàng" },
-  { w1: "commence", w2: "start", meaning: "bắt đầu, khởi đầu" },
-  { w1: "terminate", w2: "end", meaning: "chấm dứt, kết thúc" },
-  { w1: "annual", w2: "yearly", meaning: "hàng năm, thường niên" },
-  { w1: "obtain", w2: "acquire", meaning: "đạt được, thu được" },
-  { w1: "notify", w2: "inform", meaning: "thông báo cho ai đó" },
-  { w1: "permit", w2: "allow", meaning: "cho phép làm gì" },
-  { w1: "finish", w2: "complete", meaning: "hoàn thành, xong" },
-  { w1: "expand", w2: "enlarge", meaning: "mở rộng quy mô" },
-  { w1: "provide", w2: "supply", meaning: "cung cấp, tiếp tế" },
-  { w1: "assist", w2: "help", meaning: "trợ giúp, hỗ trợ" },
-  { w1: "modify", w2: "change", meaning: "thay đổi, chỉnh sửa" },
-  { w1: "revenue", w2: "income", meaning: "doanh thu, thu nhập" },
-  { w1: "client", w2: "customer", meaning: "khách hàng" },
-  { w1: "objective", w2: "goal", meaning: "mục tiêu phấn đấu" },
-  { w1: "evaluate", w2: "assess", meaning: "đánh giá, thẩm định" },
-  { w1: "propose", w2: "suggest", meaning: "đề xuất, gợi ý" },
-  { w1: "reduce", w2: "decrease", meaning: "giảm thiểu, hạ bớt" },
-  { w1: "contract", w2: "agreement", meaning: "hợp đồng, thỏa thuận" },
-  { w1: "policy", w2: "regulation", meaning: "chính sách, quy định" },
-  { w1: "deadline", w2: "due date", meaning: "hạn chót hoàn thành" },
-  { w1: "colleague", w2: "coworker", meaning: "đồng nghiệp công ty" },
-  { w1: "guideline", w2: "instruction", meaning: "hướng dẫn, chỉ dẫn" },
-  { w1: "confirm", w2: "verify", meaning: "xác nhận, kiểm chứng" },
-  { w1: "cancel", w2: "call off", meaning: "hủy bỏ lịch trình" },
-  { w1: "renovate", w2: "repair", meaning: "sửa chữa, tân trang" },
-  { w1: "reimburse", w2: "refund", meaning: "hoàn tiền, bồi hoàn" },
-  { w1: "mandatory", w2: "compulsory", meaning: "bắt buộc, cưỡng chế" },
-  { w1: "exhibit", w2: "display", meaning: "trưng bày, triển lãm" },
-  { w1: "oversee", w2: "supervise", meaning: "giám sát, quản lý" },
-  { w1: "emphasize", w2: "highlight", meaning: "nhấn mạnh, làm nổi bật" },
-  { w1: "achieve", w2: "accomplish", meaning: "đạt được thành tựu" },
-  { w1: "rapid", w2: "fast", meaning: "nhanh chóng, tốc độ" },
-  { w1: "sufficient", w2: "enough", meaning: "đầy đủ, thỏa đáng" },
-  { w1: "opportunity", w2: "chance", meaning: "cơ hội, thời cơ" },
-];
+export const TOEIC_SYNONYM_PAIRS: { w1: string; w2: string; meaning: string }[] =
+  BUILTIN_SYNONYM_BANK.map(({ w1, w2, meaning }) => ({ w1, w2, meaning }));
 
 export interface BlockTile {
   id: string;
   word: string;
   meaning: string;
   groupId: string;
-  /** The learner's word behind this tile, if any. */
   itemId?: string;
   colorIndex: number;
   state: "normal" | "selected" | "blasting" | "hinted";
 }
 
-export const BLOCK_COLORS = [
-  {
-    bg: "from-purple-500 to-indigo-600 border-indigo-700 shadow-purple-500/25",
-    glow: "ring-purple-400 text-white",
-  },
-  {
-    bg: "from-emerald-400 to-teal-600 border-teal-700 shadow-emerald-500/25",
-    glow: "ring-emerald-400 text-white",
-  },
-  {
-    bg: "from-amber-400 to-orange-500 border-orange-700 shadow-amber-500/25",
-    glow: "ring-amber-400 text-white",
-  },
-  {
-    bg: "from-blue-500 to-cyan-600 border-blue-700 shadow-blue-500/25",
-    glow: "ring-blue-400 text-white",
-  },
-  {
-    bg: "from-rose-500 to-pink-600 border-pink-700 shadow-rose-500/25",
-    glow: "ring-rose-400 text-white",
-  },
-];
+interface BlastSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  alpha: number;
+  color: string;
+}
 
 export function SynonymBlockBlastGame({
   wordPool,
   soundEnabled,
+  onToggleSound,
   onSpeech,
   onBackToSetup,
   onWordAnswered,
@@ -99,6 +42,7 @@ export function SynonymBlockBlastGame({
 }: {
   wordPool: SpacedWordItem[];
   soundEnabled: boolean;
+  onToggleSound?: () => void;
   onSpeech: (word: string) => void;
   gameInfo?: { gameName: string; folderName: string; totalWords: number };
   onBackToSetup?: () => void;
@@ -117,28 +61,103 @@ export function SynonymBlockBlastGame({
   const [hintsRemaining, setHintsRemaining] = useState(3);
   const [bombsRemaining, setBombsRemaining] = useState(2);
 
-  // 1. The learner's own synonyms; built-in pairs only when playing with the practice words.
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sparksRef = useRef<BlastSpark[]>([]);
+  const tileRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
   const availableSynonymPairs = useMemo(() => {
     const pairs = synonymPairs(wordPool);
-    if (wordPool.every((w) => ownId(w.id) === null)) {
-      const used = new Set(pairs.flatMap((p) => [p.w1, p.w2]));
+    if (pairs.length < 8 || wordPool.every((w) => ownId(w.id) === null)) {
+      const used = new Set(pairs.flatMap((p) => [p.w1.toLowerCase(), p.w2.toLowerCase()]));
       for (const p of shuffle(TOEIC_SYNONYM_PAIRS)) {
         if (used.has(p.w1) || used.has(p.w2)) continue;
         used.add(p.w1).add(p.w2);
         pairs.push(p);
+        if (pairs.length >= 24) break;
       }
     }
     return shuffle(pairs).slice(0, 24);
   }, [wordPool]);
 
-  const TARGET_PAIRS = Math.min(12, availableSynonymPairs.length); // Complete stage after this many blasts
+  const TARGET_PAIRS = Math.min(12, availableSynonymPairs.length);
 
-  // Queue of remaining synonym pairs to drop into the board
   const pairQueueRef = useRef<SynonymPair[]>([]);
   const blastedRef = useRef(0);
   const missed = useRef(new Set<string>());
 
-  // 2. Initialize Game Board (16 blocks: 8 pairs)
+  // Canvas2D explosion sparks
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    let raf = 0;
+    const draw = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const next: BlastSpark[] = [];
+      for (const s of sparksRef.current) {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.12;
+        s.alpha -= 0.025;
+        if (s.alpha > 0.02) {
+          next.push(s);
+          ctx.save();
+          ctx.globalAlpha = s.alpha;
+          ctx.fillStyle = s.color;
+          ctx.shadowColor = s.color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      sparksRef.current = next;
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+
+  const burstAtTile = (tileId: string) => {
+    const el = tileRefs.current[tileId];
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const colors = ["#FDE047", "#F43F5E", "#FB923C", "#34D399"];
+    for (let i = 0; i < 20; i++) {
+      const a = (Math.PI * 2 * i) / 20 + Math.random() * 0.2;
+      const spd = 2.2 + Math.random() * 5;
+      sparksRef.current.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 1.5,
+        r: 2 + Math.random() * 3,
+        alpha: 1,
+        color: colors[i % colors.length],
+      });
+    }
+  };
+
   const initBoard = useCallback(() => {
     const pairs = shuffle(availableSynonymPairs);
     const initialPairs = pairs.slice(0, 8);
@@ -149,14 +168,13 @@ export function SynonymBlockBlastGame({
     const newTiles: BlockTile[] = [];
     initialPairs.forEach((pair, idx) => {
       const groupId = `grp-${Date.now()}-${idx}-${Math.random()}`;
-
       newTiles.push({
         id: `tile-${groupId}-1`,
         word: pair.w1,
         meaning: pair.meaning,
         groupId,
         itemId: pair.itemId,
-        colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
+        colorIndex: idx % 5,
         state: "normal",
       });
       newTiles.push({
@@ -165,12 +183,11 @@ export function SynonymBlockBlastGame({
         meaning: pair.meaning,
         groupId,
         itemId: pair.itemId,
-        colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
+        colorIndex: idx % 5,
         state: "normal",
       });
     });
 
-    // Shuffle the 16 blocks on the board
     setBlocks([...newTiles].sort(() => Math.random() - 0.5));
     setSelectedBlockId(null);
     setScore(0);
@@ -188,7 +205,6 @@ export function SynonymBlockBlastGame({
     initBoard();
   }, [initBoard]);
 
-  // 3. Handle Tile Click / Selection
   const handleBlockClick = (clickedBlock: BlockTile, chosenId: string | null = selectedBlockId, byBomb = false) => {
     if (clickedBlock.state === "blasting" || isGameOver) return;
 
@@ -196,31 +212,29 @@ export function SynonymBlockBlastGame({
     onSpeech(clickedBlock.word);
     setActiveTooltip({ word: clickedBlock.word, meaning: clickedBlock.meaning });
 
-    // If no block currently selected, select this one
     if (!chosenId) {
       setSelectedBlockId(clickedBlock.id);
       setBlocks((prev) =>
-        prev.map((b) => (b.id === clickedBlock.id ? { ...b, state: "selected" } : b))
+        prev.map((b) => (b.id === clickedBlock.id ? { ...b, state: "selected" } : b)),
       );
       return;
     }
 
-    // If clicking same block, deselect
     if (chosenId === clickedBlock.id) {
       setSelectedBlockId(null);
       setBlocks((prev) =>
-        prev.map((b) => (b.id === clickedBlock.id ? { ...b, state: "normal" } : b))
+        prev.map((b) => (b.id === clickedBlock.id ? { ...b, state: "normal" } : b)),
       );
       return;
     }
 
-    // Two blocks chosen! Check if they are synonyms (same groupId)
     const firstBlock = blocks.find((b) => b.id === chosenId);
     if (!firstBlock) return;
 
     if (firstBlock.groupId === clickedBlock.groupId) {
-      // 💥 MATCH! BLOCK BLAST!
       playEffectSound("correct", soundEnabled);
+      burstAtTile(firstBlock.id);
+      burstAtTile(clickedBlock.id);
 
       const newCombo = combo + 1;
       setCombo(newCombo);
@@ -234,107 +248,96 @@ export function SynonymBlockBlastGame({
       const matchedItem = wordPool.find((w) => w.id === firstBlock.itemId);
       if (matchedItem && !byBomb) onWordAnswered?.(matchedItem, !missed.current.has(matchedItem.id));
 
-      // Announce Combo
       if (newCombo >= 4) {
-        setComboBanner(`💎 MEGA BLAST x${newCombo}! +${points} pts`);
+        setComboBanner(`💎 MEGA BLAST x${newCombo}! +${points} XP`);
       } else if (newCombo >= 2) {
-        setComboBanner(`🔥 COMBO BLAST x${newCombo}! +${points} pts`);
+        setComboBanner(`🔥 COMBO x${newCombo}! +${points} XP`);
       } else {
-        setComboBanner(`💥 BLAST! +${points} pts`);
+        setComboBanner(`💥 BLAST! +${points} XP`);
       }
-      setTimeout(() => setComboBanner(null), 1400);
+      setTimeout(() => setComboBanner(null), 1300);
 
-      // Play blasting animation
       setBlocks((prev) =>
         prev.map((b) =>
           b.id === firstBlock.id || b.id === clickedBlock.id
             ? { ...b, state: "blasting" }
-            : b
-        )
+            : b,
+        ),
       );
       setSelectedBlockId(null);
 
-      // Pronounce synonym word
       setTimeout(() => {
         onSpeech(clickedBlock.word);
       }, 350);
 
-      // Replenish new pair after blast animation
       setTimeout(() => {
         blastedRef.current += 1;
-        if (blastedRef.current >= TARGET_PAIRS) {
-          setIsGameOver(true);
-          playEffectSound("victory", soundEnabled);
-          onGameComplete?.();
-          return;
-        }
-
-        // Every pair is shown once: when none are left the board just empties.
-        const nextPair = pairQueueRef.current.shift();
-        if (!nextPair) {
-          setBlocks((prev) => prev.filter((b) => b.id !== firstBlock.id && b.id !== clickedBlock.id));
-          return;
-        }
-
-        const newGroupId = `grp-rep-${Date.now()}-${Math.random()}`;
-
-        const newTileA: BlockTile = {
-          id: `tile-${newGroupId}-A`,
-          word: nextPair.w1,
-          meaning: nextPair.meaning,
-          groupId: newGroupId,
-          itemId: nextPair.itemId,
-          colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
-          state: "normal",
-        };
-        const newTileB: BlockTile = {
-          id: `tile-${newGroupId}-B`,
-          word: nextPair.w2,
-          meaning: nextPair.meaning,
-          itemId: nextPair.itemId,
-          groupId: newGroupId,
-          colorIndex: Math.floor(Math.random() * BLOCK_COLORS.length),
-          state: "normal",
-        };
+        const done = blastedRef.current >= TARGET_PAIRS;
 
         setBlocks((prev) => {
-          const filtered = prev.filter(
-            (b) => b.id !== firstBlock.id && b.id !== clickedBlock.id
+          const remaining = prev.filter(
+            (b) => b.id !== firstBlock.id && b.id !== clickedBlock.id,
           );
-          // Drop into board at random positions
-          const updated = [...filtered];
-          const insertIdx1 = Math.floor(Math.random() * (updated.length + 1));
-          updated.splice(insertIdx1, 0, newTileA);
-          const insertIdx2 = Math.floor(Math.random() * (updated.length + 1));
-          updated.splice(insertIdx2, 0, newTileB);
-          return updated;
+          if (done) return remaining;
+
+          const nextPair = pairQueueRef.current.shift();
+          if (nextPair) {
+            const newGroupId = `grp-${Date.now()}-${Math.random()}`;
+            const b1: BlockTile = {
+              id: `tile-${newGroupId}-1`,
+              word: nextPair.w1,
+              meaning: nextPair.meaning,
+              groupId: newGroupId,
+              itemId: nextPair.itemId,
+              colorIndex: Math.floor(Math.random() * 5),
+              state: "normal",
+            };
+            const b2: BlockTile = {
+              id: `tile-${newGroupId}-2`,
+              word: nextPair.w2,
+              meaning: nextPair.meaning,
+              groupId: newGroupId,
+              itemId: nextPair.itemId,
+              colorIndex: Math.floor(Math.random() * 5),
+              state: "normal",
+            };
+            const combined = [...remaining];
+            combined.splice(Math.floor(Math.random() * (combined.length + 1)), 0, b1);
+            combined.splice(Math.floor(Math.random() * (combined.length + 1)), 0, b2);
+            return combined;
+          }
+          return remaining;
         });
-      }, 400);
+
+        if (done) {
+          setIsGameOver(true);
+          onGameComplete?.();
+        }
+      }, 280);
     } else {
-      // ❌ WRONG! Not a synonym pair
-      for (const id of [firstBlock.itemId, clickedBlock.itemId]) if (id) missed.current.add(id);
       playEffectSound("wrong", soundEnabled);
       setCombo(0);
-
-      // Shake animation
-      setBlocks((prev) =>
-        prev.map((b) =>
-          b.id === firstBlock.id || b.id === clickedBlock.id
-            ? { ...b, state: "normal" }
-            : b
-        )
-      );
       setSelectedBlockId(null);
+
+      const firstItem = wordPool.find((w) => w.id === firstBlock.itemId);
+      const secondItem = wordPool.find((w) => w.id === clickedBlock.itemId);
+      if (firstItem) missed.current.add(firstItem.id);
+      if (secondItem) missed.current.add(secondItem.id);
+
+      const wClean = analyzeWordStructure(clickedBlock.word).cleanForSpeech;
+      setActiveTooltip({
+        word: `${firstBlock.word} ≠ ${wClean}`,
+        meaning: "Không đồng nghĩa! Chọn cặp khác nhé.",
+      });
+      setBlocks((prev) => prev.map((b) => ({ ...b, state: "normal" })));
     }
   };
 
-  // Booster: 💡 Gợi ý 1 cặp từ
   const handleUseHint = () => {
     if (hintsRemaining <= 0 || isGameOver) return;
     playEffectSound("click", soundEnabled);
     setHintsRemaining((h) => h - 1);
 
-    // Find any existing group with 2 blocks on the board
     const groupMap = new Map<string, BlockTile[]>();
     blocks.forEach((b) => {
       const arr = groupMap.get(b.groupId) || [];
@@ -345,25 +348,23 @@ export function SynonymBlockBlastGame({
     const matchingGroup = Array.from(groupMap.values()).find((arr) => arr.length >= 2);
     if (matchingGroup) {
       const [b1, b2] = matchingGroup;
-      if (b1.itemId) missed.current.add(b1.itemId);
       setBlocks((prev) =>
         prev.map((b) =>
-          b.id === b1.id || b.id === b2.id ? { ...b, state: "hinted" } : b
-        )
+          b.id === b1.id || b.id === b2.id ? { ...b, state: "hinted" } : b,
+        ),
       );
       setActiveTooltip({
         word: `${b1.word} = ${b2.word}`,
-        meaning: `Cặp từ đồng nghĩa: ${b1.meaning}`,
+        meaning: `Cặp đồng nghĩa: ${b1.meaning}`,
       });
       setTimeout(() => {
         setBlocks((prev) =>
-          prev.map((b) => (b.state === "hinted" ? { ...b, state: "normal" } : b))
+          prev.map((b) => (b.state === "hinted" ? { ...b, state: "normal" } : b)),
         );
-      }, 2500);
+      }, 2400);
     }
   };
 
-  // Booster: 💣 Bom nổ ngẫu nhiên 1 cặp
   const handleUseBomb = () => {
     if (bombsRemaining <= 0 || isGameOver) return;
     playEffectSound("click", soundEnabled);
@@ -383,146 +384,187 @@ export function SynonymBlockBlastGame({
     }
   };
 
-  // Booster: 🔄 Đảo khối trên bảng
   const handleShuffleBoard = () => {
     playEffectSound("click", soundEnabled);
     setSelectedBlockId(null);
     setBlocks((prev) => [...prev].sort(() => Math.random() - 0.5));
   };
 
-  // Victory Game Over Screen
-  if (isGameOver) {
-    return (
-      <div
-        className="w-full max-w-xl mx-auto p-6 sm:p-8 rounded-3xl border shadow-2xl text-center space-y-6 animate-fade-up my-auto"
-        style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
-      >
-        <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-amber-400 to-purple-600 text-white flex items-center justify-center text-4xl mx-auto shadow-lg shadow-purple-500/30 animate-bounce">
-          💥
-        </div>
-        <div className="space-y-1.5">
-          <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500">
-            CHIẾN THẮNG BLOCK BLAST!
-          </h2>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-            Bạn đã nổ tung {blastedPairsCount} cặp từ đồng nghĩa với chuỗi combo cực đỉnh!
-          </p>
-        </div>
+  return (
+    <div className="relative flex h-dvh w-screen flex-col justify-between overflow-hidden bg-[#1D0B0F] text-[#FFFDF9] select-none">
+      {/* Full-bleed Background */}
+      <img
+        src="/images/game-covers/blockblast.jpg"
+        alt=""
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-[#1A0A0E]/60 via-[#1A0A0E]/35 to-[#1A0A0E]/75" />
+      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-30 h-full w-full" />
 
-        <div className={`grid-cols-2 grid gap-3 p-4 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border)]`}>
-          <div className="flex flex-col items-center">
-            <span className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400">{score}</span>
-            <span className="text-[11px] font-bold text-[var(--text-muted)]">Điểm số</span>
-          </div>
-          <div className="flex flex-col items-center">
-            <span className="text-xl sm:text-2xl font-black text-amber-500">🔥 x{maxCombo}</span>
-            <span className="text-[11px] font-bold text-[var(--text-muted)]">Combo cao nhất</span>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-          <button
-            type="button"
-            onClick={initBoard}
-            className="w-full sm:flex-1 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 hover:scale-102 active:scale-98"
-          >
-            <span>🔄</span>
-            <span>Chơi vòng mới</span>
-          </button>
+      {/* Top Blended HUD */}
+      <header className="relative z-20 flex items-center justify-between bg-gradient-to-b from-[#1A0A0E]/45 via-[#1A0A0E]/15 to-transparent px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
           {onBackToSetup && (
             <button
               type="button"
               onClick={onBackToSetup}
-              className="w-full sm:flex-1 py-3.5 rounded-xl border hover:bg-[var(--bg-muted)] text-[var(--text-secondary)] font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2"
-              style={{ borderColor: "var(--border)" }}
+              aria-label="Quay lại"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-amber-100 hover:bg-white/10"
             >
-              <span>⚙️</span>
-              <span>Đổi trò chơi</span>
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          )}
+          <span className="font-mono text-xs font-extrabold text-[#FDE047] tabular-nums sm:text-sm">
+            {score} XP
+          </span>
+          {combo >= 2 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-xs font-extrabold text-[#FDE047]">
+              <Flame className="h-3.5 w-3.5" /> {combo}x
+            </span>
+          )}
+          <span className="font-mono text-xs font-bold text-amber-100/85 tabular-nums">
+            {blastedPairsCount}/{TARGET_PAIRS}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+          <button
+            type="button"
+            onClick={handleUseHint}
+            disabled={hintsRemaining <= 0 || isGameOver}
+            title={`Gợi ý (${hintsRemaining})`}
+            className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border-0 bg-transparent px-2.5 text-xs font-bold text-amber-300 hover:bg-white/10 disabled:opacity-40"
+          >
+            <Lightbulb className="h-4 w-4" />
+            <span className="tabular-nums">{hintsRemaining}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleUseBomb}
+            disabled={bombsRemaining <= 0 || isGameOver}
+            title={`Bom nổ cặp (${bombsRemaining})`}
+            className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border-0 bg-transparent px-2.5 text-xs font-bold text-rose-300 hover:bg-white/10 disabled:opacity-40"
+          >
+            <Bomb className="h-4 w-4" />
+            <span className="tabular-nums">{bombsRemaining}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleShuffleBoard}
+            title="Đảo bảng"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-amber-100 hover:bg-white/10"
+          >
+            <Shuffle className="h-4 w-4" />
+          </button>
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-label="Âm thanh"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-amber-100 hover:bg-white/10"
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-white/45" />}
             </button>
           )}
         </div>
-      </div>
-    );
-  }
+      </header>
 
-  return (
-    <div className="relative w-full max-w-4xl mx-auto space-y-4 overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)] p-4 shadow-sm select-none sm:p-6 animate-fade-up">
-      {/* Progress, score and combo */}
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded-full bg-[var(--bg-subtle)] px-4 py-2 text-sm font-bold text-[var(--text-primary)]">
-          Đã ghép <strong className="text-[var(--brand-text)] tabular-nums">{blastedPairsCount}/{TARGET_PAIRS}</strong>
-        </span>
-        <div aria-hidden="true" className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-[var(--bg-muted)] sm:max-w-56">
-          <div className="h-full rounded-full bg-[var(--brand)] transition-all duration-300" style={{ width: `${Math.min(100, (blastedPairsCount / TARGET_PAIRS) * 100)}%` }} />
-        </div>
-        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-4 py-2 text-sm font-bold tabular-nums text-[var(--text-primary)]">
-          <Star className="h-4 w-4" aria-hidden="true" /> Điểm: {score}
-        </span>
-        {combo > 1 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 px-4 py-2 text-sm font-bold text-orange-700 dark:text-orange-300">
-            <Zap className="h-4 w-4" aria-hidden="true" /> Combo x{combo}
-          </span>
-        )}
-      </div>
-
-      {/* Meaning of the tapped word */}
-      <div aria-live="polite" className="flex min-h-16 flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
-        {activeTooltip ? (
-          <p className="flex flex-wrap items-center gap-3">
-            <span className="rounded-xl bg-[var(--brand)] px-3 py-1.5 text-sm font-black capitalize text-[var(--text-inverse)]">{activeTooltip.word}</span>
-            <span className="text-base font-bold text-[var(--text-primary)]">{activeTooltip.meaning}</span>
-          </p>
-        ) : (
-          <p className="text-sm text-[var(--text-muted)]">Bấm vào một khối để nghe phát âm và xem nghĩa</p>
-        )}
-        <p className="text-sm font-semibold text-[var(--text-secondary)]">Chọn 2 từ đồng nghĩa để phá khối</p>
-      </div>
-
-      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${blocks.length > 16 ? "lg:grid-cols-6" : ""}`}>
-        {blocks.map((b) => {
-          const isSelected = selectedBlockId === b.id;
-          const isBlasting = b.state === "blasting";
-          const isHinted = b.state === "hinted";
-
-          return (
-            <button
-              key={b.id}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => handleBlockClick(b)}
-              className={`relative flex min-h-20 items-center justify-center rounded-2xl border-2 p-2 text-center transition-all duration-150 cursor-pointer ${blocks.length > 16 ? "sm:min-h-20" : "sm:min-h-28"} ${
-                isBlasting
-                  ? "border-emerald-500 bg-emerald-500/20 text-emerald-700 motion-safe:animate-ping dark:text-emerald-200"
-                  : isSelected
-                  ? "border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand-text)] ring-4 ring-[var(--brand)]/20"
-                  : isHinted
-                  ? "border-dashed border-amber-500 bg-amber-500/15 text-amber-800 motion-safe:animate-pulse dark:text-amber-200"
-                  : "border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs hover:border-[var(--brand)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-95"
-              }`}
-              title={`Bấm để chọn: "${b.word}"`}
-            >
-              <span className="line-clamp-2 text-base font-black capitalize sm:text-lg">{b.word}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Power-ups */}
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={handleUseHint} disabled={hintsRemaining <= 0 || isGameOver} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer" title="Soi sáng 1 cặp từ đồng nghĩa trên bảng">
-          <Lightbulb className="h-4 w-4" aria-hidden="true" /> Gợi ý <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs font-black text-[var(--brand-text)]">{hintsRemaining}</span>
-        </button>
-        <button type="button" onClick={handleUseBomb} disabled={bombsRemaining <= 0 || isGameOver} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer" title="Tự động phá 1 cặp từ đồng nghĩa">
-          <Bomb className="h-4 w-4" aria-hidden="true" /> Bom nổ <span className="rounded-full bg-[var(--brand-light)] px-2 py-0.5 text-xs font-black text-[var(--brand-text)]">{bombsRemaining}</span>
-        </button>
-        <button type="button" onClick={handleShuffleBoard} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--text-primary)] hover:border-[var(--brand)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer" title="Xáo trộn lại vị trí các khối">
-          <Shuffle className="h-4 w-4" aria-hidden="true" /> Đảo bảng
-        </button>
-      </div>
-
+      {/* Combo Toast */}
       {comboBanner && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center bg-[var(--brand)] py-5 text-lg font-black tracking-wide text-[var(--text-inverse)]">
+        <div className="pointer-events-none absolute left-1/2 top-16 z-30 -translate-x-1/2 rounded-full border border-[#FDE047] bg-[#580C20]/90 px-4 py-1 text-xs font-extrabold text-[#FDE047] shadow-lg backdrop-blur-md">
           {comboBanner}
+        </div>
+      )}
+
+      {/* Centered 4x4 Synonym Block Grid */}
+      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-4">
+        <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3.5">
+          {blocks.map((b) => {
+            const isSelected = selectedBlockId === b.id;
+            const isBlasting = b.state === "blasting";
+            const isHinted = b.state === "hinted";
+
+            return (
+              <button
+                key={b.id}
+                ref={(el) => {
+                  tileRefs.current[b.id] = el;
+                }}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => handleBlockClick(b)}
+                className={`relative flex min-h-[74px] cursor-pointer items-center justify-center rounded-2xl border-2 px-3 py-2 text-center transition-all duration-150 sm:min-h-[86px] ${
+                  isBlasting
+                    ? "scale-110 border-emerald-400 bg-emerald-500/30 text-emerald-100 opacity-0"
+                    : isSelected
+                      ? "-translate-y-1 scale-[1.03] border-[#FDE047] bg-gradient-to-b from-[#9F1239] to-[#580C20] text-[#FFFDF9] ring-4 ring-[#FDE047]/35 shadow-xl"
+                      : isHinted
+                        ? "border-emerald-300 bg-gradient-to-b from-amber-200 to-amber-300 text-[#2A1519] ring-4 ring-emerald-400/40 animate-pulse"
+                        : "border-[#D4B07F] bg-gradient-to-b from-[#FFFDF9] to-[#F5EBDF] text-[#2A1519] shadow-[0_5px_0_#9E7E57,0_12px_24px_rgba(0,0,0,0.4)] hover:-translate-y-0.5 hover:border-[#FDE047]"
+                }`}
+              >
+                <span className="line-clamp-2 text-sm font-extrabold capitalize sm:text-base">{b.word}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bottom Compact Meaning Bar */}
+      <div className="relative z-20 mx-auto mb-4 w-[calc(100%-2rem)] max-w-[660px]">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#D4B07F] bg-gradient-to-b from-[#FFFDF9] to-[#F5EBDF] px-5 py-3 text-[#2A1519] shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+          {activeTooltip ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="shrink-0 rounded-lg bg-[#9F1239] px-2.5 py-0.5 text-xs font-extrabold capitalize text-white">
+                {activeTooltip.word}
+              </span>
+              <span className="truncate text-sm font-bold">{activeTooltip.meaning}</span>
+            </div>
+          ) : (
+            <p className="text-xs font-bold text-[#6E5659] sm:text-sm">
+              Chọn 2 khối từ đồng nghĩa để nổ cặp và nghe phát âm.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Victory Modal */}
+      {isGameOver && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl border-2 border-[#D4B07F] bg-gradient-to-b from-[#FFFDF9] to-[#FAF5F0] p-6 text-center text-[#2A1519] shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#9F1239] text-[#FDE047] shadow-md">
+              <Trophy className="h-7 w-7" />
+            </div>
+            <h2 className="mt-3 font-serif text-2xl font-extrabold">Chiến thắng Nổ khối!</h2>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-[#E0CDB8] bg-white p-3">
+                <p className="text-[10px] font-bold uppercase text-[#6E5659]">Điểm</p>
+                <p className="mt-0.5 text-lg font-black text-[#9F1239] tabular-nums">{score}</p>
+              </div>
+              <div className="rounded-2xl border border-[#E0CDB8] bg-white p-3">
+                <p className="text-[10px] font-bold uppercase text-[#6E5659]">Combo cao nhất</p>
+                <p className="mt-0.5 text-lg font-black text-[#D97706] tabular-nums">{maxCombo}x</p>
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2.5">
+              {onBackToSetup && (
+                <button
+                  type="button"
+                  onClick={onBackToSetup}
+                  className="h-11 flex-1 cursor-pointer rounded-xl border border-[#D4B07F] bg-white px-4 text-sm font-bold text-[#2A1519] hover:bg-amber-50"
+                >
+                  Đổi trò chơi
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={initBoard}
+                className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#9F1239] px-4 text-sm font-bold text-white hover:bg-[#580C20]"
+              >
+                <RotateCcw className="h-4 w-4" /> Chơi lại
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

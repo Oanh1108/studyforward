@@ -18,6 +18,7 @@ import { shuffle } from "@/lib/shuffle";
 import { useT } from "@/lib/i18n/useT";
 
 type Phase = "tower" | "boss";
+type SkillKey = "Trảm" | "Hỏa Bút" | "Quang Ấn" | "Phong Ấn";
 
 interface QuestionItem {
   item: SpacedWordItem;
@@ -27,13 +28,54 @@ interface QuestionItem {
   options: string[];
 }
 
+interface VfxParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  alpha: number;
+  decay: number;
+  color: string;
+}
+
+interface ShockwaveRing {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  alpha: number;
+  color: string;
+  lineWidth: number;
+}
+
+interface ActiveSkillVfx {
+  kind: SkillKey | "BossOrb";
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  progress: number;
+  speed: number;
+  color: string;
+  onImpact?: () => void;
+  impacted?: boolean;
+}
+
 const TOWER_FLOORS = 8;
 const MAX_HEARTS = 3;
 const BOSS_MAX_HP = 1000;
 const HERO_MAX_HP = 100;
-const BOSS_SKILLS = ["Trảm", "Hỏa Bút", "Quang Ấn", "Phong Ấn"] as const;
+const BOSS_SKILLS: readonly SkillKey[] = ["Trảm", "Hỏa Bút", "Quang Ấn", "Phong Ấn"];
 
-function playTowerAudio(kind: "right" | "slash" | "wrong" | "victory") {
+const SKILL_COLORS: Record<SkillKey, string> = {
+  Trảm: "#34d399",
+  "Hỏa Bút": "#f97316",
+  "Quang Ấn": "#f59e0b",
+  "Phong Ấn": "#e11d48",
+};
+
+function playTowerAudio(kind: "right" | "slash" | "boom" | "hurt" | "wrong" | "victory") {
   try {
     const AudioCtx =
       window.AudioContext ||
@@ -58,24 +100,35 @@ function playTowerAudio(kind: "right" | "slash" | "wrong" | "victory") {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(680, now);
-      osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+      osc.frequency.setValueAtTime(820, now);
+      osc.frequency.exponentialRampToValueAtTime(170, now + 0.14);
       g.gain.setValueAtTime(0.11, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
       osc.connect(g).connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.16);
-    } else if (kind === "wrong") {
+    } else if (kind === "boom") {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.32);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    } else if (kind === "hurt" || kind === "wrong") {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(150, now);
-      osc.frequency.linearRampToValueAtTime(95, now + 0.18);
-      g.gain.setValueAtTime(0.09, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.frequency.setValueAtTime(kind === "hurt" ? 190 : 150, now);
+      osc.frequency.linearRampToValueAtTime(75, now + 0.22);
+      g.gain.setValueAtTime(0.12, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
       osc.connect(g).connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.21);
+      osc.stop(now + 0.25);
     } else {
       [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
         const osc = ctx.createOscillator();
@@ -144,11 +197,11 @@ export function VocabTowerGame({
   const [bossBanner, setBossBanner] = useState(false);
 
   // Combat animation states
-  const [heroAttack, setHeroAttack] = useState(false);
-  const [bossAttack, setBossAttack] = useState(false);
+  const [heroLunge, setHeroLunge] = useState(false);
+  const [bossLunge, setBossLunge] = useState(false);
   const [bossHitFlash, setBossHitFlash] = useState(false);
+  const [heroHitFlash, setHeroHitFlash] = useState(false);
   const [heroRedFlash, setHeroRedFlash] = useState(false);
-  const [showSlashArc, setShowSlashArc] = useState(false);
   const [screenShake, setScreenShake] = useState(false);
   const [damagePopup, setDamagePopup] = useState<{
     side: "boss" | "hero";
@@ -159,6 +212,12 @@ export function VocabTowerGame({
   const [outcome, setOutcome] = useState<"won" | "lost" | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const heroSpriteRef = useRef<HTMLDivElement>(null);
+  const bossSpriteRef = useRef<HTMLDivElement>(null);
+  const vfxParticlesRef = useRef<VfxParticle[]>([]);
+  const shockwavesRef = useRef<ShockwaveRing[]>([]);
+  const activeSkillsRef = useRef<ActiveSkillVfx[]>([]);
+
   const phaseRef = useRef<Phase>(phase);
   useEffect(() => {
     phaseRef.current = phase;
@@ -209,16 +268,48 @@ export function VocabTowerGame({
     setSelectedOpt(null);
     setOutcome(null);
     setBossBanner(false);
+    vfxParticlesRef.current = [];
+    shockwavesRef.current = [];
+    activeSkillsRef.current = [];
   }, [wordPool]);
 
   const retryBossOnly = useCallback(() => {
     setOutcome(null);
     setHearts(MAX_HEARTS);
     setBossTurn(0);
+    vfxParticlesRef.current = [];
+    shockwavesRef.current = [];
+    activeSkillsRef.current = [];
     enterBossPhase();
   }, [enterBossPhase]);
 
-  // Ambient Canvas Particles: gold dust in tower, blossom petals + sparks in boss
+  const burstParticles = useCallback((x: number, y: number, colors: string[], count = 30) => {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 2.4 + Math.random() * 6.5;
+      vfxParticlesRef.current.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 2.2 + Math.random() * 3.8,
+        alpha: 1,
+        decay: 0.022 + Math.random() * 0.018,
+        color: colors[i % colors.length],
+      });
+    }
+    shockwavesRef.current.push({
+      x,
+      y,
+      r: 14,
+      maxR: 120,
+      alpha: 0.95,
+      color: colors[0],
+      lineWidth: 4,
+    });
+  }, []);
+
+  // Continuous Canvas2D VFX: Ambient dust/petals + Spirit/Shadow foot aura + Skill projectiles + Shockwaves
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -234,7 +325,7 @@ export function VocabTowerGame({
     resize();
     window.addEventListener("resize", resize);
 
-    const particles = Array.from({ length: 34 }, (_, i) => ({
+    const ambient = Array.from({ length: 34 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
       r: 2 + (i % 4) * 1.1,
@@ -247,6 +338,7 @@ export function VocabTowerGame({
     let raf = 0;
     const draw = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const rect = canvas.getBoundingClientRect();
       const w = canvas.width / dpr;
       const h = canvas.height / dpr;
       ctx.save();
@@ -254,7 +346,9 @@ export function VocabTowerGame({
       ctx.clearRect(0, 0, w, h);
 
       const isBoss = phaseRef.current === "boss";
-      for (const p of particles) {
+
+      // 1. Ambient dust / petals
+      for (const p of ambient) {
         if (isBoss) {
           p.x -= p.vx * 1.8;
           p.y += Math.abs(p.vy) * 1.6;
@@ -272,18 +366,201 @@ export function VocabTowerGame({
         ctx.translate(p.x * w, p.y * h);
         ctx.rotate(p.rot);
         if (isBoss && p.pink) {
-          ctx.fillStyle = "rgba(253, 164, 175, 0.72)";
+          ctx.fillStyle = "rgba(253, 164, 175, 0.65)";
           ctx.beginPath();
           ctx.ellipse(0, 0, p.r * 1.5, p.r * 0.85, 0, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = isBoss ? "rgba(252, 211, 77, 0.65)" : "rgba(253, 224, 71, 0.48)";
+          ctx.fillStyle = isBoss ? "rgba(252, 211, 77, 0.55)" : "rgba(253, 224, 71, 0.45)";
           ctx.beginPath();
           ctx.arc(0, 0, p.r * 0.85, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
+
+      // 2. Rising spirit qi (Hero) & shadow qi (Boss) from characters' feet
+      if (isBoss) {
+        const heroEl = heroSpriteRef.current;
+        if (heroEl && Math.random() < 0.45) {
+          const hr = heroEl.getBoundingClientRect();
+          const fx = hr.left - rect.left + hr.width * (0.28 + Math.random() * 0.44);
+          const fy = hr.bottom - rect.top - 10;
+          vfxParticlesRef.current.push({
+            x: fx,
+            y: fy,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: -(1.0 + Math.random() * 1.5),
+            r: 1.8 + Math.random() * 2.4,
+            alpha: 0.85,
+            decay: 0.016,
+            color: Math.random() < 0.65 ? "#6ee7b7" : "#fde047",
+          });
+        }
+        const bossEl = bossSpriteRef.current;
+        if (bossEl && Math.random() < 0.5) {
+          const br = bossEl.getBoundingClientRect();
+          const fx = br.left - rect.left + br.width * (0.26 + Math.random() * 0.48);
+          const fy = br.bottom - rect.top - 10;
+          vfxParticlesRef.current.push({
+            x: fx,
+            y: fy,
+            vx: (Math.random() - 0.5) * 0.7,
+            vy: -(1.1 + Math.random() * 1.7),
+            r: 2 + Math.random() * 2.6,
+            alpha: 0.85,
+            decay: 0.016,
+            color: Math.random() < 0.6 ? "#f43f5e" : "#fb923c",
+          });
+        }
+      }
+
+      // 3. Active Combat Skill Projectiles
+      const nextSkills: ActiveSkillVfx[] = [];
+      for (const sk of activeSkillsRef.current) {
+        sk.progress = Math.min(1, sk.progress + sk.speed);
+        const cx = sk.sx + (sk.tx - sk.sx) * sk.progress;
+        const cy = sk.sy + (sk.ty - sk.sy) * sk.progress;
+
+        ctx.save();
+        if (sk.kind === "Trảm") {
+          // Crescent emerald-gold sword qi arc
+          ctx.translate(cx, cy);
+          ctx.shadowColor = "#34d399";
+          ctx.shadowBlur = 22;
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 7;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(-18, 0, 44, -Math.PI * 0.36, Math.PI * 0.36);
+          ctx.stroke();
+          ctx.strokeStyle = "#6ee7b7";
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(-14, 0, 38, -Math.PI * 0.32, Math.PI * 0.32);
+          ctx.stroke();
+        } else if (sk.kind === "Hỏa Bút") {
+          // Blazing fireball with ember trail
+          vfxParticlesRef.current.push({
+            x: cx + (Math.random() - 0.5) * 14,
+            y: cy + (Math.random() - 0.5) * 14,
+            vx: -1.5 - Math.random() * 2,
+            vy: (Math.random() - 0.5) * 1.5,
+            r: 3 + Math.random() * 4,
+            alpha: 0.95,
+            decay: 0.04,
+            color: Math.random() < 0.5 ? "#f97316" : "#fde047",
+          });
+          const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 26);
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.35, "#fde047");
+          grad.addColorStop(0.75, "#f97316");
+          grad.addColorStop(1, "rgba(249, 115, 22, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (sk.kind === "Quang Ấn") {
+          // Giant golden beam descending straight from the moon onto Boss's head
+          const beamTop = 0;
+          const beamH = sk.ty * Math.min(1, sk.progress * 1.6);
+          const beamW = 54 * (1 - sk.progress * 0.25);
+          const grad = ctx.createLinearGradient(sk.tx - beamW, 0, sk.tx + beamW, 0);
+          grad.addColorStop(0, "rgba(245, 158, 11, 0)");
+          grad.addColorStop(0.35, "rgba(253, 224, 71, 0.75)");
+          grad.addColorStop(0.5, "rgba(255, 255, 255, 0.95)");
+          grad.addColorStop(0.65, "rgba(253, 224, 71, 0.75)");
+          grad.addColorStop(1, "rgba(245, 158, 11, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(sk.tx - beamW, beamTop, beamW * 2, beamH);
+        } else if (sk.kind === "Phong Ấn") {
+          // Crimson-gold rotating seal projectile
+          ctx.translate(cx, cy);
+          ctx.rotate(sk.progress * Math.PI * 4);
+          ctx.shadowColor = "#e11d48";
+          ctx.shadowBlur = 18;
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(-18, -18, 36, 36);
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          // BossOrb: crimson shadow-qi orb flying toward Hero
+          vfxParticlesRef.current.push({
+            x: cx + (Math.random() - 0.5) * 10,
+            y: cy + (Math.random() - 0.5) * 10,
+            vx: 1.4 + Math.random() * 1.6,
+            vy: (Math.random() - 0.5) * 1.4,
+            r: 2.5 + Math.random() * 3,
+            alpha: 0.9,
+            decay: 0.045,
+            color: "#f43f5e",
+          });
+          const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, 24);
+          grad.addColorStop(0, "#ffe4e6");
+          grad.addColorStop(0.4, "#f43f5e");
+          grad.addColorStop(1, "rgba(244, 63, 94, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        if (sk.progress >= 1) {
+          if (!sk.impacted) {
+            sk.impacted = true;
+            sk.onImpact?.();
+          }
+        } else {
+          nextSkills.push(sk);
+        }
+      }
+      activeSkillsRef.current = nextSkills;
+
+      // 4. Update & draw expanding shockwave rings
+      const nextRings: ShockwaveRing[] = [];
+      for (const sw of shockwavesRef.current) {
+        sw.r += 5.5;
+        sw.alpha -= 0.042;
+        if (sw.alpha > 0.02 && sw.r < sw.maxR) {
+          nextRings.push(sw);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = sw.alpha;
+          ctx.lineWidth = sw.lineWidth;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      shockwavesRef.current = nextRings;
+
+      // 5. Update & draw burst / qi particles
+      const nextVfx: VfxParticle[] = [];
+      for (const vp of vfxParticlesRef.current) {
+        vp.x += vp.vx;
+        vp.y += vp.vy;
+        vp.alpha -= vp.decay;
+        if (vp.alpha > 0.02) {
+          nextVfx.push(vp);
+          ctx.save();
+          ctx.globalAlpha = vp.alpha;
+          ctx.fillStyle = vp.color;
+          ctx.shadowColor = vp.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(vp.x, vp.y, vp.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      vfxParticlesRef.current = nextVfx;
+
       ctx.restore();
       raf = requestAnimationFrame(draw);
     };
@@ -294,8 +571,42 @@ export function VocabTowerGame({
     };
   }, []);
 
+  const launchSkillVfx = useCallback(
+    (kind: SkillKey | "BossOrb", onImpact: () => void) => {
+      const canvas = canvasRef.current;
+      const heroEl = heroSpriteRef.current;
+      const bossEl = bossSpriteRef.current;
+      if (!canvas || !heroEl || !bossEl) {
+        onImpact();
+        return;
+      }
+      const cRect = canvas.getBoundingClientRect();
+      const hRect = heroEl.getBoundingClientRect();
+      const bRect = bossEl.getBoundingClientRect();
+
+      const hx = hRect.left - cRect.left + hRect.width * 0.62;
+      const hy = hRect.top - cRect.top + hRect.height * 0.45;
+      const bx = bRect.left - cRect.left + bRect.width * 0.42;
+      const by = bRect.top - cRect.top + bRect.height * 0.45;
+
+      const isBossOrb = kind === "BossOrb";
+      activeSkillsRef.current.push({
+        kind,
+        sx: isBossOrb ? bx : kind === "Quang Ấn" ? bx : hx,
+        sy: isBossOrb ? by : kind === "Quang Ấn" ? 0 : hy,
+        tx: isBossOrb ? hx : bx,
+        ty: isBossOrb ? hy : by,
+        progress: 0,
+        speed: kind === "Quang Ấn" ? 0.085 : 0.075,
+        color: isBossOrb ? "#f43f5e" : SKILL_COLORS[kind],
+        onImpact,
+      });
+    },
+    [],
+  );
+
   const handleSelectOption = useCallback(
-    (opt: string) => {
+    (opt: string, optIdx?: number) => {
       if (!question || selectedOpt !== null || outcome !== null) return;
       setSelectedOpt(opt);
       const isCorrect = opt === question.correct;
@@ -320,7 +631,7 @@ export function VocabTowerGame({
           if (soundEnabled) playTowerAudio("wrong");
           setStreak(0);
           setScreenShake(true);
-          window.setTimeout(() => setScreenShake(false), 320);
+          window.setTimeout(() => setScreenShake(false), 380);
           const nh = Math.max(0, hearts - 1);
           setHearts(nh);
           window.setTimeout(() => {
@@ -346,61 +657,100 @@ export function VocabTowerGame({
           setTotalDamage((d) => d + dmg);
           setScore((sc) => sc + (isCrit ? 220 : 150));
 
-          setHeroAttack(true);
-          setShowSlashArc(true);
-          setBossHitFlash(true);
-          setScreenShake(true);
-          setDamagePopup({
-            side: "boss",
-            text: isCrit ? `${t("CHÍ MẠNG!")} -${dmg}` : `-${dmg}`,
-            crit: isCrit,
+          const resolvedIdx = optIdx ?? Math.max(0, question.options.indexOf(opt));
+          const skillName = BOSS_SKILLS[resolvedIdx % BOSS_SKILLS.length];
+
+          setHeroLunge(true);
+          window.setTimeout(() => setHeroLunge(false), 260);
+
+          launchSkillVfx(skillName, () => {
+            if (soundEnabled) playTowerAudio("boom");
+            const canvas = canvasRef.current;
+            const bossEl = bossSpriteRef.current;
+            if (canvas && bossEl) {
+              const cRect = canvas.getBoundingClientRect();
+              const bRect = bossEl.getBoundingClientRect();
+              burstParticles(
+                bRect.left - cRect.left + bRect.width * 0.5,
+                bRect.top - cRect.top + bRect.height * 0.45,
+                [SKILL_COLORS[skillName], "#fde047", "#ffffff"],
+                skillName === "Phong Ấn" ? 42 : 30,
+              );
+            }
+
+            setBossHitFlash(true);
+            setScreenShake(true);
+            setDamagePopup({
+              side: "boss",
+              text: isCrit ? `-${dmg} CRIT!` : `-${dmg}`,
+              crit: true,
+            });
+
+            window.setTimeout(() => {
+              setBossHitFlash(false);
+              setScreenShake(false);
+            }, 380);
+            window.setTimeout(() => setDamagePopup(null), 900);
+
+            const nextBossHp = Math.max(0, bossHp - dmg);
+            setBossHp(nextBossHp);
+            window.setTimeout(() => {
+              setSelectedOpt(null);
+              if (nextBossHp <= 0) {
+                if (soundEnabled) playTowerAudio("victory");
+                setOutcome("won");
+                onGameComplete?.();
+              } else {
+                setBossTurn((bt) => bt + 1);
+              }
+            }, 680);
           });
-
-          window.setTimeout(() => {
-            setHeroAttack(false);
-            setShowSlashArc(false);
-            setBossHitFlash(false);
-            setScreenShake(false);
-          }, 420);
-          window.setTimeout(() => setDamagePopup(null), 900);
-
-          const nextBossHp = Math.max(0, bossHp - dmg);
-          setBossHp(nextBossHp);
-          window.setTimeout(() => {
-            setSelectedOpt(null);
-            if (nextBossHp <= 0) {
-              if (soundEnabled) playTowerAudio("victory");
-              setOutcome("won");
-              onGameComplete?.();
-            } else {
-              setBossTurn((bt) => bt + 1);
-            }
-          }, 700);
         } else {
-          if (soundEnabled) playTowerAudio("wrong");
+          if (soundEnabled) playTowerAudio("slash");
           setStreak(0);
-          setBossAttack(true);
-          setHeroRedFlash(true);
-          setScreenShake(true);
-          setDamagePopup({ side: "hero", text: "-34" });
+          setBossLunge(true);
+          window.setTimeout(() => setBossLunge(false), 260);
 
-          window.setTimeout(() => {
-            setBossAttack(false);
-            setHeroRedFlash(false);
-            setScreenShake(false);
-          }, 420);
-          window.setTimeout(() => setDamagePopup(null), 900);
-
-          const nextHeroHp = Math.max(0, heroHp - 34);
-          setHeroHp(nextHeroHp);
-          window.setTimeout(() => {
-            setSelectedOpt(null);
-            if (nextHeroHp <= 0) {
-              setOutcome("lost");
-            } else {
-              setBossTurn((bt) => bt + 1);
+          launchSkillVfx("BossOrb", () => {
+            if (soundEnabled) playTowerAudio("hurt");
+            const canvas = canvasRef.current;
+            const heroEl = heroSpriteRef.current;
+            if (canvas && heroEl) {
+              const cRect = canvas.getBoundingClientRect();
+              const hRect = heroEl.getBoundingClientRect();
+              burstParticles(
+                hRect.left - cRect.left + hRect.width * 0.5,
+                hRect.top - cRect.top + hRect.height * 0.45,
+                ["#f43f5e", "#fb923c", "#ffffff"],
+                28,
+              );
             }
-          }, 820);
+
+            setHeroHitFlash(true);
+            setHeroRedFlash(true);
+            setScreenShake(true);
+            setDamagePopup({ side: "hero", text: "-34 HP" });
+
+            window.setTimeout(() => {
+              setHeroHitFlash(false);
+              setHeroRedFlash(false);
+              setScreenShake(false);
+            }, 380);
+            window.setTimeout(() => setDamagePopup(null), 900);
+
+            const nextHeroHp = Math.max(0, heroHp - 34);
+            const nextHearts = Math.max(0, hearts - 1);
+            setHeroHp(nextHeroHp);
+            setHearts(nextHearts);
+            window.setTimeout(() => {
+              setSelectedOpt(null);
+              if (nextHeroHp <= 0 || nextHearts <= 0) {
+                setOutcome("lost");
+              } else {
+                setBossTurn((bt) => bt + 1);
+              }
+            }, 720);
+          });
         }
       }
     },
@@ -408,14 +758,15 @@ export function VocabTowerGame({
       question,
       selectedOpt,
       outcome,
-      phase,
       onWordAnswered,
+      phase,
       soundEnabled,
       streak,
       floorIdx,
       enterBossPhase,
       hearts,
-      t,
+      launchSkillVfx,
+      burstParticles,
       bossHp,
       onGameComplete,
       heroHp,
@@ -427,10 +778,11 @@ export function VocabTowerGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (!question || selectedOpt !== null || outcome !== null) return;
       if (["1", "2", "3", "4"].includes(e.key)) {
-        const opt = question.options[Number(e.key) - 1];
+        const idx = Number(e.key) - 1;
+        const opt = question.options[idx];
         if (opt) {
           e.preventDefault();
-          handleSelectOption(opt);
+          handleSelectOption(opt, idx);
         }
       }
     };
@@ -441,7 +793,48 @@ export function VocabTowerGame({
   const towerProgressPct = Math.min(100, ((floorIdx + (phase === "boss" ? 1 : 0)) / TOWER_FLOORS) * 100);
 
   return (
-    <div className={`relative flex h-dvh w-screen flex-col justify-between overflow-hidden bg-[#1D0B0F] ${screenShake ? "translate-x-1" : ""} transition-transform duration-75`}>
+    <div
+      className="relative flex h-dvh w-screen flex-col justify-between overflow-hidden bg-[#1D0B0F]"
+      style={screenShake ? { animation: "towerShake 0.38s ease-out" } : undefined}
+    >
+      <style>{`
+        @keyframes spinCW {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes spinCCW {
+          from { transform: rotate(360deg); }
+          to { transform: rotate(0deg); }
+        }
+        @keyframes heroBreath {
+          0%, 100% {
+            transform: translateY(0px);
+            filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.55)) drop-shadow(0 0 26px rgba(251, 191, 36, 0.35));
+          }
+          50% {
+            transform: translateY(-7px);
+            filter: drop-shadow(0 0 24px rgba(52, 211, 153, 0.9)) drop-shadow(0 0 38px rgba(251, 191, 36, 0.65));
+          }
+        }
+        @keyframes bossBreath {
+          0%, 100% {
+            transform: translateY(0px);
+            filter: drop-shadow(0 0 16px rgba(244, 63, 94, 0.6)) drop-shadow(0 0 28px rgba(249, 115, 22, 0.4));
+          }
+          50% {
+            transform: translateY(-9px);
+            filter: drop-shadow(0 0 26px rgba(244, 63, 94, 0.95)) drop-shadow(0 0 42px rgba(249, 115, 22, 0.75));
+          }
+        }
+        @keyframes towerShake {
+          0%, 100% { transform: translate(0, 0); }
+          20% { transform: translate(-8px, 4px); }
+          40% { transform: translate(8px, -4px); }
+          60% { transform: translate(-6px, -3px); }
+          80% { transform: translate(6px, 3px); }
+        }
+      `}</style>
+
       {/* Background Cross-Fade Stack (z-0) */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -460,22 +853,22 @@ export function VocabTowerGame({
             phase === "boss" ? "opacity-100" : "opacity-0"
           }`}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/65" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/10 to-black/60" />
         {heroRedFlash && <div className="absolute inset-0 bg-rose-600/25" />}
       </div>
 
-      {/* Particle Canvas (z-5) */}
-      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-[5] h-full w-full" />
+      {/* VFX Particle & Skill Canvas (z-20) */}
+      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-20 h-full w-full" />
 
-      {/* 1. Top Frosted-Glass HUD (z-20) */}
-      <header className="relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-amber-300/20 bg-[#231215]/75 px-4 py-2.5 backdrop-blur-md sm:px-6">
-        <div className="flex items-center gap-2.5 sm:gap-3.5">
+      {/* 1. Top Floating HUD blended into background (z-30) */}
+      <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-b from-[#160B0E]/45 via-[#160B0E]/15 to-transparent px-4 py-2.5 sm:px-6">
+        <div className="flex items-center gap-2.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)] sm:gap-3.5">
           {onBackToSetup && (
             <button
               type="button"
               onClick={onBackToSetup}
               aria-label={t("Quay lại")}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/25 text-[#FAF5F0] hover:bg-black/45"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[#FAF5F0] outline-none ring-0 hover:bg-white/10 focus:outline-none focus-visible:outline-none focus-visible:ring-0"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -495,7 +888,7 @@ export function VocabTowerGame({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)] sm:gap-3">
           {streak > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-extrabold text-amber-300">
               <Flame className="h-3.5 w-3.5" /> {streak}
@@ -517,7 +910,7 @@ export function VocabTowerGame({
               type="button"
               onClick={onToggleSound}
               aria-label={t("Bật/tắt âm thanh")}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/25 text-[#FAF5F0] hover:bg-black/45"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[#FAF5F0] outline-none ring-0 hover:bg-white/10 focus:outline-none focus-visible:outline-none focus-visible:ring-0"
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
@@ -525,8 +918,8 @@ export function VocabTowerGame({
         </div>
       </header>
 
-      {/* Tower Progress OR Boss HP Bars */}
-      <div className="relative z-20 mx-auto mt-2 w-full max-w-3xl px-4">
+      {/* Tower Progress OR Boss HP Bars with Delayed White Ghost Bar */}
+      <div className="relative z-20 mx-auto mt-1 w-full max-w-3xl px-4">
         {phase === "tower" ? (
           <div className="flex items-center gap-3 rounded-full border border-amber-300/20 bg-black/40 px-4 py-1.5 text-xs font-bold text-[#FAF5F0] backdrop-blur-sm">
             <span>{t("Tiến độ tháp")}</span>
@@ -541,16 +934,20 @@ export function VocabTowerGame({
             </span>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4 rounded-2xl border border-amber-300/25 bg-black/45 p-3 backdrop-blur-md">
+          <div className="grid grid-cols-2 gap-4 rounded-2xl border border-amber-300/25 bg-black/45 p-2.5 backdrop-blur-md">
             {/* Hero HP */}
             <div>
               <div className="flex items-center justify-between text-xs font-extrabold text-emerald-300">
                 <span>{t("Học Sĩ StudyForward")}</span>
                 <span className="tabular-nums">{heroHp}/{HERO_MAX_HP}</span>
               </div>
-              <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/15">
+              <div className="relative mt-1 h-2.5 overflow-hidden rounded-full bg-white/15">
                 <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  className="absolute inset-y-0 left-0 rounded-full bg-white/80 transition-all duration-700 ease-out"
+                  style={{ width: `${(heroHp / HERO_MAX_HP) * 100}%` }}
+                />
+                <div
+                  className="relative h-full rounded-full bg-emerald-500 transition-all duration-200"
                   style={{ width: `${(heroHp / HERO_MAX_HP) * 100}%` }}
                 />
               </div>
@@ -561,9 +958,13 @@ export function VocabTowerGame({
                 <span className="tabular-nums">{bossHp}/{BOSS_MAX_HP}</span>
                 <span>{t("Yêu Quái Hắc Mặc")}</span>
               </div>
-              <div className="mt-1 flex h-2.5 justify-end overflow-hidden rounded-full bg-white/15">
+              <div className="relative mt-1 flex h-2.5 justify-end overflow-hidden rounded-full bg-white/15">
                 <div
-                  className="h-full rounded-full bg-gradient-to-l from-[#9F1239] to-[#F59E0B] transition-all duration-300"
+                  className="absolute inset-y-0 right-0 rounded-full bg-white/80 transition-all duration-700 ease-out"
+                  style={{ width: `${(bossHp / BOSS_MAX_HP) * 100}%` }}
+                />
+                <div
+                  className="relative h-full rounded-full bg-gradient-to-l from-[#9F1239] to-[#F59E0B] transition-all duration-200"
                   style={{ width: `${(bossHp / BOSS_MAX_HP) * 100}%` }}
                 />
               </div>
@@ -581,84 +982,140 @@ export function VocabTowerGame({
         </div>
       )}
 
-      {/* Boss Arena Duel Characters (only in Boss phase) */}
-      <div className="pointer-events-none relative z-10 mx-auto flex w-full max-w-3xl flex-1 items-end justify-between px-6 pb-2">
+      {/* Boss Arena Duel Characters standing firmly on stone courtyard */}
+      <div className="pointer-events-none relative z-10 mx-auto flex w-full max-w-4xl flex-1 items-end justify-between px-4 pb-2 sm:px-10">
         {phase === "boss" && (
           <>
-            {/* Hero */}
-            <div className="relative flex flex-col items-center">
+            {/* Hero + 3D Emerald-Gold Magic Circle */}
+            <div
+              ref={heroSpriteRef}
+              className={`relative flex flex-col items-center transition-transform duration-200 ${
+                heroLunge ? "translate-x-20 scale-105" : ""
+              }`}
+            >
               {damagePopup?.side === "hero" && (
-                <span className="mb-1 animate-bounce text-xl font-black text-rose-400 drop-shadow">
+                <span className="mb-1 animate-bounce text-xl font-black text-rose-400 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
                   {damagePopup.text}
                 </span>
               )}
+
+              {/* 3D Rotating Magic Circle under Hero */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  bottom: "-8px",
+                  left: "50%",
+                  width: "210px",
+                  height: "210px",
+                  marginLeft: "-105px",
+                  transform: "perspective(500px) rotateX(72deg)",
+                  pointerEvents: "none",
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    borderRadius: "9999px",
+                    border: "2.5px solid rgba(52, 211, 153, 0.85)",
+                    boxShadow: "0 0 18px rgba(52, 211, 153, 0.5), inset 0 0 14px rgba(52, 211, 153, 0.35)",
+                    animation: "spinCW 9s linear infinite",
+                  }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: "22px",
+                    borderRadius: "9999px",
+                    border: "2px dashed rgba(251, 191, 36, 0.85)",
+                    animation: "spinCCW 6s linear infinite",
+                  }}
+                />
+              </div>
+
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/tower-boss/hero.webp"
                 alt="Học Sĩ StudyForward"
-                className={`h-28 w-28 object-contain drop-shadow-xl transition-transform duration-200 sm:h-36 sm:w-36 ${
-                  heroAttack ? "translate-x-16 scale-110" : "animate-pulse"
-                }`}
-                style={{ animationDuration: heroAttack ? "0.2s" : "3s" }}
+                className="relative z-10 h-44 w-44 object-contain sm:h-56 sm:w-56"
+                style={
+                  heroHitFlash
+                    ? { filter: "brightness(3.2) drop-shadow(0 0 24px #ffffff)" }
+                    : { animation: "heroBreath 2.8s ease-in-out infinite" }
+                }
               />
-              <span className="-mt-2 h-2.5 w-20 rounded-full bg-black/45 blur-[2px]" />
             </div>
 
-            {/* SVG Spirit-Sword Slash Arc */}
-            {showSlashArc && (
-              <svg viewBox="0 0 120 120" className="mb-10 h-28 w-28 animate-ping">
-                <path
-                  d="M15 95 Q65 25 108 15"
-                  fill="none"
-                  stroke="#FDE047"
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M25 105 Q70 40 112 28"
-                  fill="none"
-                  stroke="#67E8F9"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
-
-            {/* Boss */}
-            <div className="relative flex flex-col items-center">
+            {/* Boss + 3D Crimson-Orange Magic Circle */}
+            <div
+              ref={bossSpriteRef}
+              className={`relative flex flex-col items-center transition-transform duration-200 ${
+                bossLunge ? "-translate-x-20 scale-105" : ""
+              }`}
+            >
               {damagePopup?.side === "boss" && (
-                <span
-                  className={`mb-1 animate-bounce font-black drop-shadow ${
-                    damagePopup.crit ? "text-xl text-[#FDE047] sm:text-2xl" : "text-lg text-white"
-                  }`}
-                >
+                <span className="mb-1 animate-bounce text-xl font-black text-[#FDE047] drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-2xl">
                   {damagePopup.text}
                 </span>
               )}
+
+              {/* 3D Rotating Magic Circle under Boss */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  bottom: "-8px",
+                  left: "50%",
+                  width: "210px",
+                  height: "210px",
+                  marginLeft: "-105px",
+                  transform: "perspective(500px) rotateX(72deg)",
+                  pointerEvents: "none",
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    borderRadius: "9999px",
+                    border: "2.5px solid rgba(244, 63, 94, 0.85)",
+                    boxShadow: "0 0 20px rgba(244, 63, 94, 0.55), inset 0 0 14px rgba(244, 63, 94, 0.35)",
+                    animation: "spinCCW 8s linear infinite",
+                  }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: "22px",
+                    borderRadius: "9999px",
+                    border: "2px dashed rgba(251, 146, 60, 0.85)",
+                    animation: "spinCW 5s linear infinite",
+                  }}
+                />
+              </div>
+
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/tower-boss/boss.webp"
                 alt="Yêu Quái Hắc Mặc"
-                className={`h-32 w-32 object-contain drop-shadow-2xl transition-all duration-200 sm:h-40 sm:w-40 ${
-                  bossAttack
-                    ? "-translate-x-16 scale-110"
-                    : bossHitFlash
-                      ? "translate-x-4 brightness-150"
-                      : "animate-pulse"
-                }`}
-                style={{ animationDuration: bossAttack ? "0.2s" : "3.4s" }}
+                className="relative z-10 h-48 w-48 object-contain sm:h-60 sm:w-60"
+                style={
+                  bossHitFlash
+                    ? { filter: "brightness(3.2) drop-shadow(0 0 28px #ffffff)" }
+                    : { animation: "bossBreath 3.1s ease-in-out infinite" }
+                }
               />
-              <span className="-mt-2 h-3 w-24 rounded-full bg-black/50 blur-[2px]" />
             </div>
           </>
         )}
       </div>
 
-      {/* 3. Cream Scroll Question Card (max-w-[720px], 4 brass rivets) */}
+      {/* 3. Compact Cream Scroll Question Card (max-w-[660px], 4 brass rivets) */}
       {question && (
-        <div className="relative z-20 mx-auto mb-3 w-[calc(100%-1.5rem)] max-w-[720px] rounded-[24px] border-2 border-[#c9a675] bg-gradient-to-b from-[#FFFDF9] to-[#FAF5F0] p-4 shadow-[0_18px_40px_rgba(18,8,10,0.45)] sm:mb-5 sm:p-5">
+        <div className="relative z-20 mx-auto mb-3 w-[calc(100%-1.5rem)] max-w-[660px] rounded-[22px] border-2 border-[#c9a675] bg-gradient-to-b from-[#FFFDF9] to-[#FAF5F0] p-3.5 shadow-[0_18px_40px_rgba(18,8,10,0.45)] sm:mb-4 sm:p-4">
           {/* 4 Corner Brass Rivets */}
-          {["left-3 top-3", "right-3 top-3", "left-3 bottom-3", "right-3 bottom-3"].map((pos) => (
+          {["left-2.5 top-2.5", "right-2.5 top-2.5", "left-2.5 bottom-2.5", "right-2.5 bottom-2.5"].map((pos) => (
             <span
               key={pos}
               aria-hidden="true"
@@ -673,17 +1130,17 @@ export function VocabTowerGame({
                 : t("ĐÒN TẤN CÔNG {n} · CHỌN NGHĨA ĐỂ XUẤT CHIÊU", { n: bossTurn + 1 })}
             </span>
 
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-              <h2 className="font-serif text-3xl font-extrabold text-[#24191C] sm:text-4xl">
+            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5">
+              <h2 className="font-serif text-2xl font-extrabold text-[#24191C] sm:text-3xl">
                 {question.headword}
               </h2>
               <button
                 type="button"
                 onClick={() => speakWord(question.item.word)}
                 aria-label={t("Nghe phát âm")}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#9F1239] text-white hover:bg-[#7A1B2E]"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#9F1239] text-white hover:bg-[#7A1B2E]"
               >
-                <Volume2 className="h-4 w-4" />
+                <Volume2 className="h-3.5 w-3.5" />
               </button>
               {question.ipa && (
                 <span className="font-mono text-xs font-semibold text-[#6E5659]">
@@ -694,7 +1151,7 @@ export function VocabTowerGame({
           </div>
 
           {/* 2x2 Answer Grid */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {question.options.map((opt, idx) => {
               const chosen = selectedOpt === opt;
               const isRight = opt === question.correct;
@@ -717,8 +1174,8 @@ export function VocabTowerGame({
                   key={`${opt}-${idx}`}
                   type="button"
                   disabled={showFeedback}
-                  onClick={() => handleSelectOption(opt)}
-                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm font-bold transition-all active:translate-y-0.5 disabled:cursor-default ${btnClass}`}
+                  onClick={() => handleSelectOption(opt, idx)}
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold transition-all active:translate-y-0.5 disabled:cursor-default ${btnClass}`}
                 >
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F3E6D8] font-mono text-xs font-extrabold text-[#7A1B2E]">
                     {idx + 1}
@@ -771,7 +1228,7 @@ export function VocabTowerGame({
                   onClick={resetFullRun}
                   className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#c9a675] bg-white px-4 text-sm font-bold text-[#24191C] hover:bg-[#F3EAE3]"
                 >
-                  <RotateCcw className="h-4 w-4" /> {t("Leo lại từ đầu")}
+                  <RotateCcw className="h-4 w-4" /> {t("Chiến lại từ đầu")}
                 </button>
                 <button
                   type="button"

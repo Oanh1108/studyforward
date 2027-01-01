@@ -374,57 +374,31 @@ export function SaveBobiGame({
         <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/55" />
       </div>
 
-      {/* 2. Top Frosted-Glass HUD (z-20) */}
-      <header className="relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/15 bg-[#2A1B14]/75 px-4 py-2.5 backdrop-blur-md sm:px-6">
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
+      {/* 2. Top Floating HUD blended into watercolor background (z-20) */}
+      <header className="relative z-20 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-b from-[#241610]/40 via-[#241610]/10 to-transparent px-4 py-2.5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:gap-3.5">
           {onBackToSetup && (
             <button
               type="button"
               onClick={onBackToSetup}
               aria-label={t("Quay lại")}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/25 text-[#FAF5F0] hover:bg-black/45"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[#FAF5F0] outline-none ring-0 hover:bg-white/10 focus:outline-none focus-visible:outline-none focus-visible:ring-0"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
           )}
+        </div>
 
+        <div className="ml-auto flex items-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
           <button
             type="button"
             onClick={() => setTrailOpen(true)}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-amber-400 px-3.5 text-xs font-extrabold text-[#2F2018] shadow-sm transition-transform hover:scale-105"
+            aria-label={`${t("Chặng")} ${activeStage.id}/${totalStages}`}
+            title={`${t("Chặng")} ${activeStage.id}/${totalStages}`}
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[#FAF5F0] outline-none ring-0 transition-transform hover:scale-105 hover:bg-white/10 focus:outline-none focus-visible:outline-none focus-visible:ring-0"
           >
-            <MapPin className="h-3.5 w-3.5" />
-            <span className="tabular-nums">
-              {t("Chặng")} {activeStage.id}/{totalStages}
-            </span>
+            <MapPin className="h-4 w-4" />
           </button>
-
-          <div className="leading-tight">
-            <h1 className="text-sm font-extrabold text-[#FAF5F0]">{t("Xây nhà cho Bobi")}</h1>
-            <p className="text-[11px] font-medium text-amber-200/85">
-              {t("Còn {n} chặng mở {reward}", { n: stagesLeft, reward: t(nextRewardName) })}
-            </p>
-          </div>
-
-          <span className="hidden rounded-full border border-white/15 bg-black/25 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[#FAF5F0]/85 sm:inline-flex">
-            {allVocab.length} {t("từ")}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border border-amber-300/30 bg-[#9F1239]/85 px-3 py-1 text-xs font-extrabold text-[#FAF5F0] shadow-xs">
-            {t(phaseInfo.label)}
-          </span>
-          {onToggleSound && (
-            <button
-              type="button"
-              onClick={onToggleSound}
-              aria-label={t("Bật/tắt âm thanh")}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/25 text-[#FAF5F0] hover:bg-black/45"
-            >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
-          )}
         </div>
       </header>
 
@@ -466,7 +440,7 @@ export function SaveBobiGame({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-[#9F1239]/10 px-2.5 py-0.5 text-[11px] font-extrabold text-[#9F1239] tabular-nums">
-                  {t("Chặng")} {activeStage.id} · {t("Từ")} {wordIdxInStage + 1}/{activeStage.words.length}
+                  {t("Chặng")} {activeStage.id}
                 </span>
                 {ipaText && (
                   <span className="font-mono text-xs font-semibold text-[#6E5659]">{ipaText}</span>
@@ -477,21 +451,25 @@ export function SaveBobiGame({
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={speakCurrent}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#9F1239] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#7A1B2E]"
+                aria-label={t("Nghe")}
+                title={t("Nghe")}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-0 bg-transparent text-[#9F1239] outline-none ring-0 hover:bg-[#9F1239]/10 focus:outline-none focus-visible:outline-none focus-visible:ring-0"
               >
-                <Volume2 className="h-3.5 w-3.5" /> {t("Nghe")}
+                <Volume2 className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={revealOneLetter}
                 disabled={isWordSolved}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-100 px-3 text-xs font-bold text-amber-900 hover:bg-amber-200 disabled:opacity-50"
+                aria-label={t("Mở 1 chữ")}
+                title={t("Mở 1 chữ")}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-0 bg-transparent text-amber-600 outline-none ring-0 hover:bg-amber-500/10 focus:outline-none focus-visible:outline-none focus-visible:ring-0 disabled:opacity-40"
               >
-                <Lightbulb className="h-3.5 w-3.5" /> {t("Mở 1 chữ")}
+                <Lightbulb className="h-4 w-4" />
               </button>
             </div>
           </div>

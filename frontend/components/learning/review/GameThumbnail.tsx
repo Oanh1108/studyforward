@@ -16,8 +16,11 @@ const COVER_IMAGES: Partial<Record<GameId, string>> = {
   match: "/images/game-covers/match.jpg",
   scramble: "/images/game-covers/scramble.jpg",
   typing10: "/images/game-covers/typing10.jpg",
+  listen: "/images/game-covers/listen.jpg",
   multichoice: "/images/game-covers/multichoice.jpg",
   blockblast: "/images/game-covers/blockblast.jpg",
+  synonymlantern: "/images/lantern-match/lantern-sky-bg.jpg",
+  synonymduel: "/images/game-covers/synonymduel.jpg",
 };
 
 export function GameThumbnail({

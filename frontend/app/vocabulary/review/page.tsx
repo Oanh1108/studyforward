@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, Blocks, CloudRain, Crown, Disc3, Fish, Headphones, Home, Info, Keyboard, LayoutGrid, ListChecks, Loader2, Lock, Mic, Play, Swords, Volume2, VolumeX, X, Zap, Columns2,
+  ArrowLeft, ArrowRight, Blocks, CloudRain, Crown, Disc3, Fish, Headphones, Home, Info, Keyboard, Lamp, LayoutGrid, ListChecks, Loader2, Lock, Mic, Play, Swords, Volume2, VolumeX, X, Zap, Columns2,
 } from "lucide-react";
 import { AppHeader } from "@/components/navigation/AppHeader";
 import { Select } from "@/components/ui/Select";
@@ -22,6 +22,8 @@ import { SpeedQuizGame } from "@/components/learning/review/SpeedQuizGame";
 import { WordScrambleGame } from "@/components/learning/review/WordScrambleGame";
 import { ListeningVocabGame } from "@/components/learning/review/ListeningVocabGame";
 import { SynonymBlockBlastGame } from "@/components/learning/review/SynonymBlockBlastGame";
+import { LanternSynonymGame } from "@/components/learning/review/LanternSynonymGame";
+import { SynonymDuelGame } from "@/components/learning/review/SynonymDuelGame";
 import { MultiSelectQuizGame } from "@/components/learning/review/MultiSelectQuizGame";
 import { WordRainGame } from "@/components/learning/review/WordRainGame";
 import { FishShootGame } from "@/components/learning/review/FishShootGame";
@@ -203,6 +205,28 @@ const GAMES: {
     hoverBorder: "hover:border-purple-500/50",
     icon: Blocks,
   },
+  {
+    id: "synonymlantern",
+    name: "Ghép Đôi Đèn Lồng",
+    hint: "Nối hai đèn lồng đồng nghĩa để thắp sáng bầu trời đêm.",
+    tag: "Từ đồng nghĩa",
+    group: "reflex",
+    badge: "Mới",
+    accent: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
+    hoverBorder: "hover:border-amber-500/50",
+    icon: Lamp,
+  },
+  {
+    id: "synonymduel",
+    name: "Đấu Trường Đồng Nghĩa",
+    hint: "Chọn lá bài đồng nghĩa thay thế trong ngữ cảnh câu.",
+    tag: "Từ đồng nghĩa",
+    group: "adventure",
+    badge: "Mới",
+    accent: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+    hoverBorder: "hover:border-rose-500/50",
+    icon: Swords,
+  },
 ];
 const SIZES = [10, 20, 50, 0];
 const clock = () => Date.now();
@@ -271,8 +295,11 @@ function Games() {
   const [source, setSource] = useState<"own" | "sample">(params.get("source") === "preset" ? "sample" : "own");
   const [folder, setFolder] = useState(params.get("folder") || "all");
   const [scope, setScope] = useState<"all" | "due">(params.get("due") === "true" || params.get("dueOnly") === "true" ? "due" : "all");
-  const [studyField, setStudyField] = useState<"meaning" | "phonetic">("meaning");
-  const [size, setSize] = useState(20);
+  const [studyField, setStudyField] = useState<"meaning" | "phonetic">(params.get("mode") === "phonetic" ? "phonetic" : "meaning");
+  const [size, setSize] = useState(() => {
+    const n = Number(params.get("count"));
+    return Number.isFinite(n) && n >= 0 && params.has("count") ? n : 20;
+  });
   const [groupFilter, setGroupFilter] = useState<GameGroup>("all");
   const [previewGame, setPreviewGame] = useState<(typeof GAMES)[number] | null>(null);
   const [playing, setPlaying] = useState<{ game: GameId; deck: SpacedWordItem[]; run: number } | null>(null);
@@ -362,7 +389,9 @@ function Games() {
     q.set("count", String(size));
     q.set("source", source === "sample" ? "preset" : "own");
     if (scope === "due") q.set("due", "true");
-    router.replace(`/vocabulary/review?${q.toString()}`, { scroll: false });
+    q.set("game", game); // so a reload goes back into this game
+    // only the address bar changes: a router navigation here could rebuild the page and drop the game that is starting
+    window.history.replaceState(window.history.state, "", `/vocabulary/review?${q.toString()}`);
 
     // a fresh mix every time
     const usable = eligible(game, pool);
@@ -379,7 +408,24 @@ function Games() {
     stopSpeech();
     report();
     setPlaying(null);
+    const q = new URLSearchParams(window.location.search);
+    q.delete("game");
+    window.history.replaceState(window.history.state, "", `/vocabulary/review?${q.toString()}`);
   };
+
+  // Reloading in the middle of a game: once the words are back, start the game named in the address again.
+  const resumed = useRef(false);
+  // true until the game from the address has started, so the game list is not flashed in between
+  const [resuming, setResuming] = useState(() => GAMES.some((g) => g.id === params.get("game")) && !wantsCards);
+  useEffect(() => {
+    const wanted = params.get("game");
+    if (resumed.current || !wanted || words === null || wantsCards) return;
+    resumed.current = true;
+    const meta = GAMES.find((g) => g.id === wanted);
+    if (meta) start(meta.id);
+    setResuming(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [words]);
 
   const warning = unsaved > 0 && (
     <p role="alert" className="rounded-2xl bg-amber-50 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
@@ -392,7 +438,7 @@ function Games() {
     [groupFilter],
   );
 
-  if (wantsCards) return null;
+  if (wantsCards || (resuming && !playing)) return <div className="min-h-dvh" aria-busy="true" />;
 
   if (playing) {
     const meta = GAMES.find((g) => g.id === playing.game)!;
@@ -567,6 +613,48 @@ function Games() {
         </div>
       );
     }
+    if (playing.game === "blockblast") {
+      return (
+        <div key={playing.run} className="h-dvh w-screen overflow-hidden">
+          <SynonymBlockBlastGame
+            wordPool={playing.deck}
+            soundEnabled={sound}
+            onToggleSound={() => setSound((s) => !s)}
+            onSpeech={onSpeech}
+            onWordAnswered={onWordAnswered}
+            onBackToSetup={leave}
+          />
+        </div>
+      );
+    }
+    if (playing.game === "synonymlantern") {
+      return (
+        <div key={playing.run} className="h-dvh w-screen overflow-hidden">
+          <LanternSynonymGame
+            wordPool={playing.deck}
+            soundEnabled={sound}
+            onToggleSound={() => setSound((s) => !s)}
+            onSpeech={onSpeech}
+            onWordAnswered={onWordAnswered}
+            onBackToSetup={leave}
+          />
+        </div>
+      );
+    }
+    if (playing.game === "synonymduel") {
+      return (
+        <div key={playing.run} className="h-dvh w-screen overflow-hidden">
+          <SynonymDuelGame
+            wordPool={playing.deck}
+            soundEnabled={sound}
+            onToggleSound={() => setSound((s) => !s)}
+            onSpeech={onSpeech}
+            onWordAnswered={onWordAnswered}
+            onBackToSetup={leave}
+          />
+        </div>
+      );
+    }
     const shared = {
       wordPool: playing.deck,
       soundEnabled: sound,
@@ -593,7 +681,6 @@ function Games() {
         <div key={playing.run}>
           {playing.game === "match" && <MatchPairsGame {...shared} />}
           {playing.game === "quiz" && <SpeedQuizGame {...shared} />}
-          {playing.game === "blockblast" && <SynonymBlockBlastGame {...shared} />}
         </div>
       </main>
     );
